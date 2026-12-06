@@ -3,6 +3,7 @@ globs:
   - "**/*.md"
 ignores:
   - "skill/references/**"
+  - "actor-skills/**"
 config:
   default: true
   MD013:

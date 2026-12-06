@@ -4,6 +4,6 @@ description: The skills the run's actors load from this repository, installed in
 targets: [claude]
 dependencies:
   apm:
-    - path: ../skills/writing-commits-and-prs
+    - path: ./actor-skills/writing-commits-and-prs
       targets: [claude]
   mcp: []
