@@ -61,7 +61,7 @@ export async function watchProgress(
   const rows = new ProgressRows();
   let open = true;
   const take = (line: string, print: boolean) => {
-    for (const event of rows.take(line)) {
+    for (const event of rows.take(line, id)) {
       if (event.kind === 'row') open = true;
       if (event.kind === 'row-ended') open = false;
       if (print || event.kind !== 'line') shown.show(event);

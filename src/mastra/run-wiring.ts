@@ -130,11 +130,11 @@ export function runTerminal(redactor: SecretRedactor): OwnerTerminal {
   return process.stdin.isTTY && process.stdout.isTTY ? new ViewTerminal({ view: terminalView({ promptLine: true, redactor }) }) : processTerminal(redactor);
 }
 
-function shownProgress(terminal: OwnerTerminal, rows: ProgressRows, print: ((line: string) => void) | undefined): (line: string) => void {
+function shownProgress(terminal: OwnerTerminal, rows: ProgressRows, print: ((line: string) => void) | undefined): (line: string, specId: string) => void {
   if (!print && terminal instanceof ViewTerminal) return showProgress(terminal, rows);
   const shown = print ?? ((line: string) => process.stdout.write(`${line}\n`));
-  return (line) => {
-    rows.take(line);
+  return (line, specId) => {
+    rows.take(line, specId);
     shown(line);
   };
 }
@@ -181,7 +181,7 @@ export function processWiring(options: WiringOptions): ProcessWiring {
     vaultName: env.SPEC_VAULT || configuration.notes.vault,
     languages: configuration.language,
     progress: (specId) => {
-      const printer = new ProgressPrinter({ logPath: progressLogPath(home, specId), print, redactor });
+      const printer = new ProgressPrinter({ logPath: progressLogPath(home, specId), print: (line) => print(line, specId), redactor });
       return viewShown ? unheld(printer) : printer;
     },
     rows,

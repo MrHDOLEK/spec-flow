@@ -59,6 +59,15 @@ describe('redaction', () => {
     expect(redactor.redact('pin k3y9, but not ak3y9b')).toBe('pin [secret: SHORT_PIN], but not ak3y9b');
     expect(redactor.redact('a ghp_ prefix in prose, a Bearer token, sk-ant- alone')).toBe('a ghp_ prefix in prose, a Bearer token, sk-ant- alone');
 
+    const open = (text: string) => text.slice(redactor.openSecretStart(text));
+    expect(open('key vault-key-va')).toBe('vault-key-va');
+    expect(open('send it to gh')).toBe('gh');
+    expect(open(`token ghp_${'A1'.repeat(5)}`)).toBe(`ghp_${'A1'.repeat(5)}`);
+    expect(open('header Bearer ')).toBe('Bearer ');
+    expect(open('header Bearer abc')).toBe('Bearer abc');
+    expect(open('-----BEGIN OPENSSH PRIV')).toBe('-----BEGIN OPENSSH PRIV');
+    expect(open('plain words, all done. ')).toBe('');
+
     const launchPath = scratch('launch.log');
     new LaunchLog(launchPath, redactor).ended('ZZ-1', 'session vault-key-value-0123456789', undefined);
     expect(readFileSync(launchPath, 'utf8')).toContain('session=session [secret: SPEC_VAULT_KEY] cost=none');

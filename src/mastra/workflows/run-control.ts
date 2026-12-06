@@ -41,6 +41,7 @@ import type { MeterEvent, RunMeterSink } from '../../flow-contracts/context-mete
 import { contextWhat, costText, ENDED } from '../../run-progress/progress-line.ts';
 import { type ProgressRows, rowText } from '../../run-view/progress-rows.ts';
 import type { LivenessRow } from '../../run-telemetry/collector-export.ts';
+import { transcriptEvents } from '../../actor-transcript/actor-transcript.ts';
 
 function plainOutcome(outcome: ActionOutcome, line: (text: string) => string): ActionOutcome {
   if ('written' in outcome) return { written: line(outcome.written) };
@@ -383,7 +384,19 @@ export class RunControl implements LaunchRun, RunPlace {
     return this.processes.children().map((child) => child.pid);
   }
 
+  #viewOwner(owner: string): string {
+    const session = this.snapshot.sessions[owner];
+    return session?.role === 'slice' ? owner : (session?.noteActor ?? owner);
+  }
+
+  #showTranscript(owner: string, event: StreamEvent): void {
+    const { terminal } = this.#deps;
+    if (!terminal.transcript) return;
+    for (const shown of transcriptEvents(this.#viewOwner(owner), event, this.redactor)) terminal.transcript(shown);
+  }
+
   observeStream(owner: string, event: StreamEvent): void {
+    this.#showTranscript(owner, event);
     const compacted = compactedLine(event);
     const shown = [...this.#activity.streamed(owner, event), ...(compacted === undefined ? [] : [compacted])];
     for (const what of shown) {

@@ -2,6 +2,7 @@ import type { ChosenAnswer, PermissionAnswer, ShownPermission, ShownQuestion } f
 
 export type ViewRow = {
   owner: string;
+  specId?: string;
   actor: string;
   slice?: string;
   step: string;
@@ -17,7 +18,14 @@ export type OpenPrompt =
 
 export type PromptAnswer = { kind: 'question'; answers: ChosenAnswer[] } | { kind: 'permission'; answer: PermissionAnswer };
 
+export type TranscriptEvent =
+  | { kind: 'text-delta'; owner: string; delta: string }
+  | { kind: 'text'; owner: string; text: string; plain?: boolean }
+  | { kind: 'tool-call'; owner: string; id: string; name: string; summary: string; parent?: string }
+  | { kind: 'tool-result'; owner: string; id: string; ok: boolean; summary: string };
+
 export type ViewEvent =
+  | TranscriptEvent
   | { kind: 'row'; row: ViewRow }
   | { kind: 'row-ended'; owner: string }
   | { kind: 'line'; line: string }

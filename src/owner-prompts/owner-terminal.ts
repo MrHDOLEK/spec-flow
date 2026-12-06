@@ -1,11 +1,16 @@
 import { createInterface } from 'node:readline/promises';
 import type { Readable, Writable } from 'node:stream';
-import type { OpenPrompt, PromptAnswer, RunView, RunViewFactory, ViewEvent } from '../flow-contracts/run-view.ts';
+import type { OpenPrompt, PromptAnswer, RunView, RunViewFactory, TranscriptEvent, ViewEvent } from '../flow-contracts/run-view.ts';
 import type { Redactor } from '../flow-contracts/secret-redactor.ts';
 import { checkWords } from './owner-words.ts';
 import type { ChosenAnswer, OwnerTerminal, PermissionAnswer, ShownPermission, ShownQuestion } from './prompt-queue.ts';
 
 const OTHER = 'other';
+const LINE_BREAKS = /\s*[\r\n]+\s*/g;
+
+function oneLine(text: string): string {
+  return text.replace(LINE_BREAKS, ' ').trim();
+}
 
 function isListPick(question: ShownQuestion, words: string): boolean {
   const numbers = question.options.map((_, index) => String(index + 1));
@@ -151,6 +156,7 @@ export class LineTerminal implements OwnerTerminal {
     question.options.forEach((option, index) => {
       const mark = option.key === question.recommended ? ' (recommended)' : '';
       this.#write(`  ${index + 1}. ${option.key}: ${option.label}${mark}\n`);
+      if (option.description) this.#write(`     ${oneLine(option.description)}\n`);
     });
     this.#write(`  ${question.options.length + 1}. ${OTHER}: type your words\n`);
     for (;;) {
@@ -226,15 +232,19 @@ export class ViewTerminal implements OwnerTerminal {
     if (!this.#closed) this.#opened().show(event);
   }
 
-  async choose(question: ShownQuestion, signal: AbortSignal): Promise<ChosenAnswer> {
-    const answer = await this.#ask((id) => ({ id, specId: this.#specId, owner: '', kind: 'question', questions: [question] }), signal);
+  transcript(event: TranscriptEvent): void {
+    this.show(event);
+  }
+
+  async choose(question: ShownQuestion, signal: AbortSignal, owner = ''): Promise<ChosenAnswer> {
+    const answer = await this.#ask((id) => ({ id, specId: this.#specId, owner, kind: 'question', questions: [question] }), signal);
     const chosen = answer.kind === 'question' ? answer.answers[0] : undefined;
     if (!chosen) throw new Error(`no answer to ${question.id}`);
     return chosen;
   }
 
-  async allowOrDeny(permission: ShownPermission, minutes: number, signal: AbortSignal): Promise<PermissionAnswer> {
-    const answer = await this.#ask((id) => ({ id, specId: this.#specId, owner: '', kind: 'permission', permission, minutes }), signal);
+  async allowOrDeny(permission: ShownPermission, minutes: number, signal: AbortSignal, owner = ''): Promise<PermissionAnswer> {
+    const answer = await this.#ask((id) => ({ id, specId: this.#specId, owner, kind: 'permission', permission, minutes }), signal);
     if (answer.kind !== 'permission') throw new Error(`no answer to the permission for ${permission.tool}`);
     return answer.answer;
   }

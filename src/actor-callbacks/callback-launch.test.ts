@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
@@ -7,6 +7,9 @@ import { type ActorStep, type LaunchRun, launchActor } from '../actor-launch/act
 import { ActorProcesses } from '../actor-launch/actor-processes.ts';
 import { LaunchLog, type StallTimer } from '../actor-launch/step-watch.ts';
 import { FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
+import type { MeterEvent } from '../flow-contracts/context-meter.ts';
+import type { TranscriptEvent } from '../flow-contracts/run-view.ts';
+import { transcriptEvents } from '../actor-transcript/actor-transcript.ts';
 import { callbackRun, policyPlace } from './callback-run.fixture.ts';
 import { type HookedMode, hookedBox } from './hooked-claude.fixture.ts';
 import { developerProfile, launchPolicy } from './launch-policy.fixture.ts';
@@ -154,6 +157,34 @@ describe('callback launch', { timeout: PROCESS_TEST_MS }, () => {
     expect(started.argv).toContain(`--add-dir=${stand.skillsFolder}`);
     const managed = JSON.parse(started.argv[started.argv.indexOf('--managed-settings') + 1] ?? '{}') as { permissions?: { deny?: string[] } };
     expect(managed.permissions?.deny).toEqual(expect.arrayContaining([`Write(/${stand.skillsFolder})`, `Edit(/${stand.skillsFolder}/**)`]));
+  }, PROCESS_TEST_MS);
+
+  it('stream: with partial messages on, text deltas reach the transcript, and the meter, the callbacks, the servers and the launch log ignore them', async () => {
+    const stand = standIn('streamed');
+    const shown: TranscriptEvent[] = [];
+    const meters: MeterEvent[] = [];
+    const run: LaunchRun = {
+      ...stand.run,
+      contextLimit: { limitTokens: 500_000, windowTokens: 200_000, graceCalls: 3, windows: () => ({ window: () => undefined, record: () => {} }) },
+      observeMeter: (event) => meters.push(event),
+      observeStream: (owner, event) => shown.push(...transcriptEvents(owner, event, new SecretRedactor())),
+    };
+    const outcome = await launchActor(run, stand.step);
+    expect(outcome).toMatchObject({ kind: 'ended', text: 'done' });
+    const started = stand.entries().find((entry) => 'argv' in entry) as { argv: string[] };
+    expect(started.argv).toContain('--include-partial-messages');
+    expect(shown).toEqual([
+      { kind: 'tool-call', owner: 'developer', id: 't1', name: 'Bash', summary: 'ls' },
+      { kind: 'tool-result', owner: 'developer', id: 't1', ok: true, summary: 'file' },
+      { kind: 'text-delta', owner: 'developer', delta: 'do' },
+      { kind: 'text-delta', owner: 'developer', delta: 'ne' },
+      { kind: 'text', owner: 'developer', text: 'done' },
+    ]);
+    expect(meters.length).toBeGreaterThan(0);
+    expect(meters.every((event) => event.usedTokens === 1)).toBe(true);
+    expect(stand.lines).toEqual([]);
+    const log = readFileSync(stand.run.launchLog.path, 'utf8').trim().split('\n');
+    expect(log.map((line) => line.split(' ')[1])).toEqual(['launch', 'end']);
   }, PROCESS_TEST_MS);
 
   it('progress: the launch hands each line of the stream to the run', async () => {

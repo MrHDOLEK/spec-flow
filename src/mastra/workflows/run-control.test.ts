@@ -8,6 +8,7 @@ import { ActorProcesses } from '../../actor-launch/actor-processes.ts';
 import { LaunchLog, StallTimer } from '../../actor-launch/step-watch.ts';
 import { OWNER_TOLD, OWNER_TOLD_DELIVERED } from '../../flow-contracts/actor-inbox.ts';
 import type { ProgressEvent, ProgressSink } from '../../flow-contracts/progress-events.ts';
+import type { TranscriptEvent } from '../../flow-contracts/run-view.ts';
 import { ownerCommand } from '../../owner-prompts/owner-commands.ts';
 import type { OwnerTerminal } from '../../owner-prompts/prompt-queue.ts';
 import type { StepPlace, TerminalHosts } from '../../terminal-hosts/terminal-hosts.ts';
@@ -195,6 +196,30 @@ describe('run control', () => {
     startStep(control, 'S7', 'developer', 'slice', 'slice');
     control.observeStream('S7', TOOL_CALL);
     expect(progress.events[0]).toMatchObject({ actor: 'developer', slice: 'S7', step: 'slice' });
+  });
+
+  it('transcript: the stream goes to a terminal that shows a transcript, under the owner of its progress lines', () => {
+    const shown: TranscriptEvent[] = [];
+    const terminal: OwnerTerminal = {
+      present: true,
+      choose: async (question) => ({ id: question.id, key: 'A', words: '' }),
+      allowOrDeny: async () => 'allow',
+      close: () => {},
+      transcript: (event) => shown.push(event),
+    };
+    const { control, progress } = build({ extra: { terminal } });
+    startStep(control, 'S7', 'developer', 'slice', 'slice');
+    startStep(control, 'analyst-critic', 'analyst', 'critique', 'critic');
+    const delta = { type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Rea' } }, parent_tool_use_id: null };
+    control.observeStream('S7', delta);
+    control.observeStream('S7', TOOL_CALL);
+    control.observeStream('analyst-critic', { type: 'assistant', message: { content: [{ type: 'text', text: 'A finding.' }] } });
+    expect(shown).toEqual([
+      { kind: 'text-delta', owner: 'S7', delta: 'Rea' },
+      { kind: 'tool-call', owner: 'S7', id: '', name: 'Read', summary: 'a.md' },
+      { kind: 'text', owner: 'analyst', text: 'A finding.' },
+    ]);
+    expect(progress.events.map((event) => event.what)).toEqual(['tool: Read {"file_path":"a.md"}', 'text: A finding.']);
   });
 
   it('progress: lines wait while a prompt shows', async () => {
