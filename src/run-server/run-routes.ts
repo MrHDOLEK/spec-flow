@@ -7,6 +7,7 @@ import type { Redactor } from '../flow-contracts/secret-redactor.ts';
 import type { RunStore } from '../mastra/workflows/run-store.ts';
 import { followProgress } from '../run-progress/progress-follow.ts';
 import { progressLogPath } from '../run-progress/progress-log.ts';
+import { markdownHoldsSecret } from '../run-view/guarded-markdown.ts';
 import type { ServedRuns } from './served-runs.ts';
 
 export const HEALTH_PATH = '/health';
@@ -43,6 +44,13 @@ export function redacted<T>(value: T, redactor: Redactor): T {
   return value;
 }
 
+export function followerEvent(event: ViewEvent, redactor: Redactor): ViewEvent | undefined {
+  if (event.kind === 'text-delta') return undefined;
+  const shown = redacted(event, redactor);
+  if (shown.kind === 'text' && markdownHoldsSecret(shown.text, redactor)) return { ...shown, plain: true };
+  return shown;
+}
+
 export function redactedBodies(redactor: Redactor): MiddlewareHandler {
   return async (c, next) => {
     await next();
@@ -68,7 +76,8 @@ function progressStream(c: Context, place: RunRoutesPlace, specId: string): Resp
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
       const send = (event: ViewEvent) => {
-        if (!stop.signal.aborted && !cancelled) controller.enqueue(encoder.encode(`data: ${JSON.stringify(redacted(event, place.redactor))}\n\n`));
+        const shown = followerEvent(event, place.redactor);
+        if (shown && !stop.signal.aborted && !cancelled) controller.enqueue(encoder.encode(`data: ${JSON.stringify(shown)}\n\n`));
       };
       const unfollow = place.served.follow(specId, send);
       const path = progressLogPath(place.home, specId);

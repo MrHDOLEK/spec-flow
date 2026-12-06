@@ -381,7 +381,7 @@ describe('prompt terminal', () => {
         id: 'Q1',
         text: '#### Q1 — Which date format?',
         options: [
-          { key: 'A', label: 'ISO 8601' },
+          { key: 'A', label: 'ISO 8601', description: 'sorts as text,\n  the same in every place' },
           { key: 'B', label: 'local' },
         ],
         recommended: 'A',
@@ -394,7 +394,7 @@ describe('prompt terminal', () => {
     input.write('  the   local   one  \n');
     const answer = await chosen;
     expect(answer).toEqual({ id: 'Q1', key: 'other', words: 'the local one' });
-    expect(shown).toContain('1. A: ISO 8601 (recommended)');
+    expect(shown).toContain('1. A: ISO 8601 (recommended)\n     sorts as text, the same in every place\n  2. B: local\n');
     expect(shown).toContain('3. other: type your words');
     expect(shown).toContain('A backslash before n or t');
     terminal.close();

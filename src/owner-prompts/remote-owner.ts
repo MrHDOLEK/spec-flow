@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { ProgressEvent } from '../flow-contracts/progress-events.ts';
 import type { AnswerResult, RemoteOwnerChannel, RunMeter } from '../flow-contracts/remote-owner.ts';
 import { contextOf } from '../run-progress/progress-line.ts';
-import type { OpenPrompt, PromptAnswer, ViewEvent, ViewRow } from '../flow-contracts/run-view.ts';
+import type { OpenPrompt, PromptAnswer, TranscriptEvent, ViewEvent, ViewRow } from '../flow-contracts/run-view.ts';
 import { checkWords } from './owner-words.ts';
 import type { ChosenAnswer, OwnerTerminal, PermissionAnswer, ShownPermission, ShownQuestion } from './prompt-queue.ts';
 
@@ -130,9 +130,13 @@ export class RemoteOwnerTerminal implements OwnerTerminal, RemoteOwnerChannel {
     this.#emit({ kind: 'line', line });
   }
 
+  transcript(event: TranscriptEvent): void {
+    this.#emit(event);
+  }
+
   progress(event: ProgressEvent): void {
     const owner = event.slice ?? event.actor;
-    const row: ViewRow = { ...this.#rows.get(owner), owner, actor: event.actor, step: event.step, lastEventAt: event.at, ...contextOf(event.what) };
+    const row: ViewRow = { ...this.#rows.get(owner), owner, specId: event.specId, actor: event.actor, step: event.step, lastEventAt: event.at, ...contextOf(event.what) };
     if (event.slice !== undefined) row.slice = event.slice;
     this.#rows.set(owner, row);
     this.#emit({ kind: 'row', row });

@@ -14,9 +14,15 @@ const line = z.string().describe('one line of text');
 export const ownerQuestion = z.object({
   id: z.string().describe('the question ID, as it stands in ## Clarify'),
   options: z
-    .array(z.object({ key: z.string(), label: z.string() }))
+    .array(
+      z.object({
+        key: z.string(),
+        label: z.string(),
+        description: z.string().optional().describe('one short line under the label: what the option means or costs'),
+      }),
+    )
     .min(1)
-    .describe('the options, each with its key and its label'),
+    .describe('the options, each with its key, its label and an optional description'),
   recommended: z.string().describe('the key of the recommended option'),
   kind: z
     .string()

@@ -135,6 +135,7 @@ export function actorSdkOptions(run: LaunchRun, step: ActorStep, parts: LaunchPa
     permissionMode: 'default',
     allowedTools: [`mcp__${FLOW_SERVER_NAME}__*`],
     strictMcpConfig: true,
+    includePartialMessages: true,
     env: actorEnvironment(run.env, run.specId, plan ? { names: plan.profile.environment, sshAgentSocket: plan.sshAgentSocket, claudeHome } : { claudeHome }),
     ...actorModel(plan?.profile, step),
     ...plan?.options,

@@ -125,7 +125,8 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
 
   it("machine setup: the manifest lists the repository's skills by path, and no plugin", () => {
     const manifest = readFileSync(join(REPOSITORY, 'apm.yml'), 'utf8');
-    expect(manifest).toContain('path: ../skills/writing-commits-and-prs');
+    expect(manifest).toContain('path: ./actor-skills/writing-commits-and-prs');
+    for (const [, path] of manifest.matchAll(/path: (\S+)/g)) expect(existsSync(join(REPOSITORY, path ?? ''))).toBe(true);
     expect(manifest).not.toMatch(/plugin/i);
     expect(manifest).not.toContain('spec-flow');
   });
@@ -198,6 +199,24 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     writeFileSync(join(kept.home, '.local', 'bin', 'spec-run'), '#!/bin/sh\n');
     installMachine(kept.context, { check: false });
     expect(readFileSync(join(kept.home, '.local', 'bin', 'spec-run'), 'utf8')).toBe('#!/bin/sh\n');
+  });
+
+  it('machine setup: a launcher that runs another copy is kept and named, and a wrapper of this copy passes', () => {
+    const other = machine([]);
+    const path = join(other.home, '.local', 'bin', 'spec-run');
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, '#!/bin/sh\nexec "/somewhere/else/bin/spec-run" "$@"\n');
+    expect(installMachine(other.context, { check: false })).toBe(false);
+    expect(lineOf(other.lines, 'launcher')).toBe(
+      `launcher: ${path} runs another copy of spec-run, not ${join(REPOSITORY, 'bin', 'spec-run')}; remove it, then run spec-run install again`,
+    );
+    expect(readFileSync(path, 'utf8')).toContain('/somewhere/else/');
+    const wrapper = machine([]);
+    const wrapped = join(wrapper.home, '.local', 'bin', 'spec-run');
+    mkdirSync(dirname(wrapped), { recursive: true });
+    writeFileSync(wrapped, `#!/bin/sh\nexec "${join(REPOSITORY, 'bin', 'spec-run')}" "$@"\n`);
+    installMachine(wrapper.context, { check: true });
+    expect(lineOf(wrapper.lines, 'launcher')).toBe(`launcher: ${wrapped}`);
   });
 
   it('machine setup: spec-run mcp is registered through claude, in the home SPEC_RUN_CLAUDE_HOME names', () => {

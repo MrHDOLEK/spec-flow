@@ -30,6 +30,7 @@ The repository is one Node project:
 | `skill/`           | the skill `spec-flow` for Claude Code sessions and Codex, with its description and its install page |
 | `commands/spec.md` | the command `/spec` of a Claude Code session                                                        |
 | `commit-check/`    | the commit message check that `commits.check` names                                                 |
+| `actor-skills/`    | the skills every actor loads, which `apm.yml` installs                                              |
 | `docs/`            | the decision records, the C4 diagrams and the specs of this repository                              |
 
 The page has four parts:
@@ -46,7 +47,7 @@ The page has four parts:
 | -------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------- |
 | macOS with Homebrew                                      | the install of a missing nvm                  | <https://brew.sh>                                                             |
 | Claude Code, logged in                                   | every profile with `runner: claude-code`      | `curl -fsSL https://claude.ai/install.sh \| bash`, then `claude` and `/login` |
-| Node 22.23.4 through nvm                                 | the run                                       | `spec-run install`                                                            |
+| Node 26.12.1 through nvm                                 | the run                                       | `spec-run install`                                                            |
 | APM (Agent Package Manager) on `PATH`                    | the skills, rules and MCP servers of actors   | the APM install of the machine                                                |
 | Obsidian, the vault `Manager`, the plugin `cli-rest-mcp` | the notes under `notes.backend: obsidian`     | <https://obsidian.md/download>, then `spec-run install`                       |
 | The 1Password app and its CLI `op`                       | the secrets under `secrets.source: 1password` | <https://1password.com/downloads>                                             |
@@ -288,6 +289,37 @@ While a run works, the owner types into its terminal:
 - `help` lists the words.
 - `tell [<actor>] <words>` writes `owner told: <words>` into the actor's note, then a callback hands the words over.
 
+### The run's terminal
+
+In a terminal, the run shows its work inline, the way Claude Code does. Finished output goes to the terminal's
+scrollback.
+
+- The text of each actor streams in as Markdown. A finished block goes to the scrollback under a short header with
+  the actor and its step.
+- The live text holds back its last word until the word ends. It also holds back any end that can still grow into a
+  secret.
+- If the Markdown of a block spells a secret, the block shows as plain source text.
+- Each tool call is one row, such as `● Read(src/x.ts)`, with `⎿ ok` or `⎿ error: <first line>` under it.
+- The tool calls of a sub-agent show under the call that started it, such as `↳ Grep(TODO)`.
+- The progress lines go to the scrollback. The `tool:`, `text:`, `result:` and `context:` lines of an actor do not,
+  because its transcript and the status line show the same facts.
+- One line per answer goes to the scrollback after the run takes the answer, such as `D1 → A: <words>`.
+- A small live region stays at the bottom. It holds one block per working actor, cut to its last 8 lines, so the text
+  of two actors never mixes.
+- Under the blocks is the status line. It shows the spec and the time since the start. For each actor, it shows the
+  step, the context against the limit, the cost and the idle time.
+- The last part is the open question or permission. Without one, it is the input for your words. Enter sends them, and
+  Shift+Enter starts a new line.
+- A question lists its options, each with its description under the label. The recommended option comes first, and
+  `other` takes your own words.
+
+A resize of the terminal redraws the whole view and clears the terminal's scrollback. The progress log still holds
+every progress line.
+
+Without a terminal, for example behind a pipe, the run prints the progress lines only. `spec-run watch` shows the
+progress lines in the same view. `spec-run attach` shows the finished blocks and the tool rows of a served run, but
+not the text while it streams.
+
 The operations and their rules are in [actor-operations.md](prompts/references/actor-operations.md). The prompts are in
 `prompts/`: `base.md`, one brief per actor in `briefs/`, and the references in `references/`.
 
@@ -449,7 +481,7 @@ the same store and refuses every request without `SPEC_RUN_STUDIO_TOKEN`.
 
 | Symptom                                                  | Cause                                                        | Fix                                                                  |
 | -------------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------- |
-| `spec-run: no Node 22.23.4 through nvm …`                | the install did not run                                      | `bin/spec-run install`                                               |
+| `spec-run: no Node 26.12.1 through nvm …`                | the install did not run                                      | `bin/spec-run install`                                               |
 | `apm: not on PATH …`                                     | APM is missing                                               | Install APM, then `spec-run install` again                           |
 | `claude: missing …` or a refused version                 | Claude Code is missing, or the agent SDK refuses its version | Install or update Claude Code, run `claude`, and log in              |
 | `the vault did not answer`                               | Obsidian is not running, or the vault plugin is off          | Open Obsidian, and turn the plugin on in *Community plugins*         |
@@ -595,7 +627,7 @@ no two folders import each other. Biome holds this map in `biome.json`.
 | 4     | `actor-operations/`, `vault-flow/`                                                                                                     |
 | 5     | `flow-record/`, `board/`, `knowledge/`, `worktrees/`                                                                                   |
 | 6     | `vault-client/`, `notes-index/`, `run-configuration/`, `secret-source/`, `secret-redaction/`, `claude-accounts/`                       |
-| 7     | `flow-contracts/`, `run-stops/`, `actor-stream/`, `folder-lock/`, `error-text/`, `regex-literal/`                                      |
+| 7     | `flow-contracts/`, `run-stops/`, `actor-stream/`, `actor-transcript/`, `folder-lock/`, `error-text/`, `regex-literal/`                 |
 
 `src/spec-id/` imports no folder and is not on the map.
 
@@ -604,6 +636,7 @@ Within a layer, Biome also fixes the direction of these pairs:
 - `flow-record/` imports none of `board/`, `knowledge/`, `worktrees/`. `board/` and `knowledge/` import no `worktrees/`.
 - `flow-order/` imports no `loop-limits/`. `owner-prompts/` imports no `actor-launch/`.
 - `actor-operations/` imports no `vault-flow/`. `flow-contracts/` imports no `run-stops/`.
+- `actor-stream/` and `flow-contracts/` import no `actor-transcript/`.
 - `run-configuration/`, `secret-source/` and `notes-index/` import no `vault-client/`. `run-configuration/` imports
   neither `secret-source/` nor `notes-index/`, and `secret-source/` imports no `notes-index/`.
 

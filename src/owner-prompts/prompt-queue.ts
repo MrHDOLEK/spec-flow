@@ -1,4 +1,5 @@
 import type { ChosenAnswer, PermissionAnswer, ShownPermission, ShownQuestion } from '../flow-contracts/owner-questions.ts';
+import type { TranscriptEvent } from '../flow-contracts/run-view.ts';
 
 export type { ChosenAnswer, PermissionAnswer, ShownPermission, ShownQuestion } from '../flow-contracts/owner-questions.ts';
 
@@ -10,6 +11,7 @@ export interface OwnerTerminal {
   close(): void;
   listen?(idle: (line: string) => void): void;
   print?(line: string): void;
+  transcript?(event: TranscriptEvent): void;
   hold?(): void;
   release?(): void;
 }

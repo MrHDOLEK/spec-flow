@@ -1,4 +1,4 @@
-export type QuestionOption = { key: string; label: string };
+export type QuestionOption = { key: string; label: string; description?: string };
 
 export type ChosenAnswer = { id: string; key: string; words: string };
 

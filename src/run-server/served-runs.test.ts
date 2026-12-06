@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { ProgressSink } from '../flow-contracts/progress-events.ts';
 import type { OpenedRun, RunWiring } from '../mastra/workflows/run-session.ts';
 import { MemoryRunStore, newSnapshot } from '../mastra/workflows/run-store.ts';
+import type { ViewEvent } from '../flow-contracts/run-view.ts';
 import { contextWhat } from '../run-progress/progress-line.ts';
+import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { followerEvent } from './run-routes.ts';
 import { ServedRuns } from './served-runs.ts';
 
 const QUIET_SINK: ProgressSink = { event: () => {}, hold: () => {}, release: () => {} };
@@ -29,5 +32,33 @@ describe('served runs', () => {
     stop.abort();
     await asked;
     expect(row).toMatchObject({ specId: 'ZZ-1', runId: 'ZZ-1-run', openPrompts: 1, meters: [{ owner: 'S1', usedTokens: 120_000, limitTokens: 500_000 }] });
+  });
+
+  it('redaction: a follower gets the transcript of a run, never a text delta, each finished block redacted whole, and plain text where Markdown spells a secret', () => {
+    const secret = 'dummyvalue0123456789abcdef';
+    const redactor = new SecretRedactor();
+    redactor.remember('DUMMY', secret);
+    redactor.remember('PASS', 'hunter_two_42x');
+    const served = new ServedRuns({ questionMinutes: 5, sshAgents: () => ({}) as never });
+    const wiring = served.wired({ progress: () => QUIET_SINK } as unknown as RunWiring);
+    const channel = wiring.specParts?.('ZZ-1')?.terminal;
+    wiring.onOpen?.({ request: { specId: 'ZZ-1' }, control: { hangupSteps: () => ({}) } } as unknown as OpenedRun);
+    const sent: ViewEvent[] = [];
+    served.follow('ZZ-1', (event) => {
+      const shown = followerEvent(event, redactor);
+      if (shown) sent.push(shown);
+    });
+    channel?.transcript?.({ kind: 'text-delta', owner: 'analyst', delta: `key ${secret.slice(0, 13)}` });
+    channel?.transcript?.({ kind: 'text-delta', owner: 'analyst', delta: secret.slice(13) });
+    channel?.transcript?.({ kind: 'text', owner: 'analyst', text: `key ${secret}` });
+    channel?.transcript?.({ kind: 'text', owner: 'analyst', text: 'pass is hunter\\_two\\_42x' });
+    channel?.transcript?.({ kind: 'tool-call', owner: 'analyst', id: 't1', name: 'Bash', summary: `echo ${secret}` });
+    channel?.transcript?.({ kind: 'tool-result', owner: 'analyst', id: 't1', ok: false, summary: secret });
+    expect(sent).toEqual([
+      { kind: 'text', owner: 'analyst', text: 'key [secret: DUMMY]' },
+      { kind: 'text', owner: 'analyst', text: 'pass is hunter\\_two\\_42x', plain: true },
+      { kind: 'tool-call', owner: 'analyst', id: 't1', name: 'Bash', summary: 'echo [secret: DUMMY]' },
+      { kind: 'tool-result', owner: 'analyst', id: 't1', ok: false, summary: '[secret: DUMMY]' },
+    ]);
   });
 });

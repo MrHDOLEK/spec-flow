@@ -4,7 +4,7 @@ import { ageText } from '../run-progress/run-activity.ts';
 
 const THOUSAND = 1000;
 
-function tokensText(tokens: number): string {
+export function tokensText(tokens: number): string {
   return tokens < THOUSAND ? String(tokens) : `${Math.round(tokens / THOUSAND)}k`;
 }
 
@@ -25,7 +25,7 @@ export class ProgressRows {
   readonly #rows = new Map<string, ViewRow>();
   readonly #ended = new Set<string>();
 
-  take(line: string): ViewEvent[] {
+  take(line: string, specId?: string): ViewEvent[] {
     const events: ViewEvent[] = [{ kind: 'line', line }];
     const read = readProgressLine(line);
     if (!read) return events;
@@ -42,6 +42,7 @@ export class ProgressRows {
     if (!row) return events;
     row.step = read.step;
     row.lastEventAt = read.at;
+    if (specId !== undefined) row.specId = specId;
     Object.assign(row, contextOf(read.what));
     const ended = read.what.startsWith(ENDED);
     const cost = ended ? costOf(read.what) : undefined;
@@ -60,8 +61,8 @@ export class ProgressRows {
   }
 }
 
-export function showProgress(view: Pick<RunView, 'show'>, rows = new ProgressRows()): (line: string) => void {
-  return (line) => {
-    for (const event of rows.take(line)) view.show(event);
+export function showProgress(view: Pick<RunView, 'show'>, rows = new ProgressRows()): (line: string, specId?: string) => void {
+  return (line, specId) => {
+    for (const event of rows.take(line, specId)) view.show(event);
   };
 }

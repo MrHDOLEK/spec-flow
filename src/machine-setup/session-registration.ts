@@ -1,4 +1,4 @@
-import { lstatSync, mkdirSync, symlinkSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, readlinkSync, symlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { lastLine, type MachineContext, onPath, runTool, toolProject } from './machine-context.ts';
 import { done, type PartState, type SetupPart, wanting } from './setup-part.ts';
@@ -19,13 +19,30 @@ function exists(path: string): boolean {
   }
 }
 
+function launcherTarget(context: MachineContext): string {
+  return join(toolProject(context), 'bin', 'spec-run');
+}
+
+function runsThisProject(path: string, target: string): boolean {
+  if (lstatSync(path).isSymbolicLink()) return readlinkSync(path) === target;
+  return readFileSync(path, 'utf8').includes(`"${target}"`);
+}
+
+function launcherState(context: MachineContext): PartState {
+  const path = launcher(context);
+  if (!exists(path)) return wanting(`missing: ${path}`);
+  const target = launcherTarget(context);
+  if (runsThisProject(path, target)) return done(path);
+  return wanting(`${path} runs another copy of spec-run, not ${target}; remove it, then run spec-run install again`);
+}
+
 export const launcherPart: SetupPart = {
   name: 'launcher',
-  check: (context) => (exists(launcher(context)) ? done(launcher(context)) : wanting(`missing: ${launcher(context)}`)),
+  check: launcherState,
   install: (context, state) => {
-    if (state.ok) return state;
     const path = launcher(context);
-    const target = join(toolProject(context), 'bin', 'spec-run');
+    if (state.ok || exists(path)) return state;
+    const target = launcherTarget(context);
     mkdirSync(dirname(path), { recursive: true });
     symlinkSync(target, path);
     return done(`linked ${path} to ${target}`);

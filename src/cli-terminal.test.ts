@@ -10,7 +10,8 @@ import { progressLogPath } from './run-progress/progress-log.ts';
 
 const CLI = join(import.meta.dirname, 'cli.ts');
 const ALT_SCREEN_ON = '\u001b[?1049h';
-const ALT_SCREEN_OFF = '\u001b[?1049l';
+const VIEW_FRAME_ON = '\u001b[?2026h';
+const VIEW_FRAME_OFF = '\u001b[?2026l';
 const TERMINAL_SECONDS = '60';
 const ON_PSEUDO_TERMINAL = [
   'import fcntl, os, pty, signal, struct, sys, termios',
@@ -73,7 +74,7 @@ async function onTerminal(place: Place, args: string[], meanwhile?: () => void):
 }
 
 function afterLastView(shown: string): string {
-  return shown.slice(Math.max(0, shown.lastIndexOf(ALT_SCREEN_OFF)));
+  return shown.slice(Math.max(0, shown.lastIndexOf(VIEW_FRAME_OFF)));
 }
 
 function count(shown: string, part: string): number {
@@ -81,7 +82,7 @@ function count(shown: string, part: string): number {
 }
 
 describe('cli on a terminal', () => {
-  it('view: on a terminal, status, config, vault and watch keep their own output, and start prints its result after the run view', async () => {
+  it('view: on a terminal, status, config, vault keep their own output, watch shows the inline view, and start prints its result after it', async () => {
     const place = scratchHome();
     const started = scratchHome();
     const log = progressLogPath(place.home, 'ZZ-9');
@@ -99,8 +100,11 @@ describe('cli on a terminal', () => {
     expect(status).toContain('no runs');
     expect(check).toContain('config: ok:');
     expect(notes).toContain('config set:');
-    for (const shown of [status, check, notes]) expect(shown).not.toContain(ALT_SCREEN_ON);
-    expect(count(watch, ALT_SCREEN_ON)).toBe(1);
+    for (const shown of [status, check, notes]) expect(shown).not.toContain(VIEW_FRAME_ON);
+    expect(start).not.toContain(ALT_SCREEN_ON);
+    expect(count(watch, ALT_SCREEN_ON)).toBe(0);
+    expect(count(watch, VIEW_FRAME_ON)).toBeGreaterThanOrEqual(1);
+    expect(watch.indexOf(VIEW_FRAME_OFF)).toBeGreaterThan(watch.indexOf(VIEW_FRAME_ON));
     expect(watch).toContain('analyst work: started: session s-1');
   }, 120_000);
 });
