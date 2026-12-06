@@ -1,0 +1,219 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { EXIT, main, type CliDeps } from './cli.ts';
+import { markdownTable } from './flow-record/markdown-table.ts';
+import type { BoardAction, NewSpecOptions } from './mastra/run-wiring.ts';
+import { fakeFlowRecord } from './mastra/workflows/flow-record.fixture.ts';
+import type { EngineResult } from './mastra/workflows/run-engine.ts';
+import type { RunRequest } from './mastra/workflows/run-session.ts';
+import { MemoryRunStore, newSnapshot } from './mastra/workflows/run-store.ts';
+import { PROCESS_TEST_MS } from './process-test-timeout.fixture.ts';
+
+const folders: string[] = [];
+
+afterEach(() => {
+  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+});
+
+function scratch(): string {
+  const folder = mkdtempSync(join(tmpdir(), 'spec-run-cli-'));
+  folders.push(folder);
+  return folder;
+}
+
+function folderWithSpec(id: string): string {
+  const folder = scratch();
+  mkdirSync(join(folder, 'docs', 'specs'), { recursive: true });
+  writeFileSync(join(folder, 'docs', 'specs', `${id}-print-the-date.md`), `---\nid: ${id}\n---\n`);
+  return folder;
+}
+
+function cli(result: EngineResult = { status: 'success' }) {
+  const out: string[] = [];
+  const err: string[] = [];
+  const requests: RunRequest[] = [];
+  const created: NewSpecOptions[] = [];
+  const boards: BoardAction[] = [];
+  const sessions: string[] = [];
+  const store = new MemoryRunStore();
+  const record = fakeFlowRecord('ZZ-1');
+  const deps: CliDeps = {
+    store: () => store,
+    flow: {
+      record: async () => record,
+      actorServer: () => {
+        throw new Error('not used');
+      },
+      newSpec: async (options) => {
+        created.push(options);
+        return 'ZZ-4 opened';
+      },
+      board: async (action) => {
+        boards.push(action);
+        return `board ${action}`;
+      },
+    },
+    runSpec: async (request) => {
+      requests.push(request);
+      return result;
+    },
+    serveSession: async () => {
+      sessions.push('served');
+      return EXIT.done;
+    },
+    env: {},
+    cwd: folderWithSpec('ZZ-1'),
+    print: (line) => out.push(line),
+    warn: (line) => err.push(line),
+  };
+  return { deps, out, err, requests, created, boards, sessions, store, record };
+}
+
+describe('cli', { timeout: PROCESS_TEST_MS }, () => {
+
+  it('cli: align pads the tables of each file it names', async () => {
+    const { deps, out } = cli();
+    const folder = scratch();
+    writeFileSync(join(folder, 'a.md'), '| # | Result |\n|---|---|\n| G1 | ✅ ran |\n');
+    writeFileSync(join(folder, 'b.md'), '# B\n');
+    expect(await main(['align', join(folder, 'a.md'), join(folder, 'b.md')], deps)).toBe(EXIT.done);
+    expect(readFileSync(join(folder, 'a.md'), 'utf8')).toBe(`${markdownTable(['#', 'Result'], [['G1', '✅ ran']])}\n`);
+    expect(out).toEqual([`${join(folder, 'a.md')}: aligned 1 table`, `${join(folder, 'b.md')}: aligned 0 tables`]);
+    expect(await main(['align'], deps)).toBe(EXIT.usage);
+  });
+
+  it('cli: new --work refuses a literal backslash before n or t, as the session\'s spec_new does', async () => {
+    const { deps, created, err } = cli();
+    const work = join(scratch(), 'work.md');
+    writeFileSync(work, 'print it with printf a\\nb\n');
+    expect(await main(['new', 'Print', 'the', 'date', '--work', work], deps)).toBe(EXIT.failed);
+    expect(created).toEqual([]);
+    expect(err).toEqual(['refused: a literal backslash before n or t, because the vault turns that pair into a line break or a tab']);
+  });
+
+  it('cli: new --work and --brief refuse a line that is exactly ## <name>, as the session\'s spec_new does', async () => {
+    const { deps, created, err } = cli();
+    const folder = scratch();
+    writeFileSync(join(folder, 'design.md'), 'The design.\n\n## Approach\n\nbuild it\n');
+    for (const option of ['--work', '--brief']) {
+      expect(await main(['new', 'Print', 'the', 'date', option, join(folder, 'design.md')], deps)).toBe(EXIT.failed);
+    }
+    expect(created).toEqual([]);
+    expect(err).toEqual([
+      'refused: a line that is exactly ## <name> inside a body, because it ends the section',
+      'refused: a line that is exactly ## <name> inside a body, because it ends the section',
+    ]);
+  });
+
+  it('cli: status --history with no ID exits 2 with the usage line only', async () => {
+    const { deps, out, err, store } = cli();
+    await store.put(newSnapshot('ZZ-1', false));
+    expect(await main(['status', '--history'], deps)).toBe(EXIT.usage);
+    expect(out).toEqual([]);
+    expect(err[0]).toBe('status --history takes one spec ID');
+  });
+
+  it('cli: start passes --auto and --noauto, and start alone keeps the spec’s auto', async () => {
+    const { deps, requests } = cli();
+    expect(await main(['start', 'ZZ-1', '--auto'], deps)).toBe(EXIT.done);
+    expect(await main(['start', 'ZZ-1', '--noauto'], deps)).toBe(EXIT.done);
+    expect(await main(['start', 'ZZ-1'], deps)).toBe(EXIT.done);
+    expect(requests.map((request) => [request.kind, request.auto])).toEqual([
+      ['start', true],
+      ['start', false],
+      ['start', undefined],
+    ]);
+  });
+
+  it('cli: --auto with --noauto is a usage error and starts nothing', async () => {
+    const { deps, requests, err } = cli();
+    expect(await main(['start', 'ZZ-1', '--auto', '--noauto'], deps)).toBe(EXIT.usage);
+    expect(requests).toEqual([]);
+    expect(err[0]).toBe('--auto and --noauto exclude each other');
+  });
+
+  it('cli: resume passes --accept-lines', async () => {
+    const { deps, requests } = cli();
+    await main(['resume', 'ZZ-1', '--accept-lines'], deps);
+    await main(['resume', 'ZZ-1'], deps);
+    expect(requests).toEqual([
+      { specId: 'ZZ-1', kind: 'resume', auto: undefined, acceptLines: true },
+      { specId: 'ZZ-1', kind: 'resume', auto: undefined, acceptLines: false },
+    ]);
+  });
+
+  it('cli: a refused start prints the message and exits nonzero', async () => {
+    const { deps, err } = cli({ status: 'refused', message: 'a run for ZZ-1 exists' });
+    expect(await main(['start', 'ZZ-1'], deps)).toBe(EXIT.failed);
+    expect(err).toEqual(['a run for ZZ-1 exists']);
+  });
+
+  it('cli: a suspended run names the stop and the resume, and exits nonzero', async () => {
+    const { deps, err } = cli({ status: 'suspended', stop: 'clarify', detail: 'Q1, Q2' });
+    expect(await main(['resume', 'ZZ-1'], deps)).toBe(EXIT.suspended);
+    expect(err).toEqual(['ZZ-1: suspended at clarify: Q1, Q2', "Run spec-run resume ZZ-1 when the owner's part is done."]);
+  });
+
+  it('cli: status lists each spec’s latest run, and a dead running run reads interrupted', async () => {
+    const { deps, out, store } = cli();
+    const one = { ...newSnapshot('ZZ-1', false), status: 'suspended' as const, actor: 'analyst', step: 'work', stop: 'clarify' as const, stopDetail: 'Q1', openQuestions: ['Q1'] };
+    const two = { ...newSnapshot('ZZ-2', false), actor: 'developer', step: 'slice', pid: 999_999_999 };
+    await store.put(one);
+    await store.put(two);
+    expect(await main(['status'], deps)).toBe(EXIT.done);
+    expect(out).toEqual([
+      `ZZ-1 suspended, actor analyst, step work, stop clarify: Q1, open questions Q1 (run ${one.runId}, pid ${one.pid})`,
+      `ZZ-2 interrupted, actor developer, step slice (run ${two.runId}, pid 999999999)`,
+    ]);
+  });
+
+  it('cli: status --history prints each note’s log and the spec’s log', async () => {
+    const { deps, out, record } = cli();
+    await record.openNote('analyst', 'hard', 'Analyst');
+    await record.noteLog('analyst', 'work started');
+    await record.bump('analyst', 'doing', 'analyst started');
+    expect(await main(['status', 'ZZ-1', '--history'], deps)).toBe(EXIT.done);
+    expect(out[0]).toBe('ZZ-1: no run');
+    expect(out.slice(1).map((line) => line.replace(/^- [0-9-]+ [0-9:]+ — /, ''))).toEqual([
+      '## analyst',
+      'opened',
+      'work started',
+      '## spec',
+      'analyst started',
+    ]);
+  });
+
+  it('cli: new and board reach the flow commands with their options', async () => {
+    const { deps, created, boards, out, err } = cli();
+    const folder = scratch();
+    writeFileSync(join(folder, 'brief.md'), 'why\n');
+    expect(await main(['new', 'A', 'title', '--brief', join(folder, 'brief.md'), '--worktree', '--auto'], deps)).toBe(EXIT.done);
+    expect(await main(['new', 'ZZ-7', 'Print', 'the', 'date', '--work', join(folder, 'brief.md')], deps)).toBe(EXIT.done);
+    expect(await main(['new', 'B', '--brief', join(folder, 'missing.md')], deps)).toBe(EXIT.usage);
+    expect(await main(['board', 'sync'], deps)).toBe(EXIT.done);
+    expect(await main(['board', 'move'], deps)).toBe(EXIT.usage);
+    expect(created).toEqual([
+      { title: 'A title', id: undefined, brief: 'why\n', work: undefined, worktree: true, auto: true },
+      { title: 'Print the date', id: 'ZZ-7', brief: undefined, work: 'why\n', worktree: false, auto: false },
+    ]);
+    expect(err[0]).toBe(`--brief names a file, and ${join(folder, 'missing.md')} is none`);
+    expect(boards).toEqual(['sync']);
+    expect(out).toEqual(['ZZ-4 opened', 'ZZ-4 opened', 'board sync']);
+  });
+
+  it('cli: mcp serves the session and takes no arguments', async () => {
+    const { deps, sessions } = cli();
+    expect(await main(['mcp'], deps)).toBe(EXIT.done);
+    expect(await main(['mcp', 'ZZ-1'], deps)).toBe(EXIT.usage);
+    expect(sessions).toEqual(['served']);
+  });
+
+  it('cli: an unknown command or option prints the usage', async () => {
+    const { deps, err } = cli();
+    expect(await main(['stop', 'ZZ-1'], deps)).toBe(EXIT.usage);
+    expect(await main(['start', 'ZZ-1', '--bypass'], deps)).toBe(EXIT.usage);
+    expect(err.filter((line) => line.startsWith('usage: spec-run'))).toHaveLength(2);
+  });
+});

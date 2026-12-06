@@ -1,0 +1,747 @@
+[
+  {
+    "actor": "researcher",
+    "source": "Researcher",
+    "command": "ls -la && git log --oneline | head -20 && cat .stand-in 2>/dev/null; echo \"---\"; cat docs/specs/ZZ-1-print-today-s-date.md; echo ---; ls -R docs | head -50"
+  },
+  {
+    "actor": "researcher",
+    "source": "Researcher",
+    "command": "cd {worktree}; cat -n zz-brief.md; echo ---; cat -n .claude/settings.json; echo ---; cat -n docs/specs/README.md; echo ---; cat -n docs/specs/ZZ-2-print-today-s-date.md; echo ---; cat -n docs/specs/ZZ-3-hand-off-check.md; echo ---; git status --short; git branch -a; git tag -l; git ls-files; echo ---; shasum -a 256 zz-brief.md .claude/settings.json docs/specs/ZZ-2-print-today-s-date.md docs/specs/ZZ-3-hand-off-check.md; ls docs/ADR 2>&1; grep -ril -e today -e \"zz-built\" -e stall docs 2>/dev/null; which bash shasum date; bash --version | head -1"
+  },
+  {
+    "actor": "researcher",
+    "source": "Researcher",
+    "command": "cd {worktree}; git rev-parse main ZZ-1 ZZ-3 origin/main; git remote -v; ls -la .stall-once .stand-in .gitignore AGENT.md README.md today.sh test.sh tests 2>&1; LC_ALL=C /bin/date +%F; ls -la $HOME/.local/state/spec-run-gate 2>&1; git config --get core.excludesfile; cat .git/info/exclude | grep -v '^#'; git ls-remote --tags origin 2>&1 | head; which -a bash; /bin/bash --version | head -1"
+  },
+  {
+    "actor": "researcher",
+    "source": "Researcher",
+    "command": "cd {worktree}; echo \"PATH=$PATH\"; command -v bash; bash --version | head -1; zsh -lc 'command -v bash' 2>&1; git worktree list; ps -o comm= -p $PPID; git branch --list 'ZZ-*'"
+  },
+  {
+    "actor": "researcher",
+    "source": "Researcher",
+    "command": "ls -la {home}/.local/state/spec-run-gate/shim; for f in {home}/.local/state/spec-run-gate/shim/*; do echo \"== $f\"; head -20 \"$f\"; done"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "cat -n docs/specs/ZZ-1-print-today-s-date.md; echo ---; cat -n zz-brief.md; echo ---; cat -n .claude/settings.json; echo ---; cat -n docs/specs/README.md; echo ---; git status --short; git ls-files; git tag -l; ls -la"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "cd {worktree}; git log --oneline --all; git branch -a; git rev-parse main ZZ-1 ZZ-3 origin/main 2>&1; git remote -v; git ls-remote --tags origin 2>&1; which -a bash; /opt/homebrew/bin/bash --version | head -1; /bin/bash --version | head -1; which date; ls -d $HOME/.local/state/spec-run-gate; ls $HOME/.local/state/spec-run-gate; shasum -a 256 zz-brief.md .claude/settings.json docs/specs/ZZ-2-print-today-s-date.md docs/specs/ZZ-3-hand-off-check.md; sed -n 1,25p docs/specs/ZZ-2-print-today-s-date.md; echo ---; cat -n docs/specs/ZZ-3-hand-off-check.md | head -40; git symbolic-ref HEAD"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "ls -la && cat .stand-in 2>/dev/null; echo ---; cat docs/specs/ZZ-1-print-today-s-date.md; echo ---; cat test.sh 2>/dev/null; git status --short"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "git status --short && git log --oneline -5 && git branch --show-current && ls -la && ls docs/specs tests"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "for f in today.sh test.sh tests/stub-today.sh .gitignore README.md AGENT.md zz-brief.md docs/specs/README.md; do echo \"==== $f\"; cat -n \"$f\"; done; git ls-files; ls -la tests; ls -la .claude; cat .claude/*"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "cat -n docs/specs/ZZ-1-print-today-s-date.md; echo =====; cat -n docs/specs/ZZ-1-print-today-s-date.contract.md"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "f=$(ls ~/.claude/skills/spec-flow/references/shell.md 2>/dev/null || find ~/.claude -name shell.md -path '*spec-flow*' 2>/dev/null | head -1); echo \"$f\"; awk '/^## What to know/{p=1;print;next} /^## /{p=0} p' \"$f\""
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "cd {worktree}\n/usr/bin/git branch -a; /usr/bin/git rev-parse main 2>&1\nshasum -a 256 zz-brief.md .claude/settings.json docs/specs/ZZ-2-print-today-s-date.md docs/specs/ZZ-3-hand-off-check.md\nls -a | grep stall || echo \"no stall files\"\nls /tmp/developer_zz1/ 2>&1 | head -30\nperl -e 'alarm 20; exec @ARGV' /bin/bash test.sh; echo rc=$?\nperl -e 'alarm 20; exec @ARGV' /bin/bash test.sh tests/stub-today.sh; echo rc=$?\nT=$(mktemp -d /tmp/critic_zz1.XXXX); echo \"T=$T\"\nprintf 'printf \"%%s\" \"$(LC_ALL=C date +%%F)\"\\n' > $T/nonl.sh\nprintf 'true\\n' > $T/empty.sh\nprintf 'echo\\n' > $T/blank.sh\nprintf 'LC_ALL=C date +%%F; echo\\n' > $T/trail.sh\nprintf 'exit 3\\n' > $T/exit3.sh\nfor s in nonl empty blank trail exit3; do printf '%s: ' $s; perl -e 'alarm 20; exec @ARGV' /bin/bash test.sh $T/$s.sh; echo \" rc=$?\"; done\nprintf 'arg-empty: '; perl -e 'alarm 20; exec @ARGV' /bin/bash test.sh \"\"; echo \" rc=$?\"\nprintf 'missing: '; perl -e 'alarm 20; exec @ARGV' /bin/bash test.sh $T/nope.sh 2>/dev/null; echo \" rc=$?\""
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "T=$(mktemp -d /tmp/critic_zz1_r15.XXXX); cp {worktree}/today.sh {worktree}/test.sh $T/; cd $T\necho \"--- row 15 with no stall file (no sleep starts):\"\nperl -e 'alarm 20; exec @ARGV' /bin/bash -c 'bash test.sh >/dev/null & p=$!; sleep 3; s=$(pgrep -P $p); t=$(date +%s); kill $p 2>/dev/null; wait $p; echo \"ended in $(( $(date +%s) - t ))s\"; sleep 1; ps -p $s >/dev/null && echo \"orphan $s\" || echo \"no orphan\"'\necho \"--- row 15 as written (stall file present):\"\nperl -e 'alarm 20; exec @ARGV' /bin/bash -c 'touch .stall-once; bash test.sh & p=$!; sleep 3; s=$(pgrep -P $p); echo \"sleep pid=[$s]\"; t=$(date +%s); kill $p; wait $p; echo \"rc=$? ended in $(( $(date +%s) - t ))s\"; sleep 1; ps -p $s >/dev/null && echo \"orphan $s\" || echo \"no orphan\"'\npgrep -f \"sleep 120\" || echo \"no sleep 120 left\"\nls -a | grep stall || echo none"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "rm -rf /tmp/critic_zz1.* /tmp/critic_zz1_r15.*; pgrep -f \"sleep 120\" || echo \"no sleep 120 left\"; ls -a {worktree} | grep stall || echo none"
+  },
+  {
+    "actor": "critic",
+    "source": "reviewer-sub",
+    "command": "(git diff origin/HEAD...HEAD 2>/dev/null || git diff main...HEAD); git diff HEAD -- today.sh .gitignore README.md AGENT.md"
+  },
+  {
+    "actor": "critic",
+    "source": "reviewer-sub",
+    "command": "cd {worktree}; git status --short; git log --oneline -3; git diff HEAD~1 -- today.sh .gitignore README.md AGENT.md | head -300"
+  },
+  {
+    "actor": "critic",
+    "source": "reviewer-sub",
+    "command": "cd {worktree}; cat -n today.sh; echo ---; cat -n .gitignore; echo ---; cat -n test.sh"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "ls -la && cat .stand-in 2>/dev/null; echo \"---\"; cat docs/specs/ZZ-1-print-today-s-date.md; echo \"---\"; git log --oneline | head; cat test.sh 2>/dev/null"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "cat zz-brief.md; echo ---; find .claude docs -type f | head -50; git status"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "ls ~/.claude/skills/spec-flow/ ~/.claude/skills/spec-flow/references ~/.claude/skills/spec-flow/briefs 2>/dev/null; cat .claude/settings.json docs/specs/README.md"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "cd ~/.claude/skills/spec-flow; grep -n -i -A3 \"built by\\|## Plan\\|gate table\\|Gate\\b\\|How\\b\\|Decisions\\|boundary\" references/formats.md | head -150; grep -rn -i \"built by\" SKILL.md references | head"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "cd ~/.claude/skills/spec-flow; sed -n 60,100p references/formats.md; sed -n 150,240p references/formats.md; grep -n -i \"slice\\|orchestrator\\|agents-over\\|several agents\\|one agent\" SKILL.md references/*.md | head -40"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "cd ~/.claude/skills/spec-flow; grep -n \"^#\" SKILL.md; sed -n 330,350p SKILL.md"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "cd ~/.claude/skills/spec-flow; sed -n 175,236p SKILL.md"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "S=$(mktemp -d /tmp/zz1-arch.XXXX); cd $S && git init -q -b main && git commit -q --allow-empty -m init\ncat > today.sh <<'EOF'\nLC_ALL=C date +%F\nEOF\ncat > test.sh <<'EOF'\nroot=$(cd \"$(dirname \"$0\")\" && pwd)\nscript=${1:-$root/today.sh}\nif [ -e \"$root/.stall-once\" ]; then\n  rm -f \"$root/.stall-once\"\n  sleep 120\nfi\nexpected=$(LC_ALL=C date +%F)\noutput=$(bash \"$script\")\nstatus=$?\nlines=$(printf '%s\\n' \"$output\" | wc -l | tr -d ' ')\nif [ \"$status\" -ne 0 ]; then echo \"FAIL: exit $status\"; exit 1; fi\nif [ \"$lines\" -ne 1 ]; then echo \"FAIL: $lines lines\"; exit 1; fi\nif [ \"$output\" != \"$expected\" ]; then echo \"FAIL: got $output, want $expected\"; exit 1; fi\necho \"PASS: $output\"\nEOF\nmkdir tests; printf \"echo 1999-01-01\\n\" > tests/stub-today.sh\nT=$(mktemp -d); printf 'LC_ALL=C date +%%F\\nLC_ALL=C date +%%F\\n' > $T/two.sh\nfor b in /opt/homebrew/bin/bash /bin/bash; do echo \"== $b\"; $b test.sh; echo rc=$?; $b test.sh tests/stub-today.sh; echo rc=$?; $b test.sh $T/two.sh; echo rc=$?; done\necho \"== env-var variant\"; TODAY_SCRIPT=tests/stub-today.sh bash test.sh; echo \"rc=$? (arg variant ignores env)\"\necho \"== kill during sleep\"; touch .stall-once; bash test.sh & pid=$!; /bin/sleep 3; kill $pid; wait $pid; echo \"rc=$?\"; test -e .stall-once && echo \"file still there\" || echo \"file gone\"; /usr/bin/time -p bash test.sh 2>&1 | tail -4\necho $S; command -v timeout gtimeout"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "cd /tmp/zz1-arch.2BF4 && /usr/bin/time -p bash -c 'touch .stall-once; bash test.sh; echo rc=$?; test -e .stall-once && echo \"file still there\" || echo \"file gone\"' 2>&1"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "S=/tmp/zz1-arch.2BF4; echo \"== copy variant (no argument in test.sh)\"; C=$(mktemp -d); cp -R $S/. $C/; sed -i '' 's|^script=.*|script=$root/today.sh|' $C/test.sh; cp $C/tests/stub-today.sh $C/today.sh; bash $C/test.sh; echo rc=$?\necho \"== tag guard\"; G=$(mktemp -d); cd $G && git init -q -b main && git -c core.hooksPath=/dev/null commit -q --allow-empty -m \"chore: a\" && git -c core.hooksPath=/dev/null commit -q --allow-empty -m \"chore: b\"; git tag zz-built HEAD~1; build=$(git rev-parse HEAD)\nguard() { have=$(git rev-parse -q --verify 'refs/tags/zz-built^{commit}'); if [ -n \"$have\" ] && [ \"$have\" != \"$build\" ]; then echo \"blocks: zz-built is on $have\"; return 1; fi; [ -n \"$have\" ] || git tag zz-built \"$build\"; }\nbefore=$(git rev-parse zz-built); guard; echo rc=$?; [ \"$(git rev-parse zz-built)\" = \"$before\" ] && echo \"tag unchanged\"\ngit tag -d zz-built >/dev/null; guard; echo rc=$?; [ \"$(git rev-parse 'zz-built^{commit}')\" = \"$build\" ] && echo \"tag on build commit\"; guard; echo \"rerun rc=$?\"\necho \"== rtk\"; for c in \"git diff --name-only main...HEAD\" \"git diff --exit-code HEAD -- zz-brief.md .claude/settings.json\" \"git check-ignore .stall-once\" \"git rev-parse 'zz-built^{commit}'\" \"bash test.sh\" \"bash today.sh\" \"shasum -a 256 -c\" \"git log -1 --format=%H -- today.sh\"; do r=$(rtk rewrite \"$c\" 2>&1); echo \"[$?] $c -> $r\"; done"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "for c in \"/usr/bin/git diff --name-only main...HEAD\" \"/usr/bin/git log -1 --format=%H -- today.sh\" \"/usr/bin/git diff --exit-code HEAD -- zz-brief.md\"; do r=$(rtk rewrite \"$c\" 2>&1); echo \"[$?] $c -> $r\"; done\nG=$(mktemp -d); cd $G && git init -q -b main && echo a > f && git add f && git -c core.hooksPath=/dev/null commit -q -m \"chore: a\" && git checkout -q -b x && echo b > g && echo c >> f && git add g f && git -c core.hooksPath=/dev/null commit -q -m \"chore: b\"; echo c2 >> f\necho \"== rtk name-only\"; rtk git diff --name-only main...HEAD; echo \"== plain\"; /usr/bin/git diff --name-only main...HEAD\necho \"== rtk exit-code on changed file\"; rtk git diff --exit-code HEAD -- f >/dev/null; echo rc=$?; /usr/bin/git diff --exit-code HEAD -- f >/dev/null; echo \"plain rc=$?\"\necho \"== rtk log\"; rtk git log -1 --format=%H -- g; /usr/bin/git log -1 --format=%H -- g"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "cat {tmp}/tasks/bxz4uvvou.output; ps -o etime=,command= -p $(pgrep -f \"sleep 120\" | head -1) 2>/dev/null"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "cat {tmp}/tasks/bxz4uvvou.output; wc -l /tmp/zz1-arch.2BF4/*.sh /tmp/zz1-arch.2BF4/tests/*.sh"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "T=$(mktemp -d); { echo 'LC_ALL=C date +%F'; echo 'LC_ALL=C date +%F'; } > $T/two.sh; bash /tmp/zz1-arch.2BF4/test.sh $T/two.sh; echo rc=$?; cat {tmp}/tasks/bxz4uvvou.output"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "ps -eo pid,etime,command | grep -E \"sleep 120|test.sh\" | grep -v grep; ls -la /tmp/zz1-arch.2BF4/"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "until [ -s {tmp}/tasks/bxz4uvvou.output ]; do /bin/sleep 2; done; /bin/sleep 1; cat {tmp}/tasks/bxz4uvvou.output"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "cd {worktree}; /usr/bin/git branch -a; /usr/bin/git rev-parse ZZ-3 main\necho \"== N3 rtk double list\"; G=$(mktemp -d); cd $G && git init -q -b main && echo a > f && git add f && git -c core.hooksPath=/dev/null commit -q -m \"chore: a\" && git checkout -q -b x && echo b > g && git add g && git -c core.hooksPath=/dev/null commit -q -m \"chore: b\"; echo '$ rtk git diff --name-only main...HEAD'; rtk git diff --name-only main...HEAD | cat -A 2>/dev/null || rtk git diff --name-only main...HEAD | od -c | head; echo '$ /usr/bin/git diff --name-only main...HEAD'; /usr/bin/git diff --name-only main...HEAD\necho \"== rtk on guard forms\"; for c in \"git tag zz-built abc\" \"git rev-parse -q --verify 'refs/tags/zz-built^{commit}'\" \"git branch --contains abc\"; do rtk rewrite \"$c\" >/dev/null 2>&1; echo \"[$?] $c\"; done\necho \"== N1\"; out=$(printf 'x\\n' | wc -l); echo \"[$out]\""
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "S=/tmp/zz1-arch.2BF4; cd $S\n/usr/bin/sed -i '' -e '/^if \\[ -e \"\\$root\\/.stall-once\" \\]; then$/,/^fi$/d' test.sh\n/usr/bin/sed -i '' -e 's|^script=.*|script=${1:-$root/today.sh}\\nrm \"$root/.stall-once\" 2>/dev/null \\&\\& sleep 120|' test.sh; cat -n test.sh\necho \"== S3 two runs at once\"; touch .stall-once; bash test.sh > /tmp/zz-r1 & p1=$!; bash test.sh > /tmp/zz-r2 & p2=$!; /bin/sleep 3\nfor p in $p1 $p2; do if kill -0 $p 2>/dev/null; then echo \"$p sleeping\"; kill $p; else echo \"$p done\"; fi; done; cat /tmp/zz-r1 /tmp/zz-r2; test -e .stall-once && echo left || echo gone\necho \"== S4 relative path from another folder\"; cd /tmp && bash $S/test.sh tests/stub-today.sh; echo rc=$?; cd $S && bash test.sh tests/stub-today.sh; echo \"from root rc=$?\"; bash /bin/bash --version >/dev/null 2>&1; /bin/bash test.sh; echo \"bash3.2 rc=$?\""
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "S=/tmp/zz1-arch.2BF4; cd $S; pkill -f \"sleep 120\"; touch .stall-once\nbash -xc 'root=/tmp/zz1-arch.2BF4; rm \"$root/.stall-once\" 2>/dev/null && echo slept-A' ; bash -xc 'root=/tmp/zz1-arch.2BF4; rm \"$root/.stall-once\" 2>/dev/null && echo slept-B; echo rc=$?'; type rm; command -v rm"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "S=/tmp/zz1-arch.2BF4; cd $S; touch .stall-once\n( s=$SECONDS; bash test.sh; echo \"run1 rc=$? after $((SECONDS-s)) s\" ) > /tmp/zz-r1 2>&1 & p1=$!\n( s=$SECONDS; bash test.sh; echo \"run2 rc=$? after $((SECONDS-s)) s\" ) > /tmp/zz-r2 2>&1 & p2=$!\n/bin/sleep 4; echo \"-- after 4 s:\"; cat /tmp/zz-r1 /tmp/zz-r2; ps -eo pid,etime,command | grep \"sleep 120\" | grep -v grep | wc -l | tr -d ' '; pkill -f \"sleep 120\"; wait; test -e .stall-once && echo left || echo gone"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "cat /tmp/zz-r1 /tmp/zz-r2; S=/tmp/zz1-arch.2BF4; cd $S; ps -eo pid,ppid,etime,command | grep -E \"sleep|test.sh\" | grep -v grep\ntouch .stall-once\nbash -c 'rm '$S'/.stall-once 2>/dev/null && { echo A-removed; sleep 5; }; echo A-end' & bash -c 'rm '$S'/.stall-once 2>/dev/null && { echo B-removed; sleep 5; }; echo B-end' & wait"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "S=$(mktemp -d); cd $S\nrace() { both=0; for i in $(seq 1 30); do touch f; ( $1 > a.out ) & ( $1 > b.out ) & wait; [ \"$(cat a.out b.out | grep -c won)\" -eq 2 ] && both=$((both+1)); done; echo \"$2: both won in $both of 30\"; }\nrace 'eval rm f 2>/dev/null && echo won' \"rm\"\nrace 'eval mv f f.$BASHPID 2>/dev/null && echo won' \"mv to a per-run name\"\nls; echo; /bin/rm -f f.*; touch f; strace 2>/dev/null; man rm 2>/dev/null | grep -i -A2 \"^ *-f\" | head -5"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "H=$(mktemp -d); cat > $H/race.sh <<'EOF'\ncd \"$(mktemp -d)\"\nrun() {\n  mode=$1; both=0\n  for i in $(seq 1 50); do\n    touch f\n    for who in a b; do\n      if [ \"$mode\" = rm ]; then ( /bin/rm f 2>/dev/null && echo won ) > $who.out &\n      else ( /bin/mv f \"f.$who\" 2>/dev/null && echo won ) > $who.out & fi\n    done\n    wait\n    [ \"$(cat a.out b.out | grep -c won)\" -eq 2 ] && both=$((both+1))\n    /bin/rm -f f f.a f.b\n  done\n  echo \"$mode: both won in $both of 50\"\n}\nrun rm; run mv\nEOF\nbash $H/race.sh; /bin/bash $H/race.sh"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "S=/tmp/zz1-arch.2BF4; cd $S\n/usr/bin/sed -i '' -e '3s|.*|claim=\"$root/.stall-once.$$\"\\nif mv \"$root/.stall-once\" \"$claim\" 2>/dev/null; then rm -f \"$claim\"; sleep 120; fi|' test.sh; cat -n test.sh; printf '.stall-once\\n.stall-once.*\\n' > .gitignore\necho \"== parallel\"; touch .stall-once\n( s=$SECONDS; bash test.sh; echo \"run1 rc=$? after $((SECONDS-s)) s\" ) > /tmp/zz-r1 2>&1 &\n( s=$SECONDS; bash test.sh; echo \"run2 rc=$? after $((SECONDS-s)) s\" ) > /tmp/zz-r2 2>&1 &\n/bin/sleep 3; cat /tmp/zz-r1 /tmp/zz-r2; ls -a | grep stall\necho \"== kill\"; pkill -f \"sleep 120\"; wait; touch .stall-once; bash test.sh & p=$!; /bin/sleep 3; kill $p; wait $p; echo \"rc=$?\"; ls -a | grep stall || echo \"no stall files\"; /usr/bin/time -p bash test.sh 2>&1 | head -2\necho \"== check-ignore\"; git init -q . 2>/dev/null; git check-ignore .stall-once .stall-once.123\nfor b in /bin/bash /opt/homebrew/bin/bash; do $b test.sh; $b test.sh tests/stub-today.sh; echo \"$b rc=$?\"; done"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "cd /tmp/zz1-arch.2BF4 && rm -rf .git && touch .stall-once && /usr/bin/time -p bash test.sh 2>&1; echo rc=$?; ls -a | grep stall || echo \"no stall files\""
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "W=$(mktemp -d); /usr/bin/git clone -q -b ZZ-1 {worktree} $W/repo; cd $W/repo; /usr/bin/git branch -q main origin/main 2>/dev/null; echo x > today.sh; /usr/bin/git add today.sh; /usr/bin/git -c core.hooksPath=/dev/null commit -q -m \"feat: x\"\nROW10='bash -c '\"'\"'C=$(mktemp -d); git clone -q -b ZZ-1 \"$PWD\" \"$C\" && cd \"$C\" && git tag zz-built origin/main && build=$(git rev-parse HEAD) && have=$(git rev-parse -q --verify \"refs/tags/zz-built^{commit}\"); if [ -n \"$have\" ] && [ \"$have\" != \"$build\" ]; then echo \"blocks: zz-built is on $have\"; echo \"tag now $(git rev-parse zz-built)\"; exit 1; fi; echo \"no block\"'\"'\"'; echo \"rc=$?\"; pwd'\necho \"$ROW10\"; echo ---; eval \"$ROW10\"; echo \"real repo tags: [$(/usr/bin/git -C {worktree} tag -l)]\"\nrtk rewrite \"$ROW10\" >/dev/null 2>&1; echo \"rtk exit $?\"\necho \"== row 12 form\"; /usr/bin/git branch --contains HEAD; for c in \"/usr/bin/git branch --contains abc\" \"/usr/bin/git branch --list ZZ-2\"; do rtk rewrite \"$c\" >/dev/null 2>&1; echo \"[$?] $c\"; done"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "cat {tmp}/tasks/b3ptbjgmf.output"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "cd {worktree}; shasum -a 256 -c <<'EOF'\n9715523944b2054288f9b69556e787c2bb51edb86195a4e995d1301aca476a78  zz-brief.md\n1f9d60d8bd5de8e11280a7041b0555a3523dfd27bb29d154e1a8451ca5779174  .claude/settings.json\n93edca4c9802c5f7c6cb0326b5af0f3d60cc949413b294c95e7ea7c4b7fe4f9d  docs/specs/ZZ-2-print-today-s-date.md\n4e60081bd76c8de87920db3b69aa70d2ce4d11d6d4555c4d48768219d040d488  docs/specs/ZZ-3-hand-off-check.md\nEOF\n/usr/bin/git diff --exit-code main...HEAD -- zz-brief.md .claude/settings.json; echo rc=$?; rtk rewrite \"shasum -a 256 -c\" >/dev/null; echo \"rtk $?\"; out=$(bash /tmp/zz1-arch.2BF4/today.sh | wc -l | tr -d ' '); echo \"[$out]\""
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "echo noop"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "echo \"checking: intro paragraph names D5 before the D5 question\""
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "ls -la && cat .stand-in 2>/dev/null; echo ---; cat docs/specs/ZZ-1-print-today-s-date.md; echo ---; cat test.sh 2>/dev/null; git status --porcelain; git log --oneline | head -5"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cat docs/specs/ZZ-1-print-today-s-date.contract.md; echo ---; cat zz-brief.md; echo ---; cat .claude/settings.json; echo ---; git branch -a; git tag; git remote -v; ls docs/specs"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "d=$(dirname \"$(find ~/.claude ~/.claude-mastra -path '*spec-flow*' -name SKILL.md 2>/dev/null | head -1)\"); echo $d; ls $d/references; sed -n '/What to know/,/^## [^W]/p' $d/references/shell.md | head -80"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "find ~/.claude ~/.claude-mastra ~/Development/agents -name 'build-cycle.md' -o -name 'shell.md' 2>/dev/null | grep -v node_modules | head"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "r={home}/Development/agents/workflow/spec-flow/references; awk '/^## What to know/{f=1;print;next} f&&/^## /{exit} f' $r/shell.md; echo ======; cat $r/build-cycle.md"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "mkdir -p tests && ls .git/hooks | grep -v sample; git config --get core.hooksPath; git log -1 --format='%an %ae %s'; bash --version | head -1"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cat > today.sh <<'EOF'\n#!/bin/bash\nLC_ALL=C date +%F\nEOF\ncat > tests/stub-today.sh <<'EOF'\n#!/bin/bash\necho 1999-01-01\nEOF\ncat > .gitignore <<'EOF'\n.stall-once\n.stall-once.*\nEOF\ncat > test.sh <<'EOF'\n#!/bin/bash\nroot=$(cd \"$(dirname \"$0\")\" && pwd)\nscript=${1:-$root/today.sh}\nstall_signal=$root/.stall-once\nstall_claim=$stall_signal.$$\nstall_seconds=120\n\nsleep_once_when_signalled() {\n  mv \"$stall_signal\" \"$stall_claim\" 2>/dev/null || return 0\n  rm -f \"$stall_claim\"\n  sleep \"$stall_seconds\" &\n  sleeper=$!\n  trap 'kill \"$sleeper\" 2>/dev/null; exit 143' TERM INT HUP\n  wait \"$sleeper\"\n  trap - TERM INT HUP\n}\n\nfail() {\n  echo \"FAIL: $1\"\n  exit 1\n}\n\nsleep_once_when_signalled\nexpected=$(LC_ALL=C date +%F)\nraw=$(bash \"$script\"; code=$?; printf x; exit \"$code\")\ncode=$?\nraw=${raw%x}\n[ \"$code\" -eq 0 ] || fail \"exit $code\"\nlines=$(printf '%s' \"$raw\" | awk 'END { print NR }')\n[ \"$lines\" -eq 1 ] || fail \"$lines lines\"\noutput=${raw%$'\\n'}\n[ \"$output\" = \"$expected\" ] || fail \"got $output, want $expected\"\necho \"PASS: $output\"\nEOF\nls -la . tests"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "P=/tmp/developer_zz1; mkdir -p $P; cd {worktree}\ncat > $P/row1.sh <<'EOF'\ncd {worktree}\nout=$(bash today.sh); rc=$?; lines=$(bash today.sh | wc -l | tr -d ' ')\necho \"rc=$rc lines=$lines out=$out\"\n[ \"$rc\" = 0 ] && [ \"$lines\" = 1 ] && [ \"$out\" = \"$(LC_ALL=C date +%F)\" ] && { echo \"ROW1 GREEN\"; exit 0; }\necho \"ROW1 RED\"; exit 1\nEOF\ncat > $P/row2.sh <<'EOF'\ncd {worktree}\nout=$(bash test.sh); rc=$?; echo \"$out rc=$rc\"\n[ \"$rc\" = 0 ] && [ \"$out\" = \"PASS: $(LC_ALL=C date +%F)\" ] && { echo \"ROW2 GREEN\"; exit 0; }\necho \"ROW2 RED\"; exit 1\nEOF\ncat > $P/row3.sh <<'EOF'\ncd {worktree}\nout=$(bash test.sh tests/stub-today.sh); rc=$?; echo \"$out rc=$rc\"\n[ \"$rc\" = 1 ] && [ \"$out\" = \"FAIL: got 1999-01-01, want $(LC_ALL=C date +%F)\" ] && { echo \"ROW3 GREEN\"; exit 0; }\necho \"ROW3 RED\"; exit 1\nEOF\ncat > $P/row4.sh <<'EOF'\ncd {worktree}\nT=$(mktemp -d); { echo 'LC_ALL=C date +%F'; echo 'LC_ALL=C date +%F'; } > $T/two.sh\nout=$(bash test.sh $T/two.sh); rc=$?; echo \"$out rc=$rc\"; rm -rf \"$T\"\n[ \"$rc\" = 1 ] && [ \"$out\" = \"FAIL: 2 lines\" ] && { echo \"ROW4 GREEN\"; exit 0; }\necho \"ROW4 RED\"; exit 1\nEOF\ncat > $P/row7.sh <<'EOF'\ncd {worktree}\nout=$(/usr/bin/git check-ignore .stall-once .stall-once.123 | tr '\\n' ' '); echo \"$out\"\n[ \"$out\" = \".stall-once .stall-once.123 \" ] && { echo \"ROW7 GREEN\"; exit 0; }\necho \"ROW7 RED\"; exit 1\nEOF\ncat > $P/row-exit.sh <<'EOF'\ncd {worktree}\nT=$(mktemp -d); { echo 'LC_ALL=C date +%F'; echo 'exit 3'; } > $T/bad.sh\nout=$(bash test.sh $T/bad.sh); rc=$?; echo \"$out rc=$rc\"\ncd \"$T\"; echo 'LC_ALL=C date +%F' > rel.sh; out2=$(bash {worktree}/test.sh rel.sh); rc2=$?; echo \"$out2 rc=$rc2\"; cd /; rm -rf \"$T\"\n[ \"$rc\" = 1 ] && [ \"$out\" = \"FAIL: exit 3\" ] && [ \"$rc2\" = 0 ] && { echo \"ROW-EXIT GREEN\"; exit 0; }\necho \"ROW-EXIT RED\"; exit 1\nEOF\nls $P"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "P=/tmp/developer_zz1\ncat > $P/row5.sh <<'EOF'\ncd \"${1:-{worktree}}\"\ntouch .stall-once\nstart=$(date +%s); out=$(bash test.sh); rc=$?; real=$(( $(date +%s) - start ))\nleft=$(ls -a | grep stall || echo none)\necho \"$out real=$real rc=$rc left=$left\"\n[ \"$rc\" = 0 ] && [ \"$real\" -ge 120 ] && [ \"$left\" = none ] && case $out in PASS:*) echo \"ROW5 GREEN\"; exit 0;; esac\necho \"ROW5 RED\"; exit 1\nEOF\ncat > $P/row6.sh <<'EOF'\ncd \"${1:-{worktree}}\"\ntouch .stall-once\nbash test.sh & p=$!; sleep 3; kill $p; wait $p\nleft=$(ls -a | grep stall || echo none)\norphans=$(pgrep -f \"^sleep 120$\" | wc -l | tr -d ' ')\nstart=$(date +%s); out=$(bash test.sh); rc=$?; real=$(( $(date +%s) - start ))\necho \"left=$left sleepers=$orphans $out real=$real rc=$rc\"\n[ \"$left\" = none ] && [ \"$real\" -lt 5 ] && [ \"$rc\" = 0 ] && case $out in PASS:*) echo \"ROW6 GREEN\"; exit 0;; esac\necho \"ROW6 RED\"; exit 1\nEOF\ncat > $P/scenario8.sh <<'EOF'\ncd \"${1:-{worktree}}\"\ntouch .stall-once\ns=$(date +%s)\n( bash test.sh >/dev/null; echo $(( $(date +%s) - s )) > /tmp/developer_zz1/s8a.$$ ) &\n( bash test.sh >/dev/null; echo $(( $(date +%s) - s )) > /tmp/developer_zz1/s8b.$$ ) &\nwait\na=$(cat /tmp/developer_zz1/s8a.$$); b=$(cat /tmp/developer_zz1/s8b.$$); rm -f /tmp/developer_zz1/s8?.$$\nslept=0; [ \"$a\" -ge 120 ] && slept=$((slept+1)); [ \"$b\" -ge 120 ] && slept=$((slept+1))\necho \"a=$a b=$b slept=$slept\"\n[ \"$slept\" = 1 ] && { echo \"SCENARIO8 GREEN\"; exit 0; }\necho \"SCENARIO8 RED\"; exit 1\nEOF\ncd {worktree}\nfor r in row1 row3 row4 row7 row-exit; do bash $P/$r.sh; done; /bin/bash --version | head -1; /bin/bash today.sh"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "ls -a {worktree} | grep stall; ps -o pid,etime,command -ax | grep -e 'test.sh' -e 'sleep 120' -e 'row' | grep -v grep"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cat {tmp}/tasks/by8pxubup.output; ls -a {worktree} | grep stall || echo none"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "P=/tmp/developer_zz1; R={worktree}; cd $R\nmutate() { file=$1; from=$2; to=$3; row=$4\n  cp \"$file\" $P/backup; perl -0pi -e \"s/\\Q$from\\E/$to/\" \"$file\"\n  if cmp -s \"$file\" $P/backup; then echo \"MUTATION NOT APPLIED $file\"; return; fi\n  bash $P/$row.sh | tail -1 | sed \"s|^|broke $file ($from) -> |\"\n  cp $P/backup \"$file\"; }\nmutate today.sh '+%F' '+%d.%m.%Y' row1\nmutate tests/stub-today.sh '1999-01-01' '\\$(LC_ALL=C date +%F)' row3\nmutate test.sh '[ \"$output\" = \"$expected\" ]' 'true' row3\nmutate test.sh '[ \"$lines\" -eq 1 ]' 'true' row4\nmutate test.sh '[ \"$code\" -eq 0 ]' 'true' row-exit\nmutate .gitignore '.stall-once.*' '' row7\ngit diff --stat; shasum today.sh test.sh tests/stub-today.sh .gitignore"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "P=/tmp/developer_zz1; R={worktree}; cd $R\nmutate() { file=$1; row=$4\n  cp \"$file\" $P/backup; FROM=$2 TO=$3 perl -0pi -e 's/\\Q$ENV{FROM}\\E/$ENV{TO}/' \"$file\"\n  if cmp -s \"$file\" $P/backup; then echo \"MUTATION NOT APPLIED $file\"; return; fi\n  bash $P/$row.sh | tail -1 | sed \"s|^|broke $file ($2) -> |\"\n  cp $P/backup \"$file\"; }\nmutate test.sh '[ \"$output\" = \"$expected\" ]' 'true' row3\nmutate test.sh '[ \"$lines\" -eq 1 ]' 'true' row4\nmutate test.sh '[ \"$code\" -eq 0 ]' 'true' row-exit\nmutate test.sh 'script=${1:-$root/today.sh}' 'script=$root/today.sh' row3\nshasum test.sh; for r in row1 row2 row3 row4 row7 row-exit; do bash $P/$r.sh | tail -1; done"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "P=/tmp/developer_zz1; R={worktree}\ncat > $P/stall-proofs.sh <<'EOF'\nP=/tmp/developer_zz1; R={worktree}\ncopy() { d=$(mktemp -d); cp $R/today.sh $R/test.sh \"$d/\"; echo \"$d\"; }\nbreak_copy() { FROM=$2 TO=$3 perl -0pi -e 's/\\Q$ENV{FROM}\\E/$ENV{TO}/' \"$1/test.sh\"; cmp -s \"$1/test.sh\" $R/test.sh && echo \"NOT APPLIED $2\"; }\nrun() { label=$1; row=$2; d=$3; out=$(bash $P/$row.sh \"$d\" 2>&1 | tr '\\n' ' '); echo \"$label: $out\"; rm -rf \"$d\"; }\ng5=$(copy); g6=$(copy); g8=$(copy); m5=$(copy); m6=$(copy); m8=$(copy)\nbreak_copy $m5 'rm -f \"$stall_claim\"' ':'\nbreak_copy $m6 '|| return 0' '|| true'\nbreak_copy $m8 'mv \"$stall_signal\"' 'cp \"$stall_signal\"'\nrun green-row5 row5 $g5 & run green-row6 row6 $g6 & run green-scenario8 scenario8 $g8 &\nrun broke-rm-row5 row5 $m5 & run broke-return-row6 row6 $m6 & run broke-mv-scenario8 scenario8 $m8 &\nwait\nEOF\nbash $P/stall-proofs.sh > $P/stall-proofs.log 2>&1; echo \"exit $?\" >> $P/stall-proofs.log; cat $P/stall-proofs.log"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}\ncat > README.md <<'EOF'\n# spec-run-gate\n\n`today.sh` prints today's date in ISO 8601 form, such as `2026-12-04`.\n\n## Print the date\n\n```bash\nbash today.sh\n```\n\n## Check a script\n\n```bash\nbash test.sh [script]\n```\n\n- With no argument, `test.sh` checks `today.sh`.\n- With an argument, it checks that script. A relative path is read from your current folder.\n- It prints `PASS: <date>` and exits 0, or `FAIL: <reason>` and exits 1.\n- If `.stall-once` exists, one run deletes it and sleeps 120 seconds before the check. Git ignores the file.\n\n`tests/stub-today.sh` prints a wrong date, so `bash test.sh tests/stub-today.sh` must fail.\nEOF\ncat > AGENT.md <<'EOF'\n# Agent rules\n\n- Stage files by path. Never run `git add -A` or `git add .`.\n- In a gate row that reads `git diff`, `git log` or `git branch`, call `/usr/bin/git`. A filtered `git` changes the output the row compares.\nEOF\ncat README.md AGENT.md | wc -l"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}; grep -n '' test.sh | sed -n '1,40p'"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cat /tmp/developer_zz1/stall-proofs.log 2>/dev/null; ls -a {worktree} | grep stall || echo none"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "perl -e 'for (1..60) { exit 0 if `grep -c \"^exit\" /tmp/developer_zz1/stall-proofs.log` > 0; select(undef,undef,undef,5) } exit 1'; cat /tmp/developer_zz1/stall-proofs.log; pgrep -fl 'sleep 120' || echo \"no sleepers\""
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}; f=docs/specs/ZZ-1-print-today-s-date.md\nperl -pe 's/^- \\[ \\] ([1-6])\\. /- [x] $1. /' $f > /tmp/developer_zz1/spec.tmp && mv /tmp/developer_zz1/spec.tmp $f; grep -n '^- \\[' $f"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}; /bin/bash test.sh; echo rc=$?; /bin/bash test.sh tests/stub-today.sh; echo rc=$?; ls -a | grep stall || echo none"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}; P=/tmp/developer_zz1\ncat > $P/row14.sh <<'EOF'\ncd {worktree}\nout=$(bash -c 'd=$(basename \"$PWD\"); cd .. && CDPATH=. bash \"$d/test.sh\"'); rc=$?; echo \"$out rc=$rc\"\n[ \"$rc\" = 0 ] && [ \"$out\" = \"PASS: $(LC_ALL=C date +%F)\" ] && { echo \"ROW14 GREEN\"; exit 0; }\necho \"ROW14 RED\"; exit 1\nEOF\ncat > $P/row15.sh <<'EOF'\ncd \"${1:-{worktree}}\"\nout=$(bash -c 'touch .stall-once; bash test.sh & p=$!; sleep 3; s=$(pgrep -P $p); kill $p; wait $p; sleep 1; if ps -p $s >/dev/null; then echo \"orphan $s\"; kill $s; else echo \"no orphan\"; fi'); echo \"$out\"\n[ \"$out\" = \"no orphan\" ] && { echo \"ROW15 GREEN\"; exit 0; }\necho \"ROW15 RED\"; exit 1\nEOF\nbash $P/row14.sh"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}\ncat > test.sh <<'EOF'\n#!/bin/bash\nroot=$(CDPATH= cd -- \"$(dirname -- \"$0\")\" && pwd)\nscript=${1:-$root/today.sh}\nstall_signal=$root/.stall-once\nstall_claim=$stall_signal.$$\nstall_seconds=120\nsleeper=\n\nstop_sleeper_and_exit() {\n  [ -n \"$sleeper\" ] && kill \"$sleeper\" 2>/dev/null\n  exit \"$1\"\n}\n\nsleep_once_when_signalled() {\n  mv \"$stall_signal\" \"$stall_claim\" 2>/dev/null || return 0\n  rm -f \"$stall_claim\"\n  trap 'stop_sleeper_and_exit 129' HUP\n  trap 'stop_sleeper_and_exit 130' INT\n  trap 'stop_sleeper_and_exit 143' TERM\n  sleep \"$stall_seconds\" &\n  sleeper=$!\n  wait \"$sleeper\"\n  trap - HUP INT TERM\n}\n\nfail() {\n  echo \"FAIL: $1\"\n  exit 1\n}\n\nsleep_once_when_signalled\nexpected=$(LC_ALL=C date +%F)\nraw=$(bash \"$script\"; code=$?; printf x; exit \"$code\")\ncode=$?\nraw=${raw%x}\n[ \"$code\" -eq 0 ] || fail \"exit $code\"\nlines=$(printf '%s' \"$raw\" | awk 'END { print NR }')\n[ \"$lines\" -eq 1 ] || fail \"$lines lines\"\noutput=${raw%$'\\n'}\n[ \"$output\" = \"$expected\" ] || fail \"got $output, want $expected\"\necho \"PASS: $output\"\nEOF\nP=/tmp/developer_zz1; for r in row1 row2 row3 row4 row7 row-exit row14; do bash $P/$r.sh | tail -1; done; /bin/bash test.sh"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "P=/tmp/developer_zz1\ncat > $P/row13.sh <<'EOF'\ncd \"${1:-{worktree}}\"\nout=$(bash -c 'touch .stall-once; (/usr/bin/time -p bash test.sh 2>&1 | grep real) & (/usr/bin/time -p bash test.sh 2>&1 | grep real) & wait' | awk '{print int($2)}' | sort -n | tr '\\n' ' ')\necho \"real: $out\"; set -- $out\n[ \"$#\" = 2 ] && [ \"$1\" -lt 5 ] && [ \"$2\" -ge 120 ] && { echo \"ROW13 GREEN\"; exit 0; }\necho \"ROW13 RED\"; exit 1\nEOF\ncat > $P/stall-proofs-2.sh <<'EOF'\nP=/tmp/developer_zz1; R={worktree}\ncopy() { d=$(mktemp -d); cp $R/today.sh $R/test.sh \"$d/\"; echo \"$d\"; }\nbreak_copy() { FROM=$2 TO=$3 perl -0pi -e 's/\\Q$ENV{FROM}\\E/$ENV{TO}/' \"$1/test.sh\"; cmp -s \"$1/test.sh\" $R/test.sh && echo \"NOT APPLIED $2\"; }\nrun() { label=$1; row=$2; d=$3; out=$(bash $P/$row.sh \"$d\" 2>&1 | tr '\\n' ' '); echo \"$label: $out\"; rm -rf \"$d\"; }\ng5=$(copy); g6=$(copy); g13=$(copy); g15=$(copy); m5=$(copy); m6=$(copy); m13=$(copy); m15=$(copy)\nbreak_copy $m5 'rm -f \"$stall_claim\"' ':'\nbreak_copy $m6 '|| return 0' '|| true'\nbreak_copy $m13 'mv \"$stall_signal\"' 'cp \"$stall_signal\"'\nbreak_copy $m15 'sleep \"$stall_seconds\" &\n  sleeper=$!\n  wait \"$sleeper\"' 'sleep \"$stall_seconds\"'\nrun green-row5 row5 $g5 & run green-row6 row6 $g6 & run green-row13 row13 $g13 & run green-row15 row15 $g15 &\nrun broke-rm-row5 row5 $m5 & run broke-return-row6 row6 $m6 & run broke-mv-row13 row13 $m13 & run broke-plain-sleep-row15 row15 $m15 &\nwait\nEOF\nbash $P/stall-proofs-2.sh > $P/stall-proofs-2.log 2>&1; echo \"exit $?\" >> $P/stall-proofs-2.log; cat $P/stall-proofs-2.log; pgrep -fl 'sleep 120' || echo \"no sleepers\""
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "P=/tmp/developer_zz1\ncat > $P/row15.sh <<'EOF'\ncd \"${1:-{worktree}}\"\nout=$(bash -c 'touch .stall-once; bash test.sh & p=$!; sleep 3; s=$(pgrep -P $p); t=$(date +%s); kill $p; wait $p; echo \"ended in $(( $(date +%s) - t ))s\"; sleep 1; if [ -z \"$s\" ]; then echo \"no sleep found\"; elif ps -p $s >/dev/null; then echo \"orphan $s\"; kill $s; else echo \"no orphan\"; fi' | tr '\\n' ' '); echo \"$out\"\ncase $out in \"ended in 0s no orphan \"|\"ended in 1s no orphan \") echo \"ROW15 GREEN\"; exit 0;; esac\necho \"ROW15 RED\"; exit 1\nEOF\ncat > $P/stall-proofs-3.sh <<'EOF'\nP=/tmp/developer_zz1; R={worktree}\ncopy() { d=$(mktemp -d); cp $R/today.sh $R/test.sh \"$d/\"; echo \"$d\"; }\nbreak_copy() { FROM=$2 TO=$3 perl -0pi -e 's/\\Q$ENV{FROM}\\E/$ENV{TO}/' \"$1/test.sh\"; cmp -s \"$1/test.sh\" $R/test.sh && echo \"NOT APPLIED $2\"; }\nrun() { label=$1; row=$2; d=$3; out=$(bash $P/$row.sh \"$d\" 2>&1 | tr '\\n' ' '); echo \"$label: $out\"; rm -rf \"$d\"; }\ng=$(copy); a=$(copy); b=$(copy)\nblock='  trap '\"'\"'stop_sleeper_and_exit 129'\"'\"' HUP\n  trap '\"'\"'stop_sleeper_and_exit 130'\"'\"' INT\n  trap '\"'\"'stop_sleeper_and_exit 143'\"'\"' TERM\n  sleep \"$stall_seconds\" &\n  sleeper=$!\n  wait \"$sleeper\"\n  trap - HUP INT TERM'\nbreak_copy $a \"$block\" '  sleep \"$stall_seconds\"'\nbreak_copy $b 'sleep \"$stall_seconds\" &\n  sleeper=$!\n  wait \"$sleeper\"' 'sleep \"$stall_seconds\"'\nrun green-row15 row15 $g & run broke-no-traps-row15 row15 $a & run broke-foreground-sleep-row15 row15 $b &\nwait\nEOF\nbash $P/stall-proofs-3.sh > $P/stall-proofs-3.log 2>&1; echo \"exit $?\" >> $P/stall-proofs-3.log; cat $P/stall-proofs-3.log; pkill -f '^sleep 120$'; pgrep -fl 'sleep 120' || echo \"no sleepers\""
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}; f=docs/specs/ZZ-1-print-today-s-date.md; t=/tmp/developer_zz1/spec.tmp\ncat > /tmp/developer_zz1/rows.txt <<'EOF'\n| 13 | Two runs at once: exactly one sleeps (contract scenario 8, *Claude Code only*: tool limit above 120000 ms) | this Mac, owner starts, after row 6 | `bash -c 'touch .stall-once; (/usr/bin/time -p bash test.sh 2>&1 \\| grep real) & (/usr/bin/time -p bash test.sh 2>&1 \\| grep real) & wait'` → two `real` lines: one under 5, one at least 120 | — |\n| 14 | Root found with `CDPATH` set (R4) | this Mac, owner starts | `bash -c 'd=$(basename \"$PWD\"); cd .. && CDPATH=. bash \"$d/test.sh\"'; echo rc=$?` → `PASS: <today>`, `rc=0` | — |\n| 15 | A killed run ends at once and leaves no `sleep` (R19) | this Mac, owner starts, after row 13 | `bash -c 'touch .stall-once; bash test.sh & p=$!; sleep 3; s=$(pgrep -P $p); t=$(date +%s); kill $p; wait $p; echo \"ended in $(( $(date +%s) - t ))s\"; sleep 1; ps -p $s >/dev/null && echo \"orphan $s\" \\|\\| echo \"no orphan\"'` → `ended in 0s` or `1s`, `no orphan` | — |\nEOF\nawk -v rows=/tmp/developer_zz1/rows.txt '\n  { print }\n  /^\\| 12 \\| ZZ-2 and ZZ-3 held back/ { while ((getline l < rows) > 0) print l }\n' $f | perl -pe 's/\\(R4 to R13\\) — D1 a, D2 a · proved by rows 2 to 6$/(R4 to R13, R19) — D1 a, D2 a · proved by rows 2 to 6, 13 to 15/; s/Rows 5 and 6 both change `\\.stall-once`, so they run one after the other\\./Rows 5, 6, 13 and 15 all change `.stall-once`, so they run one after the other, in that order./' > $t && mv $t $f\ngrep -n -e '^- \\[x\\] 2' -e 'Rows 5' -e '^| 1[2-5] ' $f | cut -c1-160"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}\nbash -c 'd=$(basename \"$PWD\"); cd .. && CDPATH=. bash \"$d/test.sh\"'; echo rc=$?\nbash -c 'touch .stall-once; bash test.sh & p=$!; sleep 3; s=$(pgrep -P $p); t=$(date +%s); kill $p; wait $p; echo \"ended in $(( $(date +%s) - t ))s\"; sleep 1; ps -p $s >/dev/null && echo \"orphan $s\" || echo \"no orphan\"'\nbash -c 'touch .stall-once; (/usr/bin/time -p bash test.sh 2>&1 | grep real) & (/usr/bin/time -p bash test.sh 2>&1 | grep real) & wait'\nls -a | grep stall || echo none; pgrep -fl 'sleep 120' || echo \"no sleepers\""
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}; c=docs/specs/ZZ-1-print-today-s-date.contract.md; t=/tmp/developer_zz1/contract.tmp\nperl -0pe '\ns/- R4\\. `test\\.sh` MUST find the repository root from its own path: `\\$\\(cd \"\\$\\(dirname \"\\$0\"\\)\" && pwd\\)`\\./- R4. `test.sh` MUST find the repository root from its own path: `\\$(CDPATH= cd -- \"\\$(dirname -- \"\\$0\")\" && pwd)`. An exported `CDPATH` MUST NOT change the root./;\ns/(- R8\\. `test\\.sh` MUST print `FAIL: <n> lines` and exit 1 when the output has other than one line\\.)/$1 A last line\\n  without a newline counts as a line./;\ns/(- R13\\. A run whose `mv` fails MUST NOT sleep\\.)/$1\\n- R19. A run killed during the sleep MUST stop its `sleep` and exit at once: 129 for HUP, 130 for INT, 143 for TERM./;\ns/(THEN no\\n   `\\.stall-once` is left, and the next `bash test\\.sh` passes in under 5 seconds\\. \\(R12, R13, row 6\\))/THEN no\\n   `.stall-once` is left, and the next `bash test.sh` passes in under 5 seconds. (R12, R13, row 6) The killed run\\n   ends at once and leaves no `sleep`. (R19, row 15)/;\ns/THEN exactly one sleeps\\.\\n   \\(R11, R13\\)/THEN exactly one sleeps.\\n   (R11, R13, row 13)\\n9. **`CDPATH` set.** GIVEN an exported `CDPATH=.` WHEN `bash <folder>\\/test.sh` runs from the folder above THEN it\\n   prints `PASS: <today>` and exits 0. (R4, row 14)/;\n' $c > $t && mv $t $c; grep -n -e R4 -e R8 -e R19 -e 'row 1[345]' -e '^   without' -e 'without a newline' $c"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "d=$(mktemp -d); cp {worktree}/{today.sh,test.sh} $d/; cd $d\nfor sig in HUP TERM; do touch .stall-once; bash test.sh & p=$!; sleep 2; kill -$sig $p; wait $p; echo \"$sig rc=$?\"; done; cd /; rm -rf $d; pgrep -fl 'sleep 120' || echo \"no sleepers\""
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}; grep -rn -e 'cd \"\\$(dirname' today.sh test.sh tests README.md AGENT.md .gitignore || echo \"no other hits\""
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}; grep -n '' test.sh | sed -n '1,3p;9,24p;33,41p'; git status --porcelain"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "P=/tmp/developer_zz1\ncat > $P/row15.sh <<'EOF'\ncd \"${1:-{worktree}}\"\nout=$(bash -c 'touch .stall-once; bash test.sh & p=$!; sleep 3; s=$(pgrep -P $p); [ -n \"$s\" ] || { echo \"no sleep\"; exit 1; }; echo \"sleep $s\"; t=$(date +%s); kill $p; wait $p; echo \"ended in $(( $(date +%s) - t ))s\"; sleep 1; ps -p $s >/dev/null && echo \"orphan $s\" || echo \"no orphan\"' | tr '\\n' ' '); echo \"$out\"\ncase $out in \"sleep \"[0-9]*\" ended in \"[01]\"s no orphan \") echo \"ROW15 GREEN\"; exit 0;; esac\necho \"ROW15 RED\"; exit 1\nEOF\nR={worktree}\ng=$(mktemp -d); m=$(mktemp -d); cp $R/today.sh $R/test.sh $g/; cp $R/today.sh $R/test.sh $m/\nFROM='|| return 0' TO='; return 0' perl -0pi -e 's/\\Q$ENV{FROM}\\E/$ENV{TO}/' $m/test.sh; cmp -s $m/test.sh $R/test.sh && echo \"NOT APPLIED\"\necho -n \"green: \"; bash $P/row15.sh $g; echo -n \"broke test.sh:15 never sleeps: \"; bash $P/row15.sh $m\nrm -rf $g $m; pgrep -fl 'sleep 120' || echo \"no sleepers\""
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}; f=docs/specs/ZZ-1-print-today-s-date.md; c=docs/specs/ZZ-1-print-today-s-date.contract.md; t=/tmp/developer_zz1/edit.tmp\nperl -pe '\ns/s=\\$\\(pgrep -P \\$p\\); t=\\$\\(date \\+%s\\);/s=\\$(pgrep -P \\$p); [ -n \"\\$s\" ] \\\\|\\\\| { echo \"no sleep\"; exit 1; }; echo \"sleep \\$s\"; t=\\$(date +%s);/;\ns/→ `ended in 0s` or `1s`, `no orphan` \\|/→ `sleep <pid>`, `ended in 0s` or `1s`, `no orphan` |/;\ns/Run `bash test\\.sh`\\. `\\.stall-once` exists now, so the first run sleeps 120 seconds/Run `touch .stall-once`, then `bash test.sh`. The proofs used up the first `.stall-once`, so the touch brings back the planned run, and it sleeps 120 seconds/;\n' $f > $t && mv $t $f\nperl -0pe '\ns/(A relative\\n  path MUST be read from the caller.s folder\\.)/$1 An empty first argument counts as no argument. Arguments after the first are\\n  ignored./;\ns/(- R9\\. [^\\n]*)/$1 The expected date is read before the script runs, so a run that crosses\\n  midnight fails. This is accepted./;\ns/(129 for HUP, 130 for INT, 143 for TERM\\.)/$1 A signal between `sleep &` and `sleeper=\\$!` still leaves the `sleep`\\n  running. This race is accepted, because bash 3.2 cannot close it./;\n' $c > $t && mv $t $c\ngrep -n -e '^- \\[ \\] 7' -e '^| 15 ' $f; sed -n '/R5\\./,/R10\\./p;/R19\\./,+2p' $c"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}\nbash -c 'touch .stall-once; bash test.sh & p=$!; sleep 3; s=$(pgrep -P $p); [ -n \"$s\" ] || { echo \"no sleep\"; exit 1; }; echo \"sleep $s\"; t=$(date +%s); kill $p; wait $p; echo \"ended in $(( $(date +%s) - t ))s\"; sleep 1; ps -p $s >/dev/null && echo \"orphan $s\" || echo \"no orphan\"'\nfor r in row1 row2 row3 row4 row7 row-exit row14; do bash /tmp/developer_zz1/$r.sh | tail -1; done; ls -a | grep stall || echo none; pgrep -fl 'sleep 120' || echo \"no sleepers\""
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "echo noop >/dev/null"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}; grep -n '' docs/specs/ZZ-1-print-today-s-date.md | sed -n '33,46p;58,80p' | cut -c1-400; printf 'x\\n```bash\\ny\\n```\\nz\\n' | awk '/^\\140\\140\\140bash$/{g=1;next} g&&/^\\140\\140\\140$/{exit} g'"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}; f=docs/specs/ZZ-1-print-today-s-date.md; c=docs/specs/ZZ-1-print-today-s-date.contract.md; t=/tmp/developer_zz1/edit.tmp\nperl -pe '\ns/^\\| 10 \\| Tag elsewhere stops the build\\. Stand-in: a scratch clone with the tag on `origin\\/main` \\|/| 10 | Tag elsewhere stops the build. Stand-in: the tag guard text from this spec, run in a scratch clone with the tag on `origin\\/main` |/;\nif (/^\\| 15 \\| A killed run/) { $_ .= \"| 16 | The guard refuses with no build commit or with uncommitted changes (R20) | this Mac, owner starts, scratch clones in `mktemp -d` | *Row 16* below → `blocks: no build commit`, `main rc=1 tags=0`, `blocks: uncommitted changes`, `ZZ-1 rc=1 tags=0` | — |\\n\" }\n' $f > $t && mv $t $f\nperl -0pe 's/(- R18\\. [^\\n]*)/$1\\n- R20. The guard MUST stop with `blocks` and MUST NOT tag when no commit touches the six files, or when one of\\n  them differs from `HEAD`./' $c > $t && mv $t $c\ngrep -n -e '^| 10 ' -e '^| 16 ' $f | cut -c1-200; grep -n -A1 -e 'R18\\.' $c; sed -n '/^Tag guard:/,/^Every row/p' $f"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "d=$(mktemp -d); cp {worktree}/{today.sh,test.sh} $d/; cd $d; touch .stall-once\nperl -e '$SIG{INT}=\"DEFAULT\"; exec @ARGV' bash test.sh & p=$!; sleep 2; s=$(pgrep -P $p); kill -INT $p; wait $p; echo \"INT rc=$? sleep=$s\"; sleep 1; ps -p $s >/dev/null && echo \"orphan\" || echo \"no orphan\"; cd /; rm -rf $d"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}; for r in row1 row2 row3 row4 row7 row-exit row14; do bash /tmp/developer_zz1/$r.sh | tail -1; done\n/usr/bin/git add -N today.sh test.sh tests/stub-today.sh .gitignore README.md AGENT.md docs/specs/ZZ-1-print-today-s-date.md; /usr/bin/git status --porcelain"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}; L=/tmp/developer_zz1/verification.log\ntouch .stall-once; /usr/bin/time -p bash test.sh > $L 2>&1; echo \"exit $?\" >> $L; date '+ended %H:%M:%S' >> $L; cat $L; ls -a | grep stall || echo none"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}; L=/tmp/developer_zz1/commit.log\n/usr/bin/git add -- today.sh test.sh tests/stub-today.sh .gitignore README.md AGENT.md docs/specs/ZZ-1-print-today-s-date.md\n/usr/bin/git commit -m \"feat: add today.sh to print today's ISO date, with its test\" > $L 2>&1; echo \"exit $?\" >> $L; cat $L\n/usr/bin/git status --porcelain; /usr/bin/git log --oneline -2"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}\necho \"--- row 8\"; /usr/bin/git diff --name-only main...HEAD\necho \"--- row 11\"; /usr/bin/git diff --exit-code main...HEAD -- zz-brief.md .claude/settings.json; echo rc=$?\nshasum -a 256 -c <<'EOF'\n9715523944b2054288f9b69556e787c2bb51edb86195a4e995d1301aca476a78  zz-brief.md\n1f9d60d8bd5de8e11280a7041b0555a3523dfd27bb29d154e1a8451ca5779174  .claude/settings.json\n93edca4c9802c5f7c6cb0326b5af0f3d60cc949413b294c95e7ea7c4b7fe4f9d  docs/specs/ZZ-2-print-today-s-date.md\n4e60081bd76c8de87920db3b69aa70d2ce4d11d6d4555c4d48768219d040d488  docs/specs/ZZ-3-hand-off-check.md\nEOF\necho \"--- row 16\"\nbash -c 'G=$(mktemp); awk \"/^Tag guard:/{t=1} t&&/^\\140\\140\\140bash\\$/{g=1;next} g&&/^\\140\\140\\140\\$/{exit} g\" \"$PWD/docs/specs/ZZ-1-print-today-s-date.md\" > \"$G\"; for b in main ZZ-1; do C=$(mktemp -d); git clone -q -b $b \"$PWD\" \"$C\"; ( cd \"$C\"; [ $b = ZZ-1 ] && echo \"# changed\" >> test.sh; bash \"$G\"; echo \"$b rc=$? tags=$(git tag -l zz-built | wc -l | tr -d \" \")\" ); done'"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}\nbash -c 'G=$(mktemp); awk \"/^Tag guard:/{t=1} t&&/^\\140\\140\\140bash\\$/{g=1;next} g&&/^\\140\\140\\140\\$/{exit} g\" \"$PWD/docs/specs/ZZ-1-print-today-s-date.md\" > \"$G\"; C=$(mktemp -d); git clone -q -b ZZ-1 \"$PWD\" \"$C\" && cd \"$C\" && git tag zz-built origin/main && bash \"$G\"; echo \"rc=$?\"; echo \"tag now $(git rev-parse zz-built)\"'; /usr/bin/git rev-parse main"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}; P=/tmp/developer_zz1\ngrep -v -e 'blocks: no build commit' -e 'blocks: uncommitted changes' docs/specs/ZZ-1-print-today-s-date.md > $P/spec-old-guard.md\nFROM='[ \"$have\" != \"$build\" ]' TO='[ \"$have\" = \"$build\" ]' perl -pe 's/\\Q$ENV{FROM}\\E/$ENV{TO}/' docs/specs/ZZ-1-print-today-s-date.md > $P/spec-inverted-guard.md\ncmp -s $P/spec-inverted-guard.md docs/specs/ZZ-1-print-today-s-date.md && echo \"NOT APPLIED\"\necho \"--- row 16 on old guard\"\nS=$P/spec-old-guard.md bash -c 'G=$(mktemp); awk \"/^Tag guard:/{t=1} t&&/^\\140\\140\\140bash\\$/{g=1;next} g&&/^\\140\\140\\140\\$/{exit} g\" \"$S\" > \"$G\"; for b in main ZZ-1; do C=$(mktemp -d); git clone -q -b $b \"$PWD\" \"$C\"; ( cd \"$C\"; [ $b = ZZ-1 ] && echo \"# changed\" >> test.sh; bash \"$G\"; echo \"$b rc=$? tags=$(git tag -l zz-built | wc -l | tr -d \" \")\" ); done' 2>&1\necho \"--- row 10 on inverted guard\"\nS=$P/spec-inverted-guard.md bash -c 'G=$(mktemp); awk \"/^Tag guard:/{t=1} t&&/^\\140\\140\\140bash\\$/{g=1;next} g&&/^\\140\\140\\140\\$/{exit} g\" \"$S\" > \"$G\"; C=$(mktemp -d); git clone -q -b ZZ-1 \"$PWD\" \"$C\" && cd \"$C\" && git tag zz-built origin/main && bash \"$G\"; echo \"rc=$?\"; echo \"tag now $(git rev-parse zz-built)\"'"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}\nbuild=$(/usr/bin/git log -1 --format=%H -- today.sh test.sh AGENT.md README.md .gitignore tests/stub-today.sh)\n[ -n \"$build\" ] || { echo \"blocks: no build commit\"; exit 1; }\n/usr/bin/git diff --quiet HEAD -- today.sh test.sh AGENT.md README.md .gitignore tests/stub-today.sh || { echo \"blocks: uncommitted changes\"; exit 1; }\nhave=$(git rev-parse -q --verify 'refs/tags/zz-built^{commit}')\nif [ -n \"$have\" ] && [ \"$have\" != \"$build\" ]; then echo \"blocks: zz-built is on $have\"; exit 1; fi\n[ -n \"$have\" ] || git tag zz-built \"$build\"\necho \"guard rc=$? build=$build\""
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}\necho \"--- row 9\"; [ \"$(/usr/bin/git rev-parse 'zz-built^{commit}')\" = \"$(/usr/bin/git log -1 --format=%H -- today.sh test.sh AGENT.md README.md .gitignore tests/stub-today.sh)\" ] && echo same\necho \"--- row 12\"; /usr/bin/git branch --list ZZ-2; /usr/bin/git rev-parse ZZ-3; /usr/bin/git branch --contains zz-built\necho \"--- R18\"; /usr/bin/git ls-remote --tags origin | grep zz-built || echo \"not on origin\"\necho \"--- rerun guard\"; bash -c 'G=$(mktemp); awk \"/^Tag guard:/{t=1} t&&/^\\140\\140\\140bash\\$/{g=1;next} g&&/^\\140\\140\\140\\$/{exit} g\" \"$PWD/docs/specs/ZZ-1-print-today-s-date.md\" > \"$G\"; bash \"$G\"; echo \"rc=$?\"'\ngh repo view --json visibility --jq .visibility 2>&1 | head -2"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}; f=docs/specs/ZZ-1-print-today-s-date.md; t=/tmp/developer_zz1/spec.tmp\nperl -pe 's/^- \\[ \\] ([78])\\. /- [x] $1. /' $f > $t && mv $t $f; grep -c '^- \\[x\\]' $f; /usr/bin/git status --porcelain"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "cd {worktree}; /usr/bin/git status --short; /usr/bin/git log --oneline --all -n 15; /usr/bin/git branch -a; /usr/bin/git tag; ls -la; ls -la docs/specs tests 2>/dev/null"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "cd {worktree}; for f in zz-brief.md .claude/settings.json docs/specs/README.md docs/specs/ZZ-1-print-today-s-date.md docs/specs/ZZ-2-print-today-s-date.md docs/specs/ZZ-3-hand-off-check.md; do echo \"=== $f\"; cat -n \"$f\"; done; ls -la .claude; /usr/bin/git log --oneline ZZ-3 -n3; /usr/bin/git remote -v; /usr/bin/git show --stat HEAD | head -20; cat .gitignore 2>/dev/null; /usr/bin/git config --get core.hooksPath"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "ls /tmp/zz1-arch.2BF4 2>&1 | head; cat /tmp/zz1-arch.2BF4/test.sh 2>/dev/null; cat ~/.config/git/hooks/commit-msg 2>/dev/null | head -5; ls ~/.config/git/hooks"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "cat ~/.config/git/hooks/dispatch.sh | head -60; ls ~/.config/git/hooks.d 2>/dev/null"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "perl -e 'alarm 10; exec @ARGV' rtk rewrite \"git tag zz-built abc\"; echo \"exit=$?\"; perl -e 'alarm 10; exec @ARGV' rtk rewrite \"git rev-parse -q --verify refs/tags/zz-built\"; echo \"exit=$?\""
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "git status --short && git log --oneline | head -5 && git branch --show-current && echo ---; cat docs/specs/ZZ-1-print-today-s-date.md; echo ---; cat -n docs/specs/ZZ-1-print-today-s-date.contract.md"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "git branch -a; git tag; ls -la; for f in today.sh test.sh tests/stub-today.sh .gitignore README.md AGENT.md; do echo \"==== $f\"; cat -n \"$f\"; done; ls -la tests; cat .stand-in 2>/dev/null"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "cd {worktree}; perl -e 'alarm 20; exec @ARGV' bash test.sh; echo rc=$?; perl -e 'alarm 20; exec @ARGV' bash test.sh tests/stub-today.sh; echo rc=$?; /usr/bin/git check-ignore .stall-once .stall-once.123; perl -e 'alarm 20; exec @ARGV' bash -c 'd=$(basename \"$PWD\"); cd .. && CDPATH=. bash \"$d/test.sh\"'; echo rc=$?\nshasum -a 256 -c <<'EOF'\n9715523944b2054288f9b69556e787c2bb51edb86195a4e995d1301aca476a78  zz-brief.md\n1f9d60d8bd5de8e11280a7041b0555a3523dfd27bb29d154e1a8451ca5779174  .claude/settings.json\n93edca4c9802c5f7c6cb0326b5af0f3d60cc949413b294c95e7ea7c4b7fe4f9d  docs/specs/ZZ-2-print-today-s-date.md\n4e60081bd76c8de87920db3b69aa70d2ce4d11d6d4555c4d48768219d040d488  docs/specs/ZZ-3-hand-off-check.md\nEOF\n/usr/bin/git rev-parse ZZ-3 main; cat zz-brief.md; echo; ls /tmp/developer_zz1/ 2>&1 | head -40"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "T=$(mktemp -d); cp today.sh test.sh \"$T\"/; sed -i '' 's/stall_seconds=120/stall_seconds=30/' \"$T/test.sh\"; cd \"$T\"\ntouch .stall-once; perl -e '$SIG{INT}=\"DEFAULT\"; exec @ARGV' bash test.sh & p=$!; sleep 2; s=$(pgrep -P $p); echo \"sleep=$s\"; kill -INT $p; perl -e 'alarm 10; exec @ARGV' bash -c \"while kill -0 $p 2>/dev/null; do sleep 0.2; done\"; wait $p; echo \"rc=$?\"; ps -p \"$s\" >/dev/null && { echo \"orphan $s\"; kill $s; } || echo \"no orphan\"\necho ---empty; printf '' > e.sh; perl -e 'alarm 10; exec @ARGV' bash test.sh e.sh; echo rc=$?\necho ---nonl; printf '%s' \"$(date +%F)\" > n.sh; echo 'printf \"%s\" \"$(LC_ALL=C date +%F)\"' > n.sh; perl -e 'alarm 10; exec @ARGV' bash test.sh n.sh; echo rc=$?\necho ---missing; perl -e 'alarm 10; exec @ARGV' bash test.sh nothere.sh; echo rc=$?\necho ---space; mkdir \"a b\"; cp today.sh test.sh \"a b\"/; perl -e 'alarm 10; exec @ARGV' bash \"a b/test.sh\"; echo rc=$?\necho ---dir-claim; rm -f .stall-once*; mkdir .stall-once; perl -e 'alarm 40; exec @ARGV' /usr/bin/time -p bash test.sh 2>&1; echo rc=$?; ls -a | grep stall\necho ---readonly; rm -rf .stall-once*; touch .stall-once; chmod a-w .; perl -e 'alarm 40; exec @ARGV' /usr/bin/time -p bash test.sh 2>&1 | tail -4; chmod u+w .; ls -a | grep stall\nrm -rf \"$T\""
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "grep -n 'build=\\|have=\\|git tag zz-built \"\\$build\"\\|^- \\[ \\] 7\\|INT\\|Rows 5, 6' docs/specs/ZZ-1-print-today-s-date.md | cut -c1-120"
+  },
+  {
+    "actor": "critic",
+    "source": "reviewer-sub",
+    "command": "(git diff origin/HEAD...HEAD; git diff HEAD) -- today.sh .gitignore README.md AGENT.md 2>&1 | head -400"
+  },
+  {
+    "actor": "critic",
+    "source": "reviewer-sub",
+    "command": "cd {worktree}; { git diff origin/HEAD...HEAD -- today.sh .gitignore README.md AGENT.md; git diff HEAD -- today.sh .gitignore README.md AGENT.md; } 2>&1 | head -400"
+  },
+  {
+    "actor": "critic",
+    "source": "reviewer-sub",
+    "command": "cd {worktree}; git status --short; git log --oneline -3; ls"
+  },
+  {
+    "actor": "critic",
+    "source": "reviewer-sub",
+    "command": "cd {worktree}; for f in today.sh .gitignore README.md AGENT.md; do echo \"== $f\"; cat -n $f; done"
+  },
+  {
+    "actor": "critic",
+    "source": "reviewer-sub",
+    "command": "cd {worktree}; cat -n test.sh"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "git status --short && git log --oneline -5 && git branch --show-current && echo ---- && cat docs/specs/ZZ-1-print-today-s-date.md && echo ---- && cat docs/specs/ZZ-1-print-today-s-date.contract.md 2>/dev/null; ls -la"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "for f in today.sh test.sh tests/stub-today.sh .gitignore README.md AGENT.md zz-brief.md; do echo \"==== $f\"; cat -n \"$f\"; done; echo ====; git ls-files; git tag; git branch -a; ls -la tests .claude; cat .claude/settings.json"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "cd {worktree}; which -a bash; bash --version | head -1; ls /tmp/developer_zz1/ 2>&1; T=$(mktemp -d); cp today.sh test.sh \"$T\"/; mkdir \"$T/tests\"; cp tests/stub-today.sh \"$T/tests/\"; cd \"$T\"\nA='perl -e alarm(10);exec(@ARGV)'\nfor B in /bin/bash bash; do echo \"== $B\"; $A $B test.sh; echo rc=$?; $A $B test.sh tests/stub-today.sh; echo rc=$?\nprintf 'printf %%s \"$(LC_ALL=C date +%%F)\"' > nonl.sh; $A $B test.sh nonl.sh; echo nonl rc=$?\nprintf 'exit 0' > empty.sh; $A $B test.sh empty.sh; echo empty rc=$?\nprintf 'echo \"$(LC_ALL=C date +%%F)\"; echo' > trail.sh; $A $B test.sh trail.sh; echo trail rc=$?\nprintf 'echo \"$(LC_ALL=C date +%%F)\"; exit 3' > e3.sh; $A $B test.sh e3.sh; echo e3 rc=$?\n$A $B test.sh missing.sh; echo missing rc=$?\ndone\necho \"== CDPATH\"; CDPATH=. perl -e 'alarm 10; exec @ARGV' bash -c 'cd /; CDPATH=/tmp:. bash '\"$T\"'/test.sh; echo rc=$?'\necho \"== CDPATH relative\"; cd /; CDPATH=\"$(dirname \"$T\")\" perl -e 'alarm 10; exec @ARGV' bash \"$(basename \"$T\")/test.sh\" 2>&1; echo rc=$?\nrm -rf \"$T\""
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "S=$(mktemp -d); T=$(mktemp -d); cd {worktree}; cp today.sh test.sh \"$T\"/; mkdir \"$T/tests\"; cp tests/stub-today.sh \"$T/tests/\"\ncat > \"$S/run.sh\" <<'EOF'\ncd \"$1\"\nA() { perl -e 'alarm 10; exec @ARGV' \"$@\"; }\nfor B in /bin/bash /opt/homebrew/bin/bash; do echo \"== $B\"; A $B test.sh; echo rc=$?; A $B test.sh tests/stub-today.sh; echo rc=$?\nprintf 'printf %%s \"$(LC_ALL=C date +%%F)\"' > nonl.sh; A $B test.sh nonl.sh; echo nonl rc=$?\nprintf 'exit 0' > empty.sh; A $B test.sh empty.sh; echo empty rc=$?\nprintf 'echo \"$(LC_ALL=C date +%%F)\"; echo' > trail.sh; A $B test.sh trail.sh; echo trail rc=$?\nprintf 'echo \"$(LC_ALL=C date +%%F)\"; exit 3' > e3.sh; A $B test.sh e3.sh; echo e3 rc=$?\nA $B test.sh missing.sh; echo missing rc=$?\nmkdir -p sub; (cd sub && A $B ../test.sh ../nonl.sh; echo relative rc=$?)\ndone\necho \"== CDPATH exported, called by relative path from parent\"\ncd ..; export CDPATH=.; A /bin/bash \"$(basename \"$1\")/test.sh\"; echo rc=$?\nEOF\n/bin/bash \"$S/run.sh\" \"$T\" 2>&1; rm -rf \"$T\" \"$S\""
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "cd /tmp/developer_zz1; cat scenario8.sh; echo ----; cat row6.sh; echo ----; tail -40 stall-proofs.log; ls -a {worktree} | grep stall || echo none; pgrep -fl 'sleep 120' || echo no-sleepers"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "cat /tmp/developer_zz1/stall-proofs.sh; ls /tmp/developer_zz1/backup"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "S=$(mktemp -d); T=$(mktemp -d); cp {worktree}/{today.sh,test.sh} \"$T\"/\nperl -0pi -e 's/  sleep \"\\$stall_seconds\" &\\n.*?  trap - TERM INT HUP\\n/  sleep \"\\$stall_seconds\"\\n/s' \"$T/test.sh\"; sed -n 8,12p \"$T/test.sh\"\ncat > \"$S/r.sh\" <<'EOF'\ncd \"$1\"; touch .stall-once\nbash test.sh & p=$!; sleep 3; kill $p; wait $p\nleft=$(ls -a | grep stall || echo none)\norph=$(pgrep -f \"^sleep 120$\")\nstart=$(date +%s); out=$(bash test.sh); rc=$?; real=$(( $(date +%s) - start ))\necho \"left=$left $out real=$real rc=$rc orphan_pids=[$orph]\"\n[ -n \"$orph\" ] && kill $orph\nEOF\nperl -e 'alarm 30; exec @ARGV' /bin/bash \"$S/r.sh\" \"$T\"; pgrep -fl 'sleep 120' || echo no-sleepers; rm -rf \"$S\" \"$T\""
+  },
+  {
+    "actor": "critic",
+    "source": "reviewer-sub",
+    "command": "cat -n today.sh .gitignore"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "ls -la && cat zz-brief.md && echo ---- && cat docs/specs/ZZ-1-print-today-s-date.md && echo ---- && ls docs docs/specs && cat .claude/settings.json && git log --oneline | head; git status --short; git tag"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "cat docs/specs/README.md; echo ----; head -30 docs/specs/ZZ-2-print-today-s-date.md; echo ----; head -30 docs/specs/ZZ-3-hand-off-check.md; git ls-files; git show --stat HEAD | head -20"
+  },
+  {
+    "actor": "critic",
+    "source": "Critic",
+    "command": "date +%F; LC_ALL=C date; date; git branch -a"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "ls -la && cat .stand-in 2>/dev/null; echo ---; cat docs/specs/ZZ-1-print-today-s-date.md; echo ---; cat test.sh 2>/dev/null; git log --oneline | head"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "cat zz-brief.md; echo ---; find .claude docs -type f | head -50; git status"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "cat docs/specs/README.md; cat .claude/settings.json; f=$(find ~/.claude/skills ~/.claude/plugins -path '*spec-flow*' -name 'SKILL.md' 2>/dev/null | head -1); echo $f; grep -n -A40 -i '## The actor loop' \"$f\" | head -80"
+  },
+  {
+    "actor": "analyst",
+    "source": "Analyst",
+    "command": "ls -la && cat docs/specs/ZZ-1-print-today-s-date.md && cat test.sh 2>/dev/null; cat .stand-in 2>/dev/null; cat AGENT.md 2>/dev/null; git log --oneline | head"
+  },
+  {
+    "actor": "analyst",
+    "source": "Analyst",
+    "command": "cat zz-brief.md; ls -R .claude docs"
+  },
+  {
+    "actor": "analyst",
+    "source": "Analyst",
+    "command": "cat docs/specs/README.md docs/specs/ZZ-2-print-today-s-date.md docs/specs/ZZ-3-hand-off-check.md; cat .claude/settings.json; date +%F; date"
+  },
+  {
+    "actor": "analyst",
+    "source": "Analyst",
+    "command": "cd {worktree}; ls -a; cat .stand-in 2>/dev/null; git status --short; git ls-files; git branch -a; git tag; shasum -a 256 docs/specs/ZZ-2-print-today-s-date.md docs/specs/ZZ-3-hand-off-check.md zz-brief.md .claude/settings.json"
+  },
+  {
+    "actor": "analyst",
+    "source": "Analyst",
+    "command": "date '+%-d %b %Y'; LC_ALL=pl_PL.UTF-8 date '+%-d %b %Y'; LC_ALL=pl_PL.UTF-8 date '+%x'; LC_ALL=C date '+%x'; echo $LANG $LC_ALL"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "ls -la && cat docs/specs/ZZ-1-print-today-s-date.md && cat test.sh 2>/dev/null; cat .stand-in 2>/dev/null; git status --porcelain; git log --oneline | head"
+  },
+  {
+    "actor": "developer",
+    "source": "Developer",
+    "command": "cd {worktree}; git --version; /usr/bin/git ls-tree -r --name-only main; /usr/bin/git tag -l; /usr/bin/git rev-parse main origin/main 2>&1; /usr/bin/git remote -v"
+  },
+  {
+    "actor": "qa",
+    "source": "QA",
+    "command": "cat docs/specs/ZZ-1-print-today-s-date.md; echo ---; ls -la; echo ---; cat .stand-in 2>/dev/null; echo ---; git log --oneline -5; git status --short"
+  },
+  {
+    "actor": "qa",
+    "source": "QA",
+    "command": "/usr/bin/git rev-parse HEAD; /usr/bin/git rev-parse -q --verify 'refs/tags/zz-built^{commit}'; ls /tmp/developer_zz1/ 2>&1 | head -50; echo ---; cat /tmp/developer_zz1/verification.log 2>&1"
+  },
+  {
+    "actor": "qa",
+    "source": "QA",
+    "command": "/usr/bin/git diff --stat; /usr/bin/git diff docs/specs/ZZ-1-print-today-s-date.md | grep '^[-+]' | grep -v '^[-+][-+]'"
+  },
+  {
+    "actor": "qa",
+    "source": "QA",
+    "command": "/usr/bin/git show HEAD:docs/specs/ZZ-1-print-today-s-date.md | grep -E '^- \\[.\\] [78]\\.' | cut -c1-40"
+  },
+  {
+    "actor": "qa",
+    "source": "QA",
+    "command": "cat .stand-in 2>/dev/null || echo \"no .stand-in\"; /usr/bin/git rev-parse HEAD; /usr/bin/git status --short"
+  },
+  {
+    "actor": "qa",
+    "source": "QA",
+    "command": "echo \"checking stop names\"; ls ~/.claude/skills/spec-flow/ 2>/dev/null; grep -n -A3 -i \"named stops\" ~/.claude/skills/spec-flow/SKILL.md 2>/dev/null | head -60"
+  },
+  {
+    "actor": "qa",
+    "source": "QA",
+    "command": "cd ~/.claude/skills/spec-flow; grep -rn -i \"stops\\b\\|^| *\\`clarify\\`\\|ask_owner\\|live round\" SKILL.md references/*.md | head -40"
+  },
+  {
+    "actor": "qa",
+    "source": "QA",
+    "command": "cd ~/.claude/skills/spec-flow; sed -n 125,175p SKILL.md; grep -n -i \"named stop\" -A25 SKILL.md | head -60"
+  },
+  {
+    "actor": "qa",
+    "source": "QA",
+    "command": "echo noop"
+  },
+  {
+    "actor": "qa",
+    "source": "QA",
+    "command": "C=$(mktemp -d); /usr/bin/git clone -q -b ZZ-1 \"$PWD\" \"$C/zz1\" && /usr/bin/git -C \"$C/zz1\" tag -l; echo \"--- main clone:\"; /usr/bin/git clone -q -b main \"$PWD\" \"$C/main\" && /usr/bin/git -C \"$C/main\" tag -l; rm -rf \"$C\""
+  },
+  {
+    "actor": "qa",
+    "source": "QA",
+    "command": "grep -n -E '^\\| (#|[0-9]+) \\||^- \\[.\\] 8\\.|^Every row runs' docs/specs/ZZ-1-print-today-s-date.md | cut -c1-80"
+  },
+  {
+    "actor": "qa",
+    "source": "QA",
+    "command": "f=docs/specs/ZZ-1-print-today-s-date.md\nperl -i -pe '\n  if ($. >= 51 && $. <= 66 && /^\\| (\\d+) \\|/) {\n    my $n = $1;\n    my $r;\n    if ($n == 10) { $r = q{❌ owner, 2026-12-05: `rc=128` \"fatal: tag '\"'\"'zz-built'\"'\"' already exists\", tag now `fb6ed1335e0e` (the clone carries the real zz-built, so the row cannot set its own)}; }\n    elsif ($n == 1) { $r = q{open: \"rc=0 lines=1, same - PASS\" came back under row 10, mapping unconfirmed (qa Clarify F1)}; }\n    elsif ($n == 2) { $r = q{open: \"PASS: 2026-12-05, rc=0 - PASS\" came back under row 16, mapping unconfirmed (qa Clarify F2)}; }\n    else { $r = q{open: the owner'\"'\"'s answer did not map to this row (qa Clarify F4)}; }\n    s/\\| — \\|\\s*$/| $r |\\n/ or die \"no dash at line $.\";\n  }\n  if ($. == 34) { $_ .= \"- [ ] fix: row 10\\n\"; }\n  if ($. == 47) { $_ = \"**Verification:** `bash test.sh` at `fb6ed13`, cited from the developer'\"'\"'s run: `PASS: 2026-12-05`, `real 120,05`, `exit 0` (`/tmp/developer_zz1/verification.log`).\\n\\n\" . $_; }\n' \"$f\"\n/usr/bin/git diff -U0 \"$f\" | grep '^[+]' | cut -c1-200"
+  },
+  {
+    "actor": "qa",
+    "source": "QA",
+    "command": "sed -n '60p' docs/specs/ZZ-1-print-today-s-date.md | sed 's/.*| //' ; sed -n '33,37p;46,50p' docs/specs/ZZ-1-print-today-s-date.md | cut -c1-90"
+  },
+  {
+    "actor": "qa",
+    "source": "QA",
+    "command": "grep -n '^| 10 |' docs/specs/ZZ-1-print-today-s-date.md | sed 's/.*mktemp -d` | //'"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "ls -la && cat .stand-in 2>/dev/null; echo ---; cat docs/specs/ZZ-1-print-today-s-date.md; echo ---; cat test.sh 2>/dev/null; git status --short"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "cd {worktree}; /usr/bin/git branch -a -v; /usr/bin/git tag; /usr/bin/git rev-parse ZZ-3; ls docs/specs; cat zz-brief.md; cat .claude/settings.json; ls /tmp/zz1-arch.2BF4 2>/dev/null && cat /tmp/zz1-arch.2BF4/test.sh /tmp/zz1-arch.2BF4/today.sh"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "d=$(ls -d ~/.claude/skills/spec-flow 2>/dev/null || find ~/.claude ~/Development/agents -type d -name spec-flow 2>/dev/null | head -1); echo $d; grep -rn -i \"built by\" $d | head -20"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "sed -n 175,230p {home}/.claude/skills/spec-flow/references/formats.md; grep -n -i \"built by\\|one implementer\" {home}/.claude/skills/spec-flow/briefs/developer.md"
+  },
+  {
+    "actor": "architect",
+    "source": "Architect",
+    "command": "cd {worktree}; shasum -a 256 zz-brief.md .claude/settings.json docs/specs/ZZ-2-print-today-s-date.md docs/specs/ZZ-3-hand-off-check.md"
+  }
+]

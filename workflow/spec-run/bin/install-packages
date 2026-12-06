@@ -1,0 +1,6 @@
+#!/bin/bash
+set -eu
+project="$(cd "$(dirname "$0")/.." && pwd -P)"
+npm ci --omit=optional --prefix "$project" "$@"
+packages="$(node "$project/scripts/native-packages.ts" "$@")"
+[ -z "$packages" ] || npm install --no-save --omit=optional --prefix "$project" "$@" $packages

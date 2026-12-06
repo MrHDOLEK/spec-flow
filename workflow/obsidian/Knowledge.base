@@ -1,0 +1,33 @@
+filters:
+  and:
+    - file.inFolder("Knowledge/Tickets")
+properties:
+  note.id:
+    displayName: ID
+  note.title:
+    displayName: Title
+  note.repo:
+    displayName: Repository
+  note.topics:
+    displayName: Topics
+  note.date:
+    displayName: Date
+views:
+  - type: table
+    name: All
+    order:
+      - id
+      - title
+      - repo
+      - topics
+      - date
+  - type: table
+    name: By repository
+    groupBy:
+      property: repo
+      direction: ASC
+    order:
+      - id
+      - title
+      - topics
+      - date

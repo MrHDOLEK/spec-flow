@@ -1,0 +1,109 @@
+filters:
+  and:
+    - file.inFolder("Tickets")
+    - file.name == "_index"
+properties:
+  note.id:
+    displayName: ID
+  note.title:
+    displayName: Title
+  note.step:
+    displayName: Step
+  note.status:
+    displayName: Status
+  note.branch:
+    displayName: Branch
+  note.updated:
+    displayName: Updated
+views:
+  - type: table
+    name: By repository
+    groupBy:
+      property: repo
+      direction: ASC
+    order:
+      - id
+      - step
+      - status
+      - title
+      - branch
+      - updated
+    columnSize:
+      note.title: 344
+  - type: table
+    name: By step
+    groupBy:
+      property: step
+      direction: ASC
+    order:
+      - repo
+      - id
+      - status
+      - title
+      - updated
+  - type: table
+    name: homelab
+    filters:
+      and:
+        - note.repo == "homelab"
+    order:
+      - id
+      - step
+      - status
+      - title
+      - updated
+  - type: table
+    name: zdaze
+    filters:
+      and:
+        - note.repo == "zdaze"
+    order:
+      - id
+      - step
+      - status
+      - title
+      - updated
+  - type: table
+    name: spawnpool
+    filters:
+      and:
+        - note.repo == "spawnpool"
+    order:
+      - id
+      - step
+      - status
+      - title
+      - updated
+  - type: table
+    name: fitbase
+    filters:
+      and:
+        - note.repo == "fitbase"
+    order:
+      - id
+      - step
+      - status
+      - title
+      - updated
+  - type: table
+    name: flow
+    filters:
+      and:
+        - note.repo == "flow"
+    order:
+      - id
+      - step
+      - status
+      - title
+      - updated
+  - type: table
+    name: hive-monorepo
+    filters:
+      and:
+        - note.repo == "hive-monorepo"
+    order:
+      - id
+      - step
+      - status
+      - title
+      - updated

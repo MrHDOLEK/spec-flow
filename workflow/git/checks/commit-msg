@@ -1,0 +1,33 @@
+#!/bin/sh
+# Global check. The rule lives in the skill writing-commits-and-prs: one Conventional Commits title, nothing else.
+# https://www.conventionalcommits.org/en/v1.0.0/
+
+message_file="$1"
+types="build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test"
+
+comment_char="$(git config --get core.commentChar 2>/dev/null || true)"
+comment_char="${comment_char:-#}"
+[ "$comment_char" = "auto" ] && comment_char="#"
+body=$(sed "/^$comment_char ------------------------ >8 ------------------------\$/q" "$message_file" | grep -v "^$comment_char" | grep -v '^[[:space:]]*>8')
+subject=$(printf '%s\n' "$body" | sed -n '1p')
+rest=$(printf '%s\n' "$body" | sed -n '2,$p' | grep -v '^[[:space:]]*$')
+
+case "$subject" in
+    "Merge "* | "Revert \""* | "fixup! "* | "squash! "* | "amend! "*) exit 0 ;;
+esac
+
+if ! printf '%s\n' "$subject" | grep -Eq "^($types)(\([a-z0-9._/-]+\))?!?: [^ ].*$"; then
+    echo "Commit message does not follow Conventional Commits 1.0.0." >&2
+    echo "  Got:      $subject" >&2
+    echo "  Expected: <type>[optional scope][!]: <description>" >&2
+    echo "  Types:    $(echo "$types" | tr '|' ' ')" >&2
+    echo "  Example:  feat(docs): add vault layout" >&2
+    exit 1
+fi
+
+if [ -n "$rest" ]; then
+    echo "Commit message: one line only (title), no body, no trailers." >&2
+    echo "  Got after the title:" >&2
+    printf '%s\n' "$rest" | sed 's/^/    /' >&2
+    exit 1
+fi

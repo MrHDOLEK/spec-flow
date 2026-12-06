@@ -1,0 +1,9 @@
+name: spec-run-actors
+version: 1.0.0
+description: The skills the run's actors load from this repository, installed into a folder the run owns
+targets: [claude]
+dependencies:
+  apm:
+    - path: ../skills/writing-commits-and-prs
+      targets: [claude]
+  mcp: []

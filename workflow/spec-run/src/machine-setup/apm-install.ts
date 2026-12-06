@@ -1,0 +1,28 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { lastLine, type MachineContext, onPath, runTool, toolProject } from './machine-context.ts';
+import { done, type PartState, type SetupPart, wanting } from './setup-part.ts';
+
+export const TOOL_APM_FOLDER = '.local/share/spec-run/apm';
+const APM_MISSING = 'not on PATH; install APM, then run spec-run install again';
+
+function folder(context: MachineContext): string {
+  return join(context.home, TOOL_APM_FOLDER);
+}
+
+function installed(context: MachineContext): PartState {
+  const target = folder(context);
+  return existsSync(join(target, 'apm.lock.yaml')) ? done(`installed in ${target}`) : wanting(`missing: ${target}`);
+}
+
+export const apmPart: SetupPart = {
+  name: 'apm',
+  check: (context) => (onPath(context, 'apm') ? installed(context) : wanting(APM_MISSING)),
+  install: (context) => {
+    const apm = onPath(context, 'apm');
+    if (!apm) return wanting(APM_MISSING);
+    const result = runTool(context, apm, ['install', '--root', folder(context), '--target', 'claude'], { cwd: toolProject(context) });
+    if (result.code !== 0) return wanting(`apm install ended with ${result.code}: ${lastLine(result.output)}`);
+    return installed(context);
+  },
+};

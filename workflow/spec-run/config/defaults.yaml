@@ -1,0 +1,628 @@
+notes:
+  backend: obsidian
+  vault: Manager
+secrets:
+  source: 1password
+  checkModelInput: false
+limits:
+  rounds: 5
+  critics: 2
+  reentries: 3
+  stallMinutes: 15
+  taskMinutes: 60
+  permissionMinutes: 10
+commits:
+  check: workflow/git/checks/commit-msg
+  body: false
+  trailers: false
+  noVerify: false
+language:
+  owner: pl
+  record: en
+  knowledge: en
+environment:
+  - "PATH"
+  - "HOME"
+  - "LANG"
+  - "TERM"
+  - "TMPDIR"
+  - "USER"
+  - "SHELL"
+  - "CLAUDE_CONFIG_DIR"
+  - "SPEC_RUN_ACTOR"
+  - "NVM_DIR"
+  - "XDG_CONFIG_HOME"
+  - "XDG_DATA_HOME"
+  - "XDG_STATE_HOME"
+  - "XDG_CACHE_HOME"
+  - "HTTP_PROXY"
+  - "HTTPS_PROXY"
+  - "NO_PROXY"
+  - "http_proxy"
+  - "https_proxy"
+  - "no_proxy"
+  - "NODE_EXTRA_CA_CERTS"
+  - "SSL_CERT_FILE"
+rules:
+  deny:
+    - "Bash(git push --force *)"
+    - "Bash(git push -f *)"
+    - "Bash(git push * --force*)"
+    - "Bash(git push * -f*)"
+    - "Bash(git push * +*)"
+    - "Bash(git push --force-with-lease*)"
+    - "Bash(git push --no-verify*)"
+    - "Bash(git push * --no-verify*)"
+    - "Bash(git -C * push*--no-verify*)"
+    - "Bash(/usr/bin/git push*--no-verify*)"
+    - "Bash(/usr/bin/git -C * push*--no-verify*)"
+    - "Bash(rtk git push*--no-verify*)"
+    - "Bash(rtk git -C * push*--no-verify*)"
+  ask:
+    - "Bash(gh pr merge *)"
+  denyRead:
+    - "~/.config/spec-run"
+    - "~/.ssh"
+    - "~/.config/gh"
+    - "~/.local/state/spec-run"
+    - "{notes}"
+    - "~/.claude.json"
+    - "~/.npmrc"
+    - "~/.netrc"
+    - "~/.aws"
+    - "~/.docker"
+    - "~/.kube"
+    - "~/.gnupg"
+    - "~/.config/op"
+    - "~/Library/Group Containers/2BUA8C4S2C.com.1password"
+accounts:
+  default: {}
+docker: {}
+auto:
+  waitFor:
+    - "scope"
+    - "security"
+    - "cost"
+    - "irreversible"
+telemetry:
+  heartbeatSeconds: 30
+context:
+  limitTokens: 500000
+  windowTokens: 200000
+  handOffGraceCalls: 3
+serve:
+  host: 127.0.0.1
+  port: 4112
+  answerWaitMinutes: 30
+actors:
+  analyst:
+    runner: claude-code
+    account: default
+    prompt:
+      brief: analyst
+      references:
+        - "actor-operations"
+    tools:
+      - "Read"
+      - "Grep"
+      - "Glob"
+      - "WebFetch"
+      - "Skill"
+      - "Edit"
+      - "Write"
+      - "Bash"
+      - "WebSearch"
+    allow:
+      - "Bash(git log *)"
+      - "Bash(git show *)"
+      - "Bash(git diff *)"
+      - "Bash(git status *)"
+      - "Bash(ls *)"
+      - "Bash(cat *)"
+      - "Bash(head *)"
+      - "Bash(rg *)"
+      - "Bash(grep *)"
+      - "Bash(gh issue list *)"
+      - "Bash(gh issue view *)"
+      - "Bash(gh pr list *)"
+      - "Bash(gh pr view *)"
+    deny: []
+    ask: []
+    sandbox:
+      kind: local
+      write:
+        - "{worktree}/docs/specs"
+      read:
+        - "{worktree}"
+        - "{repository}"
+        - "{tmp}"
+      denyRead: []
+      denyWrite: []
+      domains:
+        - "context7.com"
+        - "code.claude.com"
+        - "docs.anthropic.com"
+        - "nodejs.org"
+        - "developer.mozilla.org"
+    browser:
+      hosts: []
+    mcpServers:
+      - "spec-run"
+    plugins:
+      - "context7@claude-plugins-official"
+      - "iso-24495-plain-language@iso-24495"
+    skills:
+      - "spec-flow"
+      - "iso-24495-plain-language:iso-24495-3"
+    environment: []
+    credentials: {}
+  researcher:
+    runner: claude-code
+    account: default
+    prompt:
+      brief: researcher
+      references:
+        - "actor-operations"
+    tools:
+      - "Read"
+      - "Grep"
+      - "Glob"
+      - "Bash"
+      - "WebFetch"
+      - "WebSearch"
+      - "Skill"
+      - "Agent"
+    allow:
+      - "Bash(mktemp *)"
+      - "Bash(mkdir -p {tmp}/*)"
+      - "Edit({tmp}/**)"
+      - "Write({tmp}/**)"
+      - "WebFetch"
+      - "WebSearch"
+      - "Skill"
+      - "Agent"
+      - "mcp__browser"
+    deny: []
+    ask: []
+    sandbox:
+      kind: local
+      write:
+        - "{tmp}"
+      read:
+        - "{worktree}"
+        - "{repository}"
+        - "{tmp}"
+      denyRead: []
+      denyWrite: []
+      domains:
+        - "context7.com"
+        - "code.claude.com"
+        - "docs.anthropic.com"
+        - "nodejs.org"
+        - "developer.mozilla.org"
+    browser:
+      hosts: []
+    mcpServers:
+      - "spec-run"
+      - "browser"
+    plugins:
+      - "context7@claude-plugins-official"
+    skills:
+      - "spec-flow"
+    environment: []
+    credentials: {}
+  architect:
+    runner: claude-code
+    account: default
+    prompt:
+      brief: architect
+      references:
+        - "actor-operations"
+        - "formats"
+    tools:
+      - "Read"
+      - "Grep"
+      - "Glob"
+      - "Bash"
+      - "Edit"
+      - "Write"
+      - "WebFetch"
+      - "Skill"
+    allow:
+      - "Bash(mktemp *)"
+      - "Bash(mkdir *)"
+      - "Bash(touch *)"
+      - "Bash(cp *)"
+      - "Bash(mv *)"
+      - "Bash(rm *)"
+      - "Bash(cat > *)"
+      - "Bash(cat >> *)"
+      - "Bash(printf * > *)"
+      - "Bash(echo * > *)"
+      - "Bash(echo * >> *)"
+      - "Bash(bash *)"
+      - "Bash(sh *)"
+      - "Bash(perl *)"
+      - "Bash(sed -i *)"
+      - "Bash(wait *)"
+      - "Bash(trap *)"
+      - "Bash(chmod *)"
+      - "Bash(bash * > *)"
+      - "Bash(perl * > *)"
+      - "Bash(grep * > *)"
+      - "Bash(date * >> *)"
+      - "Bash(git init *)"
+      - "Bash(git add *)"
+      - "Bash(git commit *)"
+      - "Edit({worktree}/docs/**)"
+      - "Write({worktree}/docs/**)"
+      - "Edit({tmp}/**)"
+      - "Write({tmp}/**)"
+      - "WebFetch"
+      - "Skill"
+    deny: []
+    ask: []
+    sandbox:
+      kind: local
+      write:
+        - "{worktree}/docs/specs"
+        - "{worktree}/docs/ADR"
+        - "{worktree}/docs/architecture"
+        - "{tmp}"
+      read:
+        - "{worktree}"
+        - "{repository}"
+        - "{tmp}"
+      denyRead: []
+      denyWrite: []
+      domains:
+        - "context7.com"
+        - "code.claude.com"
+        - "docs.anthropic.com"
+        - "nodejs.org"
+        - "developer.mozilla.org"
+    browser:
+      hosts: []
+    mcpServers:
+      - "spec-run"
+    plugins:
+      - "context7@claude-plugins-official"
+      - "drawio@drawio"
+      - "iso-24495-plain-language@iso-24495"
+    skills:
+      - "spec-flow"
+      - "iso-24495-plain-language:iso-24495-3"
+      - "drawio:drawio"
+    environment: []
+    credentials: {}
+  developer:
+    runner: claude-code
+    account: default
+    model: opus
+    effort: high
+    prompt:
+      brief: developer
+      references:
+        - "actor-operations"
+        - "build-cycle"
+        - "shell"
+    tools:
+      - "Read"
+      - "Grep"
+      - "Glob"
+      - "Bash"
+      - "Edit"
+      - "Write"
+      - "WebFetch"
+      - "Skill"
+      - "TodoWrite"
+    allow:
+      - "Bash(mktemp *)"
+      - "Bash(mkdir *)"
+      - "Bash(touch *)"
+      - "Bash(cp *)"
+      - "Bash(mv *)"
+      - "Bash(rm *)"
+      - "Bash(cat > *)"
+      - "Bash(cat >> *)"
+      - "Bash(printf * > *)"
+      - "Bash(echo * > *)"
+      - "Bash(echo * >> *)"
+      - "Bash(bash *)"
+      - "Bash(sh *)"
+      - "Bash(perl *)"
+      - "Bash(sed -i *)"
+      - "Bash(wait *)"
+      - "Bash(trap *)"
+      - "Bash(chmod *)"
+      - "Bash(bash * > *)"
+      - "Bash(perl * > *)"
+      - "Bash(grep * > *)"
+      - "Bash(date * >> *)"
+      - "Bash(git add *)"
+      - "Bash(git commit *)"
+      - "Bash(git commit * > *)"
+      - "Bash(npm test *)"
+      - "Bash(npm ci *)"
+      - "Bash(npm run *)"
+      - "Bash(nix-shell --run *)"
+      - "Edit({worktree}/**)"
+      - "Write({worktree}/**)"
+      - "Edit({tmp}/**)"
+      - "Write({tmp}/**)"
+      - "WebFetch"
+      - "Skill"
+      - "TodoWrite"
+    deny: []
+    ask: []
+    sandbox:
+      kind: local
+      write:
+        - "{worktree}"
+        - "{git}"
+        - "{tmp}"
+      read:
+        - "{worktree}"
+        - "{repository}"
+        - "{tmp}"
+      denyRead: []
+      denyWrite:
+        - "{git}/config"
+        - "{git}/hooks"
+      domains:
+        - "registry.npmjs.org"
+        - "context7.com"
+    browser:
+      hosts: []
+    mcpServers:
+      - "spec-run"
+    plugins:
+      - "context7@claude-plugins-official"
+    skills:
+      - "writing-commits-and-prs"
+    environment: []
+    credentials: {}
+  qa:
+    runner: claude-code
+    account: default
+    model: opus
+    effort: high
+    prompt:
+      brief: qa
+      references:
+        - "actor-operations"
+        - "shell"
+    tools:
+      - "Read"
+      - "Grep"
+      - "Glob"
+      - "Bash"
+      - "Edit"
+      - "Skill"
+      - "Write"
+    allow:
+      - "Bash(mktemp *)"
+      - "Bash(mkdir *)"
+      - "Bash(touch *)"
+      - "Bash(cp *)"
+      - "Bash(mv *)"
+      - "Bash(rm *)"
+      - "Bash(cat > *)"
+      - "Bash(cat >> *)"
+      - "Bash(printf * > *)"
+      - "Bash(echo * > *)"
+      - "Bash(echo * >> *)"
+      - "Bash(bash *)"
+      - "Bash(sh *)"
+      - "Bash(perl *)"
+      - "Bash(sed -i *)"
+      - "Bash(wait *)"
+      - "Bash(trap *)"
+      - "Bash(chmod *)"
+      - "Bash(bash * > *)"
+      - "Bash(perl * > *)"
+      - "Bash(grep * > *)"
+      - "Bash(date * >> *)"
+      - "Bash(git clone *)"
+      - "Edit({worktree}/docs/specs/**)"
+      - "Write({worktree}/docs/specs/**)"
+      - "Edit({tmp}/**)"
+      - "Write({tmp}/**)"
+      - "Skill"
+      - "mcp__browser"
+    deny: []
+    ask: []
+    sandbox:
+      kind: local
+      write:
+        - "{worktree}/docs/specs"
+        - "{tmp}"
+      read:
+        - "{worktree}"
+        - "{repository}"
+        - "{tmp}"
+      denyRead: []
+      denyWrite: []
+      domains: []
+    browser:
+      hosts: []
+    mcpServers:
+      - "spec-run"
+      - "browser"
+    plugins: []
+    skills:
+      - "spec-flow"
+    environment: []
+    credentials: {}
+  critic:
+    runner: claude-code
+    account: default
+    prompt:
+      brief: critic
+      references:
+        - "shell"
+        - "critic"
+    tools:
+      - "Read"
+      - "Grep"
+      - "Glob"
+      - "Bash"
+      - "Skill"
+    allow:
+      - "Bash(mktemp *)"
+      - "Bash(mkdir *)"
+      - "Bash(touch *)"
+      - "Bash(cp *)"
+      - "Bash(mv *)"
+      - "Bash(rm *)"
+      - "Bash(cat > *)"
+      - "Bash(cat >> *)"
+      - "Bash(printf * > *)"
+      - "Bash(echo * > *)"
+      - "Bash(echo * >> *)"
+      - "Bash(bash *)"
+      - "Bash(sh *)"
+      - "Bash(perl *)"
+      - "Bash(sed -i *)"
+      - "Bash(wait *)"
+      - "Bash(trap *)"
+      - "Bash(chmod *)"
+      - "Bash(bash * > *)"
+      - "Bash(perl * > *)"
+      - "Bash(grep * > *)"
+      - "Bash(date * >> *)"
+      - "Skill"
+    deny: []
+    ask: []
+    sandbox:
+      kind: local
+      write:
+        - "{tmp}"
+      read:
+        - "{worktree}"
+        - "{repository}"
+        - "{tmp}"
+      denyRead: []
+      denyWrite: []
+      domains:
+        - "context7.com"
+        - "code.claude.com"
+        - "docs.anthropic.com"
+        - "nodejs.org"
+        - "developer.mozilla.org"
+    browser:
+      hosts: []
+    mcpServers:
+      - "spec-run"
+    plugins: []
+    skills:
+      - "spec-flow"
+    environment: []
+    credentials: {}
+  close:
+    runner: claude-code
+    account: default
+    prompt:
+      brief: close
+      references:
+        - "actor-operations"
+        - "formats"
+        - "shell"
+    tools:
+      - "Read"
+      - "Grep"
+      - "Glob"
+      - "Bash"
+      - "Edit"
+      - "Write"
+      - "Skill"
+    allow:
+      - "Bash(mkdir -p *)"
+      - "Bash(mv *)"
+      - "Bash(rm *)"
+      - "Bash(git add *)"
+      - "Bash(git commit *)"
+      - "Edit({worktree}/**)"
+      - "Write({worktree}/**)"
+      - "Edit({repository}/**)"
+      - "Write({repository}/**)"
+      - "Skill"
+    deny: []
+    ask: []
+    sandbox:
+      kind: local
+      write:
+        - "{worktree}"
+        - "{repository}"
+        - "{git}"
+        - "{tmp}"
+      read:
+        - "{worktree}"
+        - "{repository}"
+        - "{tmp}"
+      denyRead: []
+      denyWrite:
+        - "{git}/config"
+        - "{git}/hooks"
+      domains: []
+    browser:
+      hosts: []
+    mcpServers:
+      - "spec-run"
+    plugins: []
+    skills:
+      - "spec-flow"
+      - "writing-commits-and-prs"
+    environment: []
+    credentials: {}
+  postmortem:
+    runner: claude-code
+    account: default
+    prompt:
+      brief: postmortem
+      references:
+        - "actor-operations"
+        - "postmortem"
+        - "shell"
+    tools:
+      - "Read"
+      - "Grep"
+      - "Glob"
+      - "Bash"
+      - "Edit"
+      - "Write"
+      - "Skill"
+    allow:
+      - "Bash(mkdir -p *)"
+      - "Bash(git add *)"
+      - "Bash(git commit *)"
+      - "Edit({repository}/**)"
+      - "Write({repository}/**)"
+      - "Skill"
+    deny: []
+    ask: []
+    sandbox:
+      kind: local
+      write:
+        - "{repository}"
+        - "{git}"
+        - "{tmp}"
+      read:
+        - "{worktree}"
+        - "{repository}"
+        - "{tmp}"
+      denyRead: []
+      denyWrite:
+        - "{git}/config"
+        - "{git}/hooks"
+      domains: []
+    browser:
+      hosts: []
+    mcpServers:
+      - "spec-run"
+    plugins: []
+    skills:
+      - "spec-flow"
+      - "writing-commits-and-prs"
+    environment: []
+    credentials: {}

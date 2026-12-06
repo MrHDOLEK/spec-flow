@@ -1,0 +1,13 @@
+gitignore: true
+globs:
+  - "**/*.md"
+ignores:
+  - "workflow/spec-flow/references/**"
+config:
+  default: true
+  MD013:
+    line_length: 120
+    tables: false
+    code_blocks: false
+  MD060:
+    style: aligned

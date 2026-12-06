@@ -1,0 +1,135 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { ActorStep } from '../actor-launch/actor-launch.ts';
+import { main, type CliDeps } from '../cli.ts';
+import { notePath } from '../flow-record/notes.ts';
+import { type FlowParts, processWiring, StaleLines } from '../mastra/run-wiring.ts';
+import { ScriptedTerminal } from '../mastra/workflows/actor-script.fixture.ts';
+import { Mastra } from '@mastra/core';
+import { runSpecWorkflow, specRun, useRunWiring } from '../mastra/workflows/spec-run.ts';
+import { folderVault } from '../vault-client/folder-vault.fixture.ts';
+import type { VaultCommands } from '../flow-contracts/notes-backend.ts';
+import { type ToolScript, toolLaunch } from './tool-launch.fixture.ts';
+import { vaultFlowParts } from './vault-flow-parts.ts';
+import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+
+export const SCENE_HOOK = [
+  '# Specs',
+  '',
+  '## Project hook',
+  '',
+  '- **ID prefix:** ZZ',
+  '- **Plans:** none. The spec file is the plan.',
+  '- **Worktree:** no',
+  '',
+].join('\n');
+
+export const QUIET_GIT = ['-c', 'core.hooksPath=/dev/null', '-c', 'user.name=spec-run test', '-c', 'user.email=spec-run@test.invalid'];
+
+export function quietGit(dir: string, args: string[]): string {
+  const answer = spawnSync('git', ['-C', dir, ...QUIET_GIT, ...args], { encoding: 'utf8' });
+  if (answer.status !== 0) throw new Error(`git ${args.join(' ')}: ${answer.stderr}`);
+  return answer.stdout.trim();
+}
+
+export type CliAnswer = { code: number; out: string[]; err: string[] };
+
+export type VaultScene = {
+  root: string;
+  repo: string;
+  vault: string;
+  home: string;
+  env: NodeJS.ProcessEnv;
+  commands: VaultCommands;
+  vaultWrites: string[];
+  launches: ActorStep[];
+  calls: string[];
+  script: ToolScript | undefined;
+  printed: string[];
+  stale: StaleLines;
+  parts(cwd?: string): FlowParts;
+  cli(argv: string[], options?: { terminal?: ScriptedTerminal; cwd?: string }): Promise<CliAnswer>;
+  vaultText(path: string): string;
+  note(ticketFolder: string, actor: string): string;
+  cleanUp(): void;
+};
+
+const WRITES = new Set(['create', 'delete', 'append']);
+
+export function vaultScene(script?: ToolScript): VaultScene {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'spec-run-join-')));
+  const repo = join(root, 'repo');
+  const vault = join(root, 'vault');
+  const home = join(root, 'home');
+  for (const folder of [join(repo, 'docs', 'specs'), vault, home]) mkdirSync(folder, { recursive: true });
+  writeFileSync(join(repo, 'docs', 'specs', 'README.md'), SCENE_HOOK);
+  quietGit(root, ['init', '-q', '-b', 'main', repo]);
+  quietGit(repo, ['add', '-A']);
+  quietGit(repo, ['commit', '-q', '-m', 'hook']);
+  const env: NodeJS.ProcessEnv = { HOME: home, SPEC_LOCK_DIR: join(root, 'locks'), SPEC_VAULT: 'Manager', PATH: process.env.PATH };
+  const vaultWrites: string[] = [];
+  const folder = folderVault(vault);
+  const commands: VaultCommands = {
+    run(command, params) {
+      if (WRITES.has(command)) vaultWrites.push(`${command} ${String(params.path ?? '')}`);
+      return folder.run(command, params);
+    },
+  };
+  const scene: VaultScene = {
+    root,
+    repo,
+    vault,
+    home,
+    env,
+    commands,
+    vaultWrites,
+    launches: [],
+    calls: [],
+    script,
+    printed: [],
+    stale: new StaleLines((line) => scene.printed.push(`stale outside a run: ${line}`)),
+    parts: (cwd = repo) => vaultFlowParts({ commands, cwd, env, retryMs: 0, lockWaitMs: 20 }),
+    async cli(argv, options = {}) {
+      const parts = scene.parts(options.cwd);
+      const wiring = {
+        ...processWiring({
+          redactor: new SecretRedactor(),
+          parts,
+          terminal: options.terminal ?? new ScriptedTerminal([], false),
+          home,
+          env,
+          cwd: options.cwd ?? repo,
+          print: (line) => scene.printed.push(line),
+          stale: scene.stale,
+        }),
+        launch: toolLaunch(scene.launches, scene.calls, (act) => scene.script?.(act) ?? Promise.resolve(undefined)),
+      };
+      const out: string[] = [];
+      const err: string[] = [];
+      const deps: CliDeps = {
+        store: () => wiring.store,
+        flow: parts,
+        runSpec: (request) => {
+          useRunWiring(async () => wiring);
+          return runSpecWorkflow(new Mastra({ workflows: { specRun }, logger: false }), request, repo);
+        },
+        serveSession: async () => 1,
+        env,
+        cwd: options.cwd ?? repo,
+        print: (line) => out.push(line),
+        warn: (line) => err.push(line),
+      };
+      try {
+        return { code: await main(argv, deps), out, err };
+      } finally {
+        wiring.store.close();
+      }
+    },
+    vaultText: (path) => readFileSync(join(vault, path), 'utf8'),
+    note: (ticketFolder, actor) => readFileSync(join(vault, notePath(ticketFolder, actor)), 'utf8'),
+    cleanUp: () => rmSync(root, { recursive: true, force: true }),
+  };
+  return scene;
+}

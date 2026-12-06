@@ -1,0 +1,46 @@
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { sdkExpectedCliVersion } from './actor-launch/cli-version.ts';
+import { observabilityFileBeside, specRunMastra } from './mastra/spec-run-mastra.ts';
+import { storeUrl } from './mastra/store-path.ts';
+
+const CLI = join(import.meta.dirname, 'cli.ts');
+const folders: string[] = [];
+
+afterEach(() => {
+  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+});
+
+function scratchHome(): { home: string; repo: string; env: NodeJS.ProcessEnv } {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'spec-run-cli-process-')));
+  folders.push(root);
+  const home = join(root, 'home');
+  const repo = join(root, 'repo');
+  const bin = join(root, 'bin');
+  for (const folder of [join(home, '.config', 'spec-run'), join(repo, 'docs', 'specs'), join(root, 'notes'), bin]) mkdirSync(folder, { recursive: true });
+  writeFileSync(join(repo, 'docs', 'specs', 'ZZ-9-print-the-date.md'), '---\nid: ZZ-9\nmode: session\n---\n');
+  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${join(root, 'notes')}\n`);
+  writeFileSync(join(bin, 'claude'), `#!/bin/sh\necho '${sdkExpectedCliVersion()} (Claude Code)'\n`);
+  chmodSync(join(bin, 'claude'), 0o755);
+  return { home, repo, env: { HOME: home, PATH: '/usr/bin:/bin', SPEC_RUN_CLAUDE_PATH: join(bin, 'claude') } };
+}
+
+describe('cli process', () => {
+  it('store: spec-run stores the spans of its last run before the process exits', async () => {
+    const place = scratchHome();
+    const ran = spawnSync(process.execPath, [CLI, 'start', 'ZZ-9'], { cwd: place.repo, env: place.env, encoding: 'utf8', timeout: 60_000 });
+    expect(ran.status).not.toBe(0);
+    const url = storeUrl(place.home);
+    const reader = specRunMastra(url, undefined, { observabilityFile: observabilityFileBeside(url) });
+    try {
+      const store = await reader.getStorage()?.getStore('observability');
+      if (!store) throw new Error('no observability store');
+      expect((await store.listTraces({})).spans.map((span) => span.name)).toContain("workflow run: 'specRun'");
+    } finally {
+      await reader.shutdown();
+    }
+  }, 60_000);
+});
