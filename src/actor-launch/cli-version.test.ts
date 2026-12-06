@@ -74,7 +74,7 @@ describe('version', { timeout: PROCESS_TEST_MS }, () => {
   });
 
   it("version: reads the CLI version the installed SDK expects from the SDK's package", () => {
-    expect(sdkExpectedCliVersion()).toBe('2.1.335');
+    expect(sdkExpectedCliVersion()).toBe('2.1.337');
   });
 
   it('version: the installed CLI is ~/.local/bin/claude', () => {

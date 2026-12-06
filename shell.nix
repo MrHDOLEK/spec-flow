@@ -6,7 +6,7 @@ let
 in
 pkgs.mkShell {
   packages = [
-    pkgs.nodejs_22
+    pkgs.nodejs_26
     pkgs.bash
     pkgs.zsh
     pkgs.git

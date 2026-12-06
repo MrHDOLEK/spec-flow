@@ -46,7 +46,7 @@ The page has four parts:
 | -------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------- |
 | macOS with Homebrew                                      | the install of a missing nvm                  | <https://brew.sh>                                                             |
 | Claude Code, logged in                                   | every profile with `runner: claude-code`      | `curl -fsSL https://claude.ai/install.sh \| bash`, then `claude` and `/login` |
-| Node 22.23.4 through nvm                                 | the run                                       | `spec-run install`                                                            |
+| Node 26.12.1 through nvm                                 | the run                                       | `spec-run install`                                                            |
 | APM (Agent Package Manager) on `PATH`                    | the skills, rules and MCP servers of actors   | the APM install of the machine                                                |
 | Obsidian, the vault `Manager`, the plugin `cli-rest-mcp` | the notes under `notes.backend: obsidian`     | <https://obsidian.md/download>, then `spec-run install`                       |
 | The 1Password app and its CLI `op`                       | the secrets under `secrets.source: 1password` | <https://1password.com/downloads>                                             |
@@ -449,7 +449,7 @@ the same store and refuses every request without `SPEC_RUN_STUDIO_TOKEN`.
 
 | Symptom                                                  | Cause                                                        | Fix                                                                  |
 | -------------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------- |
-| `spec-run: no Node 22.23.4 through nvm …`                | the install did not run                                      | `bin/spec-run install`                                               |
+| `spec-run: no Node 26.12.1 through nvm …`                | the install did not run                                      | `bin/spec-run install`                                               |
 | `apm: not on PATH …`                                     | APM is missing                                               | Install APM, then `spec-run install` again                           |
 | `claude: missing …` or a refused version                 | Claude Code is missing, or the agent SDK refuses its version | Install or update Claude Code, run `claude`, and log in              |
 | `the vault did not answer`                               | Obsidian is not running, or the vault plugin is off          | Open Obsidian, and turn the plugin on in *Community plugins*         |
