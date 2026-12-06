@@ -2,7 +2,7 @@ gitignore: true
 globs:
   - "**/*.md"
 ignores:
-  - "workflow/spec-flow/references/**"
+  - "skill/references/**"
 config:
   default: true
   MD013:
