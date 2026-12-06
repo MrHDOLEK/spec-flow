@@ -22,7 +22,7 @@ type Stub = 'apm' | 'claude' | 'op' | 'rex' | 'hc' | 'curl';
 const VAULT_FILES = join(REPOSITORY, 'config', 'obsidian-vault');
 const VAULT_PLUGINS = JSON.parse(readFileSync(join(VAULT_FILES, 'plugins.json'), 'utf8')) as { id: string; release: string; version: string }[];
 
-type Machine = { context: MachineContext; home: string; log: string; lines: string[]; preview: string };
+type Machine = { context: MachineContext; home: string; log: string; lines: string[] };
 
 function executable(path: string, text: string): void {
   writeFileSync(path, text);
@@ -67,8 +67,6 @@ function machine(stubs: Stub[], extra: Partial<MachineContext> = {}): Machine {
   writeFileSync(log, '');
   const scripts = stubScripts(bin, log);
   for (const name of stubs) executable(join(bin, name), scripts[name]);
-  const preview = join(root, 'preview-install.sh');
-  executable(preview, `#!/bin/sh\nprintf 'preview HOME=%s\\n' "$HOME" >> ${log}\n`);
   const lines: string[] = [];
   const context: MachineContext = {
     home,
@@ -79,7 +77,7 @@ function machine(stubs: Stub[], extra: Partial<MachineContext> = {}): Machine {
     print: (line) => lines.push(line),
     ...extra,
   };
-  return { context, home, log, lines, preview };
+  return { context, home, log, lines };
 }
 
 function calls(log: string): string[] {
@@ -135,11 +133,11 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
   it('machine setup: --check reports each part on a scratch HOME and changes nothing', () => {
     const box = machine(['apm', 'claude', 'op', 'rex', 'hc'], {});
     const before = tree(box.home);
-    expect(installMachine(box.context, { check: true, previewInstall: box.preview })).toBe(false);
+    expect(installMachine(box.context, { check: true })).toBe(false);
     expect(tree(box.home)).toEqual(before);
     expect(calls(box.log).filter((line) => !line.includes(' mcp get '))).toEqual([]);
     const parts = box.lines.map((line) => line.split(':')[0]);
-    expect(parts).toEqual(['node', 'claude', 'preview', 'configuration', 'secrets', 'notes', 'apm', 'launcher', 'mcp', 'herdr template', 'codex skill', 'managed settings', 'terminal hosts']);
+    expect(parts).toEqual(['node', 'claude', 'configuration', 'secrets', 'notes', 'apm', 'launcher', 'mcp', 'herdr template', 'codex skill', 'managed settings', 'terminal hosts']);
     expect(lineOf(box.lines, 'configuration')).toBe(`configuration: missing: ${join(box.home, '.config', 'spec-run', 'config.yaml')}`);
   });
 
@@ -204,14 +202,14 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
 
   it('machine setup: spec-run mcp is registered through claude, in the home SPEC_RUN_CLAUDE_HOME names', () => {
     const box = machine(['claude']);
-    const preview = join(box.home, '.claude-mastra');
-    box.context.env.SPEC_RUN_CLAUDE_HOME = preview;
+    const accountHome = join(box.home, '.claude-account-work');
+    box.context.env.SPEC_RUN_CLAUDE_HOME = accountHome;
     installMachine(box.context, { check: false });
-    expect(calls(box.log)).toContain(`claude CLAUDE_CONFIG_DIR=${preview} mcp add --scope user spec-run -- ${join(box.home, '.local', 'bin', 'spec-run')} mcp`);
+    expect(calls(box.log)).toContain(`claude CLAUDE_CONFIG_DIR=${accountHome} mcp add --scope user spec-run -- ${join(box.home, '.local', 'bin', 'spec-run')} mcp`);
     box.lines.length = 0;
     installMachine(box.context, { check: false });
     expect(calls(box.log).filter((line) => line.includes('mcp add'))).toHaveLength(1);
-    expect(lineOf(box.lines, 'mcp')).toBe(`mcp: spec-run registered in ${preview}`);
+    expect(lineOf(box.lines, 'mcp')).toBe(`mcp: spec-run registered in ${accountHome}`);
   });
 
   it("machine setup: Herdr's template is written where it is missing, equal to its source", () => {
@@ -252,22 +250,13 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     );
   });
 
-  it('machine setup: before the merge the install runs the preview install, and leaves the launcher and mcp to it', () => {
-    const box = machine(['claude']);
-    installMachine(box.context, { check: false, previewInstall: box.preview });
-    expect(calls(box.log)).toContain(`preview HOME=${box.home}`);
-    expect(calls(box.log).filter((line) => line.includes('mcp add'))).toEqual([]);
-    expect(existsSync(join(box.home, '.local', 'bin', 'spec-run'))).toBe(false);
-    expect(lineOf(box.lines, 'launcher')).toBe(`launcher: missing: ${join(box.home, '.local', 'bin', 'spec-run')}`);
-  });
-
   it('machine setup: the install changes no file under ~/.claude', () => {
     const box = machine(['apm', 'claude', 'op']);
     mkdirSync(join(box.home, '.claude', 'skills'), { recursive: true });
     writeFileSync(join(box.home, '.claude', 'settings.json'), '{}\n');
     symlinkSync(join(REPOSITORY, 'skill'), join(box.home, '.claude', 'skills', 'spec-flow'));
     const before = tree(join(box.home, '.claude'));
-    installMachine(box.context, { check: false, previewInstall: box.preview });
+    installMachine(box.context, { check: false });
     expect(tree(join(box.home, '.claude'))).toEqual(before);
   });
 
@@ -296,16 +285,9 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, 'secrets:\n  source: carrier-pigeon\n');
     expect(installMachine(box.context, { check: true })).toBe(false);
-    expect(box.lines).toHaveLength(13);
+    expect(box.lines).toHaveLength(12);
     expect(lineOf(box.lines, 'configuration')).toMatch(/^configuration: failed: .*source/);
     expect(lineOf(box.lines, 'terminal hosts')).toMatch(/^terminal hosts: /);
-  });
-
-  it('machine setup: before the merge the codex skill part only reports', () => {
-    const box = machine([]);
-    installMachine(box.context, { check: false, previewInstall: box.preview });
-    expect(existsSync(join(box.home, CODEX_SKILL_FOLDER))).toBe(false);
-    expect(lineOf(box.lines, 'codex skill')).toBe(`codex skill: missing: ${join(box.home, CODEX_SKILL_FOLDER)}`);
   });
 
   it("machine setup: claude reports the version check the run makes at its start", () => {

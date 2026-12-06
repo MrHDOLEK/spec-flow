@@ -106,19 +106,19 @@ the owner runs `spec-run resume <ID> --accept-lines`.
 `spec-run mcp` starts with no secret. It reads the vault key from 1Password at its first vault call, so the first call
 asks for Touch ID. Inside a run's actor it exits with `inside a run, use the run's tools`.
 
-## Two flows until the decision
+## Two flows
 
-Until the owner merges the branch that brought the run, two flows share one vault and one board:
+The session flow of the `agents` repository and the run of this repository share one vault and one board:
 
 |              | The session flow                                                                            | The run                                                                           |
 | ------------ | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Runs in      | plain `claude` and `claude-pi`, with main's shell functions and the `obsidian` command line | `claude-mastra`, the preview home `~/.claude-mastra`, and the `spec-run` launcher |
+| Runs in      | plain `claude` and `claude-pi`, with main's shell functions and the `obsidian` command line | the `spec-run` launcher, in the Claude home of the account `default`              |
 | Spec mode    | `session` or `subagents`                                                                    | `run`                                                                             |
 | Vault access | the `obsidian` command line                                                                 | the vault plugin `cli-rest-mcp`                                                   |
 
 Both write the formats of `references/formats.md`, so each reads the other's records. Both take the same board lock,
 `~/.cache/spec-flow/board-Manager.lock`. Each flow's board sync replaces only its own repository's cards. A spec stays
-with the flow that opened it. The merge removes the preview home, and plain `claude` then carries the run.
+with the flow that opened it.
 
 ## Auto
 

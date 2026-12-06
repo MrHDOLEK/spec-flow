@@ -2,7 +2,6 @@ import { parseArgs } from 'node:util';
 import { ACTOR_MARKER_NAME } from '../flow-contracts/actor-environment.ts';
 import { processMachineContext } from '../machine-setup/machine-context.ts';
 import { installMachine } from '../machine-setup/machine-setup.ts';
-import { previewScript } from '../machine-setup/preview-install.ts';
 import { type CliCommand, EXIT } from './cli-command.ts';
 
 export const command: CliCommand = {
@@ -23,7 +22,7 @@ export const command: CliCommand = {
       return EXIT.failed;
     }
     const context = processMachineContext(deps.env, deps.print);
-    const complete = installMachine(context, { check: values.check, previewInstall: previewScript(context.repository) });
+    const complete = installMachine(context, { check: values.check });
     return complete ? EXIT.done : EXIT.failed;
   },
 };
