@@ -17,7 +17,10 @@ const REPOSITORY = join(import.meta.dirname, '..', '..');
 const NVMRC = readFileSync(join(REPOSITORY, '.nvmrc'), 'utf8').trim();
 const HERDR_SOURCE = join(REPOSITORY, 'config', 'herdr-template.md');
 
-type Stub = 'apm' | 'claude' | 'op' | 'rex' | 'hc';
+type Stub = 'apm' | 'claude' | 'op' | 'rex' | 'hc' | 'curl';
+
+const VAULT_FILES = join(REPOSITORY, 'config', 'obsidian-vault');
+const VAULT_PLUGINS = JSON.parse(readFileSync(join(VAULT_FILES, 'plugins.json'), 'utf8')) as { id: string; release: string; version: string }[];
 
 type Machine = { context: MachineContext; home: string; log: string; lines: string[]; preview: string };
 
@@ -43,6 +46,14 @@ function stubScripts(folder: string, log: string): Record<Stub, string> {
     op: `#!/bin/sh\nprintf 'op %s\\n' "$*" >> ${log}\n`,
     rex: '#!/bin/sh\n',
     hc: '#!/bin/sh\n',
+    curl: [
+      '#!/bin/sh',
+      `printf 'curl %s\\n' "$*" >> ${log}`,
+      'case "$2" in',
+      `  */manifest.json) printf '{"version":"%s"}' "$(printf '%s' "$2" | sed 's#.*/download/\\([^/]*\\)/manifest.json#\\1#')" > "$4" ;;`,
+      '  *) : > "$4" ;;',
+      'esac',
+    ].join('\n'),
   };
 }
 
@@ -339,5 +350,69 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     const schemaLine = /^# yaml-language-server: \$schema=(\.\.\/\S+)$/m;
     const starter = schemaLine.exec(readFileSync(file, 'utf8'))?.[1] ?? '';
     expect(resolve(dirname(file), starter)).toBe(join(REPOSITORY, 'config', 'schema.json'));
+  });
+
+  it('machine setup: notes under the folder backend name the folder and set up no vault', () => {
+    const box = machine(['curl']);
+    mkdirSync(join(box.home, '.config', 'spec-run'), { recursive: true });
+    writeFileSync(join(box.home, '.config', 'spec-run', 'config.yaml'), 'notes:\n  backend: folder\n  folder: /notes/spec-flow\n');
+    installMachine(box.context, { check: false });
+    expect(lineOf(box.lines, 'notes')).toBe('notes: folder /notes/spec-flow');
+    expect(existsSync(join(box.home, 'Library'))).toBe(false);
+    expect(calls(box.log).filter((line) => line.startsWith('curl'))).toEqual([]);
+  });
+
+  it('machine setup: the vault waits until Obsidian has run, and the install writes nothing before', () => {
+    const box = machine(['curl']);
+    installMachine(box.context, { check: false });
+    expect(lineOf(box.lines, 'notes')).toBe('notes: obsidian, Obsidian has not run yet: open it once, then run spec-run install again');
+    expect(existsSync(join(box.home, 'Library'))).toBe(false);
+    expect(calls(box.log).filter((line) => line.startsWith('curl'))).toEqual([]);
+  });
+
+  it('machine setup: the vault gets its registration, the plugins at their versions, the blocked commands and the base files, and a second install downloads nothing', () => {
+    const box = machine(['curl']);
+    const registry = join(box.home, 'Library', 'Application Support', 'obsidian', 'obsidian.json');
+    mkdirSync(dirname(registry), { recursive: true });
+    writeFileSync(registry, JSON.stringify({ vaults: {} }));
+    const vault = join(box.home, 'Library', 'Mobile Documents', 'iCloud~md~obsidian', 'Documents', 'Manager');
+    const settings = join(vault, '.obsidian', 'plugins', 'cli-rest-mcp', 'data.json');
+    mkdirSync(dirname(settings), { recursive: true });
+    writeFileSync(settings, JSON.stringify({ port: 27124, blockedCommands: ['delete'] }));
+    writeFileSync(join(vault, '.obsidian', 'graph.json'), 'mine\n');
+
+    installMachine(box.context, { check: false });
+
+    const versions = VAULT_PLUGINS.map((plugin) => `${plugin.id} ${plugin.version}`).join(', ');
+    expect(lineOf(box.lines, 'notes')).toBe(`notes: obsidian, vault ${vault}, ${versions} on`);
+    const { vaults } = JSON.parse(readFileSync(registry, 'utf8')) as { vaults: Record<string, { path: string }> };
+    expect(Object.values(vaults).map((entry) => entry.path)).toEqual([vault]);
+    expect(JSON.parse(readFileSync(join(vault, '.obsidian', 'community-plugins.json'), 'utf8'))).toEqual(VAULT_PLUGINS.map((plugin) => plugin.id));
+    expect(JSON.parse(readFileSync(settings, 'utf8'))).toEqual({ port: 27124, blockedCommands: ['delete', 'rename', 'move'] });
+    expect(readFileSync(join(vault, '.obsidian', 'graph.json'), 'utf8')).toBe('mine\n');
+    expect(readFileSync(join(vault, 'Boards', 'Repos.base'), 'utf8')).toBe(readFileSync(join(VAULT_FILES, 'Repos.base'), 'utf8'));
+    expect(readFileSync(join(vault, 'Knowledge', 'Knowledge.base'), 'utf8')).toBe(readFileSync(join(VAULT_FILES, 'Knowledge.base'), 'utf8'));
+    expect(existsSync(join(vault, 'Tickets'))).toBe(true);
+    const first = VAULT_PLUGINS[0];
+    const downloads = calls(box.log).filter((line) => line.startsWith('curl'));
+    expect(downloads).toContain(`curl -fsSL https://github.com/${first?.release}/releases/download/${first?.version}/main.js -o ${join(vault, '.obsidian', 'plugins', first?.id ?? '', 'main.js')}`);
+    expect(downloads).toHaveLength(VAULT_PLUGINS.length * 3);
+
+    box.lines.length = 0;
+    installMachine(box.context, { check: false });
+    expect(calls(box.log).filter((line) => line.startsWith('curl'))).toHaveLength(VAULT_PLUGINS.length * 3);
+    expect(Object.keys((JSON.parse(readFileSync(registry, 'utf8')) as { vaults: object }).vaults)).toHaveLength(1);
+  });
+
+  it('machine setup: --check names what the vault lacks, in the folder SPEC_VAULT_DIR names, and changes nothing', () => {
+    const box = machine([]);
+    const vault = join(box.home, 'elsewhere', 'Manager');
+    box.context.env.SPEC_VAULT_DIR = vault;
+    installMachine(box.context, { check: true });
+    const line = lineOf(box.lines, 'notes');
+    expect(line.startsWith(`notes: obsidian, vault ${vault}: not registered in Obsidian; `)).toBe(true);
+    expect(line).toContain(`cli-rest-mcp missing, wanted ${VAULT_PLUGINS.find((plugin) => plugin.id === 'cli-rest-mcp')?.version}`);
+    expect(line).toContain('cli-rest-mcp does not block rename, move');
+    expect(existsSync(vault)).toBe(false);
   });
 });

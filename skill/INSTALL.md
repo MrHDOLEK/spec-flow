@@ -8,7 +8,7 @@ Everything the flow needs, in order. Do it once per machine. The blocks on this 
 | the skill `spec-flow`             | `skill/`, linked to `~/.claude/skills/spec-flow`                                                  |
 | `/spec`                           | `commands/spec.md`, linked to `~/.claude/commands/spec.md`                                        |
 | the run `spec-run` and the briefs | `bin/spec-run` and `src/`, linked to `~/.local/bin/spec-run`                                      |
-| the vault plugin `cli-rest-mcp`   | `vault-setup/install-vault.sh`, its version in `vault-setup/cli-rest-mcp.version`                 |
+| the vault plugin `cli-rest-mcp`   | `spec-run install`, its version in `config/obsidian-vault/plugins.json`                           |
 | the secrets                       | `secrets.source` in `~/.config/spec-run/config.yaml`: 1Password, or `configure.env` with mode 600 |
 
 ## 1. Claude Code
@@ -24,11 +24,11 @@ claude                                             # log in once
 1. Install Obsidian **1.14 or later** from <https://obsidian.md/download> and open it.
 2. Create a vault named **`Manager`** (*Open another vault → Create new vault*). Another name works with
    `SPEC_VAULT=<name>` in the environment, but `Manager` is the default.
-3. Run the vault setup from the repository root. It installs the Kanban plugin and the vault plugin `cli-rest-mcp`,
-   enables both, and blocks the commands `rename` and `move` in the vault plugin's `data.json`:
+3. Run `spec-run install` from the repository root. Its part `notes` installs the Kanban plugin and the vault plugin
+   `cli-rest-mcp`, enables both, and blocks the commands `rename` and `move` in the vault plugin's `data.json`:
 
    ```bash
-   vault-setup/install-vault.sh "<the vault's folder>"
+   bin/spec-run install
    ```
 
 4. Restart Obsidian, and check *Community plugins*: *REST and MCP server* is on. Its server listens on

@@ -1,0 +1,4 @@
+[
+  { "id": "obsidian-kanban", "release": "mgmeyers/obsidian-kanban", "version": "2.0.51" },
+  { "id": "cli-rest-mcp", "release": "dsebastien/obsidian-cli-rest", "version": "2.2.0" }
+]

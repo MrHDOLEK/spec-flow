@@ -37,7 +37,7 @@ export const claudePart: SetupPart = {
   },
 };
 
-function userConfiguration(context: MachineContext) {
+export function userConfiguration(context: MachineContext) {
   return loadConfiguration({ home: context.home, cwd: '/', env: {} }, { withoutRepository: true, withoutEnvironment: true }).configuration;
 }
 
@@ -56,14 +56,6 @@ export const secretsPart: SetupPart = {
     return op ? done(`1password, op at ${op}`) : wanting('1password, op is not on PATH');
   },
 };
-
-function notesState(context: MachineContext): PartState {
-  const { notes } = userConfiguration(context);
-  if (notes.backend === 'obsidian') return done(`obsidian, vault ${notes.vault}; the plugin cli-rest-mcp must be on in Obsidian`);
-  return done(`folder${notes.folder ? ` ${notes.folder}` : ''}`);
-}
-
-export const notesPart: SetupPart = { name: 'notes', check: notesState };
 
 export const managedSettingsPart: SetupPart = {
   name: 'managed settings',

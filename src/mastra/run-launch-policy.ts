@@ -8,12 +8,11 @@ import type { LaunchPolicy, ProfileChoice, ProfileStep } from '../actor-profiles
 import type { Environment } from '../flow-contracts/actor-environment.ts';
 import type { PathPlaces } from '../flow-contracts/actor-profile.ts';
 import { TOOL_APM_FOLDER } from '../machine-setup/apm-install.ts';
+import { obsidianVaultFolder } from '../machine-setup/obsidian-vault.ts';
 import { ACTOR_NAMES, type ActorName, type RunConfiguration } from '../run-configuration/configuration-schema.ts';
 import { actorProfile } from '../run-configuration/run-configuration.ts';
 import { notesFolderOf } from '../vault-client/notes-backends.ts';
 
-export const OBSIDIAN_DOCUMENTS = ['Library', 'Mobile Documents', 'iCloud~md~obsidian', 'Documents'];
-export const VAULT_FOLDER_NAME = 'SPEC_VAULT_DIR';
 const PRIVATE_FOLDER = 0o700;
 const GROUP_OR_OTHERS = 0o077;
 
@@ -34,8 +33,7 @@ function knownActor(name: string): ActorName {
 export function notesPlace(input: PolicyInput): string {
   const notes = input.configuration.notes;
   if (notes.backend === 'folder') return notesFolderOf(notes, input.home);
-  const vault = input.env.SPEC_VAULT || notes.vault;
-  return input.env[VAULT_FOLDER_NAME] || join(input.home, ...OBSIDIAN_DOCUMENTS, vault);
+  return obsidianVaultFolder(input.env, input.home, notes.vault);
 }
 
 export function privateTmpRoot(root: string): string {

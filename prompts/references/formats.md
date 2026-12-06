@@ -131,8 +131,8 @@ related:
 - `knowledge_write` sets `repo:` from the repository, so the file may leave it out. `related` is optional.
 - A topic or repository name matches `^[A-Za-z0-9]([A-Za-z0-9 +._-]*[A-Za-z0-9+])?$`, and a name on the list keeps its case.
 - `Knowledge/Topics/<name>.md` holds `#topic`, and `Knowledge/Repos/<name>.md` holds `#repo`.
-- `Knowledge/Knowledge.base` is the table, and its source is `vault-setup/Knowledge.base`.
-- Obsidian's built-in graph draws the links. Its first settings come from `vault-setup/graph.json`, and the owner's view changes them after that.
+- `Knowledge/Knowledge.base` is the table, and its source is `config/obsidian-vault/Knowledge.base`.
+- Obsidian's built-in graph draws the links. Its first settings come from `config/obsidian-vault/graph.json`, and the owner's view changes them after that.
 
 | How a page leaves or changes                                                                     | What happens                                                                                                                               |
 | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |

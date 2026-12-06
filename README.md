@@ -25,11 +25,10 @@ The repository is one Node project:
 | ------------------ | --------------------------------------------------------------------------------------------------- |
 | `bin/`             | the launcher `spec-run` and the package install                                                     |
 | `src/`             | the run, one folder per concept, see [Change it](#change-it)                                        |
-| `config/`          | the default configuration, its schema, the note lint and the Herdr template                         |
+| `config/`          | the default configuration, its schema, the note lint, the Herdr template and the vault's files      |
 | `prompts/`         | the base prompt, one brief per actor and the references                                             |
 | `skill/`           | the skill `spec-flow` for Claude Code sessions and Codex, with its description and its install page |
 | `commands/spec.md` | the command `/spec` of a Claude Code session                                                        |
-| `vault-setup/`     | `install-vault.sh`, the plugin versions and the base files of the vault                             |
 | `commit-check/`    | the commit message check that `commits.check` names                                                 |
 | `docs/`            | the decision records, the C4 diagrams and the specs of this repository                              |
 
@@ -49,7 +48,7 @@ The page has four parts:
 | Claude Code, logged in                                   | every profile with `runner: claude-code`      | `curl -fsSL https://claude.ai/install.sh \| bash`, then `claude` and `/login` |
 | Node 22.23.4 through nvm                                 | the run                                       | `spec-run install`                                                            |
 | APM (Agent Package Manager) on `PATH`                    | the skills, rules and MCP servers of actors   | the APM install of the machine                                                |
-| Obsidian, the vault `Manager`, the plugin `cli-rest-mcp` | the notes under `notes.backend: obsidian`     | <https://obsidian.md/download>, then `vault-setup/install-vault.sh`           |
+| Obsidian, the vault `Manager`, the plugin `cli-rest-mcp` | the notes under `notes.backend: obsidian`     | <https://obsidian.md/download>, then `spec-run install`                       |
 | The 1Password app and its CLI `op`                       | the secrets under `secrets.source: 1password` | <https://1password.com/downloads>                                             |
 | Chromium                                                 | the browser of qa and the researcher          | `npx playwright-core install chromium`                                        |
 | A Docker engine                                          | a profile with `sandbox.kind: docker`         | Docker Desktop, or another engine that `docker.host` names                    |
@@ -63,14 +62,21 @@ Clone this repository, then run the install from its root:
 ```bash
 git clone git@github.com:MrHDOLEK/spec-flow.git ~/Development/spec-flow
 cd ~/Development/spec-flow
-vault-setup/install-vault.sh                 # the vault Manager, its plugins and base files
 bin/spec-run install --check     # report each part, change nothing
 bin/spec-run install             # set up each part that is missing
 ```
 
-`install-vault.sh` takes the vault's folder as its argument. Without it, the script takes `SPEC_VAULT_DIR`, else the
-iCloud folder of Obsidian's vault `Manager`. It installs the plugins Kanban and `cli-rest-mcp` at the versions in
-`vault-setup/`, and turns them on. It also blocks the commands `rename` and `move` of `cli-rest-mcp`.
+Open Obsidian once before the install. Under `notes.backend: obsidian`, the part `notes` then sets up the vault:
+
+1. It finds the vault's folder: `SPEC_VAULT_DIR`, else the iCloud folder of Obsidian with the name `notes.vault`.
+2. It makes the folders `Boards`, `Tickets` and `Knowledge`, and registers the vault in Obsidian.
+3. It downloads the plugins Kanban and `cli-rest-mcp` with `curl`, at the versions in
+   `config/obsidian-vault/plugins.json`, and turns them on.
+4. It blocks the commands `rename` and `move` of `cli-rest-mcp`, and keeps the commands it already blocks.
+5. It copies `Repos.base` and `Knowledge.base` from `config/obsidian-vault/`. It copies `graph.json` only into a vault
+   that has none, because Obsidian changes it as you adjust the view.
+
+A plugin at its version is not downloaded again. If Obsidian has not run yet, the part changes nothing and says so.
 
 After each `git pull`, run `spec-run install` again. It installs the packages of a changed lock file and the skills of
 a changed `apm.yml`.
@@ -87,7 +93,7 @@ Then the install prints one line per part, `<part>: <state>`. A part that is not
 | `claude`           | nothing                                                                                        | the CLI, and whether the agent SDK accepts its version            |
 | `configuration`    | writes `~/.config/spec-run/config.yaml`: the source `1password` with `op` on `PATH`, or `file` | the file, and whether it is valid                                 |
 | `secrets`          | nothing                                                                                        | `op` on `PATH`, or `configure.env` with mode 600                  |
-| `notes`            | nothing                                                                                        | the backend and the vault or folder                               |
+| `notes`            | sets up the Obsidian vault, as the list above says                                             | the backend, and what the vault lacks                             |
 | `apm`              | `apm install --root ~/.local/share/spec-run/apm --target claude`                               | the install of the actors' skills                                 |
 | `launcher`         | links `~/.local/bin/spec-run`                                                                  | the link                                                          |
 | `mcp`              | `claude mcp add --scope user spec-run -- ~/.local/bin/spec-run mcp`                            | the registration                                                  |
@@ -512,28 +518,28 @@ With `auto`, `public-push` does not stop. The push goes on the final review's li
 
 ## Paths
 
-| Path                                                        | Holds                                                                          |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `~/.config/spec-run/config.yaml`                            | the user layer                                                                 |
-| `~/.config/spec-run/configure.env`                          | the secrets under `file`                                                       |
-| `<repository>/.spec-run.yaml`                               | the repository layer                                                           |
-| `config/`                                                   | `defaults.yaml`, `schema.json`, `notes.markdownlint.yaml` (the note lint)      |
-| `vault-key.env`                                             | the `op://` references                                                         |
-| `~/.local/state/spec-run/spec-run.db`                       | the store: each run's place                                                    |
-| `~/.local/state/spec-run/observability.duckdb`              | Studio's metrics and logs, kept 30 days                                        |
-| `~/.local/state/spec-run/<ID>.progress.log`                 | one spec's progress lines                                                      |
-| `~/.local/state/spec-run/launch.log`                        | two lines per actor process                                                    |
-| `~/.local/state/spec-run/notes-index.db`                    | the notes index                                                                |
-| `~/.local/state/spec-run/locks/<ID>.lock`                   | the claim of one spec                                                          |
-| `~/.local/state/spec-run/ssh-agents/`                       | one socket per actor's SSH agent                                               |
-| `~/.local/state/spec-run/context-windows.json`              | the context window per account and model                                       |
-| `~/.local/state/spec-run/browser-profiles/`                 | the browser profile of qa and the researcher                                   |
-| `~/.local/state/spec-run/agent-tmp/`                        | a Mastra coding agent's `{tmp}`                                                |
-| `<system temporary folder>/spec-run/<ID>-<owner>-<random>/` | an actor's `{tmp}`, removed at the run's end                                   |
-| `~/.cache/spec-flow/board-<vault>.lock`                     | the board lock, shared with the session flow                                   |
-| `~/.local/share/spec-run/apm/`                              | the skills of `apm.yml`, which every actor reads                               |
-| `~/.claude-account-<name>/`                                 | the home of an account that `account add` made                                 |
-| `http://127.0.0.1:27124/mcp`                                | the vault plugin `cli-rest-mcp`, version in `vault-setup/cli-rest-mcp.version` |
+| Path                                                        | Holds                                                                            |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `~/.config/spec-run/config.yaml`                            | the user layer                                                                   |
+| `~/.config/spec-run/configure.env`                          | the secrets under `file`                                                         |
+| `<repository>/.spec-run.yaml`                               | the repository layer                                                             |
+| `config/`                                                   | `defaults.yaml`, `schema.json`, `notes.markdownlint.yaml` (the note lint)        |
+| `vault-key.env`                                             | the `op://` references                                                           |
+| `~/.local/state/spec-run/spec-run.db`                       | the store: each run's place                                                      |
+| `~/.local/state/spec-run/observability.duckdb`              | Studio's metrics and logs, kept 30 days                                          |
+| `~/.local/state/spec-run/<ID>.progress.log`                 | one spec's progress lines                                                        |
+| `~/.local/state/spec-run/launch.log`                        | two lines per actor process                                                      |
+| `~/.local/state/spec-run/notes-index.db`                    | the notes index                                                                  |
+| `~/.local/state/spec-run/locks/<ID>.lock`                   | the claim of one spec                                                            |
+| `~/.local/state/spec-run/ssh-agents/`                       | one socket per actor's SSH agent                                                 |
+| `~/.local/state/spec-run/context-windows.json`              | the context window per account and model                                         |
+| `~/.local/state/spec-run/browser-profiles/`                 | the browser profile of qa and the researcher                                     |
+| `~/.local/state/spec-run/agent-tmp/`                        | a Mastra coding agent's `{tmp}`                                                  |
+| `<system temporary folder>/spec-run/<ID>-<owner>-<random>/` | an actor's `{tmp}`, removed at the run's end                                     |
+| `~/.cache/spec-flow/board-<vault>.lock`                     | the board lock, shared with the session flow                                     |
+| `~/.local/share/spec-run/apm/`                              | the skills of `apm.yml`, which every actor reads                                 |
+| `~/.claude-account-<name>/`                                 | the home of an account that `account add` made                                   |
+| `http://127.0.0.1:27124/mcp`                                | the vault plugin `cli-rest-mcp`, version in `config/obsidian-vault/plugins.json` |
 
 ## The notes
 
