@@ -39,7 +39,7 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 
 - [ ] 5. The map of every file, the cruiser rules for checks 1 to 6, 8 to 10 and 16, the 43 overrides out of `biome.json`, the place exclusion files — D15, D18 · proved by `boundary samples`, `npm run lint`
 - [ ] 6. Biome plugins for checks 7, 12 and 15, the own test for checks 11, 13, 14, 17 and 19, the T4 cycle broken — D18 · proved by `process words`, `code patterns`, `plugin scopes match the map`
-  - From the slice 0 review: the Done 24 check holds its own session prefix and place marks, not the redactor's; `native-packages` refuses an empty `--os=` or `--cpu=` and gets a test · proved by `stored names`, `native packages refuse a bare or empty flag`
+  - From the slice 0 review: the Done 24 check holds its own session prefix and place marks, not the redactor's. `native-packages` refuses an empty `--os=` or `--cpu=` and gets a test · proved by `stored names`, `native packages refuse a bare or empty flag`
 - [ ] 7. `AGENTS.md` with every rule and the frozen list, Vale, the pointer line in ADR_0001, the hook's guardrails line — D12, D13, D20, D27 · proved by `nix-shell --run 'vale AGENTS.md README.md'`
 
 ### Slice 2, a frame step and four lanes
@@ -49,7 +49,7 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 - [ ] 10. Lane: the port libraries' isolation tests and contract suites — D10 · proved by `<library> isolation`, `<library> contract`
 - [ ] 11. Lane: `deadline-waits`, `resource-scope`, `scope-registry`, `pipeline`, `write-sequence`, `command-contract` — design slice 2 · proved by `<library> contract`
 - [ ] 12. Lane: `Locks`, `boardPolicy` with nothing inside the folder, the claim and both locks on it — D29, L1 · proved by `two tryTake calls in one tick`, `board lock folder stays empty`, `board lock left by a killed holder`
-  - From the slice 0 review: the claim reads the row again under the lock, so `abandon` and `resume` cannot race; a lock held by another live pid is refused; an empty or `0` pid file counts as half-made · proved by `claim reads the row under the lock`, `lock of another live pid`, `pid file of 0 is half-made`
+  - From the slice 0 review: the claim reads the row again under the lock, so `abandon` and `resume` cannot race. A lock that another live pid holds is refused. An empty or `0` pid file counts as half-made · proved by `claim reads the row under the lock`, `lock of another live pid`, `pid file of 0 is half-made`
 
 ### Slice 3, a frame step and three lanes
 
@@ -134,6 +134,8 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 ### Slice ends
 
 The developer writes one line per slice here, `- slice <n> ends at <hash>`, after the verification log of that hash ends with `exit 0`.
+
+- slice 0 ends at df657ee
 
 ### Gate
 
