@@ -5,6 +5,8 @@ export type { ActorRole } from './actor-roles.ts';
 export { BROWSER_SERVER_NAME } from './browser-server.ts';
 export type { DecisionKind } from './decision-kinds.ts';
 export { ALWAYS_WAITING_KINDS, DECISION_KINDS, DEFAULT_WAIT_FOR } from './decision-kinds.ts';
+export type { LogLine } from './log-line-codec.ts';
+export { logLineCodec } from './log-line-codec.ts';
 export type { MeterEvent, RunMeterEvent } from './meter-events.ts';
 export type { Language, LanguageSettings } from './owner-language.ts';
 export { LANGUAGE_NAMES, LANGUAGES } from './owner-language.ts';

@@ -353,7 +353,7 @@ facts of `Clock.after(Infinity)` and `SystemClock`.
 
 ### Slice 3 — tasks, files owned, proofs, Must not
 
-Frame commit: not written yet.
+Frame commit: 18847a3.
 
 - **Task 13, frame.** Dissolve `src/flow-contracts/` (21 files) by part 13.1, with its importers. Create `E/values`,
   `E/storage` and `P/values`. Create the layer folders those files need: `E/rules`, `E/io`, `E/operators`, `P/rules`,
@@ -362,10 +362,10 @@ Frame commit: not written yet.
   - Proof: the verification command whole.
 - **Task 14, lane L1.** The log line codec.
   - Owns: `E/descriptions/**`, `E/values/**`.
-  - Proof: `log line corpus round trip`.
+  - Proof: `log line codec`.
 - **Task 15, lane L2.** The store stand-in and the reducers.
   - Owns: `E/storage/**`, `E/reducers/**`.
-  - Proof: `storage contract`.
+  - Proofs: `execution store contract`, `execution status`.
 - **Task 16, lane L3.** Check 3 on the type sketches.
   - Owns: `P/values/**`, `src/import-guard/layer-sketches/**`.
   - Proof: `layer sketches`.
@@ -421,8 +421,9 @@ Frame commit: not written yet.
   `markdown-sections` from the section edit of `src/flow-record/notes.ts:61-83`, and `P/io` writes notes through them.
   - Owns: `src/lib/markdown-sections/`.
   - Proofs: `spec records contract`, `sectionOf and setSection isolation`.
-- **Task 23, lane L2.** Owns `A/execution-store-database/**`.
-  - Proof: `execution store contract`.
+- **Task 23, lane L2.** Owns `A/execution-store-database/**`. It keeps a save sequence and redacts the whole encoded
+  data with `secret-redaction`, wider than the legacy store on purpose.
+  - Proofs: `execution store contract`, `stored data holds no secret`, `resumes the owner copies`.
 - **Task 24, lane L3.** Owns the other slice 5 adapters under `A/`, and `A/vault-knowledge/**`.
   - Proof: `<port> contract`.
 - **Must not.** A lane keeps the frame's constructors as they are. Each lane deletes only its own place exclusion files.

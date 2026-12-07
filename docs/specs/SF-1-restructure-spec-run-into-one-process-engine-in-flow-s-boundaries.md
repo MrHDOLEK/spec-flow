@@ -56,9 +56,9 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 ### Slice 3, a frame step and three lanes
 
 - [x] 13. Frame: `flow-contracts/` dissolved, the layer folders, the eleven permit lists, checks 12 and 14 — D16, D21 · proved by the verification command whole
-- [ ] 14. Lane: the log line codec in `E/descriptions` and `E/values` — design slice 3 · proved by `log line corpus round trip`
-- [ ] 15. Lane: the store stand-in and the reducers — design slice 3 · proved by `storage contract`
-- [ ] 16. Lane: `P/values`, check 3 on the type sketches — design slice 3 · proved by `layer sketches`
+- [x] 14. Lane: the log line codec in `E/descriptions` and `E/values` — design slice 3 · proved by `log line codec`
+- [x] 15. Lane: the store stand-in and the reducers — design slice 3 · proved by `execution store contract`, `execution status`
+- [x] 16. Lane: `P/values`, check 3 on the type sketches — design slice 3 · proved by `layer sketches`
 
 ### Slice 4, one agent
 
@@ -74,6 +74,8 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
   - From the slice 3 review: check 4 accepts a `.port.ts` file at the top of a machine upkeep service · proved by `an adapter imports an upkeep port`
 - [ ] 22. Lane: `A/spec-files` and `P/io`, `sectionOf` and `setSection` in `markdown-sections` — design slice 5, D31 · proved by `spec records contract`, `sectionOf and setSection isolation`
 - [ ] 23. Lane: `A/execution-store-database` — design slice 5 · proved by `execution store contract`
+  - From the slice 3 review: the database store keeps a save sequence, so `latest` and `every` follow save order even within one millisecond · proved by `execution store contract`
+  - From the slice 3 review: the database store redacts the whole encoded data with `secret-redaction`, its JSON-escaped forms included. This is wider than the legacy store on purpose · proved by `stored data holds no secret`, `resumes the owner copies`
 - [ ] 24. Lane: the other slice 5 adapters and `A/vault-knowledge` — design slice 5 · proved by `<port> contract`
 
 ### Slice 6, a frame step and three lanes
