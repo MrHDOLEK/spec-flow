@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import type { VaultCommands } from '../flow-contracts/notes-backend.ts';
+import type { VaultCommands } from '../core/process-engine/io/index.ts';
 import { filesUnder, replaceFile } from './folder-vault.ts';
 import { notFound } from './guarded-vault.ts';
 import { withoutTrailingNewlines } from './vault-commands.ts';

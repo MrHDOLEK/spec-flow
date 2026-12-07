@@ -1,4 +1,4 @@
-import { CRITIC_RESTARTED, HAND_OFF_MISSING, HAND_OFF_WRITTEN } from '../flow-contracts/context-hand-off.ts';
+import { CRITIC_RESTARTED, HAND_OFF_MISSING, HAND_OFF_WRITTEN } from '../processes/spec-flow/values/index.ts';
 import { datedLine } from '../flow-record/note-format.ts';
 import { escapeRegex } from '../lib/regex-literal/index.ts';
 

@@ -1,4 +1,4 @@
-import type { Environment } from '../../flow-contracts/actor-environment.ts';
+import type { Environment } from '../../lib/child-environment/index.ts';
 import type { StreamEvent } from '../../actor-stream/actor-stream.ts';
 import { plainBody, plainLine } from '../../actor-operations/text-rules.ts';
 import type { ActorServerFactory, LaunchRun, RunObservation } from '../../actor-launch/actor-launch.ts';
@@ -18,17 +18,18 @@ import {
   type ShownPermission,
   type WordsOutcome,
 } from '../../owner-prompts/prompt-queue.ts';
-import type { ToldWords } from '../../flow-contracts/actor-inbox.ts';
-import type { LanguageSettings } from '../../flow-contracts/owner-language.ts';
-import { DEFAULT_PERMISSIONS, modeSwitchLine, nextMode, type PermissionMode, type PermissionSettings } from '../../flow-contracts/permission-modes.ts';
-import type { ProgressEvent, ProgressSink } from '../../flow-contracts/progress-events.ts';
+import type { ToldWords, LanguageSettings, PermissionMode, PermissionSettings, ProgressEvent, MeterEvent } from '../../core/process-engine/values/index.ts';
+import { DEFAULT_PERMISSIONS, nextMode } from '../../processes/spec-flow/rules/index.ts';
+import { modeSwitchLine } from '../../processes/spec-flow/values/index.ts';
+import type { ProgressSink, RunMeterSink } from '../../core/process-engine/io/index.ts';
 import type { Redactor } from '../../lib/secret-redaction/index.ts';
 import { NoteInbox } from '../../owner-prompts/actor-inbox.ts';
 import { ownerCommand, type RunPlace } from '../../owner-prompts/owner-commands.ts';
 import { RunActivity } from '../../run-progress/run-activity.ts';
 import { decideStop, suspendLine, type Suspension } from '../../run-stops/named-stops.ts';
 import type { TerminalHosts } from '../../terminal-hosts/terminal-hosts.ts';
-import type { FlowRecord, LineRecorder } from '../../flow-contracts/flow-record.ts';
+import type { FlowRecord } from '../../processes/spec-flow/io/index.ts';
+import type { LineRecorder } from '../../core/process-engine/storage/index.ts';
 import { ACTORS, logLines } from '../../flow-record/note-format.ts';
 import { SPEC_LOG } from './flow-record-port.ts';
 import { liveAskRoundOpen } from './live-ask-round.ts';
@@ -40,7 +41,6 @@ import type { ContextLimitPlace } from '../../actor-launch/launch-context-limit.
 import type { ClaudeAccounts } from '../../claude-accounts/claude-accounts.ts';
 import type { MastraAgentHost } from '../../mastra-agent-runner/mastra-agent-runner.ts';
 import { compactedLine } from '../../actor-launch/step-watch.ts';
-import type { MeterEvent, RunMeterSink } from '../../flow-contracts/context-meter.ts';
 import { contextWhat, costText, ENDED } from '../../run-progress/progress-line.ts';
 import { type ProgressRows, rowText } from '../../run-view/progress-rows.ts';
 import type { LivenessRow } from '../../run-telemetry/collector-export.ts';
@@ -182,7 +182,7 @@ export class RunControl implements LaunchRun, RunPlace {
   }
 
   switchMode(): string {
-    this.#mode = nextMode(this.#mode, this.#highestMode, this.#deps.uid);
+    this.#mode = nextMode(this.#mode, this.#highestMode, this.#deps.uid ?? process.getuid?.());
     const line = modeSwitchLine(this.#mode);
     this.notice(line);
     this.#deps.terminal.showMode?.(this.#mode);

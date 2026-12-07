@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { ActorProfile } from '../flow-contracts/actor-profile.ts';
+import type { ActorProfile } from '../core/process-engine/values/index.ts';
 import { claudeHome } from './claude-home.fixture.ts';
 import { fileSourceRefusal, repositorySettingsRefusal } from './repository-settings.ts';
 

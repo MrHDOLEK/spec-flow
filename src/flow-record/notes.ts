@@ -1,7 +1,7 @@
 import { dirname } from 'node:path';
 import { notFound } from '../vault-client/guarded-vault.ts';
 import { withNoteLock } from '../vault-client/note-lock.ts';
-import type { LineRecorder } from '../flow-contracts/flow-record.ts';
+import type { LineRecorder } from '../core/process-engine/storage/index.ts';
 import type { FlowContext } from './flow-context.ts';
 import { FlowFailure } from './flow-failure.ts';
 import { fixedSection, keptLines, refuseFaultySection } from './note-lint.ts';

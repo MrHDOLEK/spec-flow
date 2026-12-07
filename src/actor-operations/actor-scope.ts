@@ -1,8 +1,8 @@
 import type { z } from 'zod';
-import type { ActorRole } from '../flow-contracts/actor-server.ts';
+import type { ActorRole } from '../core/process-engine/values/index.ts';
 import type { Redactor } from '../lib/secret-redaction/index.ts';
-import type { HandOffNotes } from '../flow-contracts/context-hand-off.ts';
-import type { RecordedWrite } from '../flow-contracts/flow-record.ts';
+import type { HandOffNotes } from '../core/process-engine/io/index.ts';
+import type { RecordedWrite } from '../core/process-engine/storage/index.ts';
 import type { FlowContext } from '../flow-record/flow-context.ts';
 import { alignFileTables } from '../flow-record/markdown-table-file.ts';
 import { isActor, sectionLines } from '../flow-record/note-format.ts';

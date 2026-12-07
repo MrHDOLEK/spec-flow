@@ -3,7 +3,7 @@ import { closeSync, fstatSync, openSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import type { Environment } from '../flow-contracts/actor-environment.ts';
+import type { Environment } from '../lib/child-environment/index.ts';
 
 const run = promisify(execFile);
 

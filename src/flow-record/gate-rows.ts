@@ -1,7 +1,6 @@
-import type { RowResult } from '../flow-contracts/flow-record.ts';
+import type { RowResult } from '../processes/spec-flow/values/index.ts';
 import { alignTables } from '../lib/markdown-sections/index.ts';
-
-export type { RowResult } from '../flow-contracts/flow-record.ts';
+export type { RowResult } from '../processes/spec-flow/values/index.ts';
 
 export type PausedRow = { line: string; command: string };
 

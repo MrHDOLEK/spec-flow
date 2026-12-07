@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { Environment } from '../flow-contracts/actor-environment.ts';
+import type { Environment } from '../lib/child-environment/index.ts';
 import { lastLine, type MachineContext, onPath, runTool, toolProject } from './machine-context.ts';
 import { userConfiguration } from './machine-reports.ts';
 import { done, type PartState, type SetupPart, wanting } from './setup-part.ts';

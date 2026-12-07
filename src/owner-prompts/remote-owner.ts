@@ -1,9 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { ProgressEvent } from '../flow-contracts/progress-events.ts';
-import type { AnswerResult, RemoteOwnerChannel, RunMeter } from '../flow-contracts/remote-owner.ts';
-import type { PermissionMode } from '../flow-contracts/permission-modes.ts';
+import type { ProgressEvent, AnswerResult, RemoteOwnerChannel, RunMeter, PermissionMode, OpenPrompt, PromptAnswer, TranscriptEvent, ViewEvent, ViewRow } from '../core/process-engine/values/index.ts';
 import { contextOf } from '../run-progress/progress-line.ts';
-import type { OpenPrompt, PromptAnswer, TranscriptEvent, ViewEvent, ViewRow } from '../flow-contracts/run-view.ts';
 import { checkWords } from './owner-words.ts';
 import type { ChosenAnswer, OwnerControls, OwnerTerminal, PermissionAnswer, ShownPermission, ShownQuestion } from './prompt-queue.ts';
 

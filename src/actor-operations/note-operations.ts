@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { LineRecorder } from '../flow-contracts/flow-record.ts';
+import type { LineRecorder } from '../core/process-engine/storage/index.ts';
 import type { FlowContext } from '../flow-record/flow-context.ts';
 import { LOG_MARKER, noteLog, notePath, sectionLine, setSection } from '../flow-record/notes.ts';
 import { sectionLines } from '../flow-record/note-format.ts';

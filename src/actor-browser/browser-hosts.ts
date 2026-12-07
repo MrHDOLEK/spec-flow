@@ -1,4 +1,4 @@
-import { BROWSER_SERVER_NAME } from '../flow-contracts/browser-server.ts';
+import { BROWSER_SERVER_NAME } from '../core/process-engine/values/index.ts';
 
 export const BROWSER_TOOL_PREFIX = `mcp__${BROWSER_SERVER_NAME}__`;
 const WEB_SCHEMES = new Set(['http:', 'https:']);

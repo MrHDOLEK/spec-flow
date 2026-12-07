@@ -1,4 +1,4 @@
-import type { ProgressEvent } from '../flow-contracts/progress-events.ts';
+import type { ProgressEvent } from '../core/process-engine/values/index.ts';
 import { localTime } from '../lib/clock/index.ts';
 import { type StreamEvent, toolCalls } from '../actor-stream/actor-stream.ts';
 

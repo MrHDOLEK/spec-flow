@@ -1,14 +1,6 @@
 import { type Component, Container, Editor, Input, type SelectItem, SelectList, Text, type TUI, truncateToWidth } from '@earendil-works/pi-tui';
-import {
-  answerLine,
-  type ChosenAnswer,
-  type QuestionOption,
-  type ShownQuestion,
-  shownDescription,
-  shownLabel,
-  shownQuestionText,
-} from '../flow-contracts/owner-questions.ts';
-import type { OpenPrompt, ViewPrompts } from '../flow-contracts/run-view.ts';
+import { answerLine, type ChosenAnswer, type QuestionOption, type ShownQuestion, shownDescription, shownLabel, shownQuestionText, type OpenPrompt } from '../core/process-engine/values/index.ts';
+import type { ViewPrompts } from '../core/process-engine/io/index.ts';
 import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { checkWords } from '../owner-prompts/owner-words.ts';
 import { FixedLine } from './fixed-line.ts';

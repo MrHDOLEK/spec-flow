@@ -1,4 +1,4 @@
-import type { ToldWords } from '../flow-contracts/actor-inbox.ts';
+import type { ToldWords } from '../core/process-engine/values/index.ts';
 import { errorText } from '../lib/error-text/index.ts';
 
 export type RunPlace = {

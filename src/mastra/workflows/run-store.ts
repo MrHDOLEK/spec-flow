@@ -1,12 +1,12 @@
 import { createClient, type Client } from '@libsql/client';
 import type { AskedQuestion } from '../../owner-prompts/ask-owner.ts';
-import type { NotesBackendKind } from '../../flow-contracts/notes-backend.ts';
+import type { NotesBackendKind } from '../../core/process-engine/io/index.ts';
 import type { NamedStop } from '../../run-stops/named-stops.ts';
 import { pidAlive } from '../../lib/folder-lock/index.ts';
-import type { RunStatus } from '../../flow-contracts/run-status.ts';
+import type { RunStatus } from '../../core/process-engine/values/index.ts';
 import type { Redactor } from '../../lib/secret-redaction/index.ts';
 
-export type { RunStatus } from '../../flow-contracts/run-status.ts';
+export type { RunStatus } from '../../core/process-engine/values/index.ts';
 
 export type PendingPrompt =
   | { kind: 'question'; owner: string; noteActor: string; sessionId: string; questions: AskedQuestion[] }

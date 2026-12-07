@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -9,6 +9,8 @@ import { locksContract } from './locks.contract.ts';
 const HALF_MADE_MS = 10_000;
 const DEAD_PID = 999_999;
 const OWN_PID = 101;
+const UNREADABLE = 0o000;
+const READABLE = 0o755;
 
 const folders: string[] = [];
 
@@ -84,7 +86,7 @@ describe('folder locks', () => {
     expect({ folder: existsSync(name), holderFile: existsSync(`${name}.holder`) }).toEqual({ folder: false, holderFile: false });
   });
 
-  it('a release that cannot remove the folder keeps the folder and the holder file beside it', () => {
+  it('a release of a folder that holds files keeps the folder and the holder file beside it', () => {
     const name = join(scratch(), 'thing.lock');
     const locks = new FolderLocks({ clock: new ManualClock(Date.now()), alive: () => true, ownPid: OWN_PID });
     locks.tryTake(name, policy('beside'), 'a');
@@ -93,6 +95,25 @@ describe('folder locks', () => {
     locks.release(name, 'a');
 
     expect({ folder: existsSync(name), holderFile: existsSync(`${name}.holder`) }).toEqual({ folder: true, holderFile: true });
+  });
+
+  it.skipIf(process.getuid?.() === 0)('a release of a folder it cannot read keeps it', () => {
+    const folder = scratch();
+    const name = join(folder, 'thing.lock');
+    const locks = new FolderLocks({ clock: new ManualClock(Date.now()), alive: () => true, ownPid: OWN_PID });
+    locks.tryTake(name, policy('beside'), 'a');
+    chmodSync(name, UNREADABLE);
+
+    let thrown: unknown;
+    try {
+      locks.release(name, 'a');
+    } catch (error) {
+      thrown = error;
+    } finally {
+      for (const entry of readdirSync(folder)) chmodSync(join(folder, entry), READABLE);
+    }
+
+    expect({ thrown, folder: existsSync(name), holderFile: existsSync(`${name}.holder`) }).toEqual({ thrown: undefined, folder: true, holderFile: true });
   });
 
   it('a takeover leaves in place the fresh lock that another taker made after the stale lock was seen', () => {

@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import { parsedArguments } from '../lib/command-help/index.ts';
-import type { RunRequestBody } from '../flow-contracts/remote-owner.ts';
-import type { RunViewFactory } from '../flow-contracts/run-view.ts';
+import type { RunRequestBody } from '../core/process-engine/values/index.ts';
+import type { RunViewFactory } from '../core/process-engine/io/index.ts';
 import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DECISION_KINDS } from '../flow-contracts/decision-kinds.ts';
+import { DECISION_KINDS } from '../core/process-engine/values/index.ts';
 import { ACTORS } from '../flow-record/note-format.ts';
 import { NAMED_STOPS } from '../run-stops/named-stops.ts';
 import { specIdSchema } from '../spec-id/spec-id-form.ts';

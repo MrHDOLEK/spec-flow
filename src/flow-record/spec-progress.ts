@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ActionOutcome, LineRecorder } from '../flow-contracts/flow-record.ts';
+import type { ActionOutcome } from '../processes/spec-flow/values/index.ts';
+import type { LineRecorder } from '../core/process-engine/storage/index.ts';
 import { notFound } from '../vault-client/guarded-vault.ts';
 import type { FlowContext } from './flow-context.ts';
 import { FlowFailure } from './flow-failure.ts';
@@ -152,8 +153,7 @@ export const POSTMORTEM_ENTRY_HEADING = /^## \d{4}-\d{2}-\d{2} — /;
 const REFUSED_MARK = ' — refused by the owner: ';
 const LEFT_MARK = ' — left proposed: ';
 const SETTLED_MARKS = [REFUSED_MARK, LEFT_MARK];
-
-export type { ActionOutcome } from '../flow-contracts/flow-record.ts';
+export type { ActionOutcome } from '../processes/spec-flow/values/index.ts';
 
 export async function tickPostmortemAction(
   ctx: FlowContext,

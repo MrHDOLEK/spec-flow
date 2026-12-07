@@ -9,19 +9,16 @@ import { launchCallbacks } from '../actor-callbacks/launch-callbacks.ts';
 import { type LaunchPlan, type LaunchPolicy, launchPlan, type PlanInput, type ProfileStep, stepProfile } from '../actor-profiles/launch-plan.ts';
 import { modeOptions } from '../actor-profiles/profile-options.ts';
 import type { TakingInbox } from '../actor-callbacks/told-words.ts';
-import { type ActorRole, type ActorServerContext, type ActorServerFactory, FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
-import type { AskedQuestion, AskOwnerResult } from '../flow-contracts/owner-questions.ts';
+import type { ActorServerContext, ActorServerFactory as ServerFactory, RunnerStep } from '../core/process-engine/io/index.ts';
+import { type ActorRole, type AskedQuestion, type AskOwnerResult, type PermissionMode, type ActorProfile, BROWSER_SERVER_NAME, type RunnerEvent } from '../core/process-engine/values/index.ts';
+import { FLOW_SERVER_NAME } from '../processes/spec-flow/values/index.ts';
 import { actorSystemPrompt } from '../actor-prompts/system-prompt.ts';
 import type { Suspension } from '../run-stops/named-stops.ts';
-import type { Environment } from '../flow-contracts/actor-environment.ts';
-import type { RecordedWrite } from '../flow-contracts/flow-record.ts';
+import type { Environment } from '../lib/child-environment/index.ts';
+import type { RecordedWrite } from '../core/process-engine/storage/index.ts';
 import type { Redactor } from '../lib/secret-redaction/index.ts';
-import type { PermissionMode } from '../flow-contracts/permission-modes.ts';
-import type { ActorProfile } from '../flow-contracts/actor-profile.ts';
-import { type ClaudeAccount, DEFAULT_ACCOUNT } from '../flow-contracts/claude-account.ts';
-import { BROWSER_SERVER_NAME } from '../flow-contracts/browser-server.ts';
+import { type ClaudeAccount, DEFAULT_ACCOUNT } from '../machine-upkeep/agent-accounts/index.ts';
 import { CLAUDE_FOLDER, accountSecretFiles, type AccountChoice, type ClaudeAccounts } from '../claude-accounts/claude-accounts.ts';
-import type { RunnerEvent, RunnerStep } from '../flow-contracts/actor-runner.ts';
 import { agentStateFolder, type MastraAgentHost, mastraAgentRunner } from '../mastra-agent-runner/mastra-agent-runner.ts';
 import { agentTmpFolder } from '../mastra-agent-runner/local-agent-sandbox.ts';
 import { actorEnvironment } from './actor-environment.ts';
@@ -43,7 +40,10 @@ import { writeHandOff } from '../context-hand-off/hand-off-note.ts';
 import { type LaunchLimit, launchLimit, limitEnding, type LimitedRun } from './launch-context-limit.ts';
 
 
-export type { ActorRole, ActorServerContext, ActorServerFactory } from '../flow-contracts/actor-server.ts';
+export type { ActorServerContext } from '../core/process-engine/io/index.ts';
+export type { ActorRole } from '../core/process-engine/values/index.ts';
+
+export type ActorServerFactory = ServerFactory<McpServerConfig>;
 
 export type RunObservation = {
   mastra: Mastra;

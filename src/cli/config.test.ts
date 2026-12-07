@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EXIT, main, type CliDeps } from '../cli.ts';
-import { BOUNDARY_AS_ROOT } from '../flow-contracts/permission-modes.ts';
+import { BOUNDARY_AS_ROOT } from '../processes/spec-flow/values/index.ts';
 import { MemoryRunStore, newSnapshot } from '../mastra/workflows/run-store.ts';
 import { actorProfile, loadConfiguration } from '../run-configuration/run-configuration.ts';
 import { SCHEMA_FILE, schemaText } from '../run-configuration/schema-file.ts';

@@ -6,7 +6,7 @@ import type { AgentBrowser } from '@mastra/agent-browser';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CallToolRequestSchema, type CallToolResult, ListToolsRequestSchema, type Tool } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { BROWSER_SERVER_NAME } from '../flow-contracts/browser-server.ts';
+import { BROWSER_SERVER_NAME } from '../core/process-engine/values/index.ts';
 import { errorText } from '../lib/error-text/index.ts';
 import { BROWSER_TOOL_PREFIX, browserUrlRefusal } from './browser-hosts.ts';
 import { guardBrowserContext } from './route-guard.ts';

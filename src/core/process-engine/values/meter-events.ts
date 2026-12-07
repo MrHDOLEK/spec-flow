@@ -9,8 +9,4 @@ export type MeterEvent = {
   atLimit: boolean;
 };
 
-export type MeterSink = (event: MeterEvent) => void;
-
 export type RunMeterEvent = MeterEvent & { specId: string };
-
-export type RunMeterSink = (event: RunMeterEvent) => void;

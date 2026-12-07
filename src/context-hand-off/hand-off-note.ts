@@ -1,7 +1,6 @@
-import type { ActorRole } from '../flow-contracts/actor-server.ts';
-import { CRITIC_RESTARTED, HAND_OFF_MISSING, HAND_OFF_WRITTEN, type HandOffNotes, handOffHeading } from '../flow-contracts/context-hand-off.ts';
-import type { DecisionKind } from '../flow-contracts/decision-kinds.ts';
-import type { AskedQuestion } from '../flow-contracts/owner-questions.ts';
+import type { ActorRole, DecisionKind, AskedQuestion } from '../core/process-engine/values/index.ts';
+import type { HandOffNotes } from '../core/process-engine/io/index.ts';
+import { CRITIC_RESTARTED, HAND_OFF_MISSING, HAND_OFF_WRITTEN, handOffHeading } from '../processes/spec-flow/values/index.ts';
 import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { sectionBody } from '../flow-record/note-format.ts';
 import type { ContextLimitEnd } from './hand-off-guard.ts';
@@ -15,7 +14,7 @@ const HIGH_HEADING = /^#{1,3} /m;
 const OPEN_ANSWER = /^\*\*Answer:\*\* —/m;
 const ANY_ANSWER = /^\*\*Answer:\*\* /m;
 
-export type { HandOffNotes } from '../flow-contracts/context-hand-off.ts';
+export type { HandOffNotes } from '../core/process-engine/io/index.ts';
 
 export type HandOffWrite = { actor: string; name: string; text: string };
 

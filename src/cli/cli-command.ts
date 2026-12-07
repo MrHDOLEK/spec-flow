@@ -1,5 +1,5 @@
 import type { CommandShape } from '../lib/command-help/index.ts';
-import type { FlowParts } from '../flow-contracts/flow-parts.ts';
+import type { FlowParts } from '../vault-flow/vault-flow-parts.ts';
 import type { EngineResult } from '../mastra/workflows/run-engine.ts';
 import type { RunRequest } from '../mastra/workflows/run-session.ts';
 import type { RunStore } from '../mastra/workflows/run-store.ts';

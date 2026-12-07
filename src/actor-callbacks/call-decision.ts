@@ -1,8 +1,8 @@
 import { basename } from 'node:path';
 import { BROWSER_TOOL_PREFIX, browserUrlRefusal } from '../actor-browser/browser-hosts.ts';
 import { closedToolFolders } from './home-tool-reads.ts';
-import { ACTOR_MARKER_NAME } from '../flow-contracts/actor-environment.ts';
-import { FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
+import { ACTOR_MARKER_NAME } from '../core/process-engine/values/index.ts';
+import { FLOW_SERVER_NAME } from '../processes/spec-flow/values/index.ts';
 import { type CommitRules, commitDecision } from './commit-check.ts';
 import { inputPath, pathInside, placeHolds, placeHoldsReal } from './input-paths.ts';
 import { type OutsideJudgement, outsideJudgement, type UrlTargets } from './outside-commands.ts';

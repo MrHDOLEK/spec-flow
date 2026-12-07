@@ -1,0 +1,6 @@
+{
+  "place": "src/core/process-engine/operators",
+  "checks": [11],
+  "endsInSlice": "13",
+  "reason": "ActorInbox left flow-contracts in slice 3 with its spec flow name, until slice 7 builds the human requests"
+}

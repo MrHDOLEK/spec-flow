@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
-import type { NotesBackend, NotesBackendKind } from '../flow-contracts/notes-backend.ts';
-import type { Language } from '../flow-contracts/owner-language.ts';
+import type { NotesBackend, NotesBackendKind } from '../core/process-engine/io/index.ts';
+import type { Language } from '../core/process-engine/values/index.ts';
 import { NotesIndex, notesIndexFile } from '../notes-index/notes-index.ts';
 import type { RunConfiguration } from '../run-configuration/configuration-schema.ts';
 import { loadConfiguration } from '../run-configuration/run-configuration.ts';

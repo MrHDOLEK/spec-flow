@@ -1,9 +1,8 @@
 import { join } from 'node:path';
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { describe, expect, it } from 'vitest';
-import type { PathPlaces } from '../flow-contracts/actor-profile.ts';
-import { FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
-import { BROWSER_SERVER_NAME } from '../flow-contracts/browser-server.ts';
+import { type PathPlaces, BROWSER_SERVER_NAME } from '../core/process-engine/values/index.ts';
+import { FLOW_SERVER_NAME } from '../processes/spec-flow/values/index.ts';
 import { actorProfile, loadConfiguration } from '../run-configuration/run-configuration.ts';
 import { OUTSIDE_COMMANDS } from '../actor-callbacks/outside-commands.ts';
 import { ACTOR_NAMES } from '../run-configuration/configuration-schema.ts';

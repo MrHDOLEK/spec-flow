@@ -1,26 +1,5 @@
-export type SpecFacts = {
-  id: string;
-  title: string;
-  specPath: string;
-  repo: string;
-  branch: string;
-  mode: string;
-  auto: boolean;
-  step: string;
-  status: string;
-};
-
-export type BoardColumn = 'Backlog' | 'Analyst' | 'Researcher' | 'Architect' | 'Developer' | 'QA' | 'Done';
-
-export type BumpStatus = 'doing' | 'blocked' | 'done' | 'todo';
-
-export type RowResult = { line: string; result: string };
-
-export type LineRecorder = (line: string) => Promise<void>;
-
-export type RecordedWrite = <T>(note: string, write: (recorder: LineRecorder) => Promise<T>) => Promise<T>;
-
-export type ActionOutcome = { written: string } | { refused: string } | { left: string };
+import type { BoardColumn, ActionOutcome, RowResult, BumpStatus, SpecFacts } from '../values/index.ts';
+import type { LineRecorder } from '../../../core/process-engine/storage/index.ts';
 
 export interface LimitRecord {
   noteText(actor: string): Promise<string | undefined>;

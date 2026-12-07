@@ -1,6 +1,6 @@
 import type { StreamEvent } from '../actor-stream/actor-stream.ts';
-import type { RunnerEvent, TokenUsage } from '../flow-contracts/actor-runner.ts';
-import type { MeterEvent, MeterSink } from '../flow-contracts/context-meter.ts';
+import type { RunnerEvent, TokenUsage, MeterEvent } from '../core/process-engine/values/index.ts';
+import type { MeterSink } from '../core/process-engine/io/index.ts';
 import type { ModelWindows } from './model-windows.ts';
 
 const LIMIT_SHARE_OF_WINDOW = 0.8;

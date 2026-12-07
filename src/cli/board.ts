@@ -1,4 +1,4 @@
-import type { BoardAction } from '../flow-contracts/flow-parts.ts';
+import type { BoardAction } from '../processes/spec-flow/api/index.ts';
 import { type CliCommand, type CliCommandSpec, EXIT, UsageError } from './cli-command.ts';
 
 const BOARD_ACTIONS: BoardAction[] = ['init', 'sync', 'show'];

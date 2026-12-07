@@ -1,6 +1,5 @@
 import { type Component, truncateToWidth } from '@earendil-works/pi-tui';
-import type { PermissionMode } from '../flow-contracts/permission-modes.ts';
-import type { ViewRow } from '../flow-contracts/run-view.ts';
+import type { PermissionMode, ViewRow } from '../core/process-engine/values/index.ts';
 import { costText } from '../run-progress/progress-line.ts';
 import { ageText } from '../run-progress/run-activity.ts';
 import { rowWho, tokensText } from './progress-rows.ts';

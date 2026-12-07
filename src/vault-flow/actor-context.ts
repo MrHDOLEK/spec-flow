@@ -1,8 +1,8 @@
-import type { ActorServerContext } from '../flow-contracts/actor-server.ts';
+import type { ActorServerContext } from '../core/process-engine/io/index.ts';
 import type { ActorContext } from '../actor-operations/actor-scope.ts';
 import type { FlowContext } from '../flow-record/flow-context.ts';
 import type { Spec } from '../flow-record/spec-resolution.ts';
-import type { AskOwnerResult } from '../flow-contracts/owner-questions.ts';
+import type { AskOwnerResult } from '../core/process-engine/values/index.ts';
 
 const OWN_SCOPES = new Set(['close', 'postmortem']);
 

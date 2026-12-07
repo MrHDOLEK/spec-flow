@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
-import type { Environment } from '../flow-contracts/actor-environment.ts';
-import type { ActorProfile } from '../flow-contracts/actor-profile.ts';
-import { boundaryRefusal, isPermissionMode, PERMISSION_MODES } from '../flow-contracts/permission-modes.ts';
+import type { Environment } from '../lib/child-environment/index.ts';
+import { type ActorProfile, isPermissionMode, PERMISSION_MODES } from '../core/process-engine/values/index.ts';
+import { boundaryRefusal } from '../processes/spec-flow/rules/index.ts';
 import type { ActorName, RunConfiguration } from './configuration-schema.ts';
 import { type EnvironmentValue, type MergedConfiguration, mergeLayers } from './layer-merge.ts';
 import { ConfigurationError, readLayer, type YamlLayer } from './yaml-layer.ts';
@@ -103,7 +103,7 @@ export function loadConfiguration(places: ConfigurationPlaces, options: LoadOpti
     environment: options.withoutEnvironment ? undefined : environmentValues(places.env),
   });
   const { configuration } = merged;
-  const asRoot = boundaryRefusal(configuration.permissions.start, options.uid);
+  const asRoot = boundaryRefusal(configuration.permissions.start, options.uid ?? process.getuid?.());
   if (asRoot !== undefined) throw new ConfigurationError(`${merged.origins.get('permissions.start')?.at(-1)?.place ?? 'configuration'} permissions.start: ${asRoot}`);
   const commits = { ...configuration.commits, check: placedPath(configuration.commits.check, places.home) };
   return { ...merged, configuration: { ...configuration, commits }, files };

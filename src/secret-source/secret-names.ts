@@ -1,4 +1,4 @@
-import { VAULT_KEY_NAME } from '../flow-contracts/actor-environment.ts';
+import { VAULT_KEY_NAME } from '../core/process-engine/values/index.ts';
 import type { RunConfiguration } from '../run-configuration/configuration-schema.ts';
 
 export const STUDIO_TOKEN_NAME = 'SPEC_RUN_STUDIO_TOKEN';

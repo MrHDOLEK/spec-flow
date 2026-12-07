@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { type Client, createClient, type InStatement } from '@libsql/client';
-import type { Language } from '../flow-contracts/owner-language.ts';
+import type { Language } from '../core/process-engine/values/index.ts';
 import { noteFacts, noteLinks } from './note-facts.ts';
 import { errorText } from '../lib/error-text/index.ts';
 

@@ -1,10 +1,10 @@
 import type { ActorOutcome, ActorStep, LaunchRun } from '../../actor-launch/actor-launch.ts';
-import type { NotesBackendKind } from '../../flow-contracts/notes-backend.ts';
-import type { ProgressSink } from '../../flow-contracts/progress-events.ts';
+import type { NotesBackendKind, ProgressSink } from '../../core/process-engine/io/index.ts';
 import type { Redactor } from '../../lib/secret-redaction/index.ts';
 import type { RunStep } from '../../flow-order/actor-order.ts';
 import type { SliceWorktrees } from './developer-slices.ts';
-import type { FlowRecord, SpecFacts } from '../../flow-contracts/flow-record.ts';
+import type { FlowRecord } from '../../processes/spec-flow/io/index.ts';
+import type { SpecFacts } from '../../processes/spec-flow/values/index.ts';
 import { claimRun, type Claim } from './run-claim.ts';
 import { RunControl, type RunControlDeps } from './run-control.ts';
 import { SpecRunEngine, type EngineResult } from './run-engine.ts';

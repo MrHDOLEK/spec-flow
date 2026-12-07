@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { type GuardedVault, guardedVault } from '../vault-client/guarded-vault.ts';
-import type { VaultCommands } from '../flow-contracts/notes-backend.ts';
+import type { VaultCommands } from '../core/process-engine/io/index.ts';
 import { lockFolderOf } from '../vault-client/note-lock.ts';
 import { vaultNameOf } from '../vault-client/vault-name.ts';
 import { type TextClock, systemTextClock } from '../lib/clock/index.ts';

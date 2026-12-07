@@ -4,7 +4,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
 import { folderVault } from './folder-vault.fixture.ts';
-import type { VaultCommand, VaultParams } from '../flow-contracts/notes-backend.ts';
+import type { VaultCommand, VaultParams } from '../core/process-engine/io/index.ts';
 
 export type PluginCall = { command: string; vault?: string; params: Record<string, string>; flags: string[] };
 

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { NotesBackend } from '../flow-contracts/notes-backend.ts';
+import type { NotesBackend } from '../core/process-engine/io/index.ts';
 import { flowContext } from '../flow-record/flow-context.ts';
 import { flowOnBackend } from '../vault-flow/vault-flow-parts.ts';
 import { folderBackend, TRASH_FOLDER } from './folder-vault.ts';

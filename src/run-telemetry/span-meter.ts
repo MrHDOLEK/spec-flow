@@ -1,5 +1,5 @@
 import { type AnySpan, type MetricsContext, type SpanOutputProcessor, SpanType, type TracingOptions } from '@mastra/core/observability';
-import type { RunMeterEvent } from '../flow-contracts/context-meter.ts';
+import type { RunMeterEvent } from '../core/process-engine/values/index.ts';
 
 export const AGENT_ID_PREFIX = 'spec-run-';
 

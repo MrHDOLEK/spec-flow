@@ -1,11 +1,7 @@
 import { z } from 'zod';
-import { PATH_TOKENS } from '../flow-contracts/actor-profile.ts';
-import { EFFORTS, RUNNERS } from '../flow-contracts/actor-runner.ts';
-import { DECISION_KINDS } from '../flow-contracts/decision-kinds.ts';
-import { SANDBOX_KINDS } from '../flow-contracts/runner-sandbox.ts';
-import { LANGUAGES } from '../flow-contracts/owner-language.ts';
-import { modeRank, PERMISSION_MODES } from '../flow-contracts/permission-modes.ts';
-import { NOTES_BACKENDS } from '../flow-contracts/notes-backend.ts';
+import { PATH_TOKENS, EFFORTS, RUNNERS, DECISION_KINDS, SANDBOX_KINDS, LANGUAGES, PERMISSION_MODES } from '../core/process-engine/values/index.ts';
+import { modeRank } from '../core/process-engine/rules/index.ts';
+import { NOTES_BACKENDS } from '../core/process-engine/io/index.ts';
 
 export const ACTOR_NAMES = ['analyst', 'researcher', 'architect', 'developer', 'qa', 'critic', 'close', 'postmortem'] as const;
 export type ActorName = (typeof ACTOR_NAMES)[number];

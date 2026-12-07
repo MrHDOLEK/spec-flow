@@ -6,9 +6,3 @@ export type ProgressEvent = {
   step: string;
   what: string;
 };
-
-export type ProgressSink = {
-  event(progress: ProgressEvent): void;
-  hold(): void;
-  release(): void;
-};

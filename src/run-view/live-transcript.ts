@@ -1,5 +1,5 @@
 import { type Component, Spacer, truncateToWidth } from '@earendil-works/pi-tui';
-import type { TranscriptEvent } from '../flow-contracts/run-view.ts';
+import type { TranscriptEvent } from '../core/process-engine/values/index.ts';
 import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { FixedLine } from './fixed-line.ts';
 import { GuardedMarkdown } from './guarded-markdown.ts';

@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import type { SandboxSettings } from '@anthropic-ai/claude-agent-sdk';
 import { OUTSIDE_COMMANDS } from '../actor-callbacks/outside-commands.ts';
-import type { ActorSandbox } from '../flow-contracts/actor-profile.ts';
+import type { ActorSandbox } from '../core/process-engine/values/index.ts';
 import { homeToolReads } from '../actor-callbacks/home-tool-reads.ts';
 
 export type SandboxInput = {

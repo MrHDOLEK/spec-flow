@@ -1,16 +1,24 @@
+import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import { actorServer } from '../actor-operations/actor-server.ts';
 import { boardInit, boardShow, boardSync } from '../board/board-cards.ts';
 import type { TextClock } from '../lib/clock/index.ts';
 import { type FlowContext, flowContext } from '../flow-record/flow-context.ts';
-import type { BoardAction, FlowParts } from '../flow-contracts/flow-parts.ts';
-import type { NotesBackend } from '../flow-contracts/notes-backend.ts';
+import type { BoardAction, NewSpecOptions } from '../processes/spec-flow/api/index.ts';
+import type { ActorServerFactory, NotesBackend, VaultCommands } from '../core/process-engine/io/index.ts';
+import type { FlowRecord } from '../processes/spec-flow/io/index.ts';
 import { guardedVault } from '../vault-client/guarded-vault.ts';
 import { configuredNotes, FOLDER_RETRY_MS, homeOf, lazyNotesBackend, readTriesOf } from '../vault-client/notes-backends.ts';
-import type { VaultCommands } from '../flow-contracts/notes-backend.ts';
 import { specNew } from '../worktrees/spec-opening.ts';
 import { actorContextFor } from './actor-context.ts';
 import { type LocatedSpec, locateSpec } from './spec-location.ts';
 import { vaultSpecRecord } from './spec-record.ts';
+
+export type FlowParts = {
+  record(specId: string): Promise<FlowRecord>;
+  actorServer: ActorServerFactory<McpServerConfig>;
+  newSpec(options: NewSpecOptions): Promise<string>;
+  board(action: BoardAction): Promise<string>;
+};
 
 export const NO_VAULT_KEY = 'no SPEC_VAULT_KEY: the secret source that secrets.source names gave no vault key';
 

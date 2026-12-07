@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { VAULT_KEY_NAME } from '../flow-contracts/actor-environment.ts';
+import { VAULT_KEY_NAME } from '../core/process-engine/values/index.ts';
 import { childEnvironment } from '../lib/child-environment/index.ts';
 import { git, type GitAnswer, type RepoPlace } from './repo-place.ts';
 import { autoPrCheck } from './spec-progress.ts';

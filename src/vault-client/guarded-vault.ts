@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { VaultCommand, VaultCommands, VaultParams } from '../flow-contracts/notes-backend.ts';
+import type { VaultCommand, VaultCommands, VaultParams } from '../core/process-engine/io/index.ts';
 import { withoutTrailingNewlines } from './vault-commands.ts';
 
 export class VaultFailure extends Error {}

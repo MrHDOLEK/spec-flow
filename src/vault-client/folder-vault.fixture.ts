@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { folderBackend } from './folder-vault.ts';
-import type { VaultCommand, VaultCommands, VaultParams } from '../flow-contracts/notes-backend.ts';
+import type { VaultCommand, VaultCommands, VaultParams } from '../core/process-engine/io/index.ts';
 import { withoutTrailingNewlines } from './vault-commands.ts';
 
 export const FOLDER_VAULT_SWITCHES = {

@@ -1,4 +1,4 @@
-import { LANGUAGE_NAMES, type Language, type LanguageSettings } from '../flow-contracts/owner-language.ts';
+import { LANGUAGE_NAMES, type Language, type LanguageSettings } from '../core/process-engine/values/index.ts';
 
 export const LANGUAGES_HEADING = '# Languages';
 

@@ -2,8 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { briefPath, PROMPTS_FOLDER, REFERENCES_FOLDER, referencePath } from '../actor-operations/brief-files.ts';
 import { ACTOR_NAMES, type ActorName } from '../run-configuration/configuration-schema.ts';
-import type { ActorProfile } from '../flow-contracts/actor-profile.ts';
-import type { LanguageSettings } from '../flow-contracts/owner-language.ts';
+import type { ActorProfile, LanguageSettings } from '../core/process-engine/values/index.ts';
 import { LANGUAGES_HEADING, languageLines } from './language-lines.ts';
 import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 

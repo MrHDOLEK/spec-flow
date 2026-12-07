@@ -1,4 +1,5 @@
-import { isPermissionMode, modeRank } from '../flow-contracts/permission-modes.ts';
+import { isPermissionMode } from '../core/process-engine/values/index.ts';
+import { modeRank } from '../core/process-engine/rules/index.ts';
 import { configurationSchema, type RunConfiguration } from './configuration-schema.ts';
 import { ConfigurationError, type ConfigurationPath, type LayerName, type YamlLayer } from './yaml-layer.ts';
 

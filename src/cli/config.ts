@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { parsedArguments } from '../lib/command-help/index.ts';
 import { ACTOR_NAMES, type ActorName } from '../run-configuration/configuration-schema.ts';
 import { dotted, leaves, type Origin } from '../run-configuration/layer-merge.ts';
-import { ACTOR_MARKER_NAME } from '../flow-contracts/actor-environment.ts';
+import { ACTOR_MARKER_NAME } from '../core/process-engine/values/index.ts';
 import { type ConfigurationPlaces, loadConfiguration, userFile } from '../run-configuration/run-configuration.ts';
 import { editUserFile, setUserValue } from '../run-configuration/user-file-edit.ts';
 import { ConfigurationError } from '../run-configuration/yaml-layer.ts';

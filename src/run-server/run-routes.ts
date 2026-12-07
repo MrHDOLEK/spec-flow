@@ -1,8 +1,7 @@
 import { registerApiRoute } from '@mastra/core/server';
 import type { Context, MiddlewareHandler } from 'hono';
 import { z } from 'zod';
-import type { AnswerResult } from '../flow-contracts/remote-owner.ts';
-import type { PromptAnswer, ViewEvent } from '../flow-contracts/run-view.ts';
+import type { AnswerResult, PromptAnswer, ViewEvent } from '../core/process-engine/values/index.ts';
 import type { Redactor } from '../lib/secret-redaction/index.ts';
 import type { RunStore } from '../mastra/workflows/run-store.ts';
 import { followProgress } from '../run-progress/progress-follow.ts';

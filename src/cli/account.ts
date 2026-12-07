@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { parseDocument } from 'yaml';
 import { CLAUDE_HOME_NAME } from '../actor-launch/actor-environment.ts';
 import { type AccountPlaces, accountHome, accountNames, addAccountHome, CLAUDE_FOLDER, claudeAccounts, removeAccountHome } from '../claude-accounts/claude-accounts.ts';
-import { ACTOR_MARKER_NAME } from '../flow-contracts/actor-environment.ts';
+import { ACTOR_MARKER_NAME } from '../core/process-engine/values/index.ts';
 import { type ConfigurationPlaces, loadConfiguration, userFile } from '../run-configuration/run-configuration.ts';
 import { editUserFile, setUserValue } from '../run-configuration/user-file-edit.ts';
 import { ConfigurationError } from '../run-configuration/yaml-layer.ts';

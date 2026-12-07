@@ -4,7 +4,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { briefPath, referencePath } from '../actor-operations/brief-files.ts';
-import type { Language, LanguageSettings } from '../flow-contracts/owner-language.ts';
+import type { Language, LanguageSettings } from '../core/process-engine/values/index.ts';
 import { ACTOR_NAMES } from '../run-configuration/configuration-schema.ts';
 import { actorProfile, loadConfiguration } from '../run-configuration/run-configuration.ts';
 import { languageLines } from './language-lines.ts';

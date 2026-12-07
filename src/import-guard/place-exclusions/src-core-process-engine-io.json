@@ -1,0 +1,6 @@
+{
+  "place": "src/core/process-engine/io",
+  "checks": [11],
+  "endsInSlice": "13",
+  "reason": "the ports that left flow-contracts in slice 3 keep their spec flow names, such as ActorRunner, RunView and VaultCommands, until slices 5 to 7 build AgentRunner, ExecutionView and Documents"
+}

@@ -10,7 +10,7 @@ import { ScriptedTerminal } from '../mastra/workflows/actor-script.fixture.ts';
 import { Mastra } from '@mastra/core';
 import { runSpecWorkflow, specRun, useRunWiring } from '../mastra/workflows/spec-run.ts';
 import { folderVault } from '../vault-client/folder-vault.fixture.ts';
-import type { VaultCommands } from '../flow-contracts/notes-backend.ts';
+import type { VaultCommands } from '../core/process-engine/io/index.ts';
 import { type ToolScript, toolLaunch } from './tool-launch.fixture.ts';
 import { vaultFlowParts } from './vault-flow-parts.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';

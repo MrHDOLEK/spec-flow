@@ -25,7 +25,9 @@ import {
   tickPostmortemAction,
 } from '../flow-record/spec-progress.ts';
 import { type Spec, specRelativePath } from '../flow-record/spec-resolution.ts';
-import type { BoardColumn, BumpStatus, FlowRecord, LineRecorder, SpecFacts } from '../flow-contracts/flow-record.ts';
+import type { FlowRecord } from '../processes/spec-flow/io/index.ts';
+import type { BoardColumn, BumpStatus, SpecFacts } from '../processes/spec-flow/values/index.ts';
+import type { LineRecorder } from '../core/process-engine/storage/index.ts';
 import { isActor, logLines, sectionBody } from '../flow-record/note-format.ts';
 import { notFound } from '../vault-client/guarded-vault.ts';
 import { DEDICATED_LINE, commitClosedSpec, mainCheckoutOf, worktreeClose } from '../worktrees/worktree-place.ts';

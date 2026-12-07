@@ -1,8 +1,6 @@
 import { join } from 'node:path';
 import { PATH_TOOLS, parseRule } from '../actor-callbacks/permission-rules.ts';
-import type { ActorProfile, ActorSandbox, PathPlaces } from '../flow-contracts/actor-profile.ts';
-import { PATH_TOKENS } from '../flow-contracts/actor-profile.ts';
-
+import { type ActorProfile, type ActorSandbox, type PathPlaces, PATH_TOKENS } from '../core/process-engine/values/index.ts';
 const POLICY_FILES_IN_A_REPOSITORY = ['.claude', '.mcp.json', '.spec-run.yaml'];
 const USER_POLICY_FOLDER = ['.config', 'spec-run'];
 const GIT_PARTS_THAT_RUN_CODE = [['config'], ['hooks'], ['local-only'], ['modules'], ['worktrees', '*', 'config.worktree'], ['worktrees', '*', 'commondir']];

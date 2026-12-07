@@ -1,13 +1,12 @@
-import type { ClarifyRecord } from '../flow-contracts/flow-record.ts';
-import { LANGUAGE_NAMES, type Language, type LanguageSettings } from '../flow-contracts/owner-language.ts';
-import type { AskedQuestion, AskOwnerResult, ChosenAnswer, QuestionOption } from '../flow-contracts/owner-questions.ts';
+import type { ClarifyRecord } from '../processes/spec-flow/io/index.ts';
+import { LANGUAGE_NAMES, type Language, type LanguageSettings, type AskedQuestion, type AskOwnerResult, type ChosenAnswer, type QuestionOption } from '../core/process-engine/values/index.ts';
 import type { Suspension } from '../run-stops/named-stops.ts';
 import { waitsForOwner } from '../run-stops/owner-waits.ts';
 import { answerLine, assumedAnswerLine, checkWords, openQuestion, type QuestionBlock, writeAnswers } from './owner-words.ts';
 import type { PromptOwner, PromptQueue, ShownQuestion } from './prompt-queue.ts';
 
-export type { ClarifyRecord } from '../flow-contracts/flow-record.ts';
-export type { AskedQuestion, AskOwnerResult } from '../flow-contracts/owner-questions.ts';
+export type { ClarifyRecord } from '../processes/spec-flow/io/index.ts';
+export type { AskedQuestion, AskOwnerResult } from '../core/process-engine/values/index.ts';
 
 export interface RunSuspender {
   suspend(actor: string, suspension: Suspension): Promise<void>;

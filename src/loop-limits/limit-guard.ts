@@ -1,8 +1,10 @@
-import type { BumpStatus, LimitRecord } from '../flow-contracts/flow-record.ts';
+import type { LimitRecord } from '../processes/spec-flow/io/index.ts';
+import type { BumpStatus } from '../processes/spec-flow/values/index.ts';
 import { finished, isActor } from '../flow-record/note-format.ts';
 import { extensionLine, limitReason, limitVerdict, type LimitKind } from './loop-limits.ts';
 
-export type { BumpStatus, LimitRecord } from '../flow-contracts/flow-record.ts';
+export type { LimitRecord } from '../processes/spec-flow/io/index.ts';
+export type { BumpStatus } from '../processes/spec-flow/values/index.ts';
 
 export type GuardResult = { kind: 'passed' } | { kind: 'limit'; limit: LimitKind; reason: string };
 

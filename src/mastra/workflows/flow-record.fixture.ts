@@ -1,7 +1,8 @@
 import { writeFileSync } from 'node:fs';
 import { noteLog, notePath, setSection } from '../../flow-record/notes.ts';
 import { folderRecord, type FolderRecord } from '../../loop-limits/folder-record.fixture.ts';
-import type { BoardColumn, FlowRecord } from '../../flow-contracts/flow-record.ts';
+import type { FlowRecord } from '../../processes/spec-flow/io/index.ts';
+import type { BoardColumn } from '../../processes/spec-flow/values/index.ts';
 
 export type FakeFlowRecord = FlowRecord & {
   folder: FolderRecord;

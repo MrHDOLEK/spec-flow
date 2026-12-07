@@ -18,14 +18,14 @@ import { QUIET_SSH_AGENTS, standInRunDeps } from '../mastra/workflows/run-deps.f
 import type { RunWiring } from '../mastra/workflows/run-session.ts';
 import { LibsqlRunStore } from '../mastra/workflows/run-store.ts';
 import { serveHangup } from '../owner-prompts/hangup.ts';
-import type { PermissionSettings } from '../flow-contracts/permission-modes.ts';
+import type { PermissionSettings, ViewEvent } from '../core/process-engine/values/index.ts';
 import type { RunConfiguration } from '../run-configuration/configuration-schema.ts';
 import { ProgressPrinter } from '../run-progress/progress-printer.ts';
 import { progressLogPath } from '../run-progress/progress-log.ts';
 import { lastEvents, otlpReceiver } from '../run-telemetry/otlp-receiver.fixture.ts';
 import { agentTracingOptions, CONTEXT_METRIC } from '../run-telemetry/span-meter.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
-import type { ViewEvent, ViewPrompts } from '../flow-contracts/run-view.ts';
+import type { ViewPrompts } from '../core/process-engine/io/index.ts';
 import { attachRun, RunClient } from './run-client.ts';
 import { startRunServer } from './run-server.ts';
 import { ServedRuns } from './served-runs.ts';

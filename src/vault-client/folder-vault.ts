@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
-import type { NotesBackend, VaultCommand, VaultParams } from '../flow-contracts/notes-backend.ts';
+import type { NotesBackend, VaultCommand, VaultParams } from '../core/process-engine/io/index.ts';
 import { type NoteLockPlace, withNoteLock } from './note-lock.ts';
 
 export const TRASH_FOLDER = '.trash';

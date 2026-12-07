@@ -6,7 +6,7 @@ import { notePath } from '../flow-record/notes.ts';
 import { scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
 import { fieldOf } from '../flow-record/spec-file.ts';
 import { type Spec, specOf } from '../flow-record/spec-resolution.ts';
-import type { FlowRecord } from '../flow-contracts/flow-record.ts';
+import type { FlowRecord } from '../processes/spec-flow/io/index.ts';
 import { vaultSpecRecord } from '../vault-flow/spec-record.ts';
 
 export type FolderRecord = Pick<FlowRecord, 'noteText' | 'noteLog' | 'bump'> & {

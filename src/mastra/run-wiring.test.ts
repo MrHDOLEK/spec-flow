@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { configureFilePath } from '../secret-source/secret-source.ts';
-import { VAULT_KEY_NAME } from '../flow-contracts/actor-environment.ts';
+import { VAULT_KEY_NAME } from '../core/process-engine/values/index.ts';
 import { STAND_IN_KEY, type PluginStandIn, startPluginStandIn } from '../vault-client/plugin-stand-in.fixture.ts';
 import { processFlowParts, processWiring, runTerminal } from './run-wiring.ts';
 import { LineTerminal, ViewTerminal } from '../owner-prompts/owner-terminal.ts';

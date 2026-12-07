@@ -1,7 +1,8 @@
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ActorInbox, ToldWords } from '../flow-contracts/actor-inbox.ts';
+import type { ActorInbox } from '../core/process-engine/operators/index.ts';
+import type { ToldWords } from '../core/process-engine/values/index.ts';
 import { type OwnerTerminal, PromptQueue } from '../owner-prompts/prompt-queue.ts';
 import { suspendLine, type Suspension } from '../run-stops/named-stops.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';

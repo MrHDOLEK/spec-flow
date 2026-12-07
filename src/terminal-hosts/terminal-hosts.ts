@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import type { Environment } from '../flow-contracts/actor-environment.ts';
+import type { Environment } from '../lib/child-environment/index.ts';
 import { installPath } from '../lib/install-root/index.ts';
 
 export type StepPlace = { specId: string; actor: string; slice?: string; step: string };

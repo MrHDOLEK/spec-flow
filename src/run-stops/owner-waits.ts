@@ -1,4 +1,4 @@
-import { ALWAYS_WAITING_KINDS, DECISION_KINDS, DEFAULT_WAIT_FOR } from '../flow-contracts/decision-kinds.ts';
+import { ALWAYS_WAITING_KINDS, DECISION_KINDS, DEFAULT_WAIT_FOR } from '../core/process-engine/values/index.ts';
 
 const FLOOR_WORDS: readonly RegExp[] = [/\bmust not\b/i, /\bsecrets?\b/i, /\bpush(?:es|ed|ing)?\b/i, /\bpaid\b/i];
 

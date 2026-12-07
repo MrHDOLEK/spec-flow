@@ -1,10 +1,9 @@
 import type { McpServerConfig, Options, SettingSource } from '@anthropic-ai/claude-agent-sdk';
 import { META_TOOLS } from '../actor-callbacks/call-decision.ts';
 import { pathInside } from '../actor-callbacks/input-paths.ts';
-import type { ActorProfile } from '../flow-contracts/actor-profile.ts';
-import { FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
-import { BROWSER_SERVER_NAME } from '../flow-contracts/browser-server.ts';
-import { boundaryRefusal, type PermissionMode } from '../flow-contracts/permission-modes.ts';
+import { type ActorProfile, BROWSER_SERVER_NAME, type PermissionMode } from '../core/process-engine/values/index.ts';
+import { FLOW_SERVER_NAME } from '../processes/spec-flow/values/index.ts';
+import { boundaryRefusal } from '../processes/spec-flow/rules/index.ts';
 import { enabledHomePlugins, type HomeSettings, homeSettings, pluginFolders } from './claude-home.ts';
 import { profileSandbox } from './profile-sandbox.ts';
 import { sandboxReachRefusal } from './sandbox-reach.ts';
@@ -105,7 +104,7 @@ function readSecretRefusal(launch: ProfileLaunch): string | undefined {
 export function profileOptions(launch: ProfileLaunch): ProfileOutcome {
   const { profile } = launch;
   const mode = launch.permissionMode ?? 'ask';
-  const asRoot = boundaryRefusal(mode, launch.uid);
+  const asRoot = boundaryRefusal(mode, launch.uid ?? process.getuid?.());
   if (asRoot !== undefined) return { refused: asRoot };
   const readsSecret = readSecretRefusal(launch);
   if (readsSecret !== undefined) return { refused: readsSecret };

@@ -1,5 +1,5 @@
 import { homedir } from 'node:os';
-import type { Environment } from '../flow-contracts/actor-environment.ts';
+import type { Environment } from '../lib/child-environment/index.ts';
 import { loadConfiguration } from '../run-configuration/run-configuration.ts';
 import { type SecretSource, secretSource } from './secret-source.ts';
 import { keyFilePath } from './vault-key.ts';

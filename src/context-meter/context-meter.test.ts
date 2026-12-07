@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { StreamEvent } from '../actor-stream/actor-stream.ts';
-import type { MeterEvent } from '../flow-contracts/context-meter.ts';
+import type { MeterEvent } from '../core/process-engine/values/index.ts';
 import { ContextMeter, type MeterSettings } from './context-meter.ts';
 import { contextWindowsPath, FileModelWindows, type ModelWindows } from './model-windows.ts';
 

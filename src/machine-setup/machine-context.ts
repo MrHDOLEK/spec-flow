@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { accessSync, constants } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { delimiter, join } from 'node:path';
-import type { Environment } from '../flow-contracts/actor-environment.ts';
+import type { Environment } from '../lib/child-environment/index.ts';
 import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 
 export const TOOL_REPOSITORY = INSTALL_ROOT;

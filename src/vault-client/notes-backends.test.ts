@@ -8,7 +8,7 @@ import { flowContext } from '../flow-record/flow-context.ts';
 import { lockedNote } from '../flow-record/notes.ts';
 import { ACTORS } from '../flow-record/note-format.ts';
 import { notePath } from '../flow-record/notes.ts';
-import type { NotesBackendKind } from '../flow-contracts/notes-backend.ts';
+import type { NotesBackendKind } from '../core/process-engine/io/index.ts';
 import { notesIndexFile } from '../notes-index/notes-index.ts';
 import { sessionVaultCommands } from '../session-server/session-server.ts';
 import { type VaultScene, vaultScene } from '../vault-flow/vault-scene.fixture.ts';

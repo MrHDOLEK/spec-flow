@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { processVaultCommands, vaultFlowParts } from '../vault-flow/vault-flow-parts.ts';
 import { vaultScene } from '../vault-flow/vault-scene.fixture.ts';
-import type { RunMeterSink } from '../flow-contracts/context-meter.ts';
+import type { RunMeterSink } from '../core/process-engine/io/index.ts';
 import { studioWiring } from './studio-wiring.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 

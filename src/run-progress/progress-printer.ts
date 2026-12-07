@@ -1,6 +1,7 @@
 import { appendFileSync, chmodSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { ProgressEvent, ProgressSink } from '../flow-contracts/progress-events.ts';
+import type { ProgressEvent } from '../core/process-engine/values/index.ts';
+import type { ProgressSink } from '../core/process-engine/io/index.ts';
 import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { oneLine, progressLine, shortWhat } from './progress-line.ts';
 import { errorText } from '../lib/error-text/index.ts';

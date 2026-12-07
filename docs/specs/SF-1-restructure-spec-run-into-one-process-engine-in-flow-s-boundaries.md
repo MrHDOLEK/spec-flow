@@ -4,6 +4,7 @@ title: Restructure spec-run into one process engine in Flow's boundaries
 step: developer
 status: doing
 mode: subagents
+auto: true
 branch: SF-1
 repo: spec-flow
 vault: Tickets/SF-1-restructure-spec-run-into-one-process-engine-in-flow-s-boundaries
@@ -54,7 +55,7 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 
 ### Slice 3, a frame step and three lanes
 
-- [ ] 13. Frame: `flow-contracts/` dissolved, the layer folders, the eleven permit lists, checks 12 and 14 — D16, D21 · proved by the verification command whole
+- [x] 13. Frame: `flow-contracts/` dissolved, the layer folders, the eleven permit lists, checks 12 and 14 — D16, D21 · proved by the verification command whole
 - [ ] 14. Lane: the log line codec in `E/descriptions` and `E/values` — design slice 3 · proved by `log line corpus round trip`
 - [ ] 15. Lane: the store stand-in and the reducers — design slice 3 · proved by `storage contract`
 - [ ] 16. Lane: `P/values`, check 3 on the type sketches — design slice 3 · proved by `layer sketches`
@@ -69,6 +70,8 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 ### Slice 5, a frame step and three lanes
 
 - [ ] 21. Frame: the `E/io` ports, `FlowContext` out, the adapters' moves, the wiring in `C/start-up`, `studio:smoke`, the libraries `layered-settings`, `git-commands` and `text-files` with their callers on them — design slice 5, D31 · proved by the verification command whole, `<port> contract`, `layered-settings isolation`, `git-commands contract`, `text-files contract`, `studio:smoke`
+  - From the slice 3 review: check 3 covers the ranks inside an adapter, as architecture part 2 says · proved by `an adapter layer imports a higher layer of its own adapter`
+  - From the slice 3 review: check 4 accepts a `.port.ts` file at the top of a machine upkeep service · proved by `an adapter imports an upkeep port`
 - [ ] 22. Lane: `A/spec-files` and `P/io`, `sectionOf` and `setSection` in `markdown-sections` — design slice 5, D31 · proved by `spec records contract`, `sectionOf and setSection isolation`
 - [ ] 23. Lane: `A/execution-store-database` — design slice 5 · proved by `execution store contract`
 - [ ] 24. Lane: the other slice 5 adapters and `A/vault-knowledge` — design slice 5 · proved by `<port> contract`

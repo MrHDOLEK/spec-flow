@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { claudeHome } from './claude-home.fixture.ts';
 import type { LaunchPolicy } from './launch-plan.ts';
-import type { ActorProfile } from '../flow-contracts/actor-profile.ts';
+import type { ActorProfile } from '../core/process-engine/values/index.ts';
 import { actorProfile, loadConfiguration } from '../run-configuration/run-configuration.ts';
 import { COMMIT_CHECK, type PolicyPlace } from '../actor-callbacks/callback-run.fixture.ts';
 import { startCommitRules } from '../actor-callbacks/commit-check.ts';

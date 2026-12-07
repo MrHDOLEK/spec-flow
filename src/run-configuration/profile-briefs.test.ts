@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
+import { FLOW_SERVER_NAME } from '../processes/spec-flow/values/index.ts';
 import { BRIEFS_FOLDER, briefPath } from '../actor-operations/brief-files.ts';
 import { ACTOR_NAMES } from './configuration-schema.ts';
 import { actorProfile, loadConfiguration } from './run-configuration.ts';

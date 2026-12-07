@@ -1,4 +1,4 @@
-import type { ActorRole } from '../flow-contracts/actor-server.ts';
+import type { ActorRole } from '../core/process-engine/values/index.ts';
 
 const STEP_LINES: Record<string, string> = {
   work: 'work written',

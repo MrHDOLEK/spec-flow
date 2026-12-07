@@ -9,10 +9,8 @@ import { type ActorContext, actorOperationsFor } from '../actor-operations/actor
 import { type AccountPlaces, claudeAccounts } from '../claude-accounts/claude-accounts.ts';
 import { type LaunchPlan, launchPlan, type ProfileStep, stepProfile } from '../actor-profiles/launch-plan.ts';
 import { modeOptions } from '../actor-profiles/profile-options.ts';
-import type { ActorProfile } from '../flow-contracts/actor-profile.ts';
-import { type ActorRole, FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
-import { BROWSER_SERVER_NAME } from '../flow-contracts/browser-server.ts';
-import type { PermissionMode } from '../flow-contracts/permission-modes.ts';
+import { type ActorProfile, type ActorRole, BROWSER_SERVER_NAME, type PermissionMode } from '../core/process-engine/values/index.ts';
+import { FLOW_SERVER_NAME } from '../processes/spec-flow/values/index.ts';
 import { notesPlace, runLaunchPolicy, stepPlaces } from '../mastra/run-launch-policy.ts';
 import { repositoryPath } from '../mastra/run-wiring.ts';
 import { ACTOR_NAMES, type ActorName, type RunConfiguration } from '../run-configuration/configuration-schema.ts';

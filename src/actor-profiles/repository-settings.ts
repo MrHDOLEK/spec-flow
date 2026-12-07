@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
-import type { ActorProfile } from '../flow-contracts/actor-profile.ts';
+import type { ActorProfile } from '../core/process-engine/values/index.ts';
 import { pluginFolders, pluginHasHooks } from './claude-home.ts';
 
 export type SecretSourceKind = '1password' | 'file';

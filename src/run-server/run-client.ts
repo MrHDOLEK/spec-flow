@@ -1,6 +1,6 @@
-import type { AnswerResult, RunRequestBody } from '../flow-contracts/remote-owner.ts';
-import type { PromptAnswer, RunView, RunViewFactory, ViewEvent } from '../flow-contracts/run-view.ts';
-import { isModeSwitchLine } from '../flow-contracts/permission-modes.ts';
+import type { AnswerResult, RunRequestBody, PromptAnswer, ViewEvent } from '../core/process-engine/values/index.ts';
+import type { RunView, RunViewFactory } from '../core/process-engine/io/index.ts';
+import { isModeSwitchLine } from '../processes/spec-flow/values/index.ts';
 import { LINE_TAKEN } from '../owner-prompts/remote-owner.ts';
 import { isLocalHost, notLocal, urlHost } from './local-hosts.ts';
 import { WORKFLOW_PATH } from './route-allow-list.ts';

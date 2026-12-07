@@ -1,4 +1,4 @@
-import type { FlowRecord } from '../../flow-contracts/flow-record.ts';
+import type { FlowRecord } from '../../processes/spec-flow/io/index.ts';
 import { ACTORS, isActor } from '../../flow-record/note-format.ts';
 import { feedbackFirstLine } from './note-feedback.ts';
 

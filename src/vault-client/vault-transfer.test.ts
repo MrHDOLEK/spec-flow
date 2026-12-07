@@ -6,7 +6,7 @@ import { type CliDeps, main } from '../cli.ts';
 import { notesChangeRefusal } from '../cli/vault.ts';
 import { MemoryRunStore, newSnapshot } from '../mastra/workflows/run-store.ts';
 import { folderVault } from './folder-vault.fixture.ts';
-import type { VaultCommands } from '../flow-contracts/notes-backend.ts';
+import type { VaultCommands } from '../core/process-engine/io/index.ts';
 import { filesUnder, folderBackend } from './folder-vault.ts';
 import { exportNotes, importNotes } from './vault-transfer.ts';
 

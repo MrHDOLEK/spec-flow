@@ -3,7 +3,7 @@ import { CallbackWatch } from '../actor-callbacks/callback-watch.ts';
 import { compactedLine, StallTimer, toolCallOf, usageLimitSuspension } from '../actor-launch/step-watch.ts';
 import type { StreamEvent } from '../actor-stream/actor-stream.ts';
 import { ContextMeter } from '../context-meter/context-meter.ts';
-import type { MeterEvent } from '../flow-contracts/context-meter.ts';
+import type { MeterEvent } from '../core/process-engine/values/index.ts';
 import { streamProgress } from '../run-progress/progress-line.ts';
 import { RunActivity } from '../run-progress/run-activity.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';

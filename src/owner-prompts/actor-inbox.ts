@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
-import { type ActorInbox, OWNER_TOLD, OWNER_TOLD_DELIVERED, type ToldWords } from '../flow-contracts/actor-inbox.ts';
+import type { ActorInbox } from '../core/process-engine/operators/index.ts';
+import { OWNER_TOLD, OWNER_TOLD_DELIVERED } from '../processes/spec-flow/values/index.ts';
+import type { ToldWords } from '../core/process-engine/values/index.ts';
 import { lineText, logLines } from '../flow-record/note-format.ts';
 import { checkWords } from './owner-words.ts';
 

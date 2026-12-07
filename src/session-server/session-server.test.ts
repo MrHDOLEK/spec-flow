@@ -17,7 +17,7 @@ import type { ToolAct } from '../vault-flow/tool-launch.fixture.ts';
 import { type VaultScene, vaultScene } from '../vault-flow/vault-scene.fixture.ts';
 import { sessionProcessCommands } from './session-process.ts';
 import { INSIDE_A_RUN, sessionContext, sessionServer, sessionVaultCommands } from './session-server.ts';
-import { VAULT_KEY_NAME } from '../flow-contracts/actor-environment.ts';
+import { VAULT_KEY_NAME } from '../core/process-engine/values/index.ts';
 import { configureFilePath, secretSource } from '../secret-source/secret-source.ts';
 import { keyFilePath, vaultKeyReader } from '../secret-source/vault-key.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';

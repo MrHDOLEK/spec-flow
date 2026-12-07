@@ -5,9 +5,8 @@ import { type SessionContext, sessionOperations } from '../actor-operations/sess
 import { type FlowContext, flowContext } from '../flow-record/flow-context.ts';
 import { storePath, storeUrl } from '../mastra/store-path.ts';
 import { holdsSpec, LibsqlRunStore, statusLine } from '../mastra/workflows/run-store.ts';
-import type { NotesBackend } from '../flow-contracts/notes-backend.ts';
+import type { NotesBackend, VaultCommands } from '../core/process-engine/io/index.ts';
 import { configuredNotes, lazyNotesBackend } from '../vault-client/notes-backends.ts';
-import type { VaultCommands } from '../flow-contracts/notes-backend.ts';
 import { flowOnBackend } from '../vault-flow/vault-flow-parts.ts';
 import type { KeyReader } from '../secret-source/vault-key.ts';
 

@@ -1,4 +1,4 @@
-import type { ActorInbox } from '../flow-contracts/actor-inbox.ts';
+import type { ActorInbox } from '../core/process-engine/operators/index.ts';
 
 export const TOLD_INTRO = 'Words from the owner during your work. They steer the work and answer no question; answers come only through ask_owner:';
 

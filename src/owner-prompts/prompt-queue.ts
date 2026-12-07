@@ -1,8 +1,5 @@
-import type { ChosenAnswer, PermissionAnswer, ShownPermission, ShownQuestion } from '../flow-contracts/owner-questions.ts';
-import type { PermissionMode } from '../flow-contracts/permission-modes.ts';
-import type { TranscriptEvent } from '../flow-contracts/run-view.ts';
-
-export type { ChosenAnswer, PermissionAnswer, ShownPermission, ShownQuestion } from '../flow-contracts/owner-questions.ts';
+import type { ChosenAnswer, PermissionAnswer, ShownPermission, ShownQuestion, PermissionMode, TranscriptEvent } from '../core/process-engine/values/index.ts';
+export type { ChosenAnswer, PermissionAnswer, ShownPermission, ShownQuestion } from '../core/process-engine/values/index.ts';
 
 export interface OwnerTerminal {
   readonly present: boolean;

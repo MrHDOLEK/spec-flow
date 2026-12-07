@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { ProgressSink } from '../flow-contracts/progress-events.ts';
+import type { ProgressSink } from '../core/process-engine/io/index.ts';
 import type { OpenedRun, RunWiring } from '../mastra/workflows/run-session.ts';
 import { MemoryRunStore, newSnapshot } from '../mastra/workflows/run-store.ts';
-import type { ViewEvent } from '../flow-contracts/run-view.ts';
+import type { ViewEvent } from '../core/process-engine/values/index.ts';
 import { contextWhat } from '../run-progress/progress-line.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { followerEvent } from './run-routes.ts';

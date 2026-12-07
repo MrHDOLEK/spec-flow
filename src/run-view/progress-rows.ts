@@ -1,4 +1,5 @@
-import type { RunView, ViewEvent, ViewRow } from '../flow-contracts/run-view.ts';
+import type { RunView } from '../core/process-engine/io/index.ts';
+import type { ViewEvent, ViewRow } from '../core/process-engine/values/index.ts';
 import { contextOf, costOf, costText, ENDED, readProgressLine, STARTED } from '../run-progress/progress-line.ts';
 import { ageText } from '../run-progress/run-activity.ts';
 

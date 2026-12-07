@@ -1,7 +1,7 @@
 import { PassThrough } from 'node:stream';
 import { stripTerminalSequences, type Terminal, Text, type TuiMainScreenRenderState } from '@earendil-works/pi-tui';
 import { describe, expect, it } from 'vitest';
-import type { TranscriptEvent } from '../flow-contracts/run-view.ts';
+import type { TranscriptEvent } from '../core/process-engine/values/index.ts';
 import { LineTerminal, ViewTerminal } from '../owner-prompts/owner-terminal.ts';
 import { contextWhat, progressLine } from '../run-progress/progress-line.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';

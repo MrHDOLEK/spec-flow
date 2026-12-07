@@ -233,7 +233,6 @@ export const LEGACY_UNITS: readonly LegacyUnit[] = [
   { path: 'src/run-configuration', layer: 6, mayNotImport: ['src/vault-client', 'src/secret-source', 'src/notes-index'] },
   { path: 'src/secret-source', layer: 6, mayNotImport: ['src/vault-client', 'src/notes-index'] },
   { path: 'src/claude-accounts', layer: 6 },
-  { path: 'src/flow-contracts', layer: 7, mayNotImport: ['src/run-stops', 'src/actor-transcript'] },
   { path: 'src/run-stops', layer: 7 },
   { path: 'src/actor-stream', layer: 7, mayNotImport: ['src/actor-transcript'] },
   { path: 'src/actor-transcript', layer: 7 },

@@ -1,4 +1,4 @@
-import type { RunMeterSink } from '../flow-contracts/context-meter.ts';
+import type { RunMeterSink } from '../core/process-engine/io/index.ts';
 import { absentTerminal } from '../owner-prompts/owner-terminal.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { type ProcessWiring, processFlowParts, processWiring, repositoryPath } from './run-wiring.ts';

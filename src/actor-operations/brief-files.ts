@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
+import { FLOW_SERVER_NAME } from '../processes/spec-flow/values/index.ts';
 import type { ActorName } from '../run-configuration/configuration-schema.ts';
 
 export const PROMPTS_FOLDER = 'prompts';

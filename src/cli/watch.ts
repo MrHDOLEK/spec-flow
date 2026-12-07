@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import { parsedArguments } from '../lib/command-help/index.ts';
-import type { RunViewFactory } from '../flow-contracts/run-view.ts';
+import type { RunViewFactory } from '../core/process-engine/io/index.ts';
 import { readStatus } from '../mastra/workflows/run-store.ts';
 import { followProgress } from '../run-progress/progress-follow.ts';
 import { readProgressLine } from '../run-progress/progress-line.ts';

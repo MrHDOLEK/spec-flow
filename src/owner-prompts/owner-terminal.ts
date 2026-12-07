@@ -1,8 +1,7 @@
 import { createInterface } from 'node:readline/promises';
 import type { Readable, Writable } from 'node:stream';
-import type { OpenPrompt, PromptAnswer, RunView, RunViewFactory, TranscriptEvent, ViewEvent } from '../flow-contracts/run-view.ts';
-import { answerLine, shownDescription, shownLabel, shownQuestionText } from '../flow-contracts/owner-questions.ts';
-import type { PermissionMode } from '../flow-contracts/permission-modes.ts';
+import type { RunView, RunViewFactory } from '../core/process-engine/io/index.ts';
+import { type OpenPrompt, type PromptAnswer, type TranscriptEvent, type ViewEvent, answerLine, shownDescription, shownLabel, shownQuestionText, type PermissionMode } from '../core/process-engine/values/index.ts';
 import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { checkWords } from './owner-words.ts';
 import type { ChosenAnswer, OwnerControls, OwnerTerminal, PermissionAnswer, ShownPermission, ShownQuestion } from './prompt-queue.ts';

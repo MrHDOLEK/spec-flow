@@ -5,7 +5,7 @@ import { decideCall } from '../actor-callbacks/call-decision.ts';
 import { policyPlace } from '../actor-callbacks/callback-run.fixture.ts';
 import { launchPolicy, TOOL_REPOSITORY } from '../actor-profiles/launch-policy.fixture.ts';
 import { launchPlan, stepProfile } from '../actor-profiles/launch-plan.ts';
-import { FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
+import { FLOW_SERVER_NAME } from '../processes/spec-flow/values/index.ts';
 import { actorProfile, loadConfiguration } from '../run-configuration/run-configuration.ts';
 import { browserUrlRefusal } from './browser-hosts.ts';
 import { browserProfilesRoot } from './browser-server.ts';

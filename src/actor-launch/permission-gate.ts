@@ -2,7 +2,7 @@ import type { CanUseTool, PermissionResult } from '@anthropic-ai/claude-agent-sd
 import { askOwnerPermission, type PermissionGateRun } from '../actor-callbacks/owner-permission.ts';
 import { domainListed } from '../actor-callbacks/permission-rules.ts';
 import type { OwnerAnswers } from '../actor-callbacks/launch-callbacks.ts';
-import type { ActorRole } from '../flow-contracts/actor-server.ts';
+import type { ActorRole } from '../core/process-engine/values/index.ts';
 import { OWNER_DENIED, permissionReply } from '../owner-prompts/permission-reply.ts';
 
 export type PermissionGateInput = {

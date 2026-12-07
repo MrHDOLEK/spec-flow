@@ -1,5 +1,5 @@
 import { parsedArguments } from '../lib/command-help/index.ts';
-import { ACTOR_MARKER_NAME } from '../flow-contracts/actor-environment.ts';
+import { ACTOR_MARKER_NAME } from '../core/process-engine/values/index.ts';
 import { processMachineContext } from '../machine-setup/machine-context.ts';
 import { installMachine } from '../machine-setup/machine-setup.ts';
 import { type CliCommand, type CliCommandSpec, EXIT } from './cli-command.ts';

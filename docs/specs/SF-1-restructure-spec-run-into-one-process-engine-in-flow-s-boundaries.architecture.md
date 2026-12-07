@@ -217,11 +217,11 @@ The board lock folder holds no file. Its holder file sits beside it as `board-Ma
 the pid, the folder's inode and the holder's token. `Locks` takes a dead holder's lock over at once. It takes a lock
 older than 5 minutes over as `flow.sh` does. A failed takeover counts as a try.
 
-A release renames the folder to a private path, checks its inode, forgets the holder file and then removes the folder.
-The release and the takeover both forget the holder file while the folder still holds its inode. A release of a folder
-with files in it stops before the rename and keeps the folder and the holder file. A release or a takeover that finds
-another inode after the rename puts that folder back. If the put-back fails, the moved folder stays under its unique
-name.
+A release of a lock whose holder file sits beside the folder renames the folder to a private path, checks its inode,
+forgets the holder file and then removes the folder. The release and the takeover both forget the holder file while
+the folder still holds its inode. A release of a folder with files in it, or of a folder that it cannot read, stops
+before the rename and keeps the folder and the holder file. A release or a takeover that finds another inode after the
+rename puts that folder back. If the put-back fails, the moved folder stays under its unique name.
 
 `AGENTS.md`, *Libraries*, names the members of `Locks`. `hold` tries to take the lock up to `policy.tries` times, with
 `policy.waitMs` between two tries. The policy field `strayOwnPid` says how a lock of the own pid that this `Locks` does
@@ -343,7 +343,7 @@ facts of `Clock.after(Infinity)` and `SystemClock`.
   - Proof: `<library> isolation`.
 - **Task 12, lane L4.** `Locks` with synchronous `tryTake` and `release`. `boardPolicy` as part 6 says. The claim, the
   note lock and the board lock move onto `Locks`. `pidAlive` stays in `folder-lock` in slice 2, and `Locks` takes
-  `alive(pid)` as a parameter. The slice 6 frame (task 25) moves it to `spawned-programs` as `alive(pid)`.
+  `alive(pid)` as a parameter.
   - Owns: `src/lib/folder-lock/`, `src/mastra/workflows/run-claim.ts`, `src/vault-client/note-lock.ts`.
   - Owns: `src/board/board-lock.ts`, `src/flow-record/flow-context.ts`.
   - Proofs: `locks contract`, `two tryTake calls in one tick`, `board lock folder stays empty`, `board lock left by a
@@ -355,10 +355,10 @@ facts of `Clock.after(Infinity)` and `SystemClock`.
 
 Frame commit: not written yet.
 
-- **Task 13, frame.** Dissolve `src/flow-contracts/` (22 files) by part 13.1, with its importers. Create
-  `E/descriptions`, `E/values`, `E/storage`, `E/reducers` and `P/values`. Create the layer folders those files need:
-  `E/rules`, `E/io`, `E/operators`, `P/api`, `M/agent-accounts`. Add their places, the eleven permit lists, checks 12
-  and 14, and the `AGENTS.md` lines.
+- **Task 13, frame.** Dissolve `src/flow-contracts/` (21 files) by part 13.1, with its importers. Create `E/values`,
+  `E/storage` and `P/values`. Create the layer folders those files need: `E/rules`, `E/io`, `E/operators`, `P/rules`,
+  `P/io`, `P/api`, `M/agent-accounts`. Lanes L1 and L2 create `E/descriptions` and `E/reducers` with their first
+  files. Add their places, the eleven permit lists, checks 12 and 14, and the `AGENTS.md` lines.
   - Proof: the verification command whole.
 - **Task 14, lane L1.** The log line codec.
   - Owns: `E/descriptions/**`, `E/values/**`.

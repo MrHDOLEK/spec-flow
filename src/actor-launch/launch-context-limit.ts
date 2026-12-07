@@ -1,5 +1,4 @@
-import type { ActorRole } from '../flow-contracts/actor-server.ts';
-import type { MeterEvent } from '../flow-contracts/context-meter.ts';
+import type { ActorRole, MeterEvent } from '../core/process-engine/values/index.ts';
 import { ContextMeter } from '../context-meter/context-meter.ts';
 import type { ModelWindows } from '../context-meter/model-windows.ts';
 import { type ContextLimitEnd, HandOffGuard, type SessionStart } from '../context-hand-off/hand-off-guard.ts';

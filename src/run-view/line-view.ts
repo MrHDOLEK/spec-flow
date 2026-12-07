@@ -1,4 +1,4 @@
-import type { RunViewFactory } from '../flow-contracts/run-view.ts';
+import type { RunViewFactory } from '../core/process-engine/io/index.ts';
 
 export function lineView(print: (line: string) => void): RunViewFactory {
   return () => ({

@@ -1,5 +1,5 @@
 import type { StreamEvent } from '../actor-stream/actor-stream.ts';
-import type { TranscriptEvent } from '../flow-contracts/run-view.ts';
+import type { TranscriptEvent } from '../core/process-engine/values/index.ts';
 import type { Redactor } from '../lib/secret-redaction/index.ts';
 
 const SUMMARY_CHARACTERS = 120;

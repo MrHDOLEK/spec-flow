@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { type CallPolicy, decideCall } from '../actor-callbacks/call-decision.ts';
 import { COMMIT_CHECK } from '../actor-callbacks/callback-run.fixture.ts';
 import { startCommitRules } from '../actor-callbacks/commit-check.ts';
-import type { ActorProfile, PathPlaces } from '../flow-contracts/actor-profile.ts';
+import type { ActorProfile, PathPlaces } from '../core/process-engine/values/index.ts';
 import { ACTOR_NAMES } from '../run-configuration/configuration-schema.ts';
 import { actorProfile, loadConfiguration } from '../run-configuration/run-configuration.ts';
 import { urlTargetsOf } from './launch-plan.ts';

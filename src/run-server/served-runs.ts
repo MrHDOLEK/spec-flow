@@ -1,8 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { ActorProcesses } from '../actor-launch/actor-processes.ts';
-import type { ProgressEvent, ProgressSink } from '../flow-contracts/progress-events.ts';
-import type { AnswerResult, RunRow } from '../flow-contracts/remote-owner.ts';
-import type { OpenPrompt, PromptAnswer, ViewEvent } from '../flow-contracts/run-view.ts';
+import type { ProgressEvent, AnswerResult, RunRow, OpenPrompt, PromptAnswer, ViewEvent } from '../core/process-engine/values/index.ts';
+import type { ProgressSink } from '../core/process-engine/io/index.ts';
 import type { RunSshAgents } from '../mastra/workflows/run-control.ts';
 import type { EngineResult } from '../mastra/workflows/run-engine.ts';
 import { endRun, type OpenHooks, type OpenedRun, type RunWiring, type SpecParts } from '../mastra/workflows/run-session.ts';

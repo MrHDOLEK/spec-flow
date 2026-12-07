@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { launchActor } from '../actor-launch/actor-launch.ts';
 import { ActorSshAgents } from '../actor-ssh-agent/actor-ssh-agent.ts';
-import type { FlowParts } from '../flow-contracts/flow-parts.ts';
+import type { FlowParts } from '../vault-flow/vault-flow-parts.ts';
 import { installedCliPath } from '../actor-launch/cli-version.ts';
 import { ActorProcesses } from '../actor-launch/actor-processes.ts';
 import { LaunchLog } from '../actor-launch/step-watch.ts';
@@ -27,8 +27,7 @@ import type { OpenedRun, RunWiring } from './workflows/run-session.ts';
 import { type HangupDecided, type HangupExit, hangupHandler, installHangup } from '../owner-prompts/hangup.ts';
 import { processVaultCommands, vaultFlowParts } from '../vault-flow/vault-flow-parts.ts';
 import { systemTextClock } from '../lib/clock/index.ts';
-import type { ProgressSink } from '../flow-contracts/progress-events.ts';
-import type { RunMeterSink } from '../flow-contracts/context-meter.ts';
+import type { ProgressSink, RunMeterSink } from '../core/process-engine/io/index.ts';
 import { ProgressRows, showProgress } from '../run-view/progress-rows.ts';
 import { terminalView } from '../run-view/terminal-view.ts';
 import { accountWindows, contextWindowsPath, FileModelWindows } from '../context-meter/model-windows.ts';
@@ -39,7 +38,8 @@ import type { ContextLimitPlace } from '../actor-launch/launch-context-limit.ts'
 import type { CollectorExporter } from '../run-telemetry/collector-export.ts';
 import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 
-export type { BoardAction, FlowParts, NewSpecOptions } from '../flow-contracts/flow-parts.ts';
+export type { BoardAction, NewSpecOptions } from '../processes/spec-flow/api/index.ts';
+export type { FlowParts } from '../vault-flow/vault-flow-parts.ts';
 
 export class StaleLines {
   readonly #fallback: (line: string) => void;

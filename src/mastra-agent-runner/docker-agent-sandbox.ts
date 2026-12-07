@@ -3,7 +3,7 @@ import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { DockerSandbox, type DockerSandboxOptions } from '@mastra/docker';
 import { errorText } from '../lib/error-text/index.ts';
-import type { Environment } from '../flow-contracts/actor-environment.ts';
+import type { Environment } from '../lib/child-environment/index.ts';
 import type { AgentPlaces } from './local-agent-sandbox.ts';
 
 export const DOCKER_IMAGE = 'debian:trixie-slim@sha256:62bd423aeee912639ca8ee681c2b762cb3e25137e0a92b20be455898a9f034ad';

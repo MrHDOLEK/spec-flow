@@ -15,7 +15,7 @@ import { keptSliceLines, MAX_SLICES_AT_ONCE, type PlannedSlice, planSlices, slic
 import { actionTicks } from './postmortem-ticks.ts';
 import { countsOf, foreignLines, foreignMessage, acceptedCounts, type NoteLogs } from './foreign-lines.ts';
 import { SPEC_LOG } from './flow-record-port.ts';
-import type { BoardColumn, SpecFacts } from '../../flow-contracts/flow-record.ts';
+import type { BoardColumn, SpecFacts } from '../../processes/spec-flow/values/index.ts';
 import { questionBlocks } from '../../owner-prompts/owner-words.ts';
 import type { RunControl } from './run-control.ts';
 import { feedbackFirstLine, feedbackLines } from './note-feedback.ts';

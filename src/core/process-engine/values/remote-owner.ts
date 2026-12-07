@@ -1,5 +1,5 @@
 import type { RunStatus } from './run-status.ts';
-import type { OpenPrompt, PromptAnswer, ViewEvent } from './run-view.ts';
+import type { OpenPrompt, PromptAnswer, ViewEvent } from './view-events.ts';
 
 export type RunRequestBody = { specId: string; kind: 'start' | 'resume'; auto?: boolean };
 

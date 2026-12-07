@@ -1,4 +1,4 @@
-import type { Effort, Runner } from './actor-runner.ts';
+import type { Effort, Runner } from './runner-events.ts';
 import type { SandboxKind } from './runner-sandbox.ts';
 
 export type ActorPrompt = { brief: string; references: string[] };

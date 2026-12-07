@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EXIT, type CliDeps } from '../cli/cli-command.ts';
 import { command as statusCommand } from '../cli/status.ts';
-import type { ProgressEvent } from '../flow-contracts/progress-events.ts';
+import type { ProgressEvent } from '../core/process-engine/values/index.ts';
 import { MemoryRunStore, newSnapshot } from '../mastra/workflows/run-store.ts';
 import { followProgress } from './progress-follow.ts';
 import { contextWhat, progressLine, shortWhat, streamProgress } from './progress-line.ts';

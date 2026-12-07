@@ -1,5 +1,5 @@
-import { FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
-import type { MeterEvent } from '../flow-contracts/context-meter.ts';
+import { FLOW_SERVER_NAME } from '../processes/spec-flow/values/index.ts';
+import type { MeterEvent } from '../core/process-engine/values/index.ts';
 
 export const WRITE_HAND_OFF = 'write_hand_off';
 

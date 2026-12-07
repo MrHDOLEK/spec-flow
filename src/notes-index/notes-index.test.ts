@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, w
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Language } from '../flow-contracts/owner-language.ts';
+import type { Language } from '../core/process-engine/values/index.ts';
 import { folderBackend } from '../vault-client/folder-vault.ts';
 import { noteLockPath, type NoteLockPlace } from '../vault-client/note-lock.ts';
 import { createClient } from '@libsql/client';
