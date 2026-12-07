@@ -137,6 +137,7 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 The developer writes one line per slice here, `- slice <n> ends at <hash>`, after the verification log of that hash ends with `exit 0`.
 
 - slice 0 ends at df657ee
+- slice 1 ends at 6db8f00
 
 ### Gate
 
