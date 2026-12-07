@@ -1,32 +1,16 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import { PassThrough } from 'node:stream';
 import type { SpawnedProcess, SpawnOptions } from '@anthropic-ai/claude-agent-sdk';
 import { type StreamEvent, streamEvent } from '../actor-stream/actor-stream.ts';
 import { VAULT_KEY_NAME } from '../flow-contracts/actor-environment.ts';
 import { childEnvironment } from '../lib/child-environment/index.ts';
+import { programGroups, type SpawnedPrograms, type StartedProgram } from '../lib/spawned-programs/index.ts';
 
 export type StreamReader = (event: StreamEvent) => void;
 
-export type ChildRecord = { pid: number; args: string[]; process: ChildProcess };
+export type ChildRecord = StartedProgram<ChildProcess>;
 
 const GRACE_MS = 5_000;
-
-function groupAlive(pid: number): boolean {
-  try {
-    process.kill(-pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function signalGroup(pid: number, signal: NodeJS.Signals): void {
-  try {
-    process.kill(-pid, signal);
-  } catch {
-    return;
-  }
-}
 
 function lineSplitter(onEvent: StreamReader): (chunk: Buffer | string) => void {
   let rest = '';
@@ -46,25 +30,25 @@ function lineSplitter(onEvent: StreamReader): (chunk: Buffer | string) => void {
 export const SPAWN_REFUSED = 'the run hung up: no new actor process starts';
 
 export class ActorProcesses {
-  readonly #children = new Map<number, ChildRecord>();
-  #refusing = false;
+  readonly #programs: SpawnedPrograms<ChildProcess> = programGroups();
 
   refuseSpawns(): void {
-    this.#refusing = true;
+    this.#programs.refuseStarts(SPAWN_REFUSED);
   }
 
   children(): ChildRecord[] {
-    return [...this.#children.values()];
+    return this.#programs.started();
   }
 
   spawn(options: SpawnOptions, onEvent: StreamReader, onStart?: (child: ChildRecord) => void): SpawnedProcess {
-    if (this.#refusing) throw new Error(SPAWN_REFUSED);
-    const child = spawn(options.command, options.args, {
+    const record = this.#programs.start({
+      command: options.command,
+      args: options.args,
       cwd: options.cwd,
       env: childEnvironment(options.env, undefined, [VAULT_KEY_NAME]) as NodeJS.ProcessEnv,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      detached: true,
+      signal: options.signal,
     });
+    const child = record.child;
     const out = new PassThrough();
     const split = lineSplitter(onEvent);
     child.stdout?.on('data', (chunk: Buffer) => {
@@ -73,11 +57,6 @@ export class ActorProcesses {
     });
     child.stdout?.on('end', () => out.end());
     child.stderr?.resume();
-    const pid = child.pid ?? -1;
-    const record = { pid, args: options.args, process: child };
-    if (pid > 0) this.#children.set(pid, record);
-    child.once('exit', () => this.#children.delete(pid));
-    options.signal.addEventListener('abort', () => signalGroup(pid, 'SIGTERM'), { once: true });
     onStart?.(record);
     return {
       stdin: child.stdin as NonNullable<ChildProcess['stdin']>,
@@ -104,14 +83,7 @@ export class ActorProcesses {
     };
   }
 
-  async endAll(graceMs: number = GRACE_MS): Promise<number[]> {
-    const pids = [...this.#children.keys()];
-    for (const pid of pids) signalGroup(pid, 'SIGTERM');
-    const deadline = Date.now() + graceMs;
-    while (pids.some(groupAlive) && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-    for (const pid of pids.filter(groupAlive)) signalGroup(pid, 'SIGKILL');
-    return pids;
+  endAll(graceMs: number = GRACE_MS): Promise<number[]> {
+    return this.#programs.endAll(graceMs);
   }
 }

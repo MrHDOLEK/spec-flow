@@ -17,7 +17,7 @@ import { OWNER_TOLD_DELIVERED } from '../flow-contracts/actor-inbox.ts';
 import { RUNNERS } from '../flow-contracts/actor-runner.ts';
 import { FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
 import type { RunStatus } from '../flow-contracts/run-status.ts';
-import { boardUnlock, underBoardLock } from '../board/board-lock.ts';
+import { underBoardLock } from '../board/board-lock.ts';
 import { flowContext } from '../flow-record/flow-context.ts';
 import { ACTORS, LOG_LINE, lineText, logLines } from '../flow-record/note-format.ts';
 import { scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
@@ -364,7 +364,6 @@ describe('stored names', () => {
     const homed = flowContext({ commands, cwd: folder, env: { HOME: STAND_IN_HOME } });
 
     const inside = await underBoardLock(placed.boardLock, async () => readdirSync(placed.boardLock.path));
-    boardUnlock(placed.boardLock);
 
     expect([placed.boardLock.path, homed.boardLock.path]).toEqual([join(folder, 'board-Work.lock'), '/stand-in-home/.cache/spec-flow/board-Manager.lock']);
     expect(inside).toEqual([]);

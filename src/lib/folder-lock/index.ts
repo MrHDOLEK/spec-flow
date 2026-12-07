@@ -1,1 +1,2 @@
-export { lockHolder, lockReleased, lockTaken, pidAlive, staleIdentity, takenOver } from './folder-lock.ts';
+export { FolderLocks, lockHolder, lockTaken, pidAlive, systemLocks } from './folder-lock.ts';
+export type { LockPolicy, Locks, StrayOwnPid } from './folder-lock.ts';

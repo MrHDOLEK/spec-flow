@@ -37,37 +37,39 @@ Places outside the seven packages:
 
 ## Libraries
 
-`src/lib/` holds 22 libraries. Each library holds one concept and exports it through its `index.ts`. A pure library
-takes no clock, randomness, timers or global `process` (check 7). The map holds the place of each library before its
-code exists.
+The map holds 22 libraries, and 19 of them exist in `src/lib/` today. Each library holds one concept and exports it
+through its `index.ts`. A pure library takes no clock, randomness, timers or global `process` (check 7). The map holds
+the place of each library before its code exists.
 
-| Library             | Pure | Where it is, or who builds it                                                                                                             |
-| ------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `pipeline`          | yes  | slice 2, task 11                                                                                                                          |
-| `write-sequence`    | yes  | slice 2, task 11                                                                                                                          |
-| `regex-literal`     | yes  | in `src/lib/`                                                                                                                             |
-| `shell-words`       | yes  | in `src/lib/`                                                                                                                             |
-| `markdown-sections` | yes  | in `src/lib/`. Slice 5, task 22 adds `sectionOf` and `setSection`                                                                         |
-| `similar-names`     | yes  | in `src/lib/`                                                                                                                             |
-| `layered-settings`  | yes  | slice 5, task 21                                                                                                                          |
-| `error-text`        | yes  | in `src/lib/`                                                                                                                             |
-| `version-order`     | yes  | in `src/lib/`: `versionText(text)`, `parseVersion(text)`, `compareVersions(have: Version, want: Version): VersionDifference \| undefined` |
-| `secret-redaction`  | yes  | in `src/lib/`                                                                                                                             |
-| `command-contract`  | no   | slice 2, task 11                                                                                                                          |
-| `command-help`      | no   | in `src/lib/`                                                                                                                             |
-| `scope-registry`    | no   | slice 2, task 11                                                                                                                          |
-| `deadline-waits`    | no   | slice 2, task 11. It withdraws a wait through the `AbortSignal` of `Clock.after`                                                          |
-| `resource-scope`    | no   | slice 2, task 11                                                                                                                          |
-| `child-environment` | no   | in `src/lib/`                                                                                                                             |
-| `install-root`      | no   | in `src/lib/`                                                                                                                             |
-| `clock`             | no   | in `src/lib/`: the port `Clock` with `now()` and `after(ms, signal?)`                                                                     |
-| `spawned-programs`  | no   | slice 2, task 10                                                                                                                          |
-| `git-commands`      | no   | slice 5, task 21                                                                                                                          |
-| `folder-lock`       | no   | in `src/lib/`. Slice 6, task 25 moves `pidAlive` out                                                                                      |
-| `text-files`        | no   | slice 5, task 21                                                                                                                          |
+| Library             | Pure | Where it is, or who builds it                                                                                                                                                                               |
+| ------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pipeline`          | yes  | in `src/lib/`                                                                                                                                                                                               |
+| `write-sequence`    | yes  | in `src/lib/`                                                                                                                                                                                               |
+| `regex-literal`     | yes  | in `src/lib/`                                                                                                                                                                                               |
+| `shell-words`       | yes  | in `src/lib/`                                                                                                                                                                                               |
+| `markdown-sections` | yes  | in `src/lib/`. Slice 5, task 22 adds `sectionOf` and `setSection`                                                                                                                                           |
+| `similar-names`     | yes  | in `src/lib/`                                                                                                                                                                                               |
+| `layered-settings`  | yes  | slice 5, task 21                                                                                                                                                                                            |
+| `error-text`        | yes  | in `src/lib/`                                                                                                                                                                                               |
+| `version-order`     | yes  | in `src/lib/`: `versionText(text)`, `parseVersion(text)`, `compareVersions(have: Version, want: Version): VersionDifference \| undefined`                                                                   |
+| `secret-redaction`  | yes  | in `src/lib/`                                                                                                                                                                                               |
+| `command-contract`  | no   | in `src/lib/`                                                                                                                                                                                               |
+| `command-help`      | no   | in `src/lib/`                                                                                                                                                                                               |
+| `scope-registry`    | no   | in `src/lib/`                                                                                                                                                                                               |
+| `deadline-waits`    | no   | in `src/lib/`. It withdraws a wait through the `AbortSignal` of `Clock.after`                                                                                                                               |
+| `resource-scope`    | no   | in `src/lib/`                                                                                                                                                                                               |
+| `child-environment` | no   | in `src/lib/`                                                                                                                                                                                               |
+| `install-root`      | no   | in `src/lib/`                                                                                                                                                                                               |
+| `clock`             | no   | in `src/lib/`: the port `Clock` with `now()` and `after(ms, signal?)`, and `ManualClock.openWaits()`, the stand-in's count of open waits                                                                    |
+| `spawned-programs`  | no   | in `src/lib/`                                                                                                                                                                                               |
+| `git-commands`      | no   | slice 5, task 21                                                                                                                                                                                            |
+| `folder-lock`       | no   | in `src/lib/`: the port `Locks` with `tryTake(name, policy, token)`, `release(name, token)` and `hold(name, policy, token, work)`, held by the test `locks contract`. Slice 6, task 25 moves `pidAlive` out |
+| `text-files`        | no   | slice 5, task 21                                                                                                                                                                                            |
 
 `ManualClock.advance` lets continuations run only through promise steps between two waits. A continuation that waits
 on real I/O, `setImmediate` or `setTimeout` between waits needs a test that advances one step at a time.
+`Clock.after(Infinity)` never settles and holds no timer. `SystemClock` measures with the wall clock, so a step back of
+X ms delays every pending wait by X ms.
 
 Two libraries meet only by one of these declared edges (check 9):
 

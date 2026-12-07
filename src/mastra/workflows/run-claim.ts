@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { lockHolder, lockReleased, lockTaken, staleIdentity, takenOver } from '../../lib/folder-lock/index.ts';
-import { LIVE_RUNS, newRunId, readStatus, type RunSnapshot, type RunStore } from './run-store.ts';
+import { type LockPolicy, systemLocks } from '../../lib/folder-lock/index.ts';
+import { LIVE_RUNS, newRunId, readStatus, type RunSnapshot, type RunStatus, type RunStore } from './run-store.ts';
 
 export type ClaimKind = 'start' | 'resume';
 
@@ -9,8 +9,15 @@ export type Claim =
   | { kind: 'claimed'; runId: string; previous: RunSnapshot | undefined; release: () => void }
   | { kind: 'refused'; message: string };
 
-const ANY_AGE = -1;
-const HALF_MADE_LOCK_MS = 10_000;
+const claimPolicy: LockPolicy = {
+  holderFile: 'inside',
+  halfMadeMs: 10_000,
+  liveHolderMs: Number.POSITIVE_INFINITY,
+  strayOwnPid: 'dead',
+  tries: 1,
+  waitMs: 0,
+  busy: (name) => new Error(`the run lock ${name} is held`),
+};
 
 export function runExists(specId: string): string {
   return `a run for ${specId} exists`;
@@ -22,34 +29,27 @@ export function madeRunLockFolder(stateFolder: string, specId: string): string {
   return join(locks, `${specId}.lock`);
 }
 
-function staleAfterMs(owner: number): number {
-  if (owner === process.pid) return ANY_AGE;
-  return Number.isNaN(owner) ? HALF_MADE_LOCK_MS : Number.POSITIVE_INFINITY;
-}
-
-function lockTakenOrTakenOver(folder: string, token: string): boolean {
-  if (lockTaken(folder, token)) return true;
-  const stale = staleIdentity(folder, staleAfterMs(lockHolder(folder)));
-  return stale !== undefined && takenOver(folder, stale) && lockTaken(folder, token);
-}
-
 export function runLockTaken(folder: string, token: string): boolean {
-  if (LIVE_RUNS.holds(folder) || !lockTakenOrTakenOver(folder, token)) return false;
+  if (LIVE_RUNS.holds(folder) || !systemLocks.tryTake(folder, claimPolicy, token)) return false;
   LIVE_RUNS.add(folder, token);
   return true;
 }
 
 export function runLockReleased(folder: string, token: string): void {
   LIVE_RUNS.remove(folder, token);
-  if (lockHolder(folder) === process.pid) lockReleased(folder, token);
+  systemLocks.release(folder, token);
+}
+
+function sameRow(seen: RunSnapshot | undefined, now: RunSnapshot | undefined): boolean {
+  return seen?.runId === now?.runId && seen?.status === now?.status;
 }
 
 export async function claimRun(store: RunStore, stateFolder: string, specId: string, kind: ClaimKind): Promise<Claim> {
   const folder = madeRunLockFolder(stateFolder, specId);
-  const previous = await store.latest(specId);
+  const seen = await store.latest(specId);
   const refused: Claim = { kind: 'refused', message: runExists(specId) };
-  const status = previous ? readStatus(previous) : undefined;
-  const runId = kind === 'resume' && previous ? previous.runId : newRunId(specId);
+  const seenStatus = seen ? readStatus(seen) : undefined;
+  const runId = kind === 'resume' && seen ? seen.runId : newRunId(specId);
   if (!runLockTaken(folder, runId)) return refused;
   let held = true;
   const release = () => {
@@ -57,6 +57,8 @@ export async function claimRun(store: RunStore, stateFolder: string, specId: str
     held = false;
     runLockReleased(folder, runId);
   };
+  const previous = await store.latest(specId);
+  const status: RunStatus | undefined = sameRow(seen, previous) ? seenStatus : previous && readStatus(previous);
   if (status === 'running') {
     release();
     return refused;
@@ -68,6 +70,10 @@ export async function claimRun(store: RunStore, stateFolder: string, specId: str
   if (kind === 'resume' && status !== 'suspended' && status !== 'interrupted' && status !== 'failed') {
     release();
     return { kind: 'refused', message: `no suspended run for ${specId}. Run spec-run start ${specId}.` };
+  }
+  if (kind === 'resume' && previous?.runId !== runId) {
+    release();
+    return { kind: 'refused', message: `${runExists(specId)}: another run started. Run spec-run status ${specId}.` };
   }
   return { kind: 'claimed', runId, previous, release };
 }

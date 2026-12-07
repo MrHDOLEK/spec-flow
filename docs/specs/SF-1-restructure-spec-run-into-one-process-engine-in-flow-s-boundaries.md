@@ -45,11 +45,12 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 ### Slice 2, a frame step and four lanes
 
 - [x] 8. Frame: the move tool, the 9 libraries with a whole source moved into `src/lib/`, the nine renames, `cli-help/` split, `child-environment` and `version-order` built, the file reads out of `markdown-sections`, the `Clock` port, the 22 libraries in `AGENTS.md` — D17, D31 · proved by the verification command whole, `clock contract`
-- [ ] 9. Lane: the isolation tests of `regex-literal`, `shell-words`, `markdown-sections`, `similar-names`, `error-text`, `version-order`, `secret-redaction`, `command-help`, `install-root` and `child-environment`, the library-only cases out of the two moved tests — D10, D31 · proved by `<library> isolation`
-- [ ] 10. Lane: `spawned-programs` on `clock`, with `actor-processes.ts` on it, its isolation test and contract suite, and isolation cases for `clock` — D10, D31 · proved by `clock isolation`, `spawned-programs isolation`, `spawned-programs contract`
-- [ ] 11. Lane: `deadline-waits`, `resource-scope`, `scope-registry`, `pipeline`, `write-sequence`, `command-contract` — design slice 2 · proved by `<library> isolation`
-- [ ] 12. Lane: `Locks`, `boardPolicy` with nothing inside the folder, the claim and both locks on it — D29, L1 · proved by `locks contract`, `two tryTake calls in one tick`, `board lock folder stays empty`, `board lock left by a killed holder`
+- [x] 9. Lane: the isolation tests of `regex-literal`, `shell-words`, `markdown-sections`, `similar-names`, `error-text`, `version-order`, `secret-redaction`, `command-help`, `install-root` and `child-environment`, the library-only cases out of the two moved tests — D10, D31 · proved by `<library> isolation`
+- [x] 10. Lane: `spawned-programs` on `clock`, with `actor-processes.ts` on it, its isolation test and contract suite, and isolation cases for `clock` — D10, D31 · proved by `clock isolation`, `spawned-programs isolation`, `spawned-programs contract`
+- [x] 11. Lane: `deadline-waits`, `resource-scope`, `scope-registry`, `pipeline`, `write-sequence`, `command-contract` — design slice 2 · proved by `<library> isolation`
+- [x] 12. Lane: `Locks`, `boardPolicy` with nothing inside the folder, the claim and both locks on it — D29, L1 · proved by `locks contract`, `two tryTake calls in one tick`, `board lock folder stays empty`, `board lock left by a killed holder`
   - From the slice 0 review: the claim reads the row again under the lock, so `abandon` and `resume` cannot race. A lock that another live pid holds is refused. An empty or `0` pid file counts as half-made · proved by `claim reads the row under the lock`, `lock of another live pid`, `pid file of 0 is half-made`
+  - From the slice 2 review, built in the slice 3 frame: a release of a folder it cannot read keeps the folder and does not throw. Part 6 limits the release order to a holder file beside the folder, and states the `pidAlive` move once · proved by `a release of a folder it cannot read keeps it`
 
 ### Slice 3, a frame step and three lanes
 

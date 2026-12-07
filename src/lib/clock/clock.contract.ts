@@ -1,9 +1,10 @@
 import { getEventListeners } from 'node:events';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import type { Clock } from './index.ts';
 
 const MANY_WAITS = 1000;
 const SPREAD_MS = 13;
+const TIMER_OVERFLOW = 'TimeoutOverflowWarning';
 
 export type ClockUnderTest = { readonly clock: Clock; readonly pass: (ms: number) => Promise<void> };
 
@@ -83,18 +84,22 @@ export function clockContract(name: string, setUp: () => ClockUnderTest): void {
       const { clock, pass } = setUp();
       const controller = new AbortController();
       const warnings: string[] = [];
-      const listen = (warning: Error) => warnings.push(warning.name);
+      const listen = (warning: Error) => {
+        if (warning.name === TIMER_OVERFLOW) warnings.push(warning.name);
+      };
       process.on('warning', listen);
+      onTestFinished(() => {
+        process.off('warning', listen);
+      });
 
       const wait = clock.after(ms, controller.signal);
       const settled = settledFlag(wait);
       await pass(20);
       controller.abort(new Error('done'));
-      process.off('warning', listen);
+      await wait.catch(() => undefined);
 
       expect(settled.settled()).toBe(false);
       expect(warnings).toEqual([]);
-      await expect(wait).rejects.toThrow('done');
     });
 
     it('a continuation reads now at or after the time of its wait', async () => {

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LaunchLog } from '../actor-launch/step-watch.ts';
 import { ProgressPrinter } from './progress-printer.ts';
-import { type Redactor, SecretRedactor } from '../lib/secret-redaction/index.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 
 const ESC = String.fromCharCode(0x1b);
 const BEL = String.fromCharCode(0x07);
@@ -32,43 +32,13 @@ describe('redaction', () => {
     }
   });
 
-  it('redaction: values the secret source read and the token patterns', () => {
-    const redactor: Redactor = new SecretRedactor();
+  it('redaction: the launch log names a remembered value instead of the value', () => {
+    const redactor = new SecretRedactor();
     redactor.remember('SPEC_VAULT_KEY', 'vault-key-value-0123456789');
-    redactor.remember('SHORT_PIN', 'k3y9');
-    const samples: [string, string][] = [
-      ['private key', '-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n-----END OPENSSH PRIVATE KEY-----'],
-      ['ghp_', `ghp_${'A1'.repeat(18)}`],
-      ['gho_', `gho_${'B2'.repeat(18)}`],
-      ['ghs_', `ghs_${'C3'.repeat(18)}`],
-      ['github_pat_', `github_pat_${'D4_'.repeat(10)}`],
-      ['sk-ant-', `sk-ant-api03-${'E5'.repeat(15)}`],
-      ['sk-proj-', `sk-proj-${'F6'.repeat(15)}`],
-      ['sk-', `sk-${'G7'.repeat(15)}`],
-      ['xoxb-', 'xoxb-1234567890-abcdefghij'],
-      ['xoxp-', 'xoxp-1234567890-abcdefghij'],
-      ['glpat-', `glpat-${'H8'.repeat(12)}`],
-      ['jwt', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U'],
-      ['op://', 'op://Private/spec-run/password'],
-      ['bearer', 'Bearer abcdefghijklmnopqrstuvwx'],
-      ['aws key', 'AKIAIOSFODNN7EXAMPLE'],
-    ];
-    for (const [name, sample] of samples) expect(redactor.redact(`before ${sample}`)).toBe(`before [secret: ${name}]`);
-    expect(redactor.redact('key=vault-key-value-0123456789;')).toBe('key=[secret: SPEC_VAULT_KEY];');
-    expect(redactor.redact('pin k3y9, but not ak3y9b')).toBe('pin [secret: SHORT_PIN], but not ak3y9b');
-    expect(redactor.redact('a ghp_ prefix in prose, a Bearer token, sk-ant- alone')).toBe('a ghp_ prefix in prose, a Bearer token, sk-ant- alone');
-
-    const open = (text: string) => text.slice(redactor.openSecretStart(text));
-    expect(open('key vault-key-va')).toBe('vault-key-va');
-    expect(open('send it to gh')).toBe('gh');
-    expect(open(`token ghp_${'A1'.repeat(5)}`)).toBe(`ghp_${'A1'.repeat(5)}`);
-    expect(open('header Bearer ')).toBe('Bearer ');
-    expect(open('header Bearer abc')).toBe('Bearer abc');
-    expect(open('-----BEGIN OPENSSH PRIV')).toBe('-----BEGIN OPENSSH PRIV');
-    expect(open('plain words, all done. ')).toBe('');
-
     const launchPath = scratch('launch.log');
+
     new LaunchLog(launchPath, redactor).ended('ZZ-1', 'session vault-key-value-0123456789', undefined);
+
     expect(readFileSync(launchPath, 'utf8')).toContain('session=session [secret: SPEC_VAULT_KEY] cost=none');
   });
 });

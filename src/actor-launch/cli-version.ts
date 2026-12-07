@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
-import { compareVersions, parseVersion, type Version, type VersionDifference, versionText } from '../lib/version-order/index.ts';
+import { compareVersions, parseVersion, versionText } from '../lib/version-order/index.ts';
 
 export type CliVersionVerdict =
   | { kind: 'ok' }
@@ -18,13 +18,13 @@ export function parseCliVersion(output: string): string {
 }
 
 export function compareCliVersion(installed: string, expected: string): CliVersionVerdict {
-  const have: Version | undefined = parseVersion(installed);
-  const want: Version | undefined = parseVersion(expected);
+  const have = parseVersion(installed);
+  const want = parseVersion(expected);
   if (!have || !want) {
     return { kind: 'refused', message: `refused: claude printed no version, the agent SDK expects ${expected}` };
   }
   const expectedBy = `${expected}, the version the agent SDK expects`;
-  const difference: VersionDifference | undefined = compareVersions(have, want);
+  const difference = compareVersions(have, want);
   if (difference === undefined) return { kind: 'ok' };
   if (difference.part !== 'patch') {
     return {

@@ -10,7 +10,6 @@ import {
   noteLockPath,
   withNoteLock,
 } from './note-lock.ts';
-import { staleIdentity, takenOver } from '../lib/folder-lock/index.ts';
 
 const NOTE = 'Tickets/ZZ-1-a/04-developer.md';
 const roots: string[] = [];
@@ -36,25 +35,13 @@ describe('note lock', () => {
     expect(NOTE_LOCK_TRIES * NOTE_LOCK_WAIT_MS).toBeGreaterThan(NOTE_LOCK_STALE_MS);
   });
 
-  it('note lock: a lock of a live process older than the age limit is taken over', async () => {
+  it('note lock: a lock of another live process older than the age limit is taken over', async () => {
     const at = { ...place(), staleMs: 1000 };
     const lock = noteLockPath(at, NOTE);
-    heldBy(lock, process.pid, 'hung');
+    heldBy(lock, process.ppid, 'hung');
     const old = new Date(Date.now() - 5000);
     utimesSync(lock, old, old);
     expect(await withNoteLock({ ...at, tries: 3 }, NOTE, async () => 'written')).toBe('written');
-  });
-
-  it('note lock: of two waiters that found one stale lock, the second does not take the fresh lock of the first', async () => {
-    const at = place();
-    const lock = noteLockPath(at, NOTE);
-    heldBy(lock, 999999, 'dead');
-    const seen = staleIdentity(lock, NOTE_LOCK_STALE_MS);
-    expect(seen).toBeDefined();
-    expect(takenOver(lock, seen ?? 0n)).toBe(true);
-    heldBy(lock, process.pid, 'first');
-    expect(takenOver(lock, seen ?? 0n)).toBe(false);
-    expect(readFileSync(join(lock, 'owner'), 'utf8')).toBe('first');
   });
 
   it('note lock: a holder whose lock was taken over leaves the new lock in place', async () => {

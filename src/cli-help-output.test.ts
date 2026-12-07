@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type CliDeps, EXIT, main, type Screens } from './cli.ts';
-import { screenOf } from './lib/command-help/index.ts';
 import { PROCESS_TEST_MS } from './process-test-timeout.fixture.ts';
 import { installPath } from './lib/install-root/index.ts';
 
@@ -168,13 +167,5 @@ describe('cli help', { timeout: PROCESS_TEST_MS }, () => {
     expect((await ran(['strat'], COLOURED)).err).toContain(`${ESCAPE}31m╭─ ${ESCAPE}39m`);
     expect((await ran([])).out).not.toContain(ESCAPE);
     expect((await ran(['strat'])).err).not.toContain(ESCAPE);
-  });
-
-  it('help: colour needs a TTY and no NO_COLOR, and FORCE_COLOR decides over both', () => {
-    expect(screenOf({ isTTY: true, columns: 120 }, {})).toEqual({ width: 120, colour: true });
-    expect(screenOf({ isTTY: false }, {})).toEqual({ width: 100, colour: false });
-    expect(screenOf({ isTTY: true }, { NO_COLOR: '1' }).colour).toBe(false);
-    expect(screenOf({ isTTY: false }, { FORCE_COLOR: '1' }).colour).toBe(true);
-    expect(screenOf({ isTTY: true }, { FORCE_COLOR: '0' }).colour).toBe(false);
   });
 });

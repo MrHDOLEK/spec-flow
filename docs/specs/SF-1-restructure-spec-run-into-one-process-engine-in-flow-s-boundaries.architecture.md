@@ -213,9 +213,22 @@ snapshot.
 | `spec-run abandon <ID>` (slice 0)           | ended                                 | The row stops holding the spec. Its stored form joins the stored names test.                                                                          |
 | The store file is deleted                   | none                                  | A new start begins from the spec and the notes. The close checks every item again and skips the done ones.                                            |
 
-The board lock folder holds no file. Its holder file sits beside it as `board-Manager.lock.holder`, with the pid and the
-folder's inode. `Locks` takes a dead holder's lock over at once. It takes a lock older than 5 minutes over as `flow.sh`
-does. A failed `rmdir` counts as a try.
+The board lock folder holds no file. Its holder file sits beside it as `board-Manager.lock.holder`, with three lines:
+the pid, the folder's inode and the holder's token. `Locks` takes a dead holder's lock over at once. It takes a lock
+older than 5 minutes over as `flow.sh` does. A failed takeover counts as a try.
+
+A release renames the folder to a private path, checks its inode, forgets the holder file and then removes the folder.
+The release and the takeover both forget the holder file while the folder still holds its inode. A release of a folder
+with files in it stops before the rename and keeps the folder and the holder file. A release or a takeover that finds
+another inode after the rename puts that folder back. If the put-back fails, the moved folder stays under its unique
+name.
+
+`AGENTS.md`, *Libraries*, names the members of `Locks`. `hold` tries to take the lock up to `policy.tries` times, with
+`policy.waitMs` between two tries. The policy field `strayOwnPid` says how a lock of the own pid that this `Locks` does
+not hold counts:
+
+- `dead` for the claim
+- `live` for the note lock and the board lock
 
 ## 7. Must not, for every agent
 
@@ -293,7 +306,10 @@ Tasks:
 
 ### Slice 2 — tasks, files owned, proofs, Must not
 
-Frame commit: not written yet.
+Frame commit: ff63124.
+
+Tasks 10, 11 and 12 test waits with `ManualClock`. `AGENTS.md`, *Libraries*, holds how it runs continuations and the
+facts of `Clock.after(Infinity)` and `SystemClock`.
 
 - **Task 8, frame.** Write the move tool `scripts/folder-move.ts` with ts-morph and its imports-only list. Move the 9
   libraries that have a whole source today into `src/lib/` with it: `regex-literal`, `error-text`, `folder-lock`,
@@ -316,24 +332,18 @@ Frame commit: not written yet.
 - **Task 10, lane L2.** Builds `spawned-programs` on the `Clock` port from the spawn and grace loop of
   `src/actor-launch/actor-processes.ts`, which then uses it (D31). `spawned-programs` gets an isolation test and a
   contract suite. `clock` gets isolation cases beside the frame's contract suite. The lane changes no member of the
-  `Clock` port. `ManualClock.advance` lets continuations run only through promise steps between two waits. A
-  continuation that waits on real I/O, `setImmediate` or `setTimeout` between waits needs a test that advances one step
-  at a time.
+  `Clock` port.
   - Owns: `src/lib/clock/clock.test.ts`, `src/lib/spawned-programs/`, `src/actor-launch/actor-processes.ts`.
   - Proofs: `clock isolation`, `spawned-programs isolation`, `spawned-programs contract`.
 - **Task 11, lane L3.** The new libraries: `deadline-waits` with `settle`, `resource-scope`, `scope-registry`,
-  `pipeline`, `write-sequence`, `command-contract`. Part 12 gives them no contract suite. `deadline-waits` withdraws a
-  wait through the `AbortSignal` of `Clock.after`.
+  `pipeline`, `write-sequence`, `command-contract`. Part 12 gives them no contract suite. `Operation<Input, Caller>`
+  lands in `command-contract` with its first user, the slice that moves `src/actor-operations` (slice 6, task 28).
   - Owns: `src/lib/deadline-waits/`, `src/lib/resource-scope/`, `src/lib/scope-registry/`, `src/lib/pipeline/`,
     `src/lib/write-sequence/`, `src/lib/command-contract/`.
   - Proof: `<library> isolation`.
 - **Task 12, lane L4.** `Locks` with synchronous `tryTake` and `release`. `boardPolicy` as part 6 says. The claim, the
   note lock and the board lock move onto `Locks`. `pidAlive` stays in `folder-lock` in slice 2, and `Locks` takes
   `alive(pid)` as a parameter. The slice 6 frame (task 25) moves it to `spawned-programs` as `alive(pid)`.
-  `ManualClock.advance` lets continuations run only through promise steps between two waits. A continuation that waits
-  on real I/O, `setImmediate` or `setTimeout` between waits needs a test that advances one step at a time.
-  `Clock.after(Infinity)` never settles and holds no timer. `SystemClock` measures with the wall clock, so a step back of
-  X ms delays every pending wait by X ms.
   - Owns: `src/lib/folder-lock/`, `src/mastra/workflows/run-claim.ts`, `src/vault-client/note-lock.ts`.
   - Owns: `src/board/board-lock.ts`, `src/flow-record/flow-context.ts`.
   - Proofs: `locks contract`, `two tryTake calls in one tick`, `board lock folder stays empty`, `board lock left by a
