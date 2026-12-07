@@ -20,6 +20,9 @@ language:
   owner: pl
   record: en
   knowledge: en
+permissions:
+  start: ask
+  highest: auto
 environment:
   - "PATH"
   - "HOME"

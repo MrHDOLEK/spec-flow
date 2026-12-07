@@ -28,7 +28,9 @@ export type CallPolicy = {
   urlTargets: UrlTargets;
 };
 
-export type CallDecision = { kind: 'refuse'; reason: string } | { kind: 'pass' } | { kind: 'ask' };
+export type AskSource = 'rule' | 'unlisted';
+
+export type CallDecision = { kind: 'refuse'; reason: string } | { kind: 'pass' } | { kind: 'ask'; source: AskSource };
 
 export const META_TOOLS: readonly string[] = ['ToolSearch'];
 
@@ -43,7 +45,8 @@ const SECRET_STORE_NAME = 'op';
 const INTERPRETERS = new Set(['bash', 'sh', 'zsh', 'node', 'npx', 'tsx']);
 
 const PASS: CallDecision = { kind: 'pass' };
-const ASK: CallDecision = { kind: 'ask' };
+const RULE_ASK: CallDecision = { kind: 'ask', source: 'rule' };
+const UNLISTED_ASK: CallDecision = { kind: 'ask', source: 'unlisted' };
 
 function homeForms(path: string, home: string): string[] {
   if (!pathInside(path, home) || path === home) return [path];
@@ -130,11 +133,12 @@ function bashRefusal(command: string, policy: CallPolicy, outside: OutsideJudgem
   return commit?.kind === 'refuse' ? commit.reason : undefined;
 }
 
-function bashAsks(command: string, policy: CallPolicy, outside: OutsideJudgement): boolean {
-  if (outside.kind === 'ask') return true;
+function bashAsk(command: string, policy: CallPolicy, outside: OutsideJudgement): CallDecision | undefined {
+  if (outside.kind === 'ask') return RULE_ASK;
   const parts = bashParts(command);
-  if (parts === undefined) return false;
-  return parts.unknown || commitDecision(parts.segments, policy.commits, policy.cwd)?.kind === 'ask';
+  if (parts === undefined) return undefined;
+  if (commitDecision(parts.segments, policy.commits, policy.cwd)?.kind === 'ask') return RULE_ASK;
+  return parts.unknown ? UNLISTED_ASK : undefined;
 }
 
 const OUTSIDE_RULES: OutsideJudgement = { kind: 'rules' };
@@ -187,9 +191,10 @@ export function decideCall(tool: string, input: Record<string, unknown>, policy:
   if (refused !== undefined) return refuse(refused);
   if (tool.startsWith(FLOW_TOOL_PREFIX) || META_TOOLS.includes(tool)) return PASS;
   const places = { cwd: policy.cwd, home: policy.home };
-  if (policy.ask.some((rule) => ruleMatches(rule, tool, input, places))) return ASK;
-  if (tool === 'Bash' && typeof input.command === 'string' && bashAsks(input.command, policy, outside)) return ASK;
+  if (policy.ask.some((rule) => ruleMatches(rule, tool, input, places))) return RULE_ASK;
+  const asked = tool === 'Bash' && typeof input.command === 'string' ? bashAsk(input.command, policy, outside) : undefined;
+  if (asked !== undefined) return asked;
   if (readInside(tool, input, policy)) return PASS;
-  if (tool === 'Bash') return typeof input.command === 'string' && bashAllowed(input.command, policy.allow) ? PASS : ASK;
-  return policy.allow.some((rule) => ruleMatches(rule, tool, input, places, 'real')) ? PASS : ASK;
+  if (tool === 'Bash') return typeof input.command === 'string' && bashAllowed(input.command, policy.allow) ? PASS : UNLISTED_ASK;
+  return policy.allow.some((rule) => ruleMatches(rule, tool, input, places, 'real')) ? PASS : UNLISTED_ASK;
 }

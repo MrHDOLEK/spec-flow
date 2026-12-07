@@ -18,7 +18,7 @@ const PLUGINS = [
 export function developerProfile(): ActorProfile {
   const { configuration } = loadConfiguration({ home: join(TOOL_REPOSITORY, 'no-home'), cwd: '/', env: {} });
   const profile = actorProfile(configuration, 'developer');
-  return { ...profile, environment: [...profile.environment, 'STUB_LOG', 'STUB_MODE'], credentials: { sshKey: 'ACTOR_SSH_KEY' } };
+  return { ...profile, environment: [...profile.environment, 'STUB_LOG', 'STUB_MODE', 'STUB_CALL'], credentials: { sshKey: 'ACTOR_SSH_KEY' } };
 }
 
 export function skillsFolderOf(place: PolicyPlace): string {

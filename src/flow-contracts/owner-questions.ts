@@ -1,16 +1,37 @@
-export type QuestionOption = { key: string; label: string; description?: string };
+export type QuestionOption = { key: string; label: string; description?: string; ownerLabel?: string; ownerDescription?: string };
 
 export type ChosenAnswer = { id: string; key: string; words: string };
 
-export type AskedQuestion = { id: string; options: QuestionOption[]; recommended: string; kind?: string };
+export type AskedQuestion = { id: string; options: QuestionOption[]; recommended: string; kind?: string; ownerText?: string };
 
 export type AskOwnerResult =
   | { kind: 'answered'; answers: ChosenAnswer[] }
   | { kind: 'away'; ids: string[]; reply: string }
+  | { kind: 'withdrawn'; ids: string[]; reply: string }
   | { kind: 'refused'; reply: string };
 
-export type ShownQuestion = { id: string; text: string; options: QuestionOption[]; recommended: string };
+export type ShownQuestion = { id: string; text: string; options: QuestionOption[]; recommended: string; ownerText?: string };
 
 export type ShownPermission = { tool: string; inputText: string; inputHash: string; title: string };
 
 export type PermissionAnswer = 'allow' | 'deny';
+
+export function shownQuestionText(question: ShownQuestion): string {
+  return question.ownerText ?? question.text;
+}
+
+export function shownLabel(option: QuestionOption): string {
+  return option.ownerLabel ?? option.label;
+}
+
+export function shownDescription(option: QuestionOption): string | undefined {
+  return option.ownerDescription ?? option.description;
+}
+
+const ANSWERED = '→';
+
+export function answerLine(question: ShownQuestion | undefined, answer: ChosenAnswer): string {
+  const option = question?.options.find((candidate) => candidate.key === answer.key);
+  const words = option && answer.words === option.label ? shownLabel(option) : answer.words;
+  return `${answer.id} ${ANSWERED} ${answer.key}: ${words}`;
+}

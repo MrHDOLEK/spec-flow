@@ -132,6 +132,8 @@ async function openClaimed(wiring: RunWiring, request: RunRequest, claim: Claime
       accounts: wiring.accounts,
       mastraAgent: wiring.mastraAgent,
       checkModelInput: wiring.checkModelInput,
+      permissions: wiring.permissions,
+      uid: wiring.uid,
     },
     snapshot,
   );

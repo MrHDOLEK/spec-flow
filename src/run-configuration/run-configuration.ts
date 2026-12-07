@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import type { Environment } from '../flow-contracts/actor-environment.ts';
 import type { ActorProfile } from '../flow-contracts/actor-profile.ts';
+import { boundaryRefusal, isPermissionMode, PERMISSION_MODES } from '../flow-contracts/permission-modes.ts';
 import type { ActorName, RunConfiguration } from './configuration-schema.ts';
 import { type EnvironmentValue, type MergedConfiguration, mergeLayers } from './layer-merge.ts';
 import { ConfigurationError, readLayer, type YamlLayer } from './yaml-layer.ts';
@@ -31,6 +32,11 @@ const ENVIRONMENT_LIMITS: Record<string, keyof RunConfiguration['limits']> = {
 
 const WHOLE_NUMBER = /^[1-9][0-9]*$/;
 
+const ENVIRONMENT_MODES: Record<string, 'start' | 'highest'> = {
+  SPEC_RUN_PERMISSIONS_START: 'start',
+  SPEC_RUN_PERMISSIONS_HIGHEST: 'highest',
+};
+
 export function userFile(home: string): string {
   return join(home, '.config', 'spec-run', 'config.yaml');
 }
@@ -55,13 +61,23 @@ export function configurationFiles(places: ConfigurationPlaces): ConfigurationFi
   };
 }
 
+function environmentModes(env: Environment): EnvironmentValue[] {
+  return Object.entries(ENVIRONMENT_MODES).flatMap(([variable, key]) => {
+    const raw = env[variable];
+    if (raw === undefined || raw === '') return [];
+    if (!isPermissionMode(raw)) throw new ConfigurationError(`${variable}=${raw}: one of ${PERMISSION_MODES.join(', ')}`);
+    return [{ variable, path: ['permissions', key], value: raw }];
+  });
+}
+
 export function environmentValues(env: Environment): EnvironmentValue[] {
-  return Object.entries(ENVIRONMENT_LIMITS).flatMap(([variable, key]) => {
+  const limits = Object.entries(ENVIRONMENT_LIMITS).flatMap(([variable, key]): EnvironmentValue[] => {
     const raw = env[variable];
     if (raw === undefined || raw === '') return [];
     if (!WHOLE_NUMBER.test(raw)) throw new ConfigurationError(`${variable}=${raw}: a whole number of minutes above 0`);
     return [{ variable, path: ['limits', key], value: Number(raw) }];
   });
+  return [...limits, ...environmentModes(env)];
 }
 
 function optionalLayer(name: 'user' | 'repository', file: string | undefined, text?: string): YamlLayer | undefined {
@@ -75,7 +91,7 @@ function placedPath(path: string, home: string): string {
   return isAbsolute(path) ? path : join(TOOL_REPOSITORY, path);
 }
 
-export type LoadOptions = { userText?: string; withoutRepository?: boolean; withoutEnvironment?: boolean };
+export type LoadOptions = { userText?: string; withoutRepository?: boolean; withoutEnvironment?: boolean; uid?: number | undefined };
 
 export function loadConfiguration(places: ConfigurationPlaces, options: LoadOptions = {}): MergedConfiguration & { files: ConfigurationFiles } {
   const files = configurationFiles(places);
@@ -86,6 +102,8 @@ export function loadConfiguration(places: ConfigurationPlaces, options: LoadOpti
     environment: options.withoutEnvironment ? undefined : environmentValues(places.env),
   });
   const { configuration } = merged;
+  const asRoot = boundaryRefusal(configuration.permissions.start, options.uid);
+  if (asRoot !== undefined) throw new ConfigurationError(`${merged.origins.get('permissions.start')?.at(-1)?.place ?? 'configuration'} permissions.start: ${asRoot}`);
   const commits = { ...configuration.commits, check: placedPath(configuration.commits.check, places.home) };
   return { ...merged, configuration: { ...configuration, commits }, files };
 }

@@ -18,6 +18,7 @@ import { QUIET_SSH_AGENTS, standInRunDeps } from '../mastra/workflows/run-deps.f
 import type { RunWiring } from '../mastra/workflows/run-session.ts';
 import { LibsqlRunStore } from '../mastra/workflows/run-store.ts';
 import { serveHangup } from '../owner-prompts/hangup.ts';
+import type { PermissionSettings } from '../flow-contracts/permission-modes.ts';
 import type { RunConfiguration } from '../run-configuration/configuration-schema.ts';
 import { ProgressPrinter } from '../run-progress/progress-printer.ts';
 import { progressLogPath } from '../run-progress/progress-log.ts';
@@ -36,7 +37,7 @@ const ESCAPE = String.fromCharCode(0x1b);
 
 type Actor = (act: Act, run: LaunchRun) => Promise<ActorOutcome | undefined>;
 
-type Options = { specs?: string[]; actor?: Actor; questionMinutes?: number; permissionMinutes?: number; telemetry?: RunConfiguration['telemetry'] };
+type Options = { specs?: string[]; actor?: Actor; questionMinutes?: number; permissionMinutes?: number; telemetry?: RunConfiguration['telemetry']; permissions?: PermissionSettings; uid?: number };
 
 const NO_COLLECTOR: RunConfiguration['telemetry'] = { heartbeatSeconds: 30 };
 
@@ -107,6 +108,8 @@ async function harness(options: Options = {}): Promise<Harness> {
     claudePath: '',
     actorServer: () => ({}) as McpServerConfig,
     permissionMinutes: options.permissionMinutes ?? 10,
+    permissions: options.permissions,
+    uid: options.uid,
     stallMinutes: 30,
     notesBackend: 'obsidian',
     notesFolder: '/notes/Manager',
@@ -212,6 +215,19 @@ const watchedStep: Actor = async (act, run) => {
 };
 
 const QUESTION = { id: 'Q1', options: [{ key: 'A', label: 'one' }], recommended: 'A' };
+
+const resumedPrompts: string[] = [];
+
+const waitsForTheOwner: Actor = async (act, run) => {
+  if (act.step.noteActor !== 'analyst' || act.step.step !== 'work') return undefined;
+  if (act.step.resumeSession !== undefined) {
+    resumedPrompts.push(act.step.prompt);
+    return undefined;
+  }
+  await new Promise<void>((resolve) => run.interrupts?.set(act.step.owner, resolve));
+  run.interrupts?.delete(act.step.owner);
+  return { kind: 'interrupted', sessionId: '', text: '' };
+};
 
 const asksTheOwner: Actor = async (act, run) => {
   if (act.step.noteActor !== 'analyst' || act.step.step !== 'work') return undefined;
@@ -644,6 +660,56 @@ describe('attach', () => {
     stop.abort();
     await attached;
   });
+  it('attach: Shift+Tab and Esc reach the run through their routes, and the words prompt comes back to the view', async () => {
+    const h = await harness({ actor: waitsForTheOwner });
+    const shown: ViewEvent[] = [];
+    let prompts: ViewPrompts | undefined;
+    const stop = new AbortController();
+    const attached = attachRun({
+      client: new RunClient({ url: h.url, token: TOKEN, specId: 'ZZ-1' }),
+      view: (given) => {
+        prompts = given;
+        return { show: (event) => void shown.push(event), close: () => {} };
+      },
+      signal: stop.signal,
+      start: { specId: 'ZZ-1', kind: 'start' },
+    });
+    await until(() => shown.some((event) => event.kind === 'mode' && event.mode === 'ask'));
+    await until(() => h.launched.includes('ZZ-1 analyst/work'));
+    prompts?.switchMode?.();
+    await until(() => shown.some((event) => event.kind === 'mode' && event.mode === 'auto'));
+    prompts?.interrupt?.('qa');
+    await until(() => shown.some((event) => event.kind === 'line' && event.line === 'qa is not working now'));
+    prompts?.interrupt?.('analyst');
+    await until(() => shown.some((event) => event.kind === 'prompt' && event.prompt.kind === 'words'));
+    const opened = shown.find((event) => event.kind === 'prompt' && event.prompt.kind === 'words');
+    if (opened?.kind === 'prompt') prompts?.answer(opened.prompt.id, { kind: 'words', words: 'use the cache' });
+    await until(() => resumedPrompts.length > 0);
+    expect(resumedPrompts[0]).toContain('owner told: use the cache');
+    expect(await (await h.call('/spec-run/runs/ZZ-1/mode', { method: 'POST', token: 'wrong-token' })).status).toBe(401);
+    expect(await (await h.call('/spec-run/runs/ZZ-1/interrupt', { method: 'POST', token: 'wrong-token', body: { owner: 'analyst' } })).status).toBe(401);
+    expect(await (await h.call('/spec-run/runs/ZZ-1/interrupt', { method: 'POST', body: {} })).status).toBe(400);
+    stop.abort();
+    await attached;
+  });
+
+  it('mode: as root, the mode route never switches to boundary', async () => {
+    const h = await harness({ actor: waitsForTheOwner, permissions: { start: 'auto', highest: 'boundary' }, uid: 0 });
+    const shown: ViewEvent[] = [];
+    const stop = new AbortController();
+    const attached = attachRun({
+      client: new RunClient({ url: h.url, token: TOKEN, specId: 'ZZ-1' }),
+      view: () => ({ show: (event) => void shown.push(event), close: () => {} }),
+      signal: stop.signal,
+      start: { specId: 'ZZ-1', kind: 'start' },
+    });
+    await until(() => h.launched.includes('ZZ-1 analyst/work'));
+    const switched = await h.call('/spec-run/runs/ZZ-1/mode', { method: 'POST' });
+    expect(await switched.json()).toEqual({ reply: 'mode: ask, from the next actor launch' });
+    stop.abort();
+    await attached;
+  });
+
   it('attach: a client whose run server dies prints one plain line that the server is gone', async () => {
     const h = await harness({ actor: holdsTheStep, specs: ['ZZ-1'] });
     const shown: ViewEvent[] = [];

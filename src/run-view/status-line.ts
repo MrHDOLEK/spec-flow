@@ -1,4 +1,5 @@
 import { type Component, truncateToWidth } from '@earendil-works/pi-tui';
+import type { PermissionMode } from '../flow-contracts/permission-modes.ts';
 import type { ViewRow } from '../flow-contracts/run-view.ts';
 import { costText } from '../run-progress/progress-line.ts';
 import { ageText } from '../run-progress/run-activity.ts';
@@ -7,7 +8,7 @@ import { dim } from './view-styles.ts';
 
 const SEPARATOR = ' · ';
 
-export type StatusPlace = { specId: string | undefined; rows: readonly ViewRow[]; elapsedMs: number; now: number };
+export type StatusPlace = { specId: string | undefined; rows: readonly ViewRow[]; elapsedMs: number; now: number; mode?: PermissionMode };
 
 function actorText(row: ViewRow, now: number): string {
   const parts = [rowWho(row), row.step];
@@ -18,7 +19,7 @@ function actorText(row: ViewRow, now: number): string {
 }
 
 export function statusText(place: StatusPlace): string {
-  const parts = [...(place.specId ? [place.specId] : []), ...place.rows.map((row) => actorText(row, place.now)), ageText(place.elapsedMs)];
+  const parts = [...(place.specId ? [place.specId] : []), ...(place.mode ? [`mode ${place.mode}`] : []), ...place.rows.map((row) => actorText(row, place.now)), ageText(place.elapsedMs)];
   return parts.join(SEPARATOR);
 }
 

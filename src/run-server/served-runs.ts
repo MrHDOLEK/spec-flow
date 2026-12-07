@@ -142,6 +142,16 @@ export class ServedRuns {
     return channel ? channel.tell(line) : NO_RUN;
   }
 
+  interrupt(specId: string, owner: string): string {
+    const channel = this.#runs.has(specId) ? this.#channels.get(specId) : undefined;
+    return channel ? channel.interrupt(owner) : NO_RUN;
+  }
+
+  switchMode(specId: string): string {
+    const channel = this.#runs.has(specId) ? this.#channels.get(specId) : undefined;
+    return channel ? channel.switchMode() : NO_RUN;
+  }
+
   follow(specId: string, listener: (event: ViewEvent) => void): () => void {
     const channel = this.#runs.has(specId) ? this.#channels.get(specId) : undefined;
     channel?.follow(listener)();

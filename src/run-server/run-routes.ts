@@ -23,9 +23,12 @@ const answerSchema = z.discriminatedUnion('kind', [
     answers: z.array(z.object({ id: z.string(), key: z.string(), words: z.string() })),
   }),
   z.object({ kind: z.literal('permission'), answer: z.enum(['allow', 'deny']) }),
+  z.object({ kind: z.literal('words'), words: z.string() }),
 ]);
 
 const lineSchema = z.object({ line: z.string().min(1) });
+
+const interruptSchema = z.object({ owner: z.string().min(1) });
 
 const ANSWER_STATUS: Record<AnswerResult['kind'], 200 | 400 | 404 | 409> = {
   taken: 200,
@@ -127,6 +130,18 @@ export function runRoutes(place: RunRoutesPlace) {
         if (!body) return json(c, { reply: 'the body holds no line' }, 400);
         return json(c, { reply: place.served.tell(c.req.param('spec'), body.line) });
       },
+    }),
+    registerApiRoute(`${RUNS_PATH}/:spec/interrupt`, {
+      method: 'POST',
+      handler: async (c) => {
+        const body = await bodyOf(c, interruptSchema);
+        if (!body) return json(c, { reply: 'the body names no owner' }, 400);
+        return json(c, { reply: place.served.interrupt(c.req.param('spec'), body.owner) });
+      },
+    }),
+    registerApiRoute(`${RUNS_PATH}/:spec/mode`, {
+      method: 'POST',
+      handler: (c) => json(c, { reply: place.served.switchMode(c.req.param('spec')) }),
     }),
     registerApiRoute(`${RUNS_PATH}/:spec/progress`, {
       method: 'GET',

@@ -1,5 +1,6 @@
 import { type Component, matchesKey, ProcessTerminal, Spacer, type Terminal, Text, TuiMainScreen } from '@earendil-works/pi-tui';
 import type { RunView, RunViewFactory, ViewEvent, ViewPrompts, ViewRow } from '../flow-contracts/run-view.ts';
+import type { PermissionMode } from '../flow-contracts/permission-modes.ts';
 import type { Redactor } from '../flow-contracts/secret-redactor.ts';
 import { readProgressLine } from '../run-progress/progress-line.ts';
 import { FixedLine } from './fixed-line.ts';
@@ -45,6 +46,7 @@ class LiveRegion implements Component {
 
 class TerminalView implements RunView {
   readonly #options: TerminalViewOptions;
+  readonly #prompts: ViewPrompts;
   readonly #redactor: Redactor;
   readonly #tui: TuiMainScreen;
   readonly #rows = new Map<string, ViewRow>();
@@ -56,11 +58,13 @@ class TerminalView implements RunView {
   readonly #startedAt: number;
   readonly #tick: NodeJS.Timeout;
   #specId: string | undefined;
+  #mode: PermissionMode | undefined;
   #lastLabel: string | undefined;
   #closed = false;
 
   constructor(prompts: ViewPrompts, options: TerminalViewOptions) {
     this.#options = options;
+    this.#prompts = prompts;
     this.#redactor = options.redactor;
     this.#startedAt = this.#now();
     this.#tui = new TuiMainScreen(options.terminal ?? new ProcessTerminal());
@@ -75,16 +79,13 @@ class TerminalView implements RunView {
       redactor: options.redactor,
       promptLine: options.promptLine,
       record: (text) => this.#add([new Text(this.#redactor.redact(text), 0, 0)]),
+      now: () => this.#now(),
     });
     const status = new StatusLine(() => this.#statusText());
     this.#live = new LiveRegion([this.#transcript, status, this.#dialog], () => this.#tui.terminal.rows - 1);
     this.#tui.addChild(this.#scrollback);
     this.#tui.addChild(this.#live);
-    this.#tui.addInputListener((data) => {
-      if (!matchesKey(data, 'ctrl+c')) return undefined;
-      (this.#options.interrupt ?? (() => process.kill(process.pid, 'SIGINT')))();
-      return { consume: true };
-    });
+    this.#tui.addInputListener((data) => this.#controlKey(data));
     this.#tui.start();
     this.#tick = setInterval(() => this.#tui.requestRender(), TICK_MS);
     this.#tick.unref();
@@ -97,6 +98,7 @@ class TerminalView implements RunView {
     else if (event.kind === 'row-ended') this.#rowEnded(event.owner);
     else if (event.kind === 'prompt') this.#dialog.opened(event.prompt);
     else if (event.kind === 'prompt-closed') this.#dialog.closed(event.id);
+    else if (event.kind === 'mode') this.#mode = event.mode;
     else {
       this.#transcribed.add(event.owner);
       this.#transcript.take(event);
@@ -115,13 +117,31 @@ class TerminalView implements RunView {
     this.#tui.stop();
   }
 
+  #controlKey(data: string): { consume: true } | undefined {
+    if (matchesKey(data, 'ctrl+c')) {
+      (this.#options.interrupt ?? (() => process.kill(process.pid, 'SIGINT')))();
+      return { consume: true };
+    }
+    if (matchesKey(data, 'shift+tab')) {
+      this.#prompts.switchMode?.();
+      return { consume: true };
+    }
+    if (!matchesKey(data, 'escape')) return undefined;
+    if (this.#dialog.escape()) return { consume: true };
+    if (!this.#dialog.idle() || this.#rows.size === 0) return undefined;
+    this.#dialog.interrupt([...this.#rows.keys()]);
+    this.#tui.requestRender();
+    return { consume: true };
+  }
+
   #now(): number {
     return (this.#options.now?.() ?? new Date()).getTime();
   }
 
   #statusText(): string {
     const now = this.#now();
-    return this.#redactor.redact(statusText({ specId: this.#specId, rows: [...this.#rows.values()], elapsedMs: now - this.#startedAt, now }));
+    const place = { specId: this.#specId, rows: [...this.#rows.values()], elapsedMs: now - this.#startedAt, now };
+    return this.#redactor.redact(statusText(this.#mode ? { ...place, mode: this.#mode } : place));
   }
 
   #label(owner: string): string {

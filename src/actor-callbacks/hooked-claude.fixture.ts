@@ -22,7 +22,7 @@ const ask = (request) => {
   return new Promise((resolve) => pending.set(id, resolve));
 };
 note({ env: Object.keys(process.env).sort(), socket: process.env.SSH_AUTH_SOCK ?? null, argv: process.argv.slice(2) });
-const call = { command: 'ls' };
+const call = process.env.STUB_CALL ? JSON.parse(process.env.STUB_CALL) : { command: 'ls' };
 const turn = async () => {
   write({ type: 'system', subtype: 'init', session_id: session, cwd: process.cwd(), tools: [], mcp_servers: [], model: 'stub', permissionMode: 'default', apiKeySource: 'none', slash_commands: [], output_style: 'default', uuid: 'u-init' });
   if (mode === 'task-open') {

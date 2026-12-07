@@ -13,16 +13,28 @@ const line = z.string().describe('one line of text');
 
 export const ownerQuestion = z.object({
   id: z.string().describe('the question ID, as it stands in ## Clarify'),
+  ownerText: z
+    .string()
+    .optional()
+    .describe("the question in the owner's language, shown only in the terminal. Required when the owner's language differs from the record's"),
   options: z
     .array(
       z.object({
         key: z.string(),
         label: z.string(),
         description: z.string().optional().describe('one short line under the label: what the option means or costs'),
+        ownerLabel: z
+          .string()
+          .optional()
+          .describe("the label in the owner's language, shown only in the terminal. Required when the owner's language differs from the record's"),
+        ownerDescription: z
+          .string()
+          .optional()
+          .describe("the description in the owner's language, shown only in the terminal. Required when the option has a description and the languages differ"),
       }),
     )
     .min(1)
-    .describe('the options, each with its key, its label and an optional description'),
+    .describe("the options, each with its key, its label, an optional description and their words in the owner's language"),
   recommended: z.string().describe('the key of the recommended option'),
   kind: z
     .string()

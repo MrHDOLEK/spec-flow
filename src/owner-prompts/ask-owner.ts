@@ -1,17 +1,9 @@
 import type { ClarifyRecord } from '../flow-contracts/flow-record.ts';
-import { type LanguageSettings, ownerLineMarker } from '../flow-contracts/owner-language.ts';
-import type { AskedQuestion, AskOwnerResult, ChosenAnswer } from '../flow-contracts/owner-questions.ts';
+import { LANGUAGE_NAMES, type Language, type LanguageSettings } from '../flow-contracts/owner-language.ts';
+import type { AskedQuestion, AskOwnerResult, ChosenAnswer, QuestionOption } from '../flow-contracts/owner-questions.ts';
 import type { Suspension } from '../run-stops/named-stops.ts';
 import { waitsForOwner } from '../run-stops/owner-waits.ts';
-import {
-  answerLine,
-  assumedAnswerLine,
-  checkWords,
-  openQuestion,
-  ownerLanguageLine,
-  type QuestionBlock,
-  writeAnswers,
-} from './owner-words.ts';
+import { answerLine, assumedAnswerLine, checkWords, openQuestion, type QuestionBlock, writeAnswers } from './owner-words.ts';
 import type { PromptOwner, PromptQueue, ShownQuestion } from './prompt-queue.ts';
 
 export type { ClarifyRecord } from '../flow-contracts/flow-record.ts';
@@ -35,18 +27,47 @@ export type AskOwnerInput = {
 };
 
 export const OWNER_AWAY = 'The owner is away. End your step.';
+export const QUESTION_WITHDRAWN = 'The owner interrupted you. The question stays open in your ## Clarify.';
 
 type ShownOrRefused = { kind: 'shown'; question: ShownQuestion } | { kind: 'refused'; reply: string };
 
-function shownText(block: QuestionBlock, languages: LanguageSettings | undefined): string | ShownOrRefused {
-  if (!languages || languages.owner === languages.record) return block.text;
-  const line = ownerLanguageLine(block, languages.owner);
-  if (line) return `${block.id} (${line.language}): ${line.text}`;
-  const mark = ownerLineMarker(languages.owner);
-  return {
-    kind: 'refused',
-    reply: `refused: ${block.id} has no ${mark} line under it in your ## Clarify. Write the question in the owner’s language there first.`,
-  };
+function blank(text: string | undefined): boolean {
+  return (text ?? '').trim() === '';
+}
+
+function ownerLanguageRefusal(question: AskedQuestion, owner: Language): string | undefined {
+  const name = LANGUAGE_NAMES[owner];
+  if (blank(question.ownerText)) {
+    return `refused: ${question.id} has no ownerText. Give the question in ${name} as ownerText. The note keeps the record language only.`;
+  }
+  const unlabelled = question.options.find((option) => blank(option.ownerLabel));
+  if (unlabelled) return `refused: option ${unlabelled.key} of ${question.id} has no ownerLabel. Give its label in ${name} as ownerLabel.`;
+  const undescribed = question.options.find((option) => !blank(option.description) && blank(option.ownerDescription));
+  if (undescribed) {
+    return `refused: option ${undescribed.key} of ${question.id} has no ownerDescription. Give its description in ${name} as ownerDescription.`;
+  }
+  return undefined;
+}
+
+function recordOption(option: QuestionOption): QuestionOption {
+  const { key, label, description } = option;
+  return description === undefined ? { key, label } : { key, label, description };
+}
+
+function recommendedFirst(question: AskedQuestion): QuestionOption[] {
+  const recommended = question.options.filter((option) => option.key === question.recommended);
+  const others = question.options.filter((option) => option.key !== question.recommended);
+  return [...recommended, ...others];
+}
+
+function shownQuestion(block: QuestionBlock, question: AskedQuestion, languages: LanguageSettings | undefined): ShownOrRefused {
+  const base = { id: question.id, text: block.text, recommended: question.recommended };
+  if (!languages || languages.owner === languages.record) {
+    return { kind: 'shown', question: { ...base, options: recommendedFirst(question).map(recordOption) } };
+  }
+  const refusal = ownerLanguageRefusal(question, languages.owner);
+  if (refusal) return { kind: 'refused', reply: refusal };
+  return { kind: 'shown', question: { ...base, ownerText: question.ownerText, options: recommendedFirst(question) } };
 }
 
 function shown(clarify: string, question: AskedQuestion, languages: LanguageSettings | undefined): ShownOrRefused {
@@ -57,14 +78,7 @@ function shown(clarify: string, question: AskedQuestion, languages: LanguageSett
       reply: `refused: ${question.id} has no open **Answer:** — in your ## Clarify. Write the question there first.`,
     };
   }
-  const text = shownText(block, languages);
-  if (typeof text !== 'string') return text;
-  const recommended = question.options.filter((option) => option.key === question.recommended);
-  const others = question.options.filter((option) => option.key !== question.recommended);
-  return {
-    kind: 'shown',
-    question: { id: question.id, text, options: [...recommended, ...others], recommended: question.recommended },
-  };
+  return shownQuestion(block, question, languages);
 }
 
 async function answerAlone(input: AskOwnerInput, clarify: string, questions: AskedQuestion[]): Promise<ChosenAnswer[]> {
@@ -109,6 +123,7 @@ export async function askOwner(input: AskOwnerInput): Promise<AskOwnerResult> {
     await input.suspender.suspend(input.actor, { stop: 'clarify', detail: ids.join(', ') });
     return { kind: 'away', ids, reply: OWNER_AWAY };
   }
+  if (outcome.kind === 'withdrawn') return { kind: 'withdrawn', ids, reply: QUESTION_WITHDRAWN };
   const lines = outcome.answers.map((answer) => {
     const words = checkWords(answer.words);
     return { id: answer.id, line: answerLine(answer.key, words.kind === 'line' ? words.line : answer.key, input.today) };

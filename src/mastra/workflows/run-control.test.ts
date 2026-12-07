@@ -10,7 +10,7 @@ import { OWNER_TOLD, OWNER_TOLD_DELIVERED } from '../../flow-contracts/actor-inb
 import type { ProgressEvent, ProgressSink } from '../../flow-contracts/progress-events.ts';
 import type { TranscriptEvent } from '../../flow-contracts/run-view.ts';
 import { ownerCommand } from '../../owner-prompts/owner-commands.ts';
-import type { OwnerTerminal } from '../../owner-prompts/prompt-queue.ts';
+import type { OwnerControls, OwnerTerminal } from '../../owner-prompts/prompt-queue.ts';
 import type { StepPlace, TerminalHosts } from '../../terminal-hosts/terminal-hosts.ts';
 import { fakeFlowRecord, type FakeFlowRecord } from './flow-record.fixture.ts';
 import { RunControl, type RunControlDeps } from './run-control.ts';
@@ -397,6 +397,92 @@ describe('run control', () => {
     expect(control.inbox.take('developer')).toEqual([]);
     expect(await record.noteText('developer')).toContain(`${OWNER_TOLD}@S2 use the shared fixture`);
     for (const timer of control.stallTimers.values()) timer.stop();
+  });
+
+  it('controls: Shift+Tab cycles the mode up to the highest, writes one progress line per switch, and the terminal shows each mode', () => {
+    const modes: string[] = [];
+    let controls: OwnerControls | undefined;
+    const extra: Partial<RunControlDeps> = { permissions: { start: 'ask', highest: 'boundary' } };
+    const { control, progress } = build({ extra });
+    const wired = build({
+      extra: {
+        ...extra,
+        terminal: {
+          present: true,
+          choose: async () => ({ id: '', key: '', words: '' }),
+          allowOrDeny: async () => 'allow',
+          close: () => {},
+          control: (given) => {
+            controls = given;
+          },
+          showMode: (mode) => modes.push(mode),
+        },
+      },
+    });
+    expect(control.permissionMode()).toBe('ask');
+    const lines = ['mode: auto, from the next actor launch', 'mode: boundary, from the next actor launch', 'mode: ask, from the next actor launch'];
+    expect([control.switchMode(), control.switchMode(), control.switchMode()]).toEqual(lines);
+    expect(progress.events.map((event) => event.what)).toEqual(lines);
+    expect(controls?.switchMode()).toBe('mode: auto, from the next actor launch');
+    expect(wired.control.permissionMode()).toBe('auto');
+    expect(modes).toEqual(['ask', 'auto']);
+    const capped = build({ extra: { permissions: { start: 'auto', highest: 'auto' } } }).control;
+    expect(capped.switchMode()).toBe('mode: ask, from the next actor launch');
+    expect(capped.switchMode()).toBe('mode: auto, from the next actor launch');
+  });
+
+  it('controls: as root, Shift+Tab skips boundary even when it is the highest mode', () => {
+    const permissions = { start: 'auto', highest: 'boundary' } as const;
+    const root = build({ extra: { permissions, uid: 0 } }).control;
+    expect(root.switchMode()).toBe('mode: ask, from the next actor launch');
+    expect(root.switchMode()).toBe('mode: auto, from the next actor launch');
+    expect(root.switchMode()).toBe('mode: ask, from the next actor launch');
+    const user = build({ extra: { permissions, uid: 501 } }).control;
+    expect(user.switchMode()).toBe('mode: boundary, from the next actor launch');
+  });
+
+  it("controls: an interrupt withdraws the owner's open permission with a deny, so the words prompt comes next", async () => {
+    const shown: string[] = [];
+    const terminal: OwnerTerminal = {
+      present: true,
+      choose: async () => ({ id: '', key: '', words: '' }),
+      allowOrDeny: (permission, _minutes, signal) => {
+        shown.push(`permission ${permission.inputHash}`);
+        return new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true }));
+      },
+      words: async (owner) => {
+        shown.push(`words ${owner}`);
+        return 'use the cache';
+      },
+      close: () => {},
+    };
+    const { control } = build({ extra: { terminal } });
+    startStep(control, 'analyst', 'analyst', 'work');
+    control.interrupts.set('analyst', () => {});
+    const logged: string[] = [];
+    const gate = { queue: control.queue, redactor: control.redactor, noteLog: async (_note: string, line: string) => void logged.push(line), suspend: async () => {}, takeGrant: () => false };
+    const asked = askOwnerPermission({ run: gate, owner: 'analyst', noteActor: 'analyst', sessionId: () => 's-1' }, 'Bash', { command: 'git tag zz' }, '');
+    await until(() => shown.length === 1);
+    expect(control.interrupt('analyst')).toBe('interrupting analyst');
+    expect(await asked).toEqual({ kind: 'withdrawn' });
+    expect(await control.askWords({ owner: 'analyst', sessionId: 's-1' }, 'analyst')).toEqual({ kind: 'words', words: 'use the cache' });
+    expect(shown).toEqual([expect.stringMatching(/^permission /), 'words analyst']);
+    expect(control.promptQueue.pending()).toEqual([]);
+    expect(logged.at(-1)).toMatch(/^permission withdrawn \w+: the owner interrupted$/);
+  });
+
+  it('controls: an interrupt reaches each working launch of the owner the view names, and writes no progress line of its own', () => {
+    const { control, progress } = build();
+    startStep(control, 'S1', 'developer', 'slice', 'slice');
+    startStep(control, 'analyst-critic', 'analyst', 'critique', 'critic');
+    const stopped: string[] = [];
+    control.interrupts.set('S1', () => stopped.push('S1'));
+    control.interrupts.set('analyst-critic', () => stopped.push('analyst-critic'));
+    expect(control.interrupt('qa')).toBe('qa is not working now');
+    expect(control.interrupt('analyst')).toBe('interrupting analyst-critic');
+    expect(control.interrupt('S1')).toBe('interrupting S1');
+    expect(stopped).toEqual(['analyst-critic', 'S1']);
+    expect(progress.events.filter((event) => event.what.includes('owner interrupted'))).toEqual([]);
   });
 });
 

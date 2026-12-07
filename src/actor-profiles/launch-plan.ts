@@ -7,6 +7,7 @@ import type { ActorProfile, PathPlaces } from '../flow-contracts/actor-profile.t
 import type { ActorRole } from '../flow-contracts/actor-server.ts';
 import { BROWSER_SERVER_NAME } from '../flow-contracts/browser-server.ts';
 import type { LanguageSettings } from '../flow-contracts/owner-language.ts';
+import type { PermissionMode } from '../flow-contracts/permission-modes.ts';
 import { gitHookPlaces } from './git-hook-places.ts';
 import { gitRead } from './git-read.ts';
 import { type ProfileOptions, profileOptions } from './profile-options.ts';
@@ -65,10 +66,10 @@ function stepBrowser(policy: LaunchPolicy, step: ProfileStep, profile: ActorProf
   });
 }
 
-export type PlanInput = { profile: ActorProfile; flowServer: McpServerConfig; sshAgentSocket?: string | undefined };
+export type PlanInput = { profile: ActorProfile; flowServer: McpServerConfig; sshAgentSocket?: string | undefined; permissionMode?: PermissionMode | undefined; uid?: number | undefined };
 
 export function launchPlan(policy: LaunchPolicy, step: ProfileStep, input: PlanInput): LaunchPlan | { refused: string } {
-  const { profile, flowServer, sshAgentSocket } = input;
+  const { profile, flowServer, sshAgentSocket, permissionMode, uid } = input;
   const places = policy.places(step);
   const refusedSource = fileSourceRefusal({ profile, secretSource: policy.secretSource, servers: policy.servers, claudeHome: policy.claudeHome });
   if (refusedSource !== undefined) return { refused: refusedSource };
@@ -90,6 +91,8 @@ export function launchPlan(policy: LaunchPolicy, step: ProfileStep, input: PlanI
     browserServer: browser?.config,
     servers: policy.servers,
     sshAgentSocket,
+    permissionMode,
+    uid,
   });
   if ('refused' in outcome) return outcome;
   return {

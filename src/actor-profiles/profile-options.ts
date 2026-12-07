@@ -4,6 +4,7 @@ import { pathInside } from '../actor-callbacks/input-paths.ts';
 import type { ActorProfile } from '../flow-contracts/actor-profile.ts';
 import { FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
 import { BROWSER_SERVER_NAME } from '../flow-contracts/browser-server.ts';
+import { boundaryRefusal, type PermissionMode } from '../flow-contracts/permission-modes.ts';
 import { enabledHomePlugins, type HomeSettings, homeSettings, pluginFolders } from './claude-home.ts';
 import { profileSandbox } from './profile-sandbox.ts';
 import { sandboxReachRefusal } from './sandbox-reach.ts';
@@ -18,13 +19,28 @@ export type ProfileLaunch = {
   browserServer?: McpServerConfig | undefined;
   servers: Readonly<Record<string, McpServerConfig>>;
   sshAgentSocket?: string | undefined;
+  permissionMode?: PermissionMode | undefined;
+  uid?: number | undefined;
 };
+
+export type ModeOptions = Pick<Options, 'permissionMode' | 'allowDangerouslySkipPermissions'>;
+
+const SDK_MODES: Record<PermissionMode, ModeOptions> = {
+  ask: { permissionMode: 'default' },
+  auto: { permissionMode: 'auto' },
+  boundary: { permissionMode: 'bypassPermissions', allowDangerouslySkipPermissions: true },
+};
+
+export function modeOptions(mode: PermissionMode): ModeOptions {
+  return SDK_MODES[mode];
+}
 
 export type ProfileOptions = Pick<
   Options,
   | 'tools'
   | 'disallowedTools'
   | 'permissionMode'
+  | 'allowDangerouslySkipPermissions'
   | 'settingSources'
   | 'settings'
   | 'managedSettings'
@@ -88,6 +104,9 @@ function readSecretRefusal(launch: ProfileLaunch): string | undefined {
 
 export function profileOptions(launch: ProfileLaunch): ProfileOutcome {
   const { profile } = launch;
+  const mode = launch.permissionMode ?? 'ask';
+  const asRoot = boundaryRefusal(mode, launch.uid);
+  if (asRoot !== undefined) return { refused: asRoot };
   const readsSecret = readSecretRefusal(launch);
   if (readsSecret !== undefined) return { refused: readsSecret };
   const reach = sandboxReachRefusal({ domains: profile.sandbox.domains, allow: profile.allow, home: homeSettings(launch.claudeHome) });
@@ -101,7 +120,7 @@ export function profileOptions(launch: ProfileLaunch): ProfileOutcome {
     options: {
       tools: [...new Set([...profile.tools, ...META_TOOLS])],
       disallowedTools: denies,
-      permissionMode: 'default',
+      ...modeOptions(mode),
       settingSources: ALL_SOURCES,
       settings: { ...plugins.settings, permissions: { allow: [...profile.allow] } },
       managedSettings: {

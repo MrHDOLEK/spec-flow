@@ -16,9 +16,11 @@ import {
   type PromptOwner,
   type QueueSuspension,
   type ShownPermission,
+  type WordsOutcome,
 } from '../../owner-prompts/prompt-queue.ts';
 import type { ToldWords } from '../../flow-contracts/actor-inbox.ts';
 import type { LanguageSettings } from '../../flow-contracts/owner-language.ts';
+import { DEFAULT_PERMISSIONS, modeSwitchLine, nextMode, type PermissionMode, type PermissionSettings } from '../../flow-contracts/permission-modes.ts';
 import type { ProgressEvent, ProgressSink } from '../../flow-contracts/progress-events.ts';
 import type { Redactor } from '../../flow-contracts/secret-redactor.ts';
 import { NoteInbox } from '../../owner-prompts/actor-inbox.ts';
@@ -30,6 +32,7 @@ import type { FlowRecord, LineRecorder } from '../../flow-contracts/flow-record.
 import { ACTORS, logLines } from '../../flow-record/note-format.ts';
 import { SPEC_LOG } from './flow-record-port.ts';
 import { liveAskRoundOpen } from './live-ask-round.ts';
+import { OWNER_WORDS_DETAIL } from './owner-interrupt.ts';
 import { runNote } from './run-note.ts';
 import { type PendingPrompt, type RunSnapshot, type RunStore, statusLine, type WrittenLine } from './run-store.ts';
 import { errorText } from '../../error-text/error-text.ts';
@@ -86,6 +89,8 @@ export type RunControlDeps = {
   accounts?: ClaudeAccounts | undefined;
   mastraAgent?: MastraAgentHost | undefined;
   checkModelInput?: boolean | undefined;
+  permissions?: PermissionSettings | undefined;
+  uid?: number | undefined;
 };
 
 export class RunControl implements LaunchRun, RunPlace {
@@ -107,6 +112,7 @@ export class RunControl implements LaunchRun, RunPlace {
   readonly checkModelInput: boolean;
   readonly browsers = new Set<{ close(): Promise<void> }>();
   readonly agentAborts = new Set<AbortController>();
+  readonly interrupts = new Map<string, () => void>();
   readonly promptQueue: PromptQueue;
   readonly queue: PermissionAsker;
   readonly own: FlowRecord;
@@ -125,6 +131,8 @@ export class RunControl implements LaunchRun, RunPlace {
   readonly #activity: RunActivity;
   readonly #hosts: TerminalHosts;
   readonly #openSessions = new Set<string>();
+  readonly #highestMode: PermissionMode;
+  #mode: PermissionMode;
 
   constructor(deps: RunControlDeps, snapshot: RunSnapshot) {
     this.#deps = deps;
@@ -161,7 +169,34 @@ export class RunControl implements LaunchRun, RunPlace {
       noteOf: (owner) => this.snapshot.sessions[owner]?.noteActor ?? owner,
       told: (told) => this.#progress(told.actor, `told, waiting: ${told.words}`),
     });
+    const permissions = deps.permissions ?? DEFAULT_PERMISSIONS;
+    this.#mode = permissions.start;
+    this.#highestMode = permissions.highest;
     if (deps.terminal.present) deps.terminal.listen?.((line) => this.#ownerLineCaught(line));
+    deps.terminal.control?.({ interrupt: (owner) => this.interrupt(owner), switchMode: () => this.switchMode() });
+    deps.terminal.showMode?.(this.#mode);
+  }
+
+  permissionMode(): PermissionMode {
+    return this.#mode;
+  }
+
+  switchMode(): string {
+    this.#mode = nextMode(this.#mode, this.#highestMode, this.#deps.uid);
+    const line = modeSwitchLine(this.#mode);
+    this.notice(line);
+    this.#deps.terminal.showMode?.(this.#mode);
+    return line;
+  }
+
+  interrupt(owner: string): string {
+    const owners = [...this.interrupts.keys()].filter((working) => working === owner || this.#viewOwner(working) === owner);
+    if (owners.length === 0) return `${owner} is not working now`;
+    for (const working of owners) {
+      this.promptQueue.withdraw(working);
+      this.interrupts.get(working)?.();
+    }
+    return `interrupting ${owners.join(', ')}`;
   }
 
   sshKey(name: string): Promise<string> {
@@ -525,6 +560,15 @@ export class RunControl implements LaunchRun, RunPlace {
     return outcome;
   }
 
+  async askWords(owner: PromptOwner, noteActor: string): Promise<WordsOutcome> {
+    const pending: PendingPrompt = { kind: 'words', owner: owner.owner, noteActor, sessionId: owner.sessionId };
+    this.#pending.push(pending);
+    await this.save();
+    const outcome = await this.promptQueue.askWords(owner);
+    if (!this.#first && outcome.kind !== 'away') this.#pending.splice(this.#pending.indexOf(pending), 1);
+    return outcome;
+  }
+
   hangupSteps(exit: HangupExit, decided?: HangupDecided): HangupSteps {
     return {
       queue: this.promptQueue,
@@ -542,7 +586,9 @@ export class RunControl implements LaunchRun, RunPlace {
         const detail =
           head?.kind === 'permission'
             ? head.detail
-            : this.#pending.flatMap((prompt) => (prompt.kind === 'question' ? prompt.questions.map((q) => q.id) : [])).join(', ');
+            : head?.kind === 'words'
+              ? OWNER_WORDS_DETAIL
+              : this.#pending.flatMap((prompt) => (prompt.kind === 'question' ? prompt.questions.map((q) => q.id) : [])).join(', ');
         await this.suspend(head?.noteActor ?? (await runNote(this.record, this.snapshot.actor)), { stop: suspension.stop, detail });
         this.snapshot.status = 'suspended';
         await this.save();

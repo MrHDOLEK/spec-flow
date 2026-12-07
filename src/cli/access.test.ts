@@ -67,6 +67,16 @@ describe('access', { timeout: PROCESS_TEST_MS }, () => {
     expect(scene.out.join('\n')).not.toContain(DUMMY);
   });
 
+  it('access: names the permission mode a launch would use and what it hands to Claude Code', async () => {
+    const scene = accessScene();
+    expect(await main(['access', 'analyst'], scene.deps)).toBe(EXIT.done);
+    expect(scene.out).toContain('permission mode: ask (Claude Code permissionMode default)');
+    scene.out.length = 0;
+    writeFileSync(join(scene.home, '.config', 'spec-run', 'config.yaml'), ['permissions:', '  start: boundary', '  highest: boundary', ''].join('\n'));
+    expect(await main(['access', 'analyst', '--json'], scene.deps)).toBe(EXIT.done);
+    expect(JSON.parse(scene.out.join('\n')).permissionMode).toBe('boundary (Claude Code permissionMode bypassPermissions with allowDangerouslySkipPermissions)');
+  });
+
   it("access: an actor on another account lists the deny rules of that account's Claude home", async () => {
     const scene = accessScene();
     mkdirSync(join(scene.home, '.claude-work'));

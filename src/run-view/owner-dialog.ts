@@ -1,5 +1,13 @@
 import { type Component, Container, Editor, Input, type SelectItem, SelectList, Text, type TUI, truncateToWidth } from '@earendil-works/pi-tui';
-import type { ChosenAnswer, QuestionOption, ShownQuestion } from '../flow-contracts/owner-questions.ts';
+import {
+  answerLine,
+  type ChosenAnswer,
+  type QuestionOption,
+  type ShownQuestion,
+  shownDescription,
+  shownLabel,
+  shownQuestionText,
+} from '../flow-contracts/owner-questions.ts';
 import type { OpenPrompt, ViewPrompts } from '../flow-contracts/run-view.ts';
 import type { Redactor } from '../flow-contracts/secret-redactor.ts';
 import { checkWords } from '../owner-prompts/owner-words.ts';
@@ -13,6 +21,9 @@ const RECOMMENDED = ' (recommended)';
 const ANSWERED = '→';
 const OWNER_LINE_HINT = 'status, help or tell [<actor>] <words>';
 const EDITOR_KEYS = 'Enter sends, Shift+Enter starts a new line';
+const CONTROL_KEYS = 'Esc interrupts, Shift+Tab mode';
+const ALL_OWNERS = 'all';
+const GO_ON = 'go on';
 const PERMISSION_ITEMS: SelectItem[] = [
   { value: 'allow', label: 'allow' },
   { value: 'deny', label: 'deny' },
@@ -20,6 +31,7 @@ const PERMISSION_ITEMS: SelectItem[] = [
 
 type QuestionPrompt = Extract<OpenPrompt, { kind: 'question' }>;
 type PermissionPrompt = Extract<OpenPrompt, { kind: 'permission' }>;
+type WordsPrompt = Extract<OpenPrompt, { kind: 'words' }>;
 type QuestionRound = { prompt: QuestionPrompt; index: number; answers: ChosenAnswer[] };
 
 export type DialogPlace = {
@@ -28,7 +40,10 @@ export type DialogPlace = {
   redactor: Redactor;
   promptLine: boolean;
   record(text: string): void;
+  now(): number;
 };
+
+const WORDS_ESCAPE_GRACE_MS = 400;
 
 function recommendedFirst(question: ShownQuestion): QuestionOption[] {
   const recommended = question.options.filter((option) => option.key === question.recommended);
@@ -37,8 +52,9 @@ function recommendedFirst(question: ShownQuestion): QuestionOption[] {
 
 export function questionItems(question: ShownQuestion): SelectItem[] {
   const items = recommendedFirst(question).map((option): SelectItem => {
-    const label = `${option.key}: ${option.label}${option.key === question.recommended ? RECOMMENDED : ''}`;
-    return option.description ? { value: option.key, label, description: option.description } : { value: option.key, label };
+    const label = `${option.key}: ${shownLabel(option)}${option.key === question.recommended ? RECOMMENDED : ''}`;
+    const description = shownDescription(option);
+    return description ? { value: option.key, label, description } : { value: option.key, label };
   });
   return [...items, { value: OTHER, label: `${OTHER}: type your words` }];
 }
@@ -81,10 +97,13 @@ export class OwnerDialog implements Component {
   readonly #place: DialogPlace;
   readonly #box = new Container();
   readonly #editor: Editor;
-  readonly #hint = new FixedLine(dim(`${OWNER_LINE_HINT} · ${EDITOR_KEYS}`));
+  readonly #hint = new FixedLine(dim(`${OWNER_LINE_HINT} · ${EDITOR_KEYS} · ${CONTROL_KEYS}`));
   readonly #open: OpenPrompt[] = [];
   readonly #answerLines = new Map<string, string[]>();
   #shown: string | undefined;
+  #words: WordsPrompt | undefined;
+  #wordsShownAt = 0;
+  #choosing = false;
 
   constructor(place: DialogPlace) {
     this.#place = place;
@@ -114,6 +133,40 @@ export class OwnerDialog implements Component {
     if (this.#shown === id) this.#showNext();
   }
 
+  idle(): boolean {
+    return this.#shown === undefined && !this.#choosing;
+  }
+
+  escape(): boolean {
+    if (this.#choosing) {
+      this.#showIdle();
+      return true;
+    }
+    const words = this.#words;
+    if (words === undefined || this.#shown !== words.id) return false;
+    if (this.#place.now() - this.#wordsShownAt < WORDS_ESCAPE_GRACE_MS) return true;
+    this.#answerWords(words, '');
+    return true;
+  }
+
+  interrupt(owners: readonly string[]): void {
+    const [only] = owners;
+    if (only === undefined) return;
+    if (owners.length === 1) {
+      this.#place.prompts.interrupt?.(only);
+      return;
+    }
+    const items: SelectItem[] = [...owners, ALL_OWNERS].map((owner) => ({ value: owner, label: owner }));
+    const list = new SelectList(items, items.length, LIST_THEME);
+    list.onSelect = (item) => {
+      this.#showIdle();
+      for (const owner of item.value === ALL_OWNERS ? owners : [item.value]) this.#place.prompts.interrupt?.(owner);
+    };
+    list.onCancel = () => this.#showIdle();
+    this.#show([this.#shownText('Interrupt which actor? Esc closes this list.'), list], list);
+    this.#choosing = true;
+  }
+
   hide(): void {
     this.#box.clear();
     this.#place.tui.setFocus(null);
@@ -138,7 +191,9 @@ export class OwnerDialog implements Component {
       return;
     }
     this.#shown = next.id;
+    this.#choosing = false;
     if (next.kind === 'question') this.#showQuestion({ prompt: next, index: 0, answers: [] });
+    else if (next.kind === 'words') this.#showWords(next);
     else this.#showPermission(next);
   }
 
@@ -151,6 +206,7 @@ export class OwnerDialog implements Component {
 
   #showIdle(): void {
     this.#shown = undefined;
+    this.#choosing = false;
     if (this.#place.promptLine) this.#show([this.#editor, this.#hint], this.#editor);
     else this.#show([], null);
   }
@@ -169,18 +225,18 @@ export class OwnerDialog implements Component {
     if (!question) {
       this.#answerLines.set(
         round.prompt.id,
-        round.answers.map((answer) => `${answer.id} ${ANSWERED} ${answer.key}: ${answer.words}`),
+        round.answers.map((answer) => answerLine(round.prompt.questions.find((asked) => asked.id === answer.id), answer)),
       );
       this.#place.prompts.answer(round.prompt.id, { kind: 'question', answers: round.answers });
       return;
     }
     const list = new OptionList(this.#items(question), (value) => this.#askWords(round, question, value));
-    this.#show([this.#shownText(`${askerOf(round.prompt)}${question.id}: ${question.text}`), list], list);
+    this.#show([this.#shownText(`${askerOf(round.prompt)}${question.id}: ${shownQuestionText(question)}`), list], list);
   }
 
   #askWords(round: QuestionRound, question: ShownQuestion, key: string, refusal = ''): void {
     const option = question.options.find((candidate) => candidate.key === key);
-    const label = option ? this.#place.redactor.redact(option.label) : '';
+    const label = option ? this.#place.redactor.redact(shownLabel(option)) : '';
     const input = new Input({ prompt: option ? `Enter keeps "${label}", or add your words: ` : 'Your words: ' });
     input.onEscape = () => this.#showQuestion(round);
     input.onSubmit = (value) => {
@@ -192,8 +248,23 @@ export class OwnerDialog implements Component {
       round.answers.push({ id: question.id, key: option ? option.key : OTHER, words: checked.line });
       this.#showQuestion({ ...round, index: round.index + 1 });
     };
-    const lines = [`${askerOf(round.prompt)}${question.id}: ${question.text}`, ...(refusal ? [refusal] : [])];
+    const lines = [`${askerOf(round.prompt)}${question.id}: ${shownQuestionText(question)}`, ...(refusal ? [refusal] : [])];
     this.#show([this.#shownText(lines.join('\n')), input], input);
+  }
+
+  #answerWords(prompt: WordsPrompt, text: string): void {
+    const words = text.trim();
+    this.#answerLines.set(prompt.id, [`${prompt.owner} ${ANSWERED} ${words === '' ? GO_ON : words}`]);
+    this.#place.prompts.answer(prompt.id, { kind: 'words', words });
+  }
+
+  #showWords(prompt: WordsPrompt): void {
+    this.#words = prompt;
+    this.#wordsShownAt = this.#place.now();
+    const editor = new Editor(this.#place.tui, EDITOR_THEME);
+    editor.onSubmit = (text) => this.#answerWords(prompt, text);
+    const hint = new FixedLine(dim(`${EDITOR_KEYS} · Enter alone or Esc lets it go on`));
+    this.#show([this.#shownText(`You interrupted ${prompt.owner}. Your words for ${prompt.owner}:`), editor, hint], editor);
   }
 
   #showPermission(prompt: PermissionPrompt): void {

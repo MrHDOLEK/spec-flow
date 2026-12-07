@@ -2,7 +2,8 @@ import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { suspendLine, type Suspension } from '../run-stops/named-stops.ts';
-import { askOwner, OWNER_AWAY, type ClarifyRecord, type RunSuspender } from './ask-owner.ts';
+import { type AskedQuestion, askOwner, OWNER_AWAY, QUESTION_WITHDRAWN, type ClarifyRecord, type RunSuspender } from './ask-owner.ts';
+import { OWNER_WORDS_DETAIL } from '../mastra/workflows/owner-interrupt.ts';
 import { hangupHandler, type HangupSignal } from './hangup.ts';
 import { LineTerminal } from './owner-terminal.ts';
 import { checkWords } from './owner-words.ts';
@@ -20,13 +21,24 @@ type Waiting<T> = { resolve: (value: T) => void; signal: AbortSignal };
 
 class HeldTerminal implements OwnerTerminal {
   readonly present: boolean;
+  readonly questionMinutes: number | undefined;
   readonly shown: string[] = [];
   readonly questions: Waiting<ChosenAnswer>[] = [];
   readonly permissions: Waiting<PermissionAnswer>[] = [];
+  readonly wordPrompts: Waiting<string>[] = [];
   closed = false;
 
-  constructor(present = true) {
+  constructor(present = true, questionMinutes?: number) {
     this.present = present;
+    this.questionMinutes = questionMinutes;
+  }
+
+  words(owner: string, signal: AbortSignal): Promise<string> {
+    this.shown.push(`words ${owner}`);
+    return new Promise((resolve, reject) => {
+      signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+      this.wordPrompts.push({ resolve, signal });
+    });
   }
 
   close(): void {
@@ -112,6 +124,92 @@ describe('prompt', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('words: the line terminal asks for words after an interrupt, and Enter alone lets the actor go on', async () => {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    let printed = '';
+    output.on('data', (chunk) => {
+      printed += String(chunk);
+    });
+    const lines = new LineTerminal(input, output, new SecretRedactor());
+    const words = lines.words('analyst', new AbortController().signal);
+    input.write('check the cache\n');
+    expect(await words).toBe('check the cache');
+    const none = lines.words('analyst', new AbortController().signal);
+    input.write('\n');
+    expect(await none).toBe('');
+    expect(printed).toContain('You interrupted analyst. Type your words for analyst, or press Enter to let it go on.\nanalyst> ');
+    lines.close();
+  });
+
+  it('words: the words prompt waits as long as a question, and a timeout lets the actor go on with no words while the run goes on', async () => {
+    const terminal = new HeldTerminal(true, 30);
+    const queue = new PromptQueue({ terminal, permissionMinutes: 10 });
+    const asked = queue.askWords({ owner: 'analyst', sessionId: 's-1' });
+    await vi.advanceTimersByTimeAsync(29 * 60_000);
+    expect(terminal.wordPrompts[0]?.signal.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await asked).toEqual({ kind: 'words', words: '' });
+    expect(terminal.wordPrompts[0]?.signal.aborted).toBe(true);
+    expect(queue.suspension()).toBeUndefined();
+    const next = queue.askPermission({ owner: 'developer', sessionId: 's-2' }, PERMISSION('abc'));
+    await vi.advanceTimersByTimeAsync(0);
+    terminal.permissions[0]?.resolve('allow');
+    expect(await next).toEqual({ kind: 'allow' });
+  });
+
+  it("withdraw: an interrupt withdraws the owner's shown permission and queued question, closes the shown one, and leaves the question open in the note", async () => {
+    const terminal = new HeldTerminal();
+    const queue = new PromptQueue({ terminal, permissionMinutes: 10 });
+    const { state, record } = clarifyRecord();
+    const permission = queue.askPermission({ owner: 'analyst', sessionId: 's-1' }, PERMISSION('abc'));
+    const other = queue.askPermission({ owner: 'developer', sessionId: 's-2' }, PERMISSION('def'));
+    const question = askOwner({
+      record,
+      queue,
+      suspender: suspenderInto(state.log),
+      asker: { owner: 'analyst', sessionId: 's-1' },
+      actor: 'analyst',
+      questions: QUESTIONS,
+      auto: false,
+      today: '2026-12-07',
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(queue.withdraw('analyst')).toBe(2);
+    expect(permissionReply(await permission, { command: 'git tag abc' })).toEqual({ behavior: 'deny', message: 'the owner interrupted' });
+    expect(await question).toEqual({ kind: 'withdrawn', ids: ['Q1', 'Q2'], reply: QUESTION_WITHDRAWN });
+    expect(terminal.permissions[0]?.signal.aborted).toBe(true);
+    expect(state.clarify).toBe(CLARIFY);
+    expect(state.log).toEqual([]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(terminal.shown).toEqual(['permission abc', 'permission def']);
+    terminal.permissions[1]?.resolve('deny');
+    expect(await other).toEqual({ kind: 'deny' });
+    expect(queue.pending()).toEqual([]);
+  });
+
+  it('stop: owner-words', async () => {
+    const terminal = new HeldTerminal();
+    const queue = new PromptQueue({ terminal, permissionMinutes: 10 });
+    const asked = queue.askWords({ owner: 'analyst', sessionId: 's-1' });
+    await vi.advanceTimersByTimeAsync(0);
+    const written: string[] = [];
+    await hangupHandler({
+      queue,
+      endChildren: async () => {},
+      writeSuspend: async (suspension) => {
+        written.push(`${suspension.stop} ${suspension.head.owner} ${suspension.head.sessionId}`);
+      },
+      writeInterrupted: async () => {
+        written.push('interrupted');
+      },
+      exit: () => {},
+    })('SIGHUP');
+    expect(await asked).toEqual({ kind: 'away', reason: 'hangup' });
+    expect(written).toEqual(['owner-words analyst s-1']);
+    expect(suspendLine({ stop: 'owner-words', detail: OWNER_WORDS_DETAIL })).toBe("run suspended: owner-words: interrupted, waiting for the owner's words");
   });
 
   it('prompt: the limit starts when the prompt shows', async () => {
@@ -447,10 +545,8 @@ describe('prompt terminal', () => {
   });
 });
 
-const POLISH_CLARIFY = [
+const ENGLISH_CLARIFY = [
   '#### Q1 — Which date format?',
-  '',
-  '*pl:* Jaki format daty?',
   '',
   '- **A. ISO 8601 (recommended)**.',
   '',
@@ -463,7 +559,21 @@ const POLISH_CLARIFY = [
 
 const POLISH = { owner: 'pl', record: 'en', knowledge: 'en' } as const;
 
-function ownerLanguageAsk(record: ClarifyRecord, terminal: OwnerTerminal, questions = QUESTIONS, auto = false) {
+const POLISH_QUESTIONS = [
+  {
+    id: 'Q1',
+    ownerText: 'Jaki format daty?',
+    options: [
+      { key: 'B', label: 'local', ownerLabel: 'lokalny' },
+      { key: 'A', label: 'ISO 8601', ownerLabel: 'ISO 8601 po polsku', description: 'sorts as text', ownerDescription: 'sortuje się jak tekst' },
+    ],
+    recommended: 'A',
+    kind: 'naming',
+  },
+  { id: 'Q2', ownerText: 'Gdzie to drukuje?', options: [{ key: 'A', label: 'stdout', ownerLabel: 'na ekran' }], recommended: 'A', kind: 'design' },
+];
+
+function ownerLanguageAsk(record: ClarifyRecord, terminal: OwnerTerminal, questions: AskedQuestion[] = POLISH_QUESTIONS, auto = false) {
   return askOwner({
     record,
     queue: new PromptQueue({ terminal, permissionMinutes: 10 }),
@@ -477,76 +587,97 @@ function ownerLanguageAsk(record: ClarifyRecord, terminal: OwnerTerminal, questi
   });
 }
 
+function recordingTerminal(shown: ShownQuestion[]): OwnerTerminal {
+  return {
+    present: true,
+    choose: async (question) => {
+      shown.push(question);
+      return { id: question.id, key: 'A', words: 'ok' };
+    },
+    allowOrDeny: async () => 'deny',
+    close: () => {},
+  };
+}
+
+function lineTerminal() {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const seen = { text: '' };
+  output.on('data', (chunk) => {
+    seen.text += String(chunk);
+  });
+  return { input, seen, terminal: new LineTerminal(input, output, new SecretRedactor()) };
+}
+
 describe('prompt owner language', () => {
-  it('prompt: owner language: an ID whose note lacks the line is refused while the languages differ', async () => {
-    const { state, record } = clarifyRecord(POLISH_CLARIFY);
-    const shown: string[] = [];
-    const terminal: OwnerTerminal = {
-      present: true,
-      choose: async (question) => {
-        shown.push(question.id);
-        return { id: question.id, key: 'A', words: 'ok' };
-      },
-      allowOrDeny: async () => 'deny',
-      close: () => {},
-    };
-    const result = await ownerLanguageAsk(record, terminal);
-    expect(result).toEqual({
-      kind: 'refused',
-      reply: 'refused: Q2 has no *pl:* line under it in your ## Clarify. Write the question in the owner’s language there first.',
-    });
+  it.each([
+    ['a question without ownerText', [{ ...POLISH_QUESTIONS[0], ownerText: undefined }], 'refused: Q1 has no ownerText. Give the question in Polish as ownerText. The note keeps the record language only.'],
+    ['an option without ownerLabel', [{ ...POLISH_QUESTIONS[1], options: [{ key: 'A', label: 'stdout' }] }], 'refused: option A of Q2 has no ownerLabel. Give its label in Polish as ownerLabel.'],
+    [
+      'an option with a description but no ownerDescription',
+      [{ ...POLISH_QUESTIONS[1], options: [{ key: 'A', label: 'stdout', ownerLabel: 'na ekran', description: 'the plain way' }] }],
+      'refused: option A of Q2 has no ownerDescription. Give its description in Polish as ownerDescription.',
+    ],
+  ])('prompt: owner language: %s is refused while the languages differ, with auto too', async (_case, questions, reply) => {
+    const { state, record } = clarifyRecord(ENGLISH_CLARIFY);
+    const shown: ShownQuestion[] = [];
+    const terminal = recordingTerminal(shown);
+    expect(await ownerLanguageAsk(record, terminal, questions as AskedQuestion[])).toEqual({ kind: 'refused', reply });
+    expect(await ownerLanguageAsk(record, terminal, questions as AskedQuestion[], true)).toEqual({ kind: 'refused', reply });
     expect(shown).toEqual([]);
     expect(state.log).toEqual([]);
-    expect((await ownerLanguageAsk(record, terminal, QUESTIONS, true)).kind).toBe('refused');
-    expect(state.clarify).toBe(POLISH_CLARIFY);
+    expect(state.clarify).toBe(ENGLISH_CLARIFY);
   });
 
-  it('prompt: owner language: the run shows the line from the note, the same after a resume', async () => {
-    const { record } = clarifyRecord(POLISH_CLARIFY);
-    const texts: string[] = [];
-    const terminal: OwnerTerminal = {
-      present: true,
-      choose: async (question) => {
-        texts.push(question.text);
-        return { id: question.id, key: 'A', words: 'ISO' };
-      },
-      allowOrDeny: async () => 'deny',
-      close: () => {},
-    };
-    const only = [QUESTIONS[0] as (typeof QUESTIONS)[number]];
-    const first = ownerLanguageAsk(record, terminal, only);
-    expect((await first).kind).toBe('answered');
-    const again = clarifyRecord(POLISH_CLARIFY);
-    expect((await ownerLanguageAsk(again.record, terminal, only)).kind).toBe('answered');
-    expect(texts).toEqual(['Q1 (pl): Jaki format daty?', 'Q1 (pl): Jaki format daty?']);
+  it('prompt: owner language: the line terminal shows the Polish text, labels and descriptions, and the note gets English only', async () => {
+    const { state, record } = clarifyRecord(ENGLISH_CLARIFY);
+    const { input, seen, terminal } = lineTerminal();
+    const asked = ownerLanguageAsk(record, terminal, [POLISH_QUESTIONS[0] as AskedQuestion]);
+    input.write('1\n');
+    input.write('\n');
+    expect(await asked).toEqual({ kind: 'answered', answers: [{ id: 'Q1', key: 'A', words: 'ISO 8601' }] });
+    expect(seen.text).toContain('\nJaki format daty?\n');
+    expect(seen.text).toContain('  1. A: ISO 8601 po polsku (recommended)\n     sortuje się jak tekst\n  2. B: lokalny\n');
+    expect(seen.text).toContain('Enter keeps "ISO 8601 po polsku", or add your words: ');
+    expect(seen.text).toContain('Q1 → A: ISO 8601 po polsku\n');
+    expect(seen.text).not.toContain('Which date format');
+    expect(state.clarify).toContain('**Answer:** A. "ISO 8601" (owner, 2026-12-05)');
+    expect(state.clarify).not.toMatch(/Jaki|polsku|sortuje|lokalny/);
+    terminal.close();
   });
 
-  it('prompt: owner language: with one language no line is needed', async () => {
+  it('prompt: owner language: the shown question carries the owner fields, the same after a resume', async () => {
+    const shown: ShownQuestion[] = [];
+    const terminal = recordingTerminal(shown);
+    const only = [POLISH_QUESTIONS[0] as AskedQuestion];
+    expect((await ownerLanguageAsk(clarifyRecord(ENGLISH_CLARIFY).record, terminal, only)).kind).toBe('answered');
+    expect((await ownerLanguageAsk(clarifyRecord(ENGLISH_CLARIFY).record, terminal, only)).kind).toBe('answered');
+    expect(shown.map((question) => [question.ownerText, question.options.map((option) => option.ownerLabel)])).toEqual([
+      ['Jaki format daty?', ['ISO 8601 po polsku', 'lokalny']],
+      ['Jaki format daty?', ['ISO 8601 po polsku', 'lokalny']],
+    ]);
+  });
+
+  it('prompt: owner language: with one language the plain fields show and the owner fields are dropped', async () => {
     const { record } = clarifyRecord();
-    const texts: string[] = [];
+    const shown: ShownQuestion[] = [];
     const result = await askOwner({
       record,
-      queue: new PromptQueue({
-        terminal: {
-          present: true,
-          choose: async (question) => {
-            texts.push(question.text);
-            return { id: question.id, key: 'A', words: 'ok' };
-          },
-          allowOrDeny: async () => 'deny',
-          close: () => {},
-        },
-        permissionMinutes: 10,
-      }),
+      queue: new PromptQueue({ terminal: recordingTerminal(shown), permissionMinutes: 10 }),
       suspender: { suspend: async () => {} },
       asker: { owner: 'analyst', sessionId: 's-1' },
       actor: 'analyst',
-      questions: QUESTIONS,
+      questions: [POLISH_QUESTIONS[0] as AskedQuestion, QUESTIONS[1] as AskedQuestion],
       auto: false,
       today: '2026-12-05',
       languages: { owner: 'en', record: 'en', knowledge: 'en' },
     });
     expect(result.kind).toBe('answered');
-    expect(texts[0]).toContain('#### Q1 — Which date format?');
+    expect(shown[0]?.text).toContain('#### Q1 — Which date format?');
+    expect(shown[0]?.ownerText).toBeUndefined();
+    expect(shown[0]?.options).toEqual([
+      { key: 'A', label: 'ISO 8601', description: 'sorts as text' },
+      { key: 'B', label: 'local' },
+    ]);
   });
 });

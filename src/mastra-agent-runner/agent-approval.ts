@@ -1,7 +1,7 @@
 import { type CallPolicy, decideCall } from '../actor-callbacks/call-decision.ts';
 import { placeHolds } from '../actor-callbacks/input-paths.ts';
 import { askOwnerPermission, type PermissionGateRun } from '../actor-callbacks/owner-permission.ts';
-import { OWNER_AWAY_AT_PERMISSION, OWNER_DENIED } from '../owner-prompts/permission-reply.ts';
+import { OWNER_AWAY_AT_PERMISSION, OWNER_DENIED, OWNER_INTERRUPTED_CALL } from '../owner-prompts/permission-reply.ts';
 import { LISTED_TOOL_PREFIX, RUN_SIDE_COMMANDS, type RuleForm, ruleForm } from './agent-tool-rules.ts';
 
 export type ApprovalVerdict = { allowed: true } | { allowed: false; message: string; away?: boolean };
@@ -60,6 +60,7 @@ export function agentApproval(input: AgentApprovalInput): AgentApproval {
     if (form === undefined || (typeof decision === 'object' && decision.kind === 'pass')) return ALLOWED;
     const outcome = await askOwnerPermission({ run: input.run, owner: input.owner, noteActor: input.noteActor, sessionId: input.sessionId }, tool, form.input, '');
     if (outcome.kind === 'away') return { allowed: false, message: OWNER_AWAY_AT_PERMISSION, away: true };
+    if (outcome.kind === 'withdrawn') return { allowed: false, message: OWNER_INTERRUPTED_CALL };
     return outcome.kind === 'deny' ? { allowed: false, message: OWNER_DENIED } : ALLOWED;
   };
 }

@@ -15,6 +15,7 @@ export const NAMED_STOPS = [
   'usage-limit',
   'foreign-line',
   'context-limit',
+  'owner-words',
 ] as const;
 
 export type NamedStop = (typeof NAMED_STOPS)[number];

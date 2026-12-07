@@ -12,7 +12,7 @@ import type { TakingInbox } from './told-words.ts';
 
 export const COMMIT_CHECK = join(import.meta.dirname, '..', '..', 'commit-check', 'commit-msg');
 
-export type CallbackRun = PermissionGateRun & { redactor: SecretRedactor; lines: string[]; grants: Set<string>; first(): Suspension | undefined };
+export type CallbackRun = PermissionGateRun & { queue: PromptQueue; redactor: SecretRedactor; lines: string[]; grants: Set<string>; first(): Suspension | undefined };
 
 export function ownerTerminal(answer: 'allow' | 'deny' | 'never'): OwnerTerminal {
   return {

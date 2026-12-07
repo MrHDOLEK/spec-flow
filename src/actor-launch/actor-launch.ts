@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { type CallbackWatch, missedLine } from '../actor-callbacks/callback-watch.ts';
 import { launchCallbacks } from '../actor-callbacks/launch-callbacks.ts';
 import { type LaunchPlan, type LaunchPolicy, launchPlan, type PlanInput, type ProfileStep, stepProfile } from '../actor-profiles/launch-plan.ts';
+import { modeOptions } from '../actor-profiles/profile-options.ts';
 import type { TakingInbox } from '../actor-callbacks/told-words.ts';
 import { type ActorRole, type ActorServerContext, type ActorServerFactory, FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
 import type { AskedQuestion, AskOwnerResult } from '../flow-contracts/owner-questions.ts';
@@ -15,6 +16,7 @@ import type { Suspension } from '../run-stops/named-stops.ts';
 import type { Environment } from '../flow-contracts/actor-environment.ts';
 import type { RecordedWrite } from '../flow-contracts/flow-record.ts';
 import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { PermissionMode } from '../flow-contracts/permission-modes.ts';
 import type { ActorProfile } from '../flow-contracts/actor-profile.ts';
 import { type ClaudeAccount, DEFAULT_ACCOUNT } from '../flow-contracts/claude-account.ts';
 import { BROWSER_SERVER_NAME } from '../flow-contracts/browser-server.ts';
@@ -74,6 +76,8 @@ export interface LaunchRun extends PermissionGateRun, LimitedRun {
   readonly browsers?: Set<{ close(): Promise<void> }> | undefined;
   readonly agentAborts?: Set<AbortController> | undefined;
   readonly checkModelInput?: boolean | undefined;
+  readonly interrupts?: Map<string, () => void> | undefined;
+  permissionMode?(): PermissionMode;
   sshKey(name: string): Promise<string>;
   observeStream(owner: string, event: StreamEvent): void;
   suspended(): Suspension | undefined;
@@ -99,7 +103,8 @@ export type ActorStep = {
 export type ActorOutcome =
   | { kind: 'ended'; sessionId: string; text: string; contextLimit?: ContextLimitEnd }
   | { kind: 'suspended'; sessionId: string; suspension: Suspension; text: string }
-  | { kind: 'failed'; sessionId: string; reason: string };
+  | { kind: 'failed'; sessionId: string; reason: string }
+  | { kind: 'interrupted'; sessionId: string; text: string };
 
 const REVIEWED_ACTORS: ReadonlySet<string> = new Set(['developer', 'qa']);
 const REVIEWER_MODEL: Pick<Options, 'model' | 'effort'> = { model: 'opus', effort: 'high' };
@@ -132,7 +137,7 @@ export function actorSdkOptions(run: LaunchRun, step: ActorStep, parts: LaunchPa
     cwd: step.cwd,
     pathToClaudeCodeExecutable: run.claudePath,
     settings: { disableAllHooks: true },
-    permissionMode: 'default',
+    ...modeOptions(run.permissionMode?.() ?? 'ask'),
     allowedTools: [`mcp__${FLOW_SERVER_NAME}__*`],
     strictMcpConfig: true,
     includePartialMessages: true,
@@ -221,7 +226,7 @@ async function prepared(run: LaunchRun, step: ActorStep, flowServer: McpServerCo
       return { refused: `the ssh agent for ${step.owner} did not start: ${errorText(error)}` };
     }
   }
-  const plan = promptedPlan(policy, placed, { profile, flowServer, sshAgentSocket });
+  const plan = promptedPlan(policy, placed, { profile, flowServer, sshAgentSocket, permissionMode: run.permissionMode?.() });
   if ('refused' in plan) {
     if (sshAgentSocket) await run.sshAgents.stop(step.owner);
     return { refused: plan.refused };
@@ -242,6 +247,7 @@ export async function launchActor(run: LaunchRun, step: ActorStep): Promise<Acto
   const written: string[] = [];
   const abort = new AbortController();
   let limit: LaunchLimit | undefined;
+  let interrupted = false;
 
   const baseContext = actorServerContext(run, step, () => sessionId, () => {
     stoppedHere = true;
@@ -268,6 +274,7 @@ export async function launchActor(run: LaunchRun, step: ActorStep): Promise<Acto
     policy: plan.callPolicy,
     sessionId: () => sessionId,
     permissionMinutes: ready.permissionMinutes,
+    mode: run.permissionMode?.() ?? 'ask',
     inbox: run.inbox,
     modelInputRedactor: run.checkModelInput ? run.redactor : undefined,
     handOff: limit?.guard,
@@ -285,6 +292,10 @@ export async function launchActor(run: LaunchRun, step: ActorStep): Promise<Acto
     run.taskMinutes,
   );
   run.stallTimers.set(step.owner, stall);
+  run.interrupts?.set(step.owner, () => {
+    interrupted = true;
+    abort.abort();
+  });
 
   const onEvent = (event: StreamEvent) => {
     run.observeStream(step.owner, event);
@@ -365,6 +376,7 @@ export async function launchActor(run: LaunchRun, step: ActorStep): Promise<Acto
   } finally {
     stall.stop();
     run.stallTimers.delete(step.owner);
+    run.interrupts?.delete(step.owner);
     if (launched && !ended) run.launchLog.ended(run.specId, sessionId, undefined);
     if (plan.sshAgentSocket) await run.sshAgents.stop(step.owner);
     if (plan.browser) {
@@ -380,6 +392,7 @@ export async function launchActor(run: LaunchRun, step: ActorStep): Promise<Acto
   const suspension = run.suspended();
   const cutShort = watched !== undefined || stoppedHere || failure !== undefined || abort.signal.aborted;
   if (suspension && cutShort) return { kind: 'suspended', sessionId, suspension, text };
+  if (interrupted) return { kind: 'interrupted', sessionId, text };
   const contextLimit = limitEnding(limit);
   if (contextLimit.kind !== 'none') return { kind: 'ended', sessionId, text, contextLimit };
   if (failure !== undefined) return { kind: 'failed', sessionId, reason: failure };
@@ -499,6 +512,11 @@ async function launchPlannedAgent(run: LaunchRun, step: ActorStep, planned: Plan
     abort.abort();
   }, run.redactor, run.taskMinutes);
   run.stallTimers.set(step.owner, stall);
+  let interrupted = false;
+  run.interrupts?.set(step.owner, () => {
+    interrupted = true;
+    abort.abort();
+  });
   run.sessionStarted(step.owner, sessionId);
   run.launchLog.launched({ specId: run.specId, owner: `${step.owner} runner=mastra-agent`, runPid: process.pid, pid: process.pid, args: [`model=${profile.model ?? 'none'}`, `sandbox=${profile.sandbox.kind}`] }, sessionId);
   const onEvent = (event: RunnerEvent) => {
@@ -516,12 +534,14 @@ async function launchPlannedAgent(run: LaunchRun, step: ActorStep, planned: Plan
   } finally {
     stall.stop();
     run.stallTimers.delete(step.owner);
+    run.interrupts?.delete(step.owner);
     run.agentAborts?.delete(abort);
     run.launchLog.ended(run.specId, sessionId, undefined);
   }
   if (watched) await run.suspend(step.noteActor, watched);
   const suspension = run.suspended();
   if (suspension && (outcome.kind === 'suspended' || watched !== undefined || marks.stoppedHere())) return { kind: 'suspended', sessionId, suspension, text: 'text' in outcome ? outcome.text : '' };
+  if (interrupted) return { kind: 'interrupted', sessionId, text: 'text' in outcome ? outcome.text : '' };
   const contextLimit = limitEnding(limit);
   if (contextLimit.kind !== 'none') return { kind: 'ended', sessionId, text: 'text' in outcome ? outcome.text : '', contextLimit };
   if (outcome.kind === 'failed') return { kind: 'failed', sessionId, reason: outcome.reason };

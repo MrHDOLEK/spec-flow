@@ -180,6 +180,7 @@ export function processWiring(options: WiringOptions): ProcessWiring {
     notesFolder: notesPlace({ configuration, env, home, repository }),
     vaultName: env.SPEC_VAULT || configuration.notes.vault,
     languages: configuration.language,
+    permissions: configuration.permissions,
     progress: (specId) => {
       const printer = new ProgressPrinter({ logPath: progressLogPath(home, specId), print: (line) => print(line, specId), redactor });
       return viewShown ? unheld(printer) : printer;
