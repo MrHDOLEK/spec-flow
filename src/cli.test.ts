@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { EXIT, main, type CliDeps } from './cli.ts';
+import { EXIT, main, type CliDeps, type Screens } from './cli.ts';
 import { markdownTable } from './flow-record/markdown-table.ts';
 import type { BoardAction, NewSpecOptions } from './mastra/run-wiring.ts';
 import { fakeFlowRecord } from './mastra/workflows/flow-record.fixture.ts';
@@ -12,6 +12,7 @@ import { MemoryRunStore, newSnapshot } from './mastra/workflows/run-store.ts';
 import { PROCESS_TEST_MS } from './process-test-timeout.fixture.ts';
 
 const folders: string[] = [];
+const WIDER_THAN_ANY_PATH: Screens = { out: { width: 400, colour: false }, err: { width: 400, colour: false } };
 
 afterEach(() => {
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
@@ -200,7 +201,7 @@ describe('cli', { timeout: PROCESS_TEST_MS }, () => {
     writeFileSync(join(folder, 'brief.md'), 'why\n');
     expect(await main(['new', 'A', 'title', '--brief', join(folder, 'brief.md'), '--worktree', '--auto'], deps)).toBe(EXIT.done);
     expect(await main(['new', 'ZZ-7', 'Print', 'the', 'date', '--work', join(folder, 'brief.md')], deps)).toBe(EXIT.done);
-    expect(await main(['new', 'B', '--brief', join(folder, 'missing.md')], deps)).toBe(EXIT.usage);
+    expect(await main(['new', 'B', '--brief', join(folder, 'missing.md')], deps, WIDER_THAN_ANY_PATH)).toBe(EXIT.usage);
     expect(await main(['board', 'sync'], deps)).toBe(EXIT.done);
     expect(await main(['board', 'move'], deps)).toBe(EXIT.usage);
     expect(created).toEqual([
