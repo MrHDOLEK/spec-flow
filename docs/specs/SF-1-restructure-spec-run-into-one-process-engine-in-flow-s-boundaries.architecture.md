@@ -1,0 +1,549 @@
+# SF-1 — architecture
+
+Every agent of SF-1 reads this file first: each frame step, each lane, each single agent and each fix run. It holds
+the parts, what each owns, what crosses between them, the rules each check holds, and one task file per slice. The
+decisions are in [ADR_0002](../ADR/ADR_0002.md). The drawing is
+[spec-run-3-components](../architecture/spec-run-3-components.drawio.svg). The close deletes this file.
+
+Short names: `E/` is `src/core/process-engine/`, `P/` is `src/processes/spec-flow/`, `A/` is `src/adapters/`, `B/` is
+`src/bridges/`, `M/` is `src/machine-upkeep/`, `C/` is `src/command-line/`. A library name with no prefix is a folder
+under `src/lib/`. "Design" is the approved design in the analyst's note. "Part 13" is its folder map.
+
+## 1. The parts
+
+| Package                        | Rank | Owns                                                                                               | Imports                                                                                                                                        |
+| ------------------------------ | ---- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/<concept>`            | 0    | One generic library each. Its names hold no engine word and no process word.                       | Other libraries, by declared edges only                                                                                                        |
+| `src/core/process-engine`      | 1    | The engine: claim, execution state, agent turns, human requests, guards, planner, step graph host  | Libraries, and its own lower layers                                                                                                            |
+| `src/processes/<process>`      | 2    | One process definition each, with its words, rules and services: `spec-flow`, `research`, `coding` | Libraries, an engine layer `index.ts` of rank ≤ its own layer, its own process                                                                 |
+| `src/machine-upkeep/<service>` | 2    | Setup and upkeep of this computer, outside any execution                                           | Libraries, engine `values`, `rules`, `io`                                                                                                      |
+| `src/adapters/<adapter>`       | 3    | One outside program, store or file format each                                                     | Libraries, an engine layer `index.ts` of rank ≤ its own layer but never `dsl`, the process `values` and `io` it implements                     |
+| `src/bridges/<bridge>`         | 4    | One outside framework each that hosts or observes the engine                                       | Libraries, engine `runtime` and below, engine `api`                                                                                            |
+| `src/command-line`             | 5    | `commands`, `views`, `run-server-routes`, `start-up`                                               | Engine `api`, `dsl`, `runtime` types, process `api` and `dsl`, `machine-upkeep`. Adapters and bridges only from `start-up`, through `import()` |
+
+Places outside the seven packages:
+
+- `src/import-guard/`, `src/extension-scenarios/` and `src/run-continuity/`
+- the entry files `src/cli.ts` and `src/mastra/index.ts`
+- `scripts/` and `bin/`
+- `src/mastra/workflows/`, the legacy engine, until slice 13 empties it
+
+The parts by name, from part 13 and the design's parts 5.8 and 5.9:
+
+| Package        | Parts                                                                                                                               |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Libraries (1)  | `pipeline`, `write-sequence`, `command-contract`, `command-help`, `similar-names`, `scope-registry`, `deadline-waits`               |
+| Libraries (2)  | `resource-scope`, `markdown-sections`, `layered-settings`, `shell-words`, `regex-literal`, `error-text`, `secret-redaction`         |
+| Libraries (3)  | `version-order`, `child-environment`, `install-root`, `clock`, `spawned-programs`, `git-commands`, `folder-lock`                    |
+| Libraries (4)  | `text-files`                                                                                                                        |
+| Adapters (1)   | `coding-agent`, `model-agent`, `notes-vault-plugin`, `notes-folder`, `note-write-lock`, `spec-files`, `execution-store-database`    |
+| Adapters (2)   | `notes-search-index`, `vault-knowledge`, `version-history`, `test-command`, `secret-store`, `settings-files`, `prompt-files`        |
+| Adapters (3)   | `progress-log-file`, `key-agent`, `agent-browser`, `terminal-panels`, `agent-accounts`, `context-windows-file`, `call-target-facts` |
+| Adapters (4)   | `scratch-folders`, `machine-parts`, `note-lint`, `run-server-client`, `skill-files`, `spec-kit-files`                               |
+| Bridges        | `workflow-host`, `trace-export`, `agent-tool-server`, `terminal-view`                                                               |
+| Machine upkeep | `machine-install`, `agent-accounts`, `settings-editing`, `notes-maintenance`                                                        |
+
+## 2. The engine's eleven layers
+
+A file imports only its own layer and lower ones. A process or an adapter uses the same layer names. Each layer has
+one `index.ts`, and other packages import a layer only through it.
+
+| Rank | Layer          | Owns                                                                                                                                           | Libraries it imports |
+| ---- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| 10   | `dsl`          | The functions that write a process definition                                                                                                  | any                  |
+| 9    | `api`          | `ProcessComposer`, the frozen definition, the execution services                                                                               | any                  |
+| 8    | `runtime`      | The claim, open executions, the execution scope and its one writer, `RecordedAppend`, the host step executor, the hang-up, `EngineConfig`      | any                  |
+| 7    | `planning`     | The planner, plan checks, plan rules, `explain()`                                                                                              | pure only            |
+| 6    | `operators`    | The step kinds, the step scope, the turn launcher, human requests                                                                              | any                  |
+| 5    | `io`           | Interfaces to the outside: runner, turn host, human channel, documents, version history, context source, post-run action, task work, telemetry | any                  |
+| 4    | `rules`        | Tool-call rules, permission modes, answer policies, guards, the counted limit, the stop policy                                                 | pure only            |
+| 3    | `reducers`     | `evolve`, turn state, stop rank, context meter, progress line, execution status                                                                | pure only            |
+| 2    | `storage`      | The store interface, its contract suite, the stored names codec                                                                                | pure only            |
+| 1    | `values`       | Plain data: state, events, tool calls, verdicts, requests, stops, ids                                                                          | pure only            |
+| 0    | `descriptions` | `Describable` and `Description`, for `explain()`                                                                                               | pure only            |
+
+The pure libraries are `pipeline`, `write-sequence`, `regex-literal`, `shell-words` and `markdown-sections`. Also
+pure are `similar-names`, `layered-settings`, `error-text`, `version-order` and `secret-redaction`. A type of a port
+library comes in with `import type`.
+
+## 3. What crosses
+
+- **Declared edges.** Only these edges join two libraries, two adapters or two bridges. Any other fails check 9.
+
+  | From                                                | To                  |
+  | --------------------------------------------------- | ------------------- |
+  | `B/workflow-host`                                   | `B/trace-export`    |
+  | `A/notes-folder`                                    | `A/note-write-lock` |
+  | `git-commands`                                      | `spawned-programs`  |
+  | `folder-lock`, `spawned-programs`, `deadline-waits` | `clock`             |
+  | `command-help`                                      | `similar-names`     |
+  | `secret-redaction`                                  | `regex-literal`     |
+
+- **Adapters by key.** A definition names an adapter part by key, as data. `C/start-up` maps each key to a factory in
+  `EngineConfig`. The planner refuses an unknown key.
+- **Processes never import each other.** A part that two processes share moves down into the engine or a library.
+- **Between agents:** the frame commit, the place exclusion files (one file per place under
+  `src/import-guard/place-exclusions/`), and this file. Nothing else.
+- **Stored names** cross the merge. The table below lists them. `operatorFlags` comes in slice 13 and leaves with the
+  removal.
+
+| Stored names            | Names                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| Kept from `4b9efb0` (1) | the table `spec_run_snapshots`, its columns and JSON keys, the lock path `locks/<ID>.lock`  |
+| Kept from `4b9efb0` (2) | the workflow id `specRun`, every step id, `runKey`, the telemetry keys, every log line form |
+| Kept from `4b9efb0` (3) | the settings keys, runner and tool names, `auto: true`, the board lock path                 |
+| Added by SF-1 (1)       | `autonomy`, `agentAnswering`, `sequences`, `answers`, `archiveChosen`, `archivePlace`       |
+| Added by SF-1 (2)       | `research_snapshots`, `coding_snapshots`, the key `<process>-<subject>`                     |
+
+## 4. The checks
+
+`src/import-guard/boundary-map.ts` is the one map of places and layers. Every check reads it.
+
+| #   | Refuses                                                                                                                                         | Tool               | On from      |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------------ |
+| 1   | A file under `src/` or `bin/` in no mapped place                                                                                                | dependency-cruiser | 1            |
+| 2   | An import the package table forbids                                                                                                             | dependency-cruiser | 1            |
+| 3   | An import against the layer rank, or a library missing from its layer's list                                                                    | dependency-cruiser | per module   |
+| 4   | A cross-package import that does not end at an `index.ts`                                                                                       | dependency-cruiser | per module   |
+| 5   | An npm path not on its package's row, or `vitest` in a production file                                                                          | dependency-cruiser | 1            |
+| 6   | A `node:` module in the engine or a process, other than `node:path` and `node:crypto`                                                           | dependency-cruiser | per module   |
+| 7   | `process`, `Date.now`, `Math.random`, `setTimeout`, `setInterval`, `new Date()` in the engine, a process or a pure library                      | Biome plugin       | per module   |
+| 8   | A cycle: file level without type-only edges, folder level over the seven new roots with them, and the edge `actor-callbacks` → `actor-profiles` | dependency-cruiser | 1            |
+| 9   | An edge between two adapters, bridges or libraries that is not declared                                                                         | dependency-cruiser | per module   |
+| 10  | An import of `command-line` from a file other than the two entry files                                                                          | dependency-cruiser | 9            |
+| 11  | A word of the wrong list in a name: process words in the engine and bridges, runner words in the engine, engine and process words in a library  | own test           | 2, 6, 13, 14 |
+| 12  | A process word as a string literal outside that process's `values`                                                                              | Biome plugin       | 3            |
+| 13  | A write to an execution state field outside `reducers`                                                                                          | own test           | 11           |
+| 14  | `extends` of an engine class outside its layer                                                                                                  | own test           | 3            |
+| 15  | `vi.mock` or `vi.doMock`                                                                                                                        | Biome plugin       | 1            |
+| 16  | An `import()` whose path is not a string literal                                                                                                | dependency-cruiser | 9            |
+| 17  | A missing path that a tool needs, or a `scripts/` file outside `tsconfig.json` or `biome.json`                                                  | own test           | 1            |
+| 19  | A call of `AgentRunner.start` outside `E/operators/agent-turn`                                                                                  | own test           | 13           |
+
+Check 18 of the design, the list of single pending imports, is gone: D15 excludes whole places. The own test also
+holds `plugin scopes match the map`: each plugin's `includes` in `biome.json` equals the places of its check.
+
+**Frozen files.** Normal work changes none of them. A change needs `AGENTS.md` or a file in `docs/ADR/` in the same
+commit, and the commit guard refuses it otherwise from slice 14.
+
+- the lint and import checks: `biome.json`, `.dependency-cruiser.mjs`, `code-patterns/*.grit`, `src/import-guard/**`
+- the tool files: `tsconfig.json`, `knip.json`, `.markdownlint-cli2.yaml`, `vitest.config.ts`, the `scripts` block of
+  `package.json`
+- the plain-language check: `.vale.ini`, `vale-styles/**`
+- the run's own checks: `config/notes.markdownlint.yaml`, `commit-check/commit-msg`
+- the six structure tests of the researcher's *Tests today*, at their moved paths
+- `commit-guard/pre-commit`
+
+## 5. How the agents work
+
+**Order.** Slices 0 to 12, then 13a to 13d, then 13, then 14. One slice at a time. 19 slice-ends and 5 frame steps.
+
+**A slice with lanes** (0, 2, 3, 5, 6, 14):
+
+1. The frame step, one agent (slice 0 has none). It makes every move and split of the slice and edits every shared
+   file. It proves its moves with the verification command whole. One review round reads it, and the orchestrator
+   commits it only after a green round.
+2. Up to 4 lanes at once, each in its own worktree off the frame commit. A lane changes only the paths it owns. It runs
+   only its own proofs with `nix-shell --run "npm test -- -t '<name>'"` and `npm run typecheck`, never the full suite.
+3. The join, by the orchestrator, for each lane in turn:
+
+   ```bash
+   /usr/bin/git -C <worktree> add -A
+   /usr/bin/git -C <worktree> diff --cached --name-only
+   /usr/bin/git -C <worktree> diff --cached --binary > <scratch>/developer_<slice>_<lane>.patch
+   /usr/bin/git apply --index <scratch>/developer_<slice>_<lane>.patch
+   ```
+
+   A path outside the lane's list stops the slice as a planning mistake. Then the orchestrator runs the verification
+   command whole, once and alone, in the background.
+
+**A slice with one agent** works its tasks in order in one worktree. A fresh agent takes the next open task in three
+cases:
+
+- the run ends
+- its context passes half
+- a wait passes 5 minutes
+
+**Worktrees.** `../spec-flow-SF-1-lane-<n>` (at most 4) and `../spec-flow-SF-1-solo`, reused from slice to slice. Run
+`npm ci` again only after slices 1, 2 and 14, which change `package-lock.json`.
+
+**The move tool** (slice 2 to slice 14) moves one folder and rewrites its importers through the language service:
+
+```bash
+nix-shell --run "node scripts/folder-move.ts <old folder> <new folder> --imports-only <scratch>/developer_<slice>_imports-only.txt"
+```
+
+It appends each file whose only change is an import line to the imports-only list. The reviewer reads
+`/usr/bin/git diff -M --stat` and `/usr/bin/git diff -M -- <file>` for every file not on that list. Nobody reads the
+import hunks: the type check, `npm test` and knip prove them.
+
+**Commits and slice-ends.** Agents never commit. The orchestrator commits by path with the hooks on, after a green
+review round: each frame step and each slice-end. Then, with a clean tree, it proves the slice-end at its hash:
+
+```bash
+mkdir -p ~/.cache/sf1-verify
+nix-shell --run 'npm test && npm run typecheck && bash bin/launcher.test.sh && npm run lint && npm run knip && markdownlint-cli2' > ~/.cache/sf1-verify/<hash>.log 2>&1; echo "exit $?" >> ~/.cache/sf1-verify/<hash>.log
+```
+
+From slice 5 it also runs `nix-shell --run "perl -e 'alarm 180; exec @ARGV' npm run studio:smoke"` into the same log
+before the exit line. Only after `exit 0` does it write `- slice <n> ends at <hash>` into the spec's `## Plan`, in
+the next commit. A red log is a review round, never a line.
+
+**Rounds.** 24 review points. A round is green with no `blocks` and no `should`. From the fourth round of a point, a
+`should` no longer holds it red. A point at its sixth round stops for the owner. The limit is 120 rounds in total.
+
+## 6. The run row's lifecycle
+
+The row in `spec_run_snapshots` is the state that outlives a process. A resume never reads the workflow tool's
+snapshot.
+
+| How a row leaves or changes                 | Status                                | What happens                                                                                                                                          |
+| ------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The close ends                              | `success`                             | The row stops holding the spec. The claim is the last thing released, after the final save.                                                           |
+| A step fails                                | `failed`                              | The row holds the spec. `spec-run resume` goes on from the place it stopped.                                                                          |
+| The process dies (`kill -9`, a crash)       | read as `interrupted` from a dead pid | The row holds the spec. A resume asks the open questions again. A close goes on at the next item, and `sequences` keeps each item from running twice. |
+| A stop or a human request with nobody there | `suspended`                           | The row and its reason are saved, and no process is left. A resume asks again.                                                                        |
+| `spec-run abandon <ID>` (slice 0)           | ended                                 | The row stops holding the spec. Its stored form joins the stored names test.                                                                          |
+| The store file is deleted                   | none                                  | A new start begins from the spec and the notes. The close checks every item again and skips the done ones.                                            |
+
+The board lock folder holds no file. Its holder file sits beside it as `board-Manager.lock.holder`, with the pid and the
+folder's inode. `Locks` takes a dead holder's lock over at once. It takes a lock older than 5 minutes over as `flow.sh`
+does. A failed `rmdir` counts as a try.
+
+## 7. Must not, for every agent
+
+- No lane changes a path outside its list, and no path is in two lanes.
+- No agent commits. No frame step is committed before its review round is green.
+- No lane runs the full `npm test`. The full suite runs at the frame step, the join and the slice-end, never two at
+  once.
+- No `import.meta.url` or `import.meta.dirname` points out of its own folder, except in `src/lib/install-root/`.
+- No board lock writes a file inside its folder.
+- No gate run uses a `SPEC_LOCK_DIR` other than `/Users/mrhdolek/.cache/spec-flow`.
+- No gate run edits or removes a vault file that existed before qa's first row.
+- No reviewer reads the move tool's import hunks.
+- No fresh agent and no fix run starts without its slice's task file below.
+- No stored name of `4b9efb0` changes. No frozen file changes without `AGENTS.md` or an ADR in the same commit.
+- No new name holds a catch-all word other than `lib` and `core`. No comment that the task did not ask for.
+- Every new test is Arrange-Act-Assert and checks one behaviour once: a contract, a flow, a mechanism or a structure.
+  A lane that deletes code deletes the old tests of that code in the same change.
+
+## 8. Task files
+
+The task numbers are the Plan's. A proof in backticks is a test name for the single-test command. The orchestrator
+writes each frame commit's hash into its slice before the lanes start.
+
+### Slice 0 — tasks, files owned, proofs, Must not
+
+No frame step. No folder moves.
+
+- **Task 1, lane L1.** Step P. Copy ZZ-1, AG-9 and AG-11 read-only, with `sqlite3 -readonly` on a `mode=ro` URL.
+  Redact the copies, and write the resume test on them. Add `scripts/**/*.ts` to the type check and lint. Fix the 3
+  errors at `scripts/native-packages.ts:50`.
+  - Owns: `scripts/open-row-copies.ts`, `scripts/native-packages.ts`, `src/run-continuity/open-row-copies/`.
+  - Owns: `src/run-continuity/resume-copies.test.ts`, `tsconfig.json` `include`, `biome.json` `files.includes`.
+  - Proofs: `resumes the owner copies`, `copies hold no path or name`.
+- **Task 2, lane L2.** Two runs in one process, and the served hang-up.
+  - Owns: `src/run-continuity/two-runs.test.ts`, `src/run-continuity/served-hang-up.test.ts`.
+  - Proofs: `two runs stay apart`, `served hang-up`.
+- **Task 3, lane L3.** The stored names test, with the table and the board lock path. The `specRun` shape test. The
+  corpora of log lines, the raw stream and transcripts.
+  - Owns: `src/run-continuity/stored-names.test.ts`, `src/run-continuity/spec-run-shape.test.ts`.
+  - Owns: `src/run-continuity/corpora/`.
+  - Proofs: `stored names`, `specRun shape`.
+- **Task 4, lane L4.** `spec-run abandon`. `install-root`, with every outward anchor moved onto it. That is 32 lines in
+  28 files. `npm run typecheck` joins `docs/specs/README.md:18`.
+  - Owns: `src/cli/abandon.ts`, `src/cli/command-catalog.ts`, `src/lib/install-root/`, `docs/specs/README.md`.
+  - Owns: the 28 files with an outward anchor.
+  - Proofs: `abandon ends an open row`, `install-root holds every outward anchor`.
+- **Must not.** The names file `~/.config/spec-run/sf1-redaction-names.txt` stays outside the repository. A copy holds
+  no path, name or spec text. No step writes the live store.
+
+### Slice 1 — tasks, files owned, proofs, Must not
+
+One agent. It owns these files:
+
+- the checks: `.dependency-cruiser.mjs`, `src/import-guard/`, `code-patterns/`, `biome.json`
+- the tools: `package.json`, `package-lock.json`, `knip.json`, `shell.nix`, `.vale.ini`, `vale-styles/`
+- the cycle: `src/actor-callbacks/`, `src/actor-profiles/`
+- the documents: `AGENTS.md`, `README.md` *Change it*, the status line of `docs/ADR/ADR_0001.md`
+- the hook: `docs/specs/README.md`
+
+Tasks:
+
+- **Task 5.** The map of every file. The cruiser rules for checks 1 to 6, 8 to 10 and 16. Check 8 is three rules. The
+  43 overrides become rules with samples, and they leave `biome.json` in the same commit. Write the place exclusion
+  files. Turn on `noReExportAll`.
+  - Proofs: `boundary samples`, `npm run lint`.
+- **Task 6.** Biome plugins for checks 7, 12 and 15. The own test for checks 11, 13, 14, 17 and 19, with self-check
+  samples. Declare `oxc-parser`. Break the T4 cycle.
+  - Proofs: `process words`, `code patterns`, `plugin scopes match the map`.
+  - Proof: the rule `t4-callbacks-to-profiles` in `npm run lint` gives 5 before and 0 after.
+- **Task 7.** `AGENTS.md` lists every project rule with the check that holds it. It holds the frozen list and the ban
+  on changing checks. It names `lib` and `core` as the owner's names. Add Vale with two rules. Add the line "Checks,
+  A39: replaced by ADR_0002." under ADR_0001's status. Name `AGENTS.md` in the hook's guardrails line.
+  - Proof: `nix-shell --run 'vale AGENTS.md README.md'`.
+- **Must not.** No `noRestrictedImports` stays in `biome.json`. No exclusion names a single import.
+
+### Slice 2 — tasks, files owned, proofs, Must not
+
+Frame commit: not written yet.
+
+- **Task 8, frame.** Write the move tool `scripts/folder-move.ts` with ts-morph and its imports-only list. Move the 22
+  folders into `src/lib/`. Make the nine renames for check 11. Split `cli-help/` into `command-help` and
+  `similar-names`. Add the places of the six new libraries to the map and to `AGENTS.md`.
+  - Proof: the verification command whole.
+- **Task 9, lane L1.** The pure libraries get isolation tests and contract suites.
+  - Proofs: `<library> isolation`, `<library> contract`.
+- **Task 10, lane L2.** The port libraries, except `folder-lock`, get isolation tests and contract suites.
+  - Proofs: `<library> isolation`, `<library> contract`.
+- **Task 11, lane L3.** The new libraries: `deadline-waits` with `settle`, `resource-scope`, `scope-registry`,
+  `pipeline`, `write-sequence`, `command-contract`.
+  - Proof: `<library> contract`.
+- **Task 12, lane L4.** `Locks` with synchronous `tryTake` and `release`. `boardPolicy` as part 6 says. The claim, the
+  note lock and the board lock move onto `Locks`.
+  - Owns: `src/lib/folder-lock/`, `src/mastra/workflows/run-claim.ts`, `src/vault-client/note-lock.ts`.
+  - Owns: `src/board/board-lock.ts`, `src/flow-record/flow-context.ts`.
+  - Proofs: `two tryTake calls in one tick`, `board lock folder stays empty`, `board lock left by a killed holder`.
+- **Must not.** The move tool uses only the language service's `getEditsForFileRename`. `Directory.move` drops the
+  `.ts` extension.
+
+### Slice 3 — tasks, files owned, proofs, Must not
+
+Frame commit: not written yet.
+
+- **Task 13, frame.** Dissolve `src/flow-contracts/` (22 files) by part 13.1, with its importers. Create
+  `E/descriptions`, `E/values`, `E/storage`, `E/reducers` and `P/values`. Create the layer folders those files need:
+  `E/rules`, `E/io`, `E/operators`, `P/api`, `M/agent-accounts`. Add their places, the eleven permit lists, checks 12
+  and 14, and the `AGENTS.md` lines.
+  - Proof: the verification command whole.
+- **Task 14, lane L1.** The log line codec.
+  - Owns: `E/descriptions/**`, `E/values/**`.
+  - Proof: `log line corpus round trip`.
+- **Task 15, lane L2.** The store stand-in and the reducers.
+  - Owns: `E/storage/**`, `E/reducers/**`.
+  - Proof: `storage contract`.
+- **Task 16, lane L3.** Check 3 on the type sketches.
+  - Owns: `P/values/**`, `src/import-guard/layer-sketches/**`.
+  - Proof: `layer sketches`.
+- **Must not.** No lane writes outside its folders. The codec reads the slice 0 corpora and writes nothing outside.
+
+### Slice 4 — tasks, files owned, proofs, Must not
+
+One agent. It owns these files:
+
+- the rules: `E/rules`, `src/actor-callbacks/`, `P/rules`, `P/dsl/`
+- the legacy engine: `src/mastra/workflows/run-engine.ts`, `spec-run.ts`, `run-store.ts`, the remote body
+- the front matter writers: `src/vault-flow/spec-record.ts`, `src/flow-record/spec-file.ts`, `spec-resolution.ts`,
+  `spec-progress.ts`
+- the proofs: `src/extension-scenarios/`, `src/run-continuity/stored-names.test.ts`, `docs/ADR/ADR_0003.md`
+- the probe branches `SF-1-mode-probe-before` and `SF-1-mode-probe-after`
+
+Tasks:
+
+- **Task 17.** `CallDecision`, the call floor and the modes.
+  - Proof: `call decision`.
+- **Task 18.** The answer policies, `PolicyFloor`, the counted limit, the stop policy and the lists-only composer.
+  - Proof: `answer policies`.
+- **Task 19.** `agentAnswersAt` and the leaving round at the architect. `StartInput` carries `autonomy` into the row,
+  the front matter and the remote body. `HumanRequest.tags`.
+  - Proof: `auto-until-architect`.
+- **Task 20.** The fourth-mode probe on `4b9efb0` and on the slice 4 commit. ADR_0003 records both diff stats. It also
+  names each changed `it(...)` body of `run-engine.test.ts`. E1 and E6.
+  - Proofs: `fourth permission mode`, `E1 scenario`, `E6 scenario`.
+- **Must not.** No `it(...)` body of `run-engine.test.ts` changes unless ADR_0003 names it. Every policy where agents
+  answer still writes `auto: true`.
+
+### Slice 5 — tasks, files owned, proofs, Must not
+
+Frame commit: not written yet.
+
+- **Task 21, frame.** The frame does six things:
+  - the `E/io` ports, with their contract suites and stand-ins
+  - `FlowContext` out of its 23 files in 8 folders
+  - the adapters' folders moved into `A/`
+  - `vault-flow/vault-flow-parts.ts` moved to `C/start-up/`, where it builds each adapter by the constructor the frame
+    names
+  - the adapter parts of `configuration-schema.ts`
+  - `scripts/studio-smoke.ts`, the scripts `studio:smoke` and `config-schema`, `docs/specs/README.md:26-27`, and the
+    `AGENTS.md` lines
+  - Proofs: the verification command whole, `<port> contract`, and `studio:smoke`, seen red once.
+- **Task 22, lane L1.** Owns `A/spec-files/**` and `P/io/**`.
+  - Proof: `spec records contract`.
+- **Task 23, lane L2.** Owns `A/execution-store-database/**`.
+  - Proof: `execution store contract`.
+- **Task 24, lane L3.** Owns the other slice 5 adapters under `A/`, and `A/vault-knowledge/**`.
+  - Proof: `<port> contract`.
+- **Must not.** A lane keeps the frame's constructors as they are. Each lane deletes only its own place exclusion files.
+
+### Slice 6 — tasks, files owned, proofs, Must not
+
+Frame commit: not written yet.
+
+- **Task 25, frame.** The frame does five things:
+  - moves and splits `actor-launch/`, `actor-stream/`, `actor-transcript/` and `mastra-agent-runner/`
+  - moves `context-hand-off/` by its row: the guard to `E/operators`, `mastra-hand-off.ts` to `A/model-agent`,
+    `freshSessionPrompt` to `P/io`, the texts to `P/values`
+  - moves `stub-claude.fixture.ts` to `A/coding-agent`, with the resume test's import
+  - writes the `E/io` ports `AgentRunner`, `TurnHost` with its hand-off member, `RunnerCheck`, `AgentToolServer` and
+    `RunnerAbilities.loadsSkills`, with one contract suite and a stand-in
+  - adds `SpanParent`, check 11 for runner words, and the `AGENTS.md` lines
+  - Proofs: the verification command whole, `agent runner contract`.
+- **Task 26, lane L1.** Owns `A/coding-agent/**`. The `LaunchLevel` and `ToolCallKind` maps. The raw stream test.
+  Each turn chooses the skills it loads. `restart` and `SessionStart` in the launch. The author-marks probe.
+  - Proofs: `agent runner contract`, `raw stream`.
+- **Task 27, lane L2.** Owns `A/model-agent/**`: the model runner with its hand-off.
+  - Proofs: `agent runner contract`, `context hand-off`.
+- **Task 28, lane L3.** The engine side: O2, `TurnEnd` with `interrupted`, and the skills decision in the turn
+  launcher. The hand-off guard, `write_hand_off`, and `auto.waitFor` for `context-hand-off`.
+  - Owns: `src/mastra/workflows/run-engine.ts`, `E/operators`, `src/actor-operations/actor-scope.ts`, `owner-waits.ts`.
+  - Proofs: `skills decision`, `interrupted turn end`, `context hand-off`.
+- **Must not.** Nobody edits `decision-kinds.ts`. It already lists `context-hand-off`.
+
+### Slice 7 — tasks, files owned, proofs, Must not
+
+One agent. It owns `E/operators/human-requests`, `B/terminal-view`, `owner-prompts/`, `run-view/` and `run-engine.ts`.
+
+- **Task 29.** `HumanChannel`, `ExecutionView` and the `words` kind.
+  - Proof: `human requests`.
+- **Task 30.** The terminal view bridge, Esc and Shift+Tab, O3.
+  - Proof: `terminal view keys`.
+- **Must not.** Requests keep working under `serve`.
+
+### Slice 8 — tasks, files owned, proofs, Must not
+
+One agent. It owns these files:
+
+- `E/runtime`, `C/start-up`, `B/workflow-host` with `spec-run.ts`, `B/trace-export`
+- the engine parts of `run-claim.ts`, `run-control.ts` and `run-session.ts`
+- root edges 3, 4, 6 and 11
+
+Tasks:
+
+- **Task 31.** The runtime beside the legacy `snapshot`, and `RecordedAppend`.
+  - Proof: `kill between record and append`.
+- **Task 32.** `C/start-up`, the two bridges and the root edges.
+  - Proof: `two concurrent start-async calls`.
+- **Must not.** The claim stays the scope's first resource, and its release stays the last close.
+
+### Slice 9 — tasks, files owned, proofs, Must not
+
+One agent. It owns these files:
+
+- `cli/` into `C/commands` and `C/views`, and the command table
+- `run-server/` into `C/run-server-routes`, and `session-server/` into `B/agent-tool-server`
+- `E/api`, `P/api`, `M/` and `knip.json`
+- root edges 1, 2, 5 and 7 to 10
+
+Tasks:
+
+- **Task 33.** The command chain, knip's entry, and checks 10 and 16.
+  - Proof: `help lists every command`.
+- **Task 34.** The route table and the agent tool server.
+  - Proof: `route table`.
+- **Task 35.** `E/api`, `P/api`, `machine-upkeep`, the knowledge tools and E3.
+  - Proof: `E3 scenario`.
+- **Must not.** The route table stays the one list of routes, with `/interrupt` and `/mode`.
+
+### Slice 10 — tasks, files owned, proofs, Must not
+
+One agent. It owns these files:
+
+- `CheckedSequence`, `sequences`, the close saga in `P/operators`, the legacy close in `run-engine.ts`
+- the pipelines
+- `A/coding-agent/scripted-claude.fixture.ts`, `scripts/close-kill-sweep.ts`
+- `src/run-continuity/stored-names.test.ts`
+
+Tasks:
+
+- **Task 36.** O5 and O6: `CheckedSequence`, `sequences` and the close saga.
+  - Proof: `close resumes after kill`.
+- **Task 37.** The pipelines.
+  - Proof: `pipeline corpus`.
+- **Task 38.** The stand-in runner behind `SPEC_RUN_CLAUDE_PATH`, and the sweep. At each kill the sweep stops the
+  process and reads the last finished item from `sequences`. A gap fails it.
+  - Proofs: `scripted runner writes the notes`, `sweep fails on a gap`.
+- **Must not.** No close item runs twice after a resume.
+
+### Slice 11 — tasks, files owned, proofs, Must not
+
+One agent. It owns the legacy engine's 40 writes, `evolve`, the events and check 13.
+
+- **Task 39.** `evolve` and the events.
+  - Proof: `recorded events give the snapshot`.
+- **Task 40.** The 40 direct writes become `apply` events. Check 13 turns on (O7).
+  - Proof: `interleaving`.
+- **Must not.** Check 13 has no place exclusion.
+
+### Slice 12 — tasks, files owned, proofs, Must not
+
+One agent. It owns these files:
+
+- `E/planning`, the composer, `E/dsl`, `P/dsl`
+- `spec-run explain`, the Spec Kit context source and the archive
+- the legacy engine's reads of the plan, `src/run-continuity/stored-names.test.ts`
+
+Tasks:
+
+- **Task 41.** `E/planning`, the composer and the plan checks.
+  - Proof: `plan equals specRun shape`.
+- **Task 42.** `E/dsl` and `P/dsl` with the full `specFlow`.
+  - Proof: `plan equals specRun shape`.
+- **Task 43.** `explain`, the Spec Kit source and the archive question. E4 and E5.
+  - Proofs: `explain three views`, `critic turn carries no Spec Kit file`, `archive skipped on no`.
+  - Proofs: `E4 scenario`, `E5 scenario`.
+- **Must not.** The archive and `explain` pass the one redactor. A critic's turn carries no Spec Kit file.
+
+### Slices 13a to 13d — tasks, files owned, proofs, Must not
+
+One agent each. Each owns its operator group, its replay, and its flag default in `config/defaults.yaml`.
+
+- **Task 44, 13a.** `RoutedSteps` and `DecidedLoop`.
+  - Proof: `replay 13a`.
+- **Task 45, 13b.** `AgentTurn`, `SecondOpinion`, `TaskStep` and E2.
+  - Proofs: `replay 13b`, `E2 scenario`.
+- **Task 46, 13c.** `ParallelSteps`.
+  - Proof: `replay 13c`.
+- **Task 47, 13d.** `HumanGate`, with today's forced suspends.
+  - Proof: `replay 13d`.
+- **Must not.** The flag moves to `engine` only in the slice-end commit. No operator with side effects runs twice. The
+  shadow log of each replay is empty. O8 and O9 stay out.
+
+### Slice 13 — tasks, files owned, proofs, Must not
+
+One agent. It owns these files:
+
+- the step graph from the physical plan
+- the legacy files with `run-engine.test.ts`, the flags and `engine.operators`
+- checks 11 and 19, `src/run-continuity/stored-names.test.ts`
+
+Tasks:
+
+- **Task 48.** The step graph from the physical plan.
+  - Proof: `specRun shape`.
+- **Task 49.** The legacy files, the four flags and `engine.operators` go. `operatorFlags` leaves the stored names.
+  Checks 11 and 19 turn on.
+  - Proofs: `specRun shape`, `stored names`.
+- **Must not.** The shape of `specRun` and every other stored name stay.
+
+### Slice 14 — tasks, files owned, proofs, Must not
+
+Frame commit: not written yet.
+
+- **Task 50, frame.** The frame does five things:
+  - `package.json` `imports`, and every import site it changes
+  - removes the move tool and ts-morph
+  - writes `C/commands/run.ts` and its command table row
+  - writes the table per process in `A/execution-store-database`, and the stored names of the two tables
+  - adds the places and `AGENTS.md` lines of `processes/research`, `processes/coding` and `adapters/test-command`,
+    and check 11 for bridges
+  - Proofs: the verification command whole, `two processes keep their tables`, `stored names`.
+- **Task 51, lane L1.** Owns `src/processes/research/**`.
+  - Proof: `research definition on DirectHost`.
+- **Task 52, lane L2.** Owns `src/processes/coding/**`, `src/adapters/test-command/**` and the E7 file in
+  `src/extension-scenarios/`.
+  - Proofs: `coding definition on DirectHost`, `E7 scenario`.
+- **Task 53, lane L3.** The documents, the commit guard, and the drawing checked against the code.
+  - Owns: `README.md`, `AGENTS.md`, `commit-guard/pre-commit`, `docs/architecture/spec-run-3-components.drawio.svg`.
+  - Owns: the test `no place exclusions`.
+  - Proofs: `commit guard refuses a frozen file`, and `no place exclusions` at the join.
+- **Must not.** The coding process gets no command row. The last place exclusion file goes in this slice.
