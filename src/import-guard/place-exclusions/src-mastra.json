@@ -1,0 +1,6 @@
+{
+  "place": "src/mastra",
+  "checks": [15],
+  "endsInSlice": "13",
+  "reason": "src/mastra/index.test.ts replaces modules with vi.doMock until slice 13 removes the legacy engine"
+}

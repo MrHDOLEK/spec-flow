@@ -8,7 +8,7 @@ import { LocalSandbox, WORKSPACE_TOOLS } from '@mastra/core/workspace';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { callbackRun, callPolicy, inboxOf } from '../actor-callbacks/callback-run.fixture.ts';
-import { developerProfile } from '../actor-callbacks/launch-policy.fixture.ts';
+import { developerProfile } from '../actor-profiles/launch-policy.fixture.ts';
 import type { ActorProfile } from '../flow-contracts/actor-profile.ts';
 import type { RunnerEvent, RunnerStep } from '../flow-contracts/actor-runner.ts';
 import { FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';

@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { gitLines } from '../actor-profiles/git-read.ts';
+import { gitLines } from './git-read.ts';
 import { gitHost, hostedRepository } from './git-hosts.ts';
 import { expandHome, placeHoldsReal } from './input-paths.ts';
 import type { OutsideJudgement, OutsidePlaces } from './outside-commands.ts';

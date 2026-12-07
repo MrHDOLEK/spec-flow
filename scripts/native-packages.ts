@@ -42,7 +42,7 @@ function runningLibc(): Platform['libc'] {
 type OptionValue = string | boolean | undefined;
 
 function textOption(name: string, value: OptionValue): string | undefined {
-  if (typeof value === 'boolean') throw new Error(`native-packages: --${name} takes a value, not ${value}`);
+  if (typeof value === 'boolean' || value === '') throw new Error(`native-packages: --${name} takes a value, not ${JSON.stringify(value)}`);
   return value;
 }
 

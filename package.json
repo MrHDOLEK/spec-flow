@@ -9,7 +9,7 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "lint": "biome lint",
+    "lint": "biome lint && depcruise --config .dependency-cruiser.mjs src bin scripts",
     "knip": "knip",
     "config-schema": "node src/run-configuration/schema-file.ts",
     "studio": "MASTRA_SKIP_DOTENV=1 SPEC_RUN_REPOSITORY=${SPEC_RUN_REPOSITORY:-$(cd ../.. && pwd)} mastra dev"
@@ -41,9 +41,12 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
+    "@swc/core": "1.16.30",
     "@types/node": "26.6.11",
+    "dependency-cruiser": "18.9.0",
     "knip": "6.53.0",
     "mastra": "1.41.0",
+    "oxc-parser": "0.161.0",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   },

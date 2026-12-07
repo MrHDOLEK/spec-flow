@@ -10,7 +10,7 @@ import { startCommitRules } from '../actor-callbacks/commit-check.ts';
 import { FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
 import { actorProfile, loadConfiguration } from '../run-configuration/run-configuration.ts';
 import { claudeHome } from './claude-home.fixture.ts';
-import { gitRead } from './git-read.ts';
+import { gitRead } from '../actor-callbacks/git-read.ts';
 import { type LaunchPolicy, launchPlan, stepProfile } from './launch-plan.ts';
 import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 

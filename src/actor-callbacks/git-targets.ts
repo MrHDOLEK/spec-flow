@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { gitLines } from '../actor-profiles/git-read.ts';
+import { gitLines } from './git-read.ts';
 import { gitHostUrl, urlForm } from './git-hosts.ts';
 import type { GitForm, OutsideJudgement, OutsidePlaces } from './outside-commands.ts';
 import { refuse } from './refusal.ts';

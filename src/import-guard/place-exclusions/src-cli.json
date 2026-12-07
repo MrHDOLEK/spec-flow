@@ -1,0 +1,6 @@
+{
+  "place": "src/cli",
+  "checks": [16],
+  "endsInSlice": "9",
+  "reason": "src/cli/command-catalog.ts loads each command file by a computed import() until the command table of command-line/start-up replaces it"
+}

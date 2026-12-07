@@ -37,10 +37,10 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 
 ### Slice 1, one agent
 
-- [ ] 5. The map of every file, the cruiser rules for checks 1 to 6, 8 to 10 and 16, the 43 overrides out of `biome.json`, the place exclusion files — D15, D18 · proved by `boundary samples`, `npm run lint`
-- [ ] 6. Biome plugins for checks 7, 12 and 15, the own test for checks 11, 13, 14, 17 and 19, the T4 cycle broken — D18 · proved by `process words`, `code patterns`, `plugin scopes match the map`
+- [x] 5. The map of every file, the cruiser rules for checks 1 to 6 and 8 to 10, the 43 overrides out of `biome.json`, the place exclusion files — D15, D18 · proved by `boundary samples`, `cruiser wiring`, `place exclusions`, `npm run lint`
+- [x] 6. Biome plugins for checks 7, 12 and 15, the own test for the `process` part of check 7 and checks 11, 13, 14, 16, 17 and 19, the T4 cycle broken — D18 · proved by `process words`, `code patterns`, `plugin scopes match the map`
   - From the slice 0 review: the Done 24 check holds its own session prefix and place marks, not the redactor's. `native-packages` refuses an empty `--os=` or `--cpu=` and gets a test · proved by `stored names`, `native packages refuse a bare or empty flag`
-- [ ] 7. `AGENTS.md` with every rule and the frozen list, Vale, the pointer line in ADR_0001, the hook's guardrails line — D12, D13, D20, D27 · proved by `nix-shell --run 'vale AGENTS.md README.md'`
+- [x] 7. `AGENTS.md` with every rule and the frozen list, Vale, the pointer line in ADR_0001, the hook's guardrails line — D12, D13, D20, D27 · proved by `nix-shell --run 'vale AGENTS.md README.md'`
 
 ### Slice 2, a frame step and four lanes
 
@@ -130,6 +130,7 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 - [ ] 51. Lane: `processes/research` — D7 · proved by `research definition on DirectHost`
 - [ ] 52. Lane: `processes/coding`, `adapters/test-command`, E7 — D7 · proved by `coding definition on DirectHost`, `E7 scenario`
 - [ ] 53. Lane: `README.md`, `AGENTS.md`, the commit guard, the drawing checked against the code — D12, D13, D19, D25 · proved by `commit guard refuses a frozen file`, `no place exclusions` at the join
+  - From the slice 1 review: check 7 walks the sequence prefixes after `typeof` too, and samples 83 and 87 assert their kind of use. Row 7 of the architecture file and ADR_0002 name the plugin's five call forms, as `AGENTS.md` does · proved by `code patterns`
 
 ### Slice ends
 

@@ -11,11 +11,11 @@ lives in the Obsidian vault `Manager`, not here. The process is the skill `skill
 - **Plans:** none. The spec file is the plan.
 - **Decision record:** `docs/ADR/`, one file per decision, the template is in
   `prompts/references/formats.md`.
-- **Guardrails:** `README.md`, `skill/SKILL.md`.
+- **Guardrails:** `AGENTS.md`, `README.md`, `skill/SKILL.md`.
 - **Verification:** one command from the repository root, in the Nix shell of `shell.nix`:
 
   ```bash
-  nix-shell --run 'npm test && npm run typecheck && bash bin/launcher.test.sh && npm run lint && npm run knip && markdownlint-cli2'
+  nix-shell --run 'npm test && npm run typecheck && bash bin/launcher.test.sh && npm run lint && npm run knip && markdownlint-cli2 && vale AGENTS.md README.md'
   ```
 
 - **Single test:** `nix-shell --run "npm test -- -t '<name>'"`.

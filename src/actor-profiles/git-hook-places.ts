@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { pathInside } from '../actor-callbacks/input-paths.ts';
-import { gitRead } from './git-read.ts';
+import { gitRead } from '../actor-callbacks/git-read.ts';
 
 export type HookPlaceInput = { home: string; cwd: string };
 

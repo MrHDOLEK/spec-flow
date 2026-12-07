@@ -12,6 +12,7 @@
   ],
   "ignoreExportsUsedInFile": true,
   "ignoreDependencies": [
-    "@mastra/deployer"
+    "@mastra/deployer",
+    "@swc/core"
   ]
 }

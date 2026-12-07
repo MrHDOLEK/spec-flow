@@ -99,29 +99,33 @@ library comes in with `import type`.
 
 `src/import-guard/boundary-map.ts` is the one map of places and layers. Every check reads it.
 
-| #   | Refuses                                                                                                                                         | Tool               | On from      |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------------ |
-| 1   | A file under `src/` or `bin/` in no mapped place                                                                                                | dependency-cruiser | 1            |
-| 2   | An import the package table forbids                                                                                                             | dependency-cruiser | 1            |
-| 3   | An import against the layer rank, or a library missing from its layer's list                                                                    | dependency-cruiser | per module   |
-| 4   | A cross-package import that does not end at an `index.ts`                                                                                       | dependency-cruiser | per module   |
-| 5   | An npm path not on its package's row, or `vitest` in a production file                                                                          | dependency-cruiser | 1            |
-| 6   | A `node:` module in the engine or a process, other than `node:path` and `node:crypto`                                                           | dependency-cruiser | per module   |
-| 7   | `process`, `Date.now`, `Math.random`, `setTimeout`, `setInterval`, `new Date()` in the engine, a process or a pure library                      | Biome plugin       | per module   |
-| 8   | A cycle: file level without type-only edges, folder level over the seven new roots with them, and the edge `actor-callbacks` → `actor-profiles` | dependency-cruiser | 1            |
-| 9   | An edge between two adapters, bridges or libraries that is not declared                                                                         | dependency-cruiser | per module   |
-| 10  | An import of `command-line` from a file other than the two entry files                                                                          | dependency-cruiser | 9            |
-| 11  | A word of the wrong list in a name: process words in the engine and bridges, runner words in the engine, engine and process words in a library  | own test           | 2, 6, 13, 14 |
-| 12  | A process word as a string literal outside that process's `values`                                                                              | Biome plugin       | 3            |
-| 13  | A write to an execution state field outside `reducers`                                                                                          | own test           | 11           |
-| 14  | `extends` of an engine class outside its layer                                                                                                  | own test           | 3            |
-| 15  | `vi.mock` or `vi.doMock`                                                                                                                        | Biome plugin       | 1            |
-| 16  | An `import()` whose path is not a string literal                                                                                                | dependency-cruiser | 9            |
-| 17  | A missing path that a tool needs, or a `scripts/` file outside `tsconfig.json` or `biome.json`                                                  | own test           | 1            |
-| 19  | A call of `AgentRunner.start` outside `E/operators/agent-turn`                                                                                  | own test           | 13           |
+| #  | Refuses                                                                                                                                         | Tool                   | On from      |
+| -- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------ |
+| 1  | A file under `src/` or `bin/` in no mapped place                                                                                                | dependency-cruiser     | 1            |
+| 2  | An import the package table forbids                                                                                                             | dependency-cruiser     | 1            |
+| 3  | An import against the layer rank, or a library missing from its layer's list                                                                    | dependency-cruiser     | per module   |
+| 4  | A cross-package import that does not end at an `index.ts`                                                                                       | dependency-cruiser     | per module   |
+| 5  | An npm path not on its package's row, or `vitest` in a production file                                                                          | dependency-cruiser     | 1            |
+| 6  | A `node:` module in the engine or a process, other than `node:path` and `node:crypto`                                                           | dependency-cruiser     | per module   |
+| 7  | `process`, `Date.now`, `Math.random`, `setTimeout`, `setInterval`, `new Date()` in the engine, a process or a pure library                      | Biome plugin, own test | per module   |
+| 8  | A cycle: file level without type-only edges, folder level over the seven new roots with them, and the edge `actor-callbacks` → `actor-profiles` | dependency-cruiser     | 1            |
+| 9  | An edge between two adapters, bridges or libraries that is not declared                                                                         | dependency-cruiser     | per module   |
+| 10 | An import of `command-line` from a file other than the two entry files                                                                          | dependency-cruiser     | 9            |
+| 11 | A word of the wrong list in a name: process words in the engine and bridges, runner words in the engine, engine and process words in a library  | own test               | 2, 6, 13, 14 |
+| 12 | A process word as a string literal outside that process's `values`                                                                              | Biome plugin           | 3            |
+| 13 | A write to an execution state field outside `reducers`                                                                                          | own test               | 11           |
+| 14 | `extends` of an engine class outside its layer                                                                                                  | own test               | 3            |
+| 15 | `vi.mock` or `vi.doMock`                                                                                                                        | Biome plugin           | 1            |
+| 16 | An `import()` whose path is not a string literal                                                                                                | own test               | 9            |
+| 17 | A missing path that a tool needs, or a `scripts/` file outside `tsconfig.json` or `biome.json`                                                  | own test               | 1            |
+| 19 | A call of `AgentRunner.start` outside `E/operators/agent-turn`                                                                                  | own test               | 13           |
 
 Check 18 of the design, the list of single pending imports, is gone: D15 excludes whole places. The own test also
 holds `plugin scopes match the map`: each plugin's `includes` in `biome.json` equals the places of its check.
+Check 7 has two parts. The Biome plugin holds the clock, randomness and timers. The own test holds the global
+`process`, `globalThis.process` and an import of `node:process`, because GritQL cannot limit a local binding to its
+scope. Check 16 is an own test, because the cruiser does not record an `import()` whose path is not a literal. The
+must-fail samples of check 11 hold no `LineClaimed`, because `line` is not a refused word.
 
 **Frozen files.** Normal work changes none of them. A change needs `AGENTS.md` or a file in `docs/ADR/` in the same
 commit, and the commit guard refuses it otherwise from slice 14.
@@ -131,7 +135,9 @@ commit, and the commit guard refuses it otherwise from slice 14.
   `package.json`
 - the plain-language check: `.vale.ini`, `vale-styles/**`
 - the run's own checks: `config/notes.markdownlint.yaml`, `commit-check/commit-msg`
-- the six structure tests of the researcher's *Tests today*, at their moved paths
+- the six structure tests, at their moved paths: `src/actor-prompts/skill-paths.test.ts`,
+  `src/cli/command-metadata.test.ts`, `src/cli/completion.test.ts`, `src/mastra/studio-script.test.ts`,
+  `src/run-configuration/configuration-schema.test.ts`, `src/run-configuration/profile-briefs.test.ts`
 - `commit-guard/pre-commit`
 
 ## 5. How the agents work
@@ -182,7 +188,7 @@ review round: each frame step and each slice-end. Then, with a clean tree, it pr
 
 ```bash
 mkdir -p ~/.cache/sf1-verify
-nix-shell --run 'npm test && npm run typecheck && bash bin/launcher.test.sh && npm run lint && npm run knip && markdownlint-cli2' > ~/.cache/sf1-verify/<hash>.log 2>&1; echo "exit $?" >> ~/.cache/sf1-verify/<hash>.log
+nix-shell --run 'npm test && npm run typecheck && bash bin/launcher.test.sh && npm run lint && npm run knip && markdownlint-cli2 && vale AGENTS.md README.md' > ~/.cache/sf1-verify/<hash>.log 2>&1; echo "exit $?" >> ~/.cache/sf1-verify/<hash>.log
 ```
 
 From slice 5 it also runs `nix-shell --run "perl -e 'alarm 180; exec @ARGV' npm run studio:smoke"` into the same log
@@ -270,12 +276,12 @@ One agent. It owns these files:
 
 Tasks:
 
-- **Task 5.** The map of every file. The cruiser rules for checks 1 to 6, 8 to 10 and 16. Check 8 is three rules. The
+- **Task 5.** The map of every file. The cruiser rules for checks 1 to 6 and 8 to 10. Check 8 is three rules. The
   43 overrides become rules with samples, and they leave `biome.json` in the same commit. Write the place exclusion
   files. Turn on `noReExportAll`.
-  - Proofs: `boundary samples`, `npm run lint`.
-- **Task 6.** Biome plugins for checks 7, 12 and 15. The own test for checks 11, 13, 14, 17 and 19, with self-check
-  samples. Declare `oxc-parser`. Break the T4 cycle.
+  - Proofs: `boundary samples`, `cruiser wiring`, `place exclusions`, `npm run lint`.
+- **Task 6.** Biome plugins for checks 7, 12 and 15. The own test for the `process` part of check 7 and for checks
+  11, 13, 14, 16, 17 and 19, with self-check samples. Declare `oxc-parser`. Break the T4 cycle.
   - Proofs: `process words`, `code patterns`, `plugin scopes match the map`.
   - Proof: the rule `t4-callbacks-to-profiles` in `npm run lint` gives 5 before and 0 after.
 - **Task 7.** `AGENTS.md` lists every project rule with the check that holds it. It holds the frozen list and the ban
@@ -326,6 +332,7 @@ Frame commit: not written yet.
   - Owns: `P/values/**`, `src/import-guard/layer-sketches/**`.
   - Proof: `layer sketches`.
 - **Must not.** No lane writes outside its folders. The codec reads the slice 0 corpora and writes nothing outside.
+- **Check 11.** The frame writes a check 11 exclusion file for each new engine place that holds a refused word.
 
 ### Slice 4 — tasks, files owned, proofs, Must not
 
@@ -374,6 +381,7 @@ Frame commit: not written yet.
 - **Task 24, lane L3.** Owns the other slice 5 adapters under `A/`, and `A/vault-knowledge/**`.
   - Proof: `<port> contract`.
 - **Must not.** A lane keeps the frame's constructors as they are. Each lane deletes only its own place exclusion files.
+- **Check 11.** The frame writes a check 11 exclusion file for each new bridge place that holds a refused word.
 
 ### Slice 6 — tasks, files owned, proofs, Must not
 
@@ -473,6 +481,7 @@ One agent. It owns the legacy engine's 40 writes, `evolve`, the events and check
 - **Task 40.** The 40 direct writes become `apply` events. Check 13 turns on (O7).
   - Proof: `interleaving`.
 - **Must not.** Check 13 has no place exclusion.
+- **Check 13.** The slice adds `src/mastra/workflows` to the roots of check 13 in the boundary map.
 
 ### Slice 12 — tasks, files owned, proofs, Must not
 
@@ -523,6 +532,8 @@ Tasks:
 - **Task 49.** The legacy files, the four flags and `engine.operators` go. `operatorFlags` leaves the stored names.
   Checks 11 and 19 turn on.
   - Proofs: `specRun shape`, `stored names`.
+- **Check 15.** The slice removes the `vi.doMock` calls of `src/mastra/index.test.ts` and deletes
+  `src/import-guard/place-exclusions/src-mastra.json`.
 - **Must not.** The shape of `specRun` and every other stored name stay.
 
 ### Slice 14 — tasks, files owned, proofs, Must not

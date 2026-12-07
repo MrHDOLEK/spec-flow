@@ -1,11 +1,11 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { claudeHome } from '../actor-profiles/claude-home.fixture.ts';
-import type { LaunchPolicy } from '../actor-profiles/launch-plan.ts';
+import { claudeHome } from './claude-home.fixture.ts';
+import type { LaunchPolicy } from './launch-plan.ts';
 import type { ActorProfile } from '../flow-contracts/actor-profile.ts';
 import { actorProfile, loadConfiguration } from '../run-configuration/run-configuration.ts';
-import { COMMIT_CHECK, type PolicyPlace } from './callback-run.fixture.ts';
-import { startCommitRules } from './commit-check.ts';
+import { COMMIT_CHECK, type PolicyPlace } from '../actor-callbacks/callback-run.fixture.ts';
+import { startCommitRules } from '../actor-callbacks/commit-check.ts';
 import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 
 export const TOOL_REPOSITORY = INSTALL_ROOT;

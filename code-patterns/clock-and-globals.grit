@@ -1,0 +1,11 @@
+language js
+
+or {
+  `Date.now()`,
+  `Math.random()`,
+  `new Date()`,
+  `setTimeout($...)`,
+  `setInterval($...)`
+} as $hit where {
+  register_diagnostic(span = $hit, message = "Check 7: the engine, a process and a pure library take the clock, randomness and timers through a port. See AGENTS.md.")
+}

@@ -47,17 +47,13 @@ import { specTraceId } from '../run-telemetry/spec-trace.ts';
 import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
 import { SESSION_SERVER_NAME } from '../session-server/session-server.ts';
 import { noteLockPath } from '../vault-client/note-lock.ts';
-import {
-  PLACE_MARKS,
-  REDACTED_TEXT,
-  type RowCopy,
-  SESSION_KEY,
-  STAND_IN_SESSION_PREFIX,
-} from './open-row-copies/row-redaction.ts';
+import type { RowCopy } from './open-row-copies/row-redaction.ts';
 
 const CORPORA = join(import.meta.dirname, 'corpora');
 const OWNER_COPIES = join(import.meta.dirname, 'open-row-copies');
-const KEPT_TEXTS: ReadonlySet<string> = new Set([REDACTED_TEXT, ...Object.values(PLACE_MARKS)]);
+const SESSION_KEY = 'sessionId';
+const STAND_IN_SESSION_PREFIX = '00000000-0000-4000-8000-';
+const KEPT_TEXTS: ReadonlySet<string> = new Set(['<redacted text>', '<notes folder>', '<worktree>', '<vault name>']);
 const PLAIN_TEXT_KEYS: ReadonlySet<string> = new Set([
   'runId',
   'specId',

@@ -1,0 +1,5 @@
+language js
+
+or { `vi.mock($...)`, `vi.doMock($...)` } as $hit where {
+  register_diagnostic(span = $hit, message = "Check 15: a test passes a stand-in as an argument and replaces no module. See AGENTS.md.")
+}

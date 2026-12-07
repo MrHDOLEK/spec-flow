@@ -3,7 +3,7 @@ import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { describe, expect, it } from 'vitest';
 import { decideCall } from '../actor-callbacks/call-decision.ts';
 import { policyPlace } from '../actor-callbacks/callback-run.fixture.ts';
-import { launchPolicy, TOOL_REPOSITORY } from '../actor-callbacks/launch-policy.fixture.ts';
+import { launchPolicy, TOOL_REPOSITORY } from '../actor-profiles/launch-policy.fixture.ts';
 import { launchPlan, stepProfile } from '../actor-profiles/launch-plan.ts';
 import { FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
 import { actorProfile, loadConfiguration } from '../run-configuration/run-configuration.ts';

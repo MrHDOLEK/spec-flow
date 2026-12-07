@@ -14,5 +14,6 @@ pkgs.mkShell {
     pkgs.python3
     pkgs.perl
     pkgs.markdownlint-cli2
+    pkgs.vale
   ];
 }

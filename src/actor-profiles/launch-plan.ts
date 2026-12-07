@@ -9,7 +9,7 @@ import { BROWSER_SERVER_NAME } from '../flow-contracts/browser-server.ts';
 import type { LanguageSettings } from '../flow-contracts/owner-language.ts';
 import type { PermissionMode } from '../flow-contracts/permission-modes.ts';
 import { gitHookPlaces } from './git-hook-places.ts';
-import { gitRead } from './git-read.ts';
+import { gitRead } from '../actor-callbacks/git-read.ts';
 import { type ProfileOptions, profileOptions } from './profile-options.ts';
 import { claudeSecretFiles, placedProfile, policyPaths } from './profile-places.ts';
 import { fileSourceRefusal, repositorySettingsRefusal, type SecretSourceKind } from './repository-settings.ts';

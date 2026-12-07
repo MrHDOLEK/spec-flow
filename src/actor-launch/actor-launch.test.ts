@@ -6,7 +6,7 @@ import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { WORKSPACE_TOOLS } from '@mastra/core/workspace';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { policyPlace } from '../actor-callbacks/callback-run.fixture.ts';
-import { developerProfile, launchPolicy } from '../actor-callbacks/launch-policy.fixture.ts';
+import { developerProfile, launchPolicy } from '../actor-profiles/launch-policy.fixture.ts';
 import { hangupHandler } from '../owner-prompts/hangup.ts';
 import { PromptQueue, type OwnerTerminal } from '../owner-prompts/prompt-queue.ts';
 import { suspendLine, type Suspension } from '../run-stops/named-stops.ts';

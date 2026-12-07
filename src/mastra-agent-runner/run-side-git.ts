@@ -3,7 +3,7 @@ import { promisify } from 'node:util';
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { placeHoldsReal } from '../actor-callbacks/input-paths.ts';
-import { gitLines, gitRead } from '../actor-profiles/git-read.ts';
+import { gitLines, gitRead } from '../actor-callbacks/git-read.ts';
 import type { Environment } from '../flow-contracts/actor-environment.ts';
 import { RUN_SIDE_COMMANDS } from './agent-tool-rules.ts';
 

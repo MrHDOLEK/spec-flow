@@ -1,6 +1,6 @@
 import { basename } from 'node:path';
 import { BROWSER_TOOL_PREFIX, browserUrlRefusal } from '../actor-browser/browser-hosts.ts';
-import { closedToolFolders } from '../actor-profiles/home-tool-reads.ts';
+import { closedToolFolders } from './home-tool-reads.ts';
 import { ACTOR_MARKER_NAME } from '../flow-contracts/actor-environment.ts';
 import { FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
 import { type CommitRules, commitDecision } from './commit-check.ts';

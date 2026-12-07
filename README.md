@@ -108,7 +108,7 @@ stays. Inside an actor, `install` refuses everything but `--check`.
 
 ## Set it up once
 
-Do these steps once per machine, in this order. Steps 1 and 2 are required. The others depend on what you use.
+Do these steps once per machine, in this order. You need steps 1 and 2. The others depend on what you use.
 
 ### 1. Choose where the notes live
 
@@ -206,7 +206,7 @@ spec-run account list
 
 In each repository that uses the flow, run `spec-run board init`. Then fill in the project hook `docs/specs/README.md`
 with the owner. [INSTALL.md](skill/INSTALL.md), step 5, says what the hook holds. `spec-run start` refuses while
-a line `<ask the owner: …>` is left in the hook.
+a line `<ask the owner: …>` stays in the hook.
 
 ### 6. Check the setup
 
@@ -464,7 +464,7 @@ in Polish and the notes are in English.
   text.
 - The actor writes its free text in the session in Polish, because you read it in the terminal. What it writes
   through the vault tools stays in English.
-- Your typed answers are written exactly as you typed them.
+- The run writes your typed answers exactly as you typed them.
 
 The operations and their rules are in [actor-operations.md](prompts/references/actor-operations.md). The prompts are in
 `prompts/`: `base.md`, one brief per actor in `briefs/`, and the references in `references/`.
@@ -491,7 +491,7 @@ The merge rules:
   `<file>:<line> <path>: repository files may only narrow`.
 - Only the user file and the environment can set `boundary`. `permissions.start` must not be above
   `permissions.highest`.
-- A layer with YAML anchors, aliases, merge keys or custom tags is refused.
+- The run refuses a layer with YAML anchors, aliases, merge keys or custom tags.
 - The zod schema is in `src/run-configuration/configuration-schema.ts`. `npm run config-schema` writes
   `config/schema.json` from it. If that file is stale, a test fails.
 
@@ -663,12 +663,12 @@ Into the actor's note `## Log`, each line dated:
 | `run suspended: <stop>: <detail>`                                | the run suspends                                               |
 | `run suspended: usage limit, resets <local time>`                | the account reaches its usage limit                            |
 | `run interrupted: <signal>`                                      | the run gets SIGHUP, SIGTERM or SIGINT                         |
-| `run refused: <tool>: <reason>`                                  | a callback refuses a call, or a launch is refused              |
+| `run refused: <tool>: <reason>`                                  | a callback refuses a call, or the run refuses a launch         |
 | `callback missed: <tool> <id>`                                   | a tool result arrives that `PreToolUse` never saw              |
 | `slice started: <slice>: worktree <path>, session <id>`          | a slice starts, in the developer's note                        |
 | `owner accepted lines: <n> in <note>`                            | `resume --accept-lines`                                        |
 | `limit extended: <reentries\|rounds\|critics> <n>`               | the owner extends a loop limit                                 |
-| `owner told: <words>`, `owner told delivered: <hash>`            | `tell` is typed, and a callback hands the words over           |
+| `owner told: <words>`, `owner told delivered: <hash>`            | the owner types `tell`, and a callback hands the words over    |
 | `hand-off written`, `hand-off missing`                           | an actor at the context limit writes its hand-off, or does not |
 | `fresh session: <name>`                                          | a fresh session goes on from a hand-off                        |
 | `critic restarted: context-limit`                                | a critic reaches the context limit                             |
@@ -771,32 +771,10 @@ On SIGHUP, SIGTERM or SIGINT, the run does these steps:
 
 ## Change it
 
-The code is in `src/`, one folder per concept. A folder imports folders in its own layer or a higher number only, and
-no two folders import each other. Biome holds this map in `biome.json`.
-
-| Layer | Folders                                                                                                                                |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | `cli.ts`, `cli/` (one file per command), `machine-setup/`, `session-server/`, `run-server/`                                            |
-| 1     | `mastra/index.ts` (Studio), `mastra/run-wiring.ts`, `mastra/store-path.ts`                                                             |
-| 2     | `mastra/workflows/`: the workflow `specRun`, the claim, the store, the engine                                                          |
-| 3     | `actor-launch/`, `actor-callbacks/`, `actor-profiles/`, `actor-prompts/`, `actor-ssh-agent/`, `actor-browser/`, `mastra-agent-runner/` |
-| 3     | `owner-prompts/`, `flow-order/`, `loop-limits/`, `context-meter/`, `context-hand-off/`                                                 |
-| 3     | `run-progress/`, `run-view/`, `run-telemetry/`, `terminal-hosts/`                                                                      |
-| 4     | `actor-operations/`, `vault-flow/`                                                                                                     |
-| 5     | `flow-record/`, `board/`, `knowledge/`, `worktrees/`                                                                                   |
-| 6     | `vault-client/`, `notes-index/`, `run-configuration/`, `secret-source/`, `secret-redaction/`, `claude-accounts/`                       |
-| 7     | `flow-contracts/`, `run-stops/`, `actor-stream/`, `actor-transcript/`, `folder-lock/`, `error-text/`, `regex-literal/`, `cli-help/`    |
-
-`src/spec-id/` imports no folder and is not on the map.
-
-Within a layer, Biome also fixes the direction of these pairs:
-
-- `flow-record/` imports none of `board/`, `knowledge/`, `worktrees/`. `board/` and `knowledge/` import no `worktrees/`.
-- `flow-order/` imports no `loop-limits/`. `owner-prompts/` imports no `actor-launch/`.
-- `actor-operations/` imports no `vault-flow/`. `flow-contracts/` imports no `run-stops/`.
-- `actor-stream/` and `flow-contracts/` import no `actor-transcript/`.
-- `run-configuration/`, `secret-source/` and `notes-index/` import no `vault-client/`. `run-configuration/` imports
-  neither `secret-source/` nor `notes-index/`, and `secret-source/` imports no `notes-index/`.
+The code is in `src/`, one folder per concept. [AGENTS.md](AGENTS.md) lists every rule of the code and the check that
+holds it. `src/import-guard/boundary-map.ts` maps every place and layer. dependency-cruiser and the tests in
+`src/import-guard/` read that map. Three Biome plugins in `code-patterns/` match code patterns in the files that
+`biome.json` gives them. The test `plugin scopes match the map` keeps those files equal to the places of the map.
 
 A new command is one file `src/cli/<command>.ts` that exports `command`. `spec-run` finds it by name. The command's
 `spec` holds its group, summary, description, arguments, options, own commands and examples. The command parses its
@@ -806,4 +784,5 @@ If a command reads an option that its `spec` does not list, or the reverse, `src
 
 The checks run in the Nix shell of `shell.nix`. The repository's verification command and the single-test command are
 in [docs/specs/README.md](docs/specs/README.md). The scripts of `package.json` are `test`, `typecheck`, `lint`
-(Biome), `knip`, `config-schema` and `studio`.
+(Biome and dependency-cruiser), `knip`, `config-schema` and `studio`. Vale checks the plain language of `AGENTS.md`
+and `README.md`: `vale AGENTS.md README.md`.
