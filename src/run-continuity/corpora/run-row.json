@@ -1,0 +1,122 @@
+{
+  "runId": "ZZ-2-mxdg8r64-4242",
+  "specId": "ZZ-2",
+  "status": "suspended",
+  "pid": 4242,
+  "actor": "architect",
+  "step": "work",
+  "stop": "blocks",
+  "stopDetail": "the plan needs a decision",
+  "openQuestions": [
+    "Q1"
+  ],
+  "queue": [
+    {
+      "kind": "question",
+      "owner": "architect",
+      "noteActor": "architect",
+      "sessionId": "session-architect-1",
+      "questions": [
+        {
+          "id": "Q1",
+          "options": [
+            {
+              "key": "A",
+              "label": "Keep the names"
+            },
+            {
+              "key": "B",
+              "label": "Rename"
+            }
+          ],
+          "recommended": "A",
+          "kind": "scope"
+        }
+      ]
+    },
+    {
+      "kind": "permission",
+      "owner": "developer",
+      "noteActor": "developer",
+      "sessionId": "session-developer-1",
+      "tool": "Bash",
+      "inputHash": "c74c44acb037",
+      "title": "Bash: git tag zz-built",
+      "detail": "Bash: git tag zz-built (input c74c44acb037, session session-developer-1)"
+    },
+    {
+      "kind": "words",
+      "owner": "S1",
+      "noteActor": "developer",
+      "sessionId": "session-S1-1"
+    }
+  ],
+  "sessions": {
+    "analyst": {
+      "role": "actor",
+      "noteActor": "analyst",
+      "sessionId": "session-analyst-1"
+    },
+    "analyst-critic": {
+      "role": "critic",
+      "noteActor": "analyst",
+      "sessionId": "session-analyst-critic-1"
+    },
+    "researcher": {
+      "role": "actor",
+      "noteActor": "researcher",
+      "sessionId": "session-researcher-1"
+    },
+    "researcher-critic": {
+      "role": "critic",
+      "noteActor": "researcher",
+      "sessionId": "session-researcher-critic-1"
+    },
+    "architect": {
+      "role": "actor",
+      "noteActor": "architect",
+      "sessionId": "session-architect-1"
+    },
+    "S1": {
+      "sessionId": "session-S1-1",
+      "worktree": "/work/S1",
+      "role": "slice",
+      "noteActor": "developer",
+      "done": true
+    }
+  },
+  "writtenLines": [
+    {
+      "note": "architect",
+      "line": "- 2026-12-03 10:00 — work started"
+    },
+    {
+      "note": "architect",
+      "line": "- 2026-12-03 10:01 — run suspended: blocks: the plan needs a decision"
+    },
+    {
+      "note": "spec",
+      "line": "- 2026-12-03 10:02 — blocks: the plan needs a decision"
+    }
+  ],
+  "checkedAt": "2026-12-03T10:02:00.000Z",
+  "checkedCounts": {
+    "analyst": 6,
+    "researcher": 6,
+    "architect": 1,
+    "developer": 0,
+    "qa": 0,
+    "spec": 3
+  },
+  "auto": true,
+  "findings": {
+    "architect": "finding: the plan names no rollback"
+  },
+  "postmortem": "entry",
+  "postmortemEntry": "- [ ] A1 — add a line to AGENTS.md",
+  "slicesJoined": true,
+  "mastraRunId": "00000000-0000-4000-8000-000000000000",
+  "notesBackend": "obsidian",
+  "notesFolder": "<notes folder>",
+  "vaultName": "<vault name>"
+}

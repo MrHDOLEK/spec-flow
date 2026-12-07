@@ -16,8 +16,9 @@ import { NO_VAULT_KEY, processVaultCommands, vaultFlowParts } from '../vault-flo
 import { notesFrom } from './notes-backends.ts';
 import { STAND_IN_KEY, type PluginStandIn, startPluginStandIn } from './plugin-stand-in.fixture.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
+import { installPath } from '../lib/install-root/index.ts';
 
-const CLI = join(import.meta.dirname, '..', 'cli.ts');
+const CLI = installPath('src', 'cli.ts');
 const TICKET = 'Tickets/ZZ-1-print-the-date';
 const scenes: VaultScene[] = [];
 const standIns: PluginStandIn[] = [];

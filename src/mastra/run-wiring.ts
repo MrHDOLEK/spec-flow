@@ -1,8 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Mastra } from '@mastra/core';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { launchActor } from '../actor-launch/actor-launch.ts';
 import { ActorSshAgents } from '../actor-ssh-agent/actor-ssh-agent.ts';
 import type { FlowParts } from '../flow-contracts/flow-parts.ts';
@@ -38,6 +37,7 @@ import { browserProfilesRoot } from '../actor-browser/browser-server.ts';
 import type { RunConfiguration } from '../run-configuration/configuration-schema.ts';
 import type { ContextLimitPlace } from '../actor-launch/launch-context-limit.ts';
 import type { CollectorExporter } from '../run-telemetry/collector-export.ts';
+import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 
 export type { BoardAction, FlowParts, NewSpecOptions } from '../flow-contracts/flow-parts.ts';
 
@@ -93,7 +93,7 @@ export function processFlowParts(env: NodeJS.ProcessEnv, place: FlowPartsPlace):
 }
 
 export function repositoryPath(env: NodeJS.ProcessEnv = process.env): string {
-  return env.SPEC_RUN_REPOSITORY ?? resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+  return env.SPEC_RUN_REPOSITORY ?? INSTALL_ROOT;
 }
 
 export function claudePath(env: NodeJS.ProcessEnv = process.env): string {

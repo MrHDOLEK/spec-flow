@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
-import { resolve } from 'node:path';
 import type { Environment } from '../flow-contracts/actor-environment.ts';
+import { installPath } from '../lib/install-root/index.ts';
 
 export type StepPlace = { specId: string; actor: string; slice?: string; step: string };
 
@@ -21,7 +21,7 @@ export const HOST_CALL_MS = 10_000;
 export const HOST_GRACE_MS = 2_000;
 export const REX = 'rex';
 export const HERDR = 'hc';
-export const SPEC_RUN_LAUNCHER = resolve(import.meta.dirname, '..', '..', 'bin', 'spec-run');
+export const SPEC_RUN_LAUNCHER = installPath('bin', 'spec-run');
 export const WATCH_COMMAND = [SPEC_RUN_LAUNCHER];
 
 const HOST_NAMES = /^(PATH|HOME|USER|LOGNAME|SHELL|TMPDIR|LANG|TERM|TERM_PROGRAM|LC_[A-Z_]+|REX_[A-Z_]+|HC_[A-Z_]+)$/;

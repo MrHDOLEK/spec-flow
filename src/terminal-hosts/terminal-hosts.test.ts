@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EXIT, type CliDeps } from '../cli/cli-command.ts';
 import { command as watchCommand, watchProgress } from '../cli/watch.ts';
@@ -14,6 +14,7 @@ import { hostStandIn, type HostStandIn } from './host-stand-in.fixture.ts';
 import { terminalHosts } from './terminal-hosts.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { installPath } from '../lib/install-root/index.ts';
 
 const folders: string[] = [];
 
@@ -66,7 +67,7 @@ describe('hosts', { timeout: PROCESS_TEST_MS }, () => {
     await hosts.runOpened('ZZ-4');
     await hosts.runOpened('ZZ-4');
     await hosts.stepStarted({ specId: 'ZZ-4', actor: 'analyst', step: 'work' });
-    const launcher = resolve(import.meta.dirname, '..', '..', 'bin', 'spec-run');
+    const launcher = installPath('bin', 'spec-run');
     expect(existsSync(launcher)).toBe(true);
     expect(stand.calls()).toEqual(['rex block ls --json', `rex split -b b7 --split=right --label spec-run-ZZ-4 --focus=false -- ${launcher} watch ZZ-4`]);
   });
@@ -179,7 +180,7 @@ describe('hosts', { timeout: PROCESS_TEST_MS }, () => {
     }
     const printer = new ProgressPrinter({ logPath: progressLogPath(home, 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
     printer.event({ at: new Date(2026, 11, 5, 9, 0, 0), specId: 'ZZ-4', actor: 'analyst', step: 'work', what: 'started' });
-    const cli = resolve(import.meta.dirname, '..', 'cli.ts');
+    const cli = installPath('src', 'cli.ts');
     const child = spawn(process.execPath, [cli, 'watch', 'ZZ-4'], {
       env: { PATH: `${home}:/usr/bin:/bin`, HOME: home },
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -250,7 +251,7 @@ describe('hosts', { timeout: PROCESS_TEST_MS }, () => {
 
   it('hosts: a panel per agent opens in Rex or Herdr, shows its text and result lines, and closes at its end', async () => {
     const stand = standIn();
-    const launcher = resolve(import.meta.dirname, '..', '..', 'bin', 'spec-run');
+    const launcher = installPath('bin', 'spec-run');
     await terminalHosts({ PATH: stand.path, TERM_PROGRAM: 'rex', REX_SESSION: 's3', REX_BLOCK: 'b7' }).agentStarted?.({ specId: 'ZZ-4', actor: 'developer', slice: 'S12', step: 'slice' });
     await terminalHosts({ PATH: stand.path, HC_TERMINAL_ID: 't7' }).agentStarted?.({ specId: 'ZZ-4', actor: 'analyst', step: 'work' });
     expect(stand.calls()).toEqual([

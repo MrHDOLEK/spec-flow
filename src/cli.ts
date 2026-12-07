@@ -1,5 +1,4 @@
 import { readFileSync, realpathSync } from 'node:fs';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isParseError, scannedArguments, unknownOptionError } from './cli-help/argument-parser.ts';
 import { type CommandSpec, HELP_OPTION, subcommandNamed, subcommandsOf, VERSION_OPTION } from './cli-help/command-spec.ts';
@@ -13,6 +12,7 @@ import type { ProcessWiring } from './mastra/run-wiring.ts';
 import type { CollectorExporter } from './run-telemetry/collector-export.ts';
 import type { SpanMeter } from './run-telemetry/span-meter.ts';
 import { errorText } from './error-text/error-text.ts';
+import { installPath } from './lib/install-root/index.ts';
 
 export { EXIT } from './cli/cli-command.ts';
 export type { CliCommand, CliDeps } from './cli/cli-command.ts';
@@ -26,7 +26,7 @@ const HELP_WORD = 'help';
 const HELP_FLAGS: ReadonlySet<string> = new Set([`--${HELP_OPTION.name}`, `-${HELP_OPTION.short}`]);
 const VERSION_FLAG = `--${VERSION_OPTION.name}`;
 const TOP_WORDS = [HELP_WORD, ...HELP_FLAGS, VERSION_FLAG];
-const PACKAGE_FILE = join(import.meta.dirname, '..', 'package.json');
+const PACKAGE_FILE = installPath('package.json');
 
 export type Screens = { out: Screen; err: Screen };
 

@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { type CliDeps, EXIT, main, type Screens } from './cli.ts';
 import { screenOf } from './cli-help/terminal-screen.ts';
 import { PROCESS_TEST_MS } from './process-test-timeout.fixture.ts';
+import { installPath } from './lib/install-root/index.ts';
 
 const PLAIN: Screens = { out: { width: 80, colour: false }, err: { width: 80, colour: false } };
 const COLOURED: Screens = { out: { width: 80, colour: true }, err: { width: 80, colour: true } };
@@ -24,9 +24,10 @@ const TOP_HELP = `\
  Usage: spec-run <command> [options]
 
 ╭─ Run a spec ─────────────────────────────────────────────────────────────────╮
-│ new     Open a spec with its ticket folder and its card in Backlog.          │
-│ resume  Ask the open questions and permissions again, then go on.            │
-│ start   Run a spec from its next actor until a suspend or the end.           │
+│ abandon  End the open run of a spec, so that a new run can start.            │
+│ new      Open a spec with its ticket folder and its card in Backlog.         │
+│ resume   Ask the open questions and permissions again, then go on.           │
+│ start    Run a spec from its next actor until a suspend or the end.          │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Inspect ────────────────────────────────────────────────────────────────────╮
 │ access  Show what one actor may read, write, reach and load.                 │
@@ -157,7 +158,7 @@ describe('cli help', { timeout: PROCESS_TEST_MS }, () => {
   });
 
   it('help: --version prints spec-run and Node with their versions', async () => {
-    const { version } = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'package.json'), 'utf8')) as { version: string };
+    const { version } = JSON.parse(readFileSync(installPath('package.json'), 'utf8')) as { version: string };
     expect(await ran(['--version'])).toEqual({ code: EXIT.done, out: `spec-run ${version}\nnode ${process.version}`, err: '' });
   });
 

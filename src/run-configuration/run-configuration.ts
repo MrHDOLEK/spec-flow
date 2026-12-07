@@ -6,9 +6,10 @@ import { boundaryRefusal, isPermissionMode, PERMISSION_MODES } from '../flow-con
 import type { ActorName, RunConfiguration } from './configuration-schema.ts';
 import { type EnvironmentValue, type MergedConfiguration, mergeLayers } from './layer-merge.ts';
 import { ConfigurationError, readLayer, type YamlLayer } from './yaml-layer.ts';
+import { INSTALL_ROOT, installPath } from '../lib/install-root/index.ts';
 
-export const DEFAULTS_FILE = join(import.meta.dirname, '..', '..', 'config', 'defaults.yaml');
-export const TOOL_REPOSITORY = join(import.meta.dirname, '..', '..');
+export const DEFAULTS_FILE = installPath('config', 'defaults.yaml');
+export const TOOL_REPOSITORY = INSTALL_ROOT;
 export const REPOSITORY_FILE_NAME = '.spec-run.yaml';
 
 export type ConfigurationPlaces = {

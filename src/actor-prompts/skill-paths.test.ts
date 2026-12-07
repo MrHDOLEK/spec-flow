@@ -4,8 +4,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BRIEFS_FOLDER, REFERENCES_FOLDER } from '../actor-operations/brief-files.ts';
 import { ACTOR_NAMES } from '../run-configuration/configuration-schema.ts';
+import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 
-const REPOSITORY = join(import.meta.dirname, '..', '..');
+const REPOSITORY = INSTALL_ROOT;
 const SKILL_FOLDER = join(REPOSITORY, 'skill');
 const REFERENCES_LINK = join(SKILL_FOLDER, 'references');
 const REFERENCES_LINK_TARGET = '../prompts/references';

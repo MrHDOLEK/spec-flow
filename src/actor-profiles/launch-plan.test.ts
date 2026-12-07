@@ -12,8 +12,9 @@ import { actorProfile, loadConfiguration } from '../run-configuration/run-config
 import { claudeHome } from './claude-home.fixture.ts';
 import { gitRead } from './git-read.ts';
 import { type LaunchPolicy, launchPlan, stepProfile } from './launch-plan.ts';
+import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 
-const REPOSITORY = join(import.meta.dirname, '..', '..');
+const REPOSITORY = INSTALL_ROOT;
 
 function plannedClose(actor: 'close' | 'critic' | 'qa' | 'analyst' = 'close', prepare: (place: ReturnType<typeof policyPlace>) => void = () => {}) {
   const place = policyPlace();

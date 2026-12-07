@@ -121,7 +121,7 @@ export function statusLine(snapshot: RunSnapshot): string {
 export function holdsSpec(snapshot: RunSnapshot | undefined): boolean {
   if (!snapshot) return false;
   const status = readStatus(snapshot);
-  return status !== 'success';
+  return status !== 'success' && status !== 'ended';
 }
 
 export class MemoryRunStore implements RunStore {

@@ -1,0 +1,44 @@
+- 2026-12-03 10:00 — opened
+- 2026-12-03 10:01 — work started
+- 2026-12-03 10:02 — work started: developer done: feedback written
+- 2026-12-03 10:03 — work written
+- 2026-12-03 10:04 — critic started
+- 2026-12-03 10:05 — round 1: two findings settled
+- 2026-12-03 10:06 — boundary critic started: scale
+- 2026-12-03 10:07 — boundary critic ended: scale
+- 2026-12-03 10:08 — critique settled
+- 2026-12-03 10:09 — clarify answered
+- 2026-12-03 10:10 — feedback written
+- 2026-12-03 10:11 — limit extended: critics 2
+- 2026-12-03 10:12 — limit accepted: reentries: one more round for the parser
+- 2026-12-03 10:13 — run suspended: blocks: the plan needs a decision
+- 2026-12-03 10:14 — run suspended: clarify: two questions wait for the owner
+- 2026-12-03 10:15 — run suspended: usage limit, resets 2026-12-04 17:00
+- 2026-12-03 10:16 — run suspended: stalled: Bash: {"command":"npm test"}
+- 2026-12-03 10:17 — run interrupted: SIGHUP
+- 2026-12-03 10:18 — run failed after close: the commit hook refused the message
+- 2026-12-03 10:19 — run refused: launch: the profile names no model for the Mastra agent runner
+- 2026-12-03 10:20 — run refused: Bash: a home folder the sandbox keeps closed: ~/.ssh
+- 2026-12-03 10:21 — owner accepted lines: 2 in architect
+- 2026-12-03 10:22 — owner interrupted
+- 2026-12-03 10:23 — owner told: keep the old names
+- 2026-12-03 10:24 — owner told: @S1 keep the old names
+- 2026-12-03 10:25 — owner told delivered: caf4212a9a5c
+- 2026-12-03 10:26 — permission asked: Bash: git tag zz-built (input c74c44acb037, session stub-session-1)
+- 2026-12-03 10:27 — owner allowed c74c44acb037
+- 2026-12-03 10:28 — owner denied c74c44acb037
+- 2026-12-03 10:29 — permission withdrawn c74c44acb037: the owner interrupted
+- 2026-12-03 10:30 — fresh session: developer
+- 2026-12-03 10:31 — hand-off written: developer
+- 2026-12-03 10:32 — hand-off missing: developer
+- 2026-12-03 10:33 — slice started: S1: worktree /work/S1, session session-S1-1
+- 2026-12-03 10:34 — slice worktree kept: S2: /work/S2: uncommitted files
+- 2026-12-03 10:35 — pull request: https://example.invalid/pull/1
+- 2026-12-03 10:36 — worktree removed: /work/ZZ-1, branch ZZ-1 stays
+- 2026-12-03 10:37 — final review accepted: ship it
+- 2026-12-03 10:38 — leaving auto: the spec is closed, so no actor runs again: architect
+- 2026-12-03 10:39 — callback missed: Bash t1
+- 2026-12-03 10:40 — server not in the profile: stranger
+- 2026-12-03 10:41 — accepted risk: Mastra agent reads host files
+- 2026-12-03 10:42 — not pushed, on the final review's list: the branch needs a push
+- 2026-12-03 10:43 — session wrote: set_section Work

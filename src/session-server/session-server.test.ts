@@ -21,8 +21,9 @@ import { VAULT_KEY_NAME } from '../flow-contracts/actor-environment.ts';
 import { configureFilePath, secretSource } from '../secret-source/secret-source.ts';
 import { keyFilePath, vaultKeyReader } from '../secret-source/vault-key.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
+import { installPath } from '../lib/install-root/index.ts';
 
-const CLI = join(import.meta.dirname, '..', 'cli.ts');
+const CLI = installPath('src', 'cli.ts');
 const TICKET = 'Tickets/ZZ-1-print-the-date';
 const folders: string[] = [];
 const scenes: VaultScene[] = [];

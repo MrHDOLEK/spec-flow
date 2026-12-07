@@ -10,8 +10,9 @@ import { actorProfile, loadConfiguration } from '../run-configuration/run-config
 import { languageLines } from './language-lines.ts';
 import { stepMessage } from './step-message.ts';
 import { BASE_PROMPT, actorSystemPrompt } from './system-prompt.ts';
+import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 
-const REPOSITORY = join(import.meta.dirname, '..', '..');
+const REPOSITORY = INSTALL_ROOT;
 
 function defaults() {
   return loadConfiguration({ home: join(REPOSITORY, 'no-home'), cwd: '/', env: {} }).configuration;

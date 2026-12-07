@@ -1,9 +1,9 @@
 import { realpathSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { z } from 'zod';
 import { configurationSchema } from './configuration-schema.ts';
+import { installPath } from '../lib/install-root/index.ts';
 
-export const SCHEMA_FILE = join(import.meta.dirname, '..', '..', 'config', 'schema.json');
+export const SCHEMA_FILE = installPath('config', 'schema.json');
 
 export function schemaText(): string {
   return `${JSON.stringify(z.toJSONSchema(configurationSchema), null, 2)}\n`;

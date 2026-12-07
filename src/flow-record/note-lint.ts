@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { applyFixes, type Configuration, type LintError } from 'markdownlint';
 import { lint } from 'markdownlint/sync';
 import { parse } from 'yaml';
 import { FlowFailure } from './flow-failure.ts';
 import { alignTables } from './markdown-table.ts';
 import { SUMMARY_PART_LINES } from './summary-parts.ts';
+import { installPath } from '../lib/install-root/index.ts';
 
-export const NOTES_LINT_FILE = join(import.meta.dirname, '..', '..', 'config', 'notes.markdownlint.yaml');
+export const NOTES_LINT_FILE = installPath('config', 'notes.markdownlint.yaml');
 
 const TEXT = 'text';
 const STAND_IN_TITLE = '# t';

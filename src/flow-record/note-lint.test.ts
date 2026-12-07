@@ -8,8 +8,9 @@ import { openNote, sectionLine, setSection } from './notes.ts';
 import { type ScratchFlow, scratchFlow } from './scratch-flow.fixture.ts';
 import { writeFinalReview } from './spec-progress.ts';
 import type { Spec } from './spec-resolution.ts';
+import { installPath } from '../lib/install-root/index.ts';
 
-const REPOSITORY_RULES = join(import.meta.dirname, '..', '..', '.markdownlint-cli2.yaml');
+const REPOSITORY_RULES = installPath('.markdownlint-cli2.yaml');
 const SPEC = { id: 'ZZ-1', ticketFolder: 'Tickets/ZZ-1-a' };
 const NOTE = 'Tickets/ZZ-1-a/04-developer.md';
 const flows: ScratchFlow[] = [];

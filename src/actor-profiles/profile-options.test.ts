@@ -11,8 +11,9 @@ import { claudeHome } from './claude-home.fixture.ts';
 import { BOUNDARY_AS_ROOT } from '../flow-contracts/permission-modes.ts';
 import { type ProfileLaunch, type ProfileOptions, profileOptions } from './profile-options.ts';
 import { claudeSecretFiles, placedProfile, policyPaths } from './profile-places.ts';
+import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 
-const REPOSITORY = join(import.meta.dirname, '..', '..');
+const REPOSITORY = INSTALL_ROOT;
 const FLOW_SERVER = createSdkMcpServer({ name: FLOW_SERVER_NAME, tools: [] });
 const PLACES: PathPlaces = {
   '{tmp}': '/tmp/zz',

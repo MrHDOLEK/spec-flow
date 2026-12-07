@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { installPath } from '../src/lib/install-root/index.ts';
 
 type LockEntry = { version?: string; optional?: boolean; os?: string[]; cpu?: string[] };
 
 export type Platform = { os: string; cpu: string; libc: 'glibc' | 'musl' | undefined };
 
-const LOCK_FILE = join(import.meta.dirname, '..', 'package-lock.json');
+const LOCK_FILE = installPath('package-lock.json');
 const TOP_LEVEL = /^node_modules\/((?:@[^/]+\/)?[^/]+)$/;
 const BUNDLED_CLAUDE_CODE = '@anthropic-ai/claude-agent-sdk-';
 const MUSL = /musl/;
@@ -39,7 +39,14 @@ function runningLibc(): Platform['libc'] {
   return header?.glibcVersionRuntime ? 'glibc' : 'musl';
 }
 
-function libcOf(value: string | undefined): Platform['libc'] {
+type OptionValue = string | boolean | undefined;
+
+function textOption(name: string, value: OptionValue): string | undefined {
+  if (typeof value === 'boolean') throw new Error(`native-packages: --${name} takes a value, not ${value}`);
+  return value;
+}
+
+function libcOf(value: OptionValue): Platform['libc'] {
   if (value === undefined) return runningLibc();
   if (value === 'glibc' || value === 'musl') return value;
   throw new Error(`native-packages: --libc takes glibc or musl, not ${value}`);
@@ -47,6 +54,10 @@ function libcOf(value: string | undefined): Platform['libc'] {
 
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
   const { values } = parseArgs({ strict: false, options: { os: { type: 'string' }, cpu: { type: 'string' }, libc: { type: 'string' } } });
-  const platform: Platform = { os: values.os ?? process.platform, cpu: values.cpu ?? process.arch, libc: libcOf(values.libc) };
+  const platform: Platform = {
+    os: textOption('os', values.os) ?? process.platform,
+    cpu: textOption('cpu', values.cpu) ?? process.arch,
+    libc: libcOf(values.libc),
+  };
   for (const line of nativePackages(JSON.parse(readFileSync(LOCK_FILE, 'utf8')), platform)) process.stdout.write(`${line}\n`);
 }

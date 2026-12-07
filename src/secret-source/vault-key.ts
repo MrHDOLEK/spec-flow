@@ -1,10 +1,9 @@
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { VAULT_KEY_NAME } from '../flow-contracts/actor-environment.ts';
 import type { SecretSource } from './secret-source.ts';
+import { installPath } from '../lib/install-root/index.ts';
 
 export function keyFilePath(): string {
-  return join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'vault-key.env');
+  return installPath('vault-key.env');
 }
 
 export type KeyReader = () => Promise<string>;

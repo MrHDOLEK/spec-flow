@@ -20,6 +20,7 @@ import { lastEvents, type OtlpReceiver, otlpReceiver } from './otlp-receiver.fix
 import { agentTracingOptions, SpanMeter } from './span-meter.ts';
 import { SpanRedaction } from './span-redaction.ts';
 import { specTraceId, startInSpecTrace } from './spec-trace.ts';
+import { installPath } from '../lib/install-root/index.ts';
 
 const cleanups: Array<() => Promise<void> | void> = [];
 
@@ -463,7 +464,7 @@ describe('run telemetry', { timeout: PROCESS_TEST_MS }, () => {
     writeFileSync(
       script,
       [
-        `import { shutdownWithin } from ${JSON.stringify(join(import.meta.dirname, '..', 'mastra', 'spec-run-mastra.ts'))};`,
+        `import { shutdownWithin } from ${JSON.stringify(installPath('src', 'mastra', 'spec-run-mastra.ts'))};`,
         'const stuck = { shutdown: () => new Promise(() => {}) };',
         `process.stderr.write(await shutdownWithin(stuck, ${STUCK_SHUTDOWN_MS}));`,
         'process.exit(1);',
@@ -564,7 +565,7 @@ function processScript(folder: string, role: 'run' | 'studio'): string {
   const script = join(folder, `${role}.ts`);
   const opening = [
     "import { setTimeout as sleep } from 'node:timers/promises';",
-    `import { specRunMastra } from ${JSON.stringify(join(import.meta.dirname, '..', 'mastra', 'spec-run-mastra.ts'))};`,
+    `import { specRunMastra } from ${JSON.stringify(installPath('src', 'mastra', 'spec-run-mastra.ts'))};`,
     `import { SpanMeter } from ${JSON.stringify(join(import.meta.dirname, 'span-meter.ts'))};`,
     'const meter = new SpanMeter();',
     `const mastra = specRunMastra(${JSON.stringify(`file:${join(folder, `${role}.db`)}`)}, {}, { observabilityFile: ${JSON.stringify(join(folder, 'observability.duckdb'))}, meter });`,

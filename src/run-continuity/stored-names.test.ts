@@ -1,0 +1,631 @@
+import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
+import { createClient } from '@libsql/client';
+import { Mastra } from '@mastra/core';
+import { afterEach, describe, expect, expectTypeOf, it } from 'vitest';
+import { z } from 'zod';
+import { missedLine } from '../actor-callbacks/callback-watch.ts';
+import { requiredLine } from '../actor-callbacks/step-lines.ts';
+import { ActorProcesses } from '../actor-launch/actor-processes.ts';
+import { LaunchLog } from '../actor-launch/step-watch.ts';
+import { actorOperations } from '../actor-operations/actor-scope.ts';
+import { sessionLine, sessionOperations } from '../actor-operations/session-scope.ts';
+import { handOffMissingLine, handOffWrittenLine } from '../context-hand-off/hand-off-note.ts';
+import { OWNER_TOLD_DELIVERED } from '../flow-contracts/actor-inbox.ts';
+import { RUNNERS } from '../flow-contracts/actor-runner.ts';
+import { FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
+import type { RunStatus } from '../flow-contracts/run-status.ts';
+import { boardUnlock, underBoardLock } from '../board/board-lock.ts';
+import { flowContext } from '../flow-record/flow-context.ts';
+import { ACTORS, LOG_LINE, lineText, logLines } from '../flow-record/note-format.ts';
+import { scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
+import { withFlags } from '../flow-record/spec-file.ts';
+import { specOf } from '../flow-record/spec-resolution.ts';
+import { extensionLine, limitReason, type LimitKind } from '../loop-limits/loop-limits.ts';
+import { ACCEPTED_RISK_LINE } from '../mastra-agent-runner/local-agent-sandbox.ts';
+import { observabilityPath, storePath, storeUrl } from '../mastra/store-path.ts';
+import { ended, ScriptedTerminal, scriptedLaunch, type Script } from '../mastra/workflows/actor-script.fixture.ts';
+import { keptSliceLines } from '../mastra/workflows/developer-slices.ts';
+import { fakeFlowRecord, type FakeFlowRecord } from '../mastra/workflows/flow-record.fixture.ts';
+import { OWNER_INTERRUPTED } from '../mastra/workflows/owner-interrupt.ts';
+import { claimRun } from '../mastra/workflows/run-claim.ts';
+import { standInRunDeps } from '../mastra/workflows/run-deps.fixture.ts';
+import type { RunWiring } from '../mastra/workflows/run-session.ts';
+import { LibsqlRunStore, MemoryRunStore, newSnapshot, type RunSnapshot, statusLine } from '../mastra/workflows/run-store.ts';
+import { specRun, useRunWiring } from '../mastra/workflows/spec-run.ts';
+import { toldHash, toldLine } from '../owner-prompts/actor-inbox.ts';
+import { progressLine, readProgressLine } from '../run-progress/progress-line.ts';
+import { progressLogPath } from '../run-progress/progress-log.ts';
+import { actorSettingsSchema, configurationSchema } from '../run-configuration/configuration-schema.ts';
+import { environmentValues, REPOSITORY_FILE_NAME, userFile } from '../run-configuration/run-configuration.ts';
+import { decideStop, suspendLine } from '../run-stops/named-stops.ts';
+import { HEARTBEAT, lastEventName, RUN_EVENT_METADATA } from '../run-telemetry/collector-export.ts';
+import { AGENT_ID_PREFIX, agentTracingOptions, CONTEXT_ATTRIBUTES, CONTEXT_METRIC } from '../run-telemetry/span-meter.ts';
+import { specTraceId } from '../run-telemetry/spec-trace.ts';
+import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { SESSION_SERVER_NAME } from '../session-server/session-server.ts';
+import { noteLockPath } from '../vault-client/note-lock.ts';
+import {
+  PLACE_MARKS,
+  REDACTED_TEXT,
+  type RowCopy,
+  SESSION_KEY,
+  STAND_IN_SESSION_PREFIX,
+} from './open-row-copies/row-redaction.ts';
+
+const CORPORA = join(import.meta.dirname, 'corpora');
+const OWNER_COPIES = join(import.meta.dirname, 'open-row-copies');
+const KEPT_TEXTS: ReadonlySet<string> = new Set([REDACTED_TEXT, ...Object.values(PLACE_MARKS)]);
+const PLAIN_TEXT_KEYS: ReadonlySet<string> = new Set([
+  'runId',
+  'specId',
+  'status',
+  'actor',
+  'step',
+  'stop',
+  'kind',
+  'owner',
+  'noteActor',
+  'note',
+  'role',
+  'tool',
+  'inputHash',
+  'checkedAt',
+  'postmortem',
+  'notesBackend',
+  'mastraRunId',
+  'openQuestions',
+  'id',
+  'recommended',
+]);
+const STAND_IN_HOME = '/stand-in-home';
+const MAP_KEYS = new Set(['sessions', 'checkedCounts', 'findings']);
+const ACTOR_WORD = new RegExp(`^(${ACTORS.join('|')})\\b`);
+
+const folders: string[] = [];
+
+afterEach(() => {
+  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+});
+
+function scratchFolder(): string {
+  const folder = realpathSync(mkdtempSync(join(tmpdir(), 'spec-run-stored-names-')));
+  folders.push(folder);
+  return folder;
+}
+
+function corpusText(name: string): string {
+  return readFileSync(join(CORPORA, name), 'utf8');
+}
+
+function corpusLines(name: string): string[] {
+  return corpusText(name).trimEnd().split('\n');
+}
+
+function corpusRow(): RunSnapshot {
+  return JSON.parse(corpusText('run-row.json')) as RunSnapshot;
+}
+
+function keyPaths(value: unknown, path = ''): string[] {
+  if (Array.isArray(value)) return value.flatMap((item) => keyPaths(item, `${path}[]`));
+  if (typeof value !== 'object' || value === null) return [];
+  if (MAP_KEYS.has(path)) return Object.values(value).flatMap((item) => keyPaths(item, `${path}.*`));
+  return Object.entries(value).flatMap(([key, item]) => {
+    const keyPath = path === '' ? key : `${path}.${key}`;
+    return [keyPath, ...keyPaths(item, keyPath)];
+  });
+}
+
+function ownerCopies(): RowCopy[] {
+  return readdirSync(OWNER_COPIES)
+    .filter((file) => file.endsWith('.json'))
+    .map((file) => JSON.parse(readFileSync(join(OWNER_COPIES, file), 'utf8')) as RowCopy);
+}
+
+function keyedTexts(value: unknown, key = ''): [string, string][] {
+  if (typeof value === 'string') return [[key, value]];
+  if (Array.isArray(value)) return value.flatMap((item) => keyedTexts(item, key));
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.entries(value).flatMap(([inner, item]) => keyedTexts(item, inner));
+}
+
+function unredactedKeys(copy: RowCopy): string[] {
+  return keyedTexts(copy.data)
+    .filter(([key, text]) => (key === SESSION_KEY ? !text.startsWith(STAND_IN_SESSION_PREFIX) : !PLAIN_TEXT_KEYS.has(key) && !KEPT_TEXTS.has(text)))
+    .map(([key]) => `${copy.spec_id} ${key}`);
+}
+
+function sortedUnique(names: string[]): string[] {
+  return [...new Set(names)].sort();
+}
+
+function settingsKeys(schema: z.ZodType, path = ''): string[] {
+  if (schema instanceof z.ZodOptional) return settingsKeys(schema.unwrap() as z.ZodType, path);
+  if (schema instanceof z.ZodRecord) return settingsKeys(schema.valueType as z.ZodType, `${path}.*`);
+  if (!(schema instanceof z.ZodObject)) return [];
+  return Object.entries(schema.shape as Record<string, z.ZodType>).flatMap(([key, child]) => {
+    const keyPath = path === '' ? key : `${path}.${key}`;
+    const below = settingsKeys(child, keyPath);
+    return below.length === 0 ? [keyPath] : below;
+  });
+}
+
+function logForm(line: string): string {
+  if (!LOG_LINE.test(line)) return `undated: ${line}`;
+  const text = lineText(line);
+  const head = text.split(': ')[0] ?? text;
+  return head.replace(ACTOR_WORD, '<actor>');
+}
+
+function extended(kind: LimitKind, attempts: string): string {
+  const extension = extensionLine(kind, attempts);
+  return extension.kind === 'extension' ? extension.line : extension.message;
+}
+
+function stoppedWithoutPush(): string {
+  const decision = decideStop('public-push', 'the branch needs a push', true);
+  return decision.kind === 'listed' ? decision.logLine : decision.reply;
+}
+
+function runWiring(record: FakeFlowRecord, script?: Script): void {
+  const folder = scratchFolder();
+  const wired: RunWiring = {
+    store: new MemoryRunStore(),
+    stateFolder: folder,
+    terminal: new ScriptedTerminal(),
+    processes: new ActorProcesses(),
+    launchLog: new LaunchLog(join(folder, 'launch.log'), new SecretRedactor()),
+    env: {},
+    claudePath: '',
+    actorServer: () => ({}) as McpServerConfig,
+    permissionMinutes: 10,
+    stallMinutes: 30,
+    taskMinutes: 60,
+    notesBackend: 'obsidian',
+    notesFolder: '/notes/Manager',
+    vaultName: 'Manager',
+    languages: { owner: 'en', record: 'en', knowledge: 'en' },
+    progress: () => ({ event: () => {}, hold: () => {}, release: () => {} }),
+    hosts: () => ({ runOpened: async () => {}, stepStarted: async () => {} }),
+    sshAgents: { start: async () => '', stop: async () => {}, stopAll: async () => {}, stopStale: async () => [] },
+    sshKey: async () => '',
+    policy: standInRunDeps(folder).policy,
+    redactor: new SecretRedactor(),
+    now: () => new Date(),
+    today: () => '2026-12-03',
+    record: async () => record,
+    launch: scriptedLaunch(record, [], script),
+    worktrees: () => ({ ensure: async (slice) => join(folder, slice), removeJoined: (slices) => ({ removed: slices, kept: [] }) }),
+    specText: async () => record.specText(),
+  };
+  useRunWiring(async () => wired);
+}
+
+async function startWorkflow(specId: string, kind: 'start' | 'resume'): Promise<void> {
+  const mastra = new Mastra({ workflows: { specRun }, logger: false });
+  const run = await mastra.getWorkflow('specRun').createRun();
+  await run.start({ inputData: { specId, kind } });
+}
+
+async function writtenLogLines(record: FakeFlowRecord): Promise<string[]> {
+  const notes = await Promise.all(ACTORS.map(async (actor) => logLines(await record.noteText(actor))));
+  return [...notes.flat(), ...(await record.specLog())];
+}
+
+async function suspendedAndResumedRun(): Promise<FakeFlowRecord> {
+  const record = fakeFlowRecord('ZZ-1');
+  let blocked = false;
+  runWiring(record, async (act) => {
+    if (act.step.noteActor !== 'architect' || act.step.step !== 'work' || blocked) return undefined;
+    blocked = true;
+    await act.log('work started');
+    await act.stop({ stop: 'blocks', detail: 'the plan needs a decision' });
+    return ended();
+  });
+  await startWorkflow('ZZ-1', 'start');
+  await startWorkflow('ZZ-1', 'resume');
+  return record;
+}
+
+describe('stored names', () => {
+  it('the database files: spec-run.db and observability.duckdb in the state folder, and <ID>.progress.log beside them', () => {
+    const files = [storePath(STAND_IN_HOME), storeUrl(STAND_IN_HOME), observabilityPath(STAND_IN_HOME), progressLogPath(STAND_IN_HOME, 'ZZ-1')];
+
+    expect(files).toEqual([
+      '/stand-in-home/.local/state/spec-run/spec-run.db',
+      'file:/stand-in-home/.local/state/spec-run/spec-run.db',
+      '/stand-in-home/.local/state/spec-run/observability.duckdb',
+      '/stand-in-home/.local/state/spec-run/ZZ-1.progress.log',
+    ]);
+  });
+
+  it('the table spec_run_snapshots and its columns', async () => {
+    const url = `file:${join(scratchFolder(), 'spec-run.db')}`;
+    const store = new LibsqlRunStore(url);
+    await store.put(newSnapshot('ZZ-1', false, 'ZZ-1-run'));
+    store.close();
+    const client = createClient({ url });
+
+    const tables = await client.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
+    const columns = await client.execute('PRAGMA table_info(spec_run_snapshots)');
+    client.close();
+
+    expect(tables.rows.map((row) => row.name)).toEqual(['spec_run_snapshots']);
+    expect(columns.rows.map((row) => row.name)).toEqual(['run_id', 'spec_id', 'status', 'pid', 'data', 'updated_at']);
+  });
+
+  it('the JSON keys of a new run row', async () => {
+    const url = `file:${join(scratchFolder(), 'spec-run.db')}`;
+    const store = new LibsqlRunStore(url);
+    await store.put(newSnapshot('ZZ-1', false, 'ZZ-1-run'));
+    store.close();
+    const client = createClient({ url });
+
+    const stored = await client.execute('SELECT data FROM spec_run_snapshots');
+    client.close();
+
+    expect(Object.keys(JSON.parse(String(stored.rows[0]?.data)) as object)).toEqual([
+      'runId',
+      'specId',
+      'status',
+      'pid',
+      'actor',
+      'step',
+      'openQuestions',
+      'queue',
+      'sessions',
+      'writtenLines',
+      'checkedAt',
+      'checkedCounts',
+      'auto',
+      'findings',
+      'postmortem',
+    ]);
+  });
+
+  it('the JSON keys of a stored run row of the corpus read back, and its status line names them', async () => {
+    const row = corpusRow();
+    const store = new LibsqlRunStore(`file:${join(scratchFolder(), 'spec-run.db')}`);
+    await store.put(row);
+
+    const read = await store.latest(row.specId);
+    store.close();
+
+    expect(read).toEqual(row);
+    expect(sortedUnique(keyPaths(read))).toEqual([
+      'actor',
+      'auto',
+      'checkedAt',
+      'checkedCounts',
+      'findings',
+      'mastraRunId',
+      'notesBackend',
+      'notesFolder',
+      'openQuestions',
+      'pid',
+      'postmortem',
+      'postmortemEntry',
+      'queue',
+      'queue[].detail',
+      'queue[].inputHash',
+      'queue[].kind',
+      'queue[].noteActor',
+      'queue[].owner',
+      'queue[].questions',
+      'queue[].questions[].id',
+      'queue[].questions[].kind',
+      'queue[].questions[].options',
+      'queue[].questions[].options[].key',
+      'queue[].questions[].options[].label',
+      'queue[].questions[].recommended',
+      'queue[].sessionId',
+      'queue[].title',
+      'queue[].tool',
+      'runId',
+      'sessions',
+      'sessions.*.done',
+      'sessions.*.noteActor',
+      'sessions.*.role',
+      'sessions.*.sessionId',
+      'sessions.*.worktree',
+      'slicesJoined',
+      'specId',
+      'status',
+      'step',
+      'stop',
+      'stopDetail',
+      'vaultName',
+      'writtenLines',
+      'writtenLines[].line',
+      'writtenLines[].note',
+    ]);
+    expect(statusLine(row)).toBe('ZZ-2 suspended, actor architect, step work, stop blocks: the plan needs a decision, open questions Q1 (run ZZ-2-mxdg8r64-4242, pid 4242)');
+  });
+
+  it('the run statuses: five of 4b9efb0 and ended, which slice 0 adds', () => {
+    expectTypeOf<RunStatus>().toEqualTypeOf<'running' | 'suspended' | 'success' | 'failed' | 'interrupted' | 'ended'>();
+  });
+
+  it('the run lock: locks/<ID>.lock in the state folder, with its pid and owner files', async () => {
+    const folder = scratchFolder();
+
+    const claim = await claimRun(new MemoryRunStore(), folder, 'ZZ-1', 'start');
+    const lock = join(folder, 'locks', 'ZZ-1.lock');
+    const held = { locks: readdirSync(join(folder, 'locks')), files: readdirSync(lock).sort(), pid: readFileSync(join(lock, 'pid'), 'utf8') };
+    const owner = readFileSync(join(lock, 'owner'), 'utf8');
+    if (claim.kind === 'claimed') claim.release();
+
+    expect(held).toEqual({ locks: ['ZZ-1.lock'], files: ['owner', 'pid'], pid: String(process.pid) });
+    expect(owner).toBe(claim.kind === 'claimed' ? claim.runId : 'refused');
+  });
+
+  it('the board lock: an empty folder board-<vault>.lock in SPEC_LOCK_DIR or ~/.cache/spec-flow, beside the note locks', async () => {
+    const folder = scratchFolder();
+    const commands = { run: async () => '' };
+    const placed = flowContext({ commands, cwd: folder, env: { SPEC_LOCK_DIR: folder, SPEC_VAULT: 'Work' } });
+    const homed = flowContext({ commands, cwd: folder, env: { HOME: STAND_IN_HOME } });
+
+    const inside = await underBoardLock(placed.boardLock, async () => readdirSync(placed.boardLock.path));
+    boardUnlock(placed.boardLock);
+
+    expect([placed.boardLock.path, homed.boardLock.path]).toEqual([join(folder, 'board-Work.lock'), '/stand-in-home/.cache/spec-flow/board-Manager.lock']);
+    expect(inside).toEqual([]);
+    expect(noteLockPath({ folder, vault: 'Work' }, 'Tickets/ZZ-1/01-analyst.md')).toBe(join(folder, 'notes-Work', 'Tickets%2FZZ-1%2F01-analyst.md.lock'));
+  });
+
+  it('the workflow id specRun, its input keys, every step id and the step input key runKey', () => {
+    const steps = specRun.steps as unknown as Record<string, { inputSchema: z.ZodObject; steps?: Record<string, unknown> }>;
+
+    const names = {
+      id: specRun.id,
+      input: Object.keys((specRun.inputSchema as z.ZodObject).shape),
+      steps: Object.keys(steps),
+      developerSteps: Object.keys(steps.developer?.steps ?? {}),
+      roundKeys: Object.keys(steps.analyst?.inputSchema.shape ?? {}),
+    };
+
+    expect(names).toEqual({
+      id: 'specRun',
+      input: ['specId', 'kind', 'auto', 'acceptLines'],
+      steps: ['claim', 'analyst', 'researcher', 'architect', 'developer', 'qa', 'close', 'postmortem'],
+      developerSteps: ['developer-lead', 'developer-slice', 'developer-join'],
+      roundKeys: ['status', 'stop', 'detail', 'message', 'reason', 'specId', 'runKey', 'developerBehind'],
+    });
+  });
+
+  it('the telemetry keys, event names, agent ids and the trace id of a spec', () => {
+    const keys = {
+      runEvent: RUN_EVENT_METADATA,
+      heartbeat: HEARTBEAT,
+      ended: lastEventName({ status: 'success' }),
+      suspended: lastEventName({ status: 'suspended', stop: 'blocks' }),
+      specId: agentTracingOptions('ZZ-1').metadata,
+      context: CONTEXT_ATTRIBUTES,
+      metric: CONTEXT_METRIC,
+      agentIdPrefix: AGENT_ID_PREFIX,
+      traceId: specTraceId('ZZ-1', '/work/repository'),
+    };
+
+    expect(keys).toEqual({
+      runEvent: { event: 'specRunEvent', liveness: 'specRunLiveness', status: 'specRunStatus' },
+      heartbeat: 'heartbeat',
+      ended: 'run ended',
+      suspended: 'run suspended: blocks',
+      specId: { specRunSpecId: 'ZZ-1' },
+      context: { used: 'contextUsedTokens', window: 'contextWindowTokens', limit: 'contextLimitTokens' },
+      metric: 'spec_run_context_used_tokens',
+      agentIdPrefix: 'spec-run-',
+      traceId: 'dda0549d4c3a9ff55c840baf59bcb062',
+    });
+  });
+
+  it('the settings keys, their files and their environment variables', () => {
+    const variables = environmentValues({
+      SPEC_RUN_STALL_MINUTES: '5',
+      SPEC_RUN_TASK_MINUTES: '6',
+      SPEC_RUN_PERMISSION_MINUTES: '7',
+      SPEC_RUN_PERMISSIONS_START: 'ask',
+      SPEC_RUN_PERMISSIONS_HIGHEST: 'auto',
+    });
+
+    const keys = {
+      run: settingsKeys(configurationSchema).filter((key) => !key.startsWith('actors.')),
+      actors: Object.keys(configurationSchema.shape.actors.shape),
+      actor: settingsKeys(actorSettingsSchema),
+    };
+
+    expect(keys).toEqual({
+      run: [
+        'notes.backend',
+        'notes.vault',
+        'notes.folder',
+        'secrets.source',
+        'secrets.checkModelInput',
+        'accounts.*.home',
+        'docker.host',
+        'auto.waitFor',
+        'telemetry.otlp.endpoint',
+        'telemetry.otlp.protocol',
+        'telemetry.otlp.headerSecret',
+        'telemetry.heartbeatSeconds',
+        'context.limitTokens',
+        'context.windowTokens',
+        'context.handOffGraceCalls',
+        'serve.host',
+        'serve.port',
+        'serve.answerWaitMinutes',
+        'limits.rounds',
+        'limits.critics',
+        'limits.reentries',
+        'limits.stallMinutes',
+        'limits.taskMinutes',
+        'limits.permissionMinutes',
+        'commits.check',
+        'commits.body',
+        'commits.trailers',
+        'commits.noVerify',
+        'language.owner',
+        'language.record',
+        'language.knowledge',
+        'permissions.start',
+        'permissions.highest',
+        'environment',
+        'rules.deny',
+        'rules.ask',
+        'rules.denyRead',
+      ],
+      actors: ['analyst', 'researcher', 'architect', 'developer', 'qa', 'critic', 'close', 'postmortem'],
+      actor: [
+        'runner',
+        'account',
+        'model',
+        'effort',
+        'prompt.brief',
+        'prompt.references',
+        'tools',
+        'allow',
+        'deny',
+        'ask',
+        'sandbox.kind',
+        'sandbox.write',
+        'sandbox.read',
+        'sandbox.denyRead',
+        'sandbox.denyWrite',
+        'sandbox.domains',
+        'browser.hosts',
+        'mcpServers',
+        'plugins',
+        'skills',
+        'environment',
+        'credentials.sshKey',
+        'credentials.ghLogin',
+      ],
+    });
+    expect([userFile(STAND_IN_HOME), REPOSITORY_FILE_NAME]).toEqual(['/stand-in-home/.config/spec-run/config.yaml', '.spec-run.yaml']);
+    expect(variables.map(({ variable, path }) => `${variable} ${path.join('.')}`)).toEqual([
+      'SPEC_RUN_STALL_MINUTES limits.stallMinutes',
+      'SPEC_RUN_TASK_MINUTES limits.taskMinutes',
+      'SPEC_RUN_PERMISSION_MINUTES limits.permissionMinutes',
+      'SPEC_RUN_PERMISSIONS_START permissions.start',
+      'SPEC_RUN_PERMISSIONS_HIGHEST permissions.highest',
+    ]);
+  });
+
+  it('the runner names', () => {
+    expect(RUNNERS).toEqual(['claude-code', 'mastra-agent']);
+  });
+
+  it('the tool names of the run server and the session server', () => {
+    const tools = {
+      runServer: FLOW_SERVER_NAME,
+      run: actorOperations.map((operation) => operation.name),
+      sessionServer: SESSION_SERVER_NAME,
+      session: sessionOperations.map((operation) => operation.name),
+    };
+
+    expect(tools).toEqual({
+      runServer: 'spec-run',
+      run: [
+        'spec_context',
+        'note_read',
+        'set_section',
+        'section_line',
+        'note_log',
+        'summary_section',
+        'ask_owner',
+        'stop',
+        'knowledge',
+        'knowledge_topics',
+        'knowledge_write',
+        'final_review',
+        'write_hand_off',
+        'vault_page_read',
+        'spec_align',
+      ],
+      sessionServer: 'spec-run',
+      session: ['spec_new', 'board_init', 'board_sync', 'board_show', 'spec_status', 'spec_context', 'note_read', 'set_section', 'section_line', 'note_log', 'summary_section', 'knowledge', 'knowledge_topics'],
+    });
+  });
+
+  it('the front matter line auto: true, written after mode and read back', () => {
+    const { folder, ctx, specRoot } = scratchFlow();
+    folders.push(folder);
+    const lines = withFlags(['---', 'id: ZZ-1', 'mode: session', '---'], 'run', true);
+    const path = join(specRoot, 'ZZ-1-a-test.md');
+    writeFileSync(path, `${lines.join('\n')}\n`);
+
+    const spec = specOf(ctx, path, readFileSync(path, 'utf8'));
+
+    expect(lines).toEqual(['---', 'id: ZZ-1', 'mode: run', 'auto: true', '---']);
+    expect(spec.auto).toBe(true);
+  });
+
+  it('the log lines a suspended and resumed run writes have the forms of the log line corpus', async () => {
+    const corpus = new Set([...corpusLines('note-log-lines.txt'), ...corpusLines('spec-log-lines.txt')].map(logForm));
+    const record = await suspendedAndResumedRun();
+
+    const forms = sortedUnique((await writtenLogLines(record)).map(logForm));
+
+    expect(forms.filter((form) => !corpus.has(form))).toEqual([]);
+    expect(forms).toContain('run suspended');
+  });
+
+  it("today's line makers make lines of the log line corpus", () => {
+    const corpus = new Set([...corpusLines('note-log-lines.txt'), ...corpusLines('spec-log-lines.txt')].map(lineText));
+    const told = 'keep the old names';
+
+    const made = [
+      suspendLine({ stop: 'blocks', detail: 'the plan needs a decision' }),
+      suspendLine({ stop: 'usage-limit', detail: '2026-12-04 17:00' }),
+      ...keptSliceLines({ removed: [], kept: [{ slice: 'S2', path: '/work/S2', why: 'uncommitted files' }] }),
+      handOffWrittenLine('developer'),
+      handOffMissingLine('developer'),
+      toldLine('developer', 'developer', told),
+      toldLine('S1', 'developer', told),
+      `${OWNER_TOLD_DELIVERED}${toldHash('developer', told)}`,
+      sessionLine('set_section', 'Work'),
+      missedLine({ tool: 'Bash', id: 't1' }),
+      OWNER_INTERRUPTED,
+      ACCEPTED_RISK_LINE,
+      stoppedWithoutPush(),
+      extended('critics', '2'),
+      limitReason('analyst', 'critics', { kind: 'reached', count: 3, allowed: 2 }),
+      limitReason('architect', 'reentries', { kind: 'reached', count: 4, allowed: 3 }, 'qa done: back to the architect'),
+      ...['work', 'clarify', 'settle', 'feedback'].map((step) => requiredLine('actor', step) ?? `no line for ${step}`),
+    ];
+
+    expect(made.filter((text) => !corpus.has(text))).toEqual([]);
+  });
+
+  it('a progress line of the corpus reads and formats back byte for byte', () => {
+    const lines = corpusLines('progress-lines.txt');
+
+    const formatted = lines.map((line) => {
+      const read = readProgressLine(line);
+      return read === undefined ? `unread: ${line}` : progressLine({ ...read, specId: 'ZZ-1' });
+    });
+
+    expect(formatted).toEqual(lines);
+  });
+
+  it('a free-text field of an owner copy holds only the redacted text or a place mark, and every session id is a stand-in', () => {
+    const copies = ownerCopies();
+
+    const unredacted = copies.flatMap(unredactedKeys);
+
+    expect(unredacted).toEqual([]);
+  });
+
+  it('the launch log lines', () => {
+    const path = join(scratchFolder(), 'launch.log');
+    const log = new LaunchLog(path, new SecretRedactor(), () => new Date(Date.UTC(2026, 11, 3, 10, 0, 0)));
+
+    log.launched({ specId: 'ZZ-1', owner: 'developer account=default', runPid: 4242, pid: 4343, args: ['--output-format', 'stream-json', '--permission-mode', 'default'] }, 'stub-session-1');
+    log.ended('ZZ-1', 'stub-session-1', 0.0123);
+    log.ended('ZZ-1', 'stub-session-1', undefined);
+
+    expect(readFileSync(path, 'utf8')).toBe(corpusText('launch-log-lines.txt'));
+  });
+});

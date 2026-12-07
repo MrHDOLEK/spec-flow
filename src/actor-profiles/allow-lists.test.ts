@@ -10,10 +10,11 @@ import { ACTOR_NAMES } from '../run-configuration/configuration-schema.ts';
 import { actorProfile, loadConfiguration } from '../run-configuration/run-configuration.ts';
 import { urlTargetsOf } from './launch-plan.ts';
 import { placedProfile, policyPaths } from './profile-places.ts';
+import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 
 type TraceCall = { actor: (typeof ACTOR_NAMES)[number]; source: string; command: string };
 
-const REPOSITORY = join(import.meta.dirname, '..', '..');
+const REPOSITORY = INSTALL_ROOT;
 const TRACE: TraceCall[] = JSON.parse(readFileSync(join(import.meta.dirname, 'trace-commands.fixture.json'), 'utf8'));
 const ASKS_LEFT = 17;
 

@@ -16,8 +16,10 @@ export function runExists(specId: string): string {
   return `a run for ${specId} exists`;
 }
 
-function lockFolder(stateFolder: string, specId: string): string {
-  return join(stateFolder, 'locks', `${specId}.lock`);
+export function madeRunLockFolder(stateFolder: string, specId: string): string {
+  const locks = join(stateFolder, 'locks');
+  mkdirSync(locks, { recursive: true });
+  return join(locks, `${specId}.lock`);
 }
 
 function staleAfterMs(owner: number): number {
@@ -25,28 +27,35 @@ function staleAfterMs(owner: number): number {
   return Number.isNaN(owner) ? HALF_MADE_LOCK_MS : Number.POSITIVE_INFINITY;
 }
 
-function takeLock(folder: string, runId: string): boolean {
-  if (lockTaken(folder, runId)) return true;
+function lockTakenOrTakenOver(folder: string, token: string): boolean {
+  if (lockTaken(folder, token)) return true;
   const stale = staleIdentity(folder, staleAfterMs(lockOwner(folder)));
-  return stale !== undefined && takenOver(folder, stale) && lockTaken(folder, runId);
+  return stale !== undefined && takenOver(folder, stale) && lockTaken(folder, token);
+}
+
+export function runLockTaken(folder: string, token: string): boolean {
+  if (LIVE_RUNS.holds(folder) || !lockTakenOrTakenOver(folder, token)) return false;
+  LIVE_RUNS.add(folder, token);
+  return true;
+}
+
+export function runLockReleased(folder: string, token: string): void {
+  LIVE_RUNS.remove(folder, token);
+  if (lockOwner(folder) === process.pid) lockReleased(folder, token);
 }
 
 export async function claimRun(store: RunStore, stateFolder: string, specId: string, kind: ClaimKind): Promise<Claim> {
-  mkdirSync(join(stateFolder, 'locks'), { recursive: true });
-  const folder = lockFolder(stateFolder, specId);
+  const folder = madeRunLockFolder(stateFolder, specId);
   const previous = await store.latest(specId);
   const refused: Claim = { kind: 'refused', message: runExists(specId) };
-  if (LIVE_RUNS.holds(folder)) return refused;
   const status = previous ? readStatus(previous) : undefined;
   const runId = kind === 'resume' && previous ? previous.runId : newRunId(specId);
-  if (!takeLock(folder, runId)) return refused;
-  LIVE_RUNS.add(folder, runId);
+  if (!runLockTaken(folder, runId)) return refused;
   let held = true;
   const release = () => {
     if (!held) return;
     held = false;
-    LIVE_RUNS.remove(folder, runId);
-    if (lockOwner(folder) === process.pid) lockReleased(folder, runId);
+    runLockReleased(folder, runId);
   };
   if (status === 'running') {
     release();

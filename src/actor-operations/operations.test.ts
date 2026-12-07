@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -19,6 +19,7 @@ import type { OwnerQuestion } from './operation-schemas.ts';
 import { type SessionContext, sessionOperations } from './session-scope.ts';
 import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
 import { writeHandOff } from '../context-hand-off/hand-off-note.ts';
+import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 
 const SPEC_TEXT =
   '---\nid: ZZ-1\ntitle: A test\nstep: analyst\nstatus: doing\nmode: run\nbranch: feature-x\nrepo: x\nupdated: 2000-01-01\ntags: []\n---\n<!-- spec-card -->\n\n## Log\n';
@@ -398,7 +399,7 @@ describe('operations', () => {
   });
 });
 
-const BRIEFS_REPO = process.env.SPEC_RUN_BRIEFS_REPO ?? resolve(import.meta.dirname, '..', '..');
+const BRIEFS_REPO = process.env.SPEC_RUN_BRIEFS_REPO ?? INSTALL_ROOT;
 
 describe('operations: briefs', () => {
   const runSteps = ['work', 'critique', 'settle', 'clarify', 'feedback', 'final-review'];

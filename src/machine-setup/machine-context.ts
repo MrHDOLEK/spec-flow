@@ -3,8 +3,9 @@ import { accessSync, constants } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { delimiter, join } from 'node:path';
 import type { Environment } from '../flow-contracts/actor-environment.ts';
+import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 
-export const TOOL_REPOSITORY = join(import.meta.dirname, '..', '..');
+export const TOOL_REPOSITORY = INSTALL_ROOT;
 
 const MANAGED_PREFERENCES = '/Library/Managed Preferences';
 const MANAGED_PLIST = 'com.anthropic.claudecode.plist';

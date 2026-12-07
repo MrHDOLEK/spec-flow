@@ -11,8 +11,9 @@ import { claudeHome } from './claude-home.fixture.ts';
 import { type ProfileLaunch, profileOptions } from './profile-options.ts';
 import { claudeSecretFiles, placedProfile, policyPaths } from './profile-places.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
+import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 
-const REPOSITORY = join(import.meta.dirname, '..', '..');
+const REPOSITORY = INSTALL_ROOT;
 const PLACES: PathPlaces = {
   '{tmp}': '/tmp/zz',
   '{worktree}': '/work/repo-ZZ-1',

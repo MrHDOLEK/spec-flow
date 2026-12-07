@@ -6,8 +6,9 @@ import type { ActorProfile } from '../flow-contracts/actor-profile.ts';
 import { actorProfile, loadConfiguration } from '../run-configuration/run-configuration.ts';
 import { COMMIT_CHECK, type PolicyPlace } from './callback-run.fixture.ts';
 import { startCommitRules } from './commit-check.ts';
+import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 
-export const TOOL_REPOSITORY = join(import.meta.dirname, '..', '..');
+export const TOOL_REPOSITORY = INSTALL_ROOT;
 
 const PLUGINS = [
   { name: 'context7@claude-plugins-official', enabled: true },

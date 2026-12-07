@@ -5,8 +5,9 @@ import { FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
 import { BRIEFS_FOLDER, briefPath } from '../actor-operations/brief-files.ts';
 import { ACTOR_NAMES } from './configuration-schema.ts';
 import { actorProfile, loadConfiguration } from './run-configuration.ts';
+import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 
-const REPOSITORY = join(import.meta.dirname, '..', '..');
+const REPOSITORY = INSTALL_ROOT;
 
 const BRIEF_NEEDS: { phrase: RegExp; tools: string[] }[] = [
   { phrase: /\bwrite\b[^.\n]*\bwith your file tools\b/i, tools: ['Edit', 'Write'] },

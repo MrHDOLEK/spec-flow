@@ -12,8 +12,9 @@ import { sdkExpectedCliVersion } from '../actor-launch/cli-version.ts';
 import { type MachineContext, processMachineContext } from './machine-context.ts';
 import { installMachine } from './machine-setup.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
+import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 
-const REPOSITORY = join(import.meta.dirname, '..', '..');
+const REPOSITORY = INSTALL_ROOT;
 const NVMRC = readFileSync(join(REPOSITORY, '.nvmrc'), 'utf8').trim();
 const HERDR_SOURCE = join(REPOSITORY, 'config', 'herdr-template.md');
 

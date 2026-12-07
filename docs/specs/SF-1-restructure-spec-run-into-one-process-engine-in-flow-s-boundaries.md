@@ -30,15 +30,16 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 
 ### Slice 0, four lanes
 
-- [ ] 1. Step P: copy and redact ZZ-1, AG-9 and AG-11, the resume test on the copies, `scripts/` in the type check and lint — D2, D5, D23 · proved by `resumes the owner copies`, `copies hold no path or name`
-- [ ] 2. Two runs in one process, the served hang-up — D10 · proved by `two runs stay apart`, `served hang-up`
-- [ ] 3. The stored names test, the `specRun` shape test, the corpora — D5, D10 · proved by `stored names`, `specRun shape`
-- [ ] 4. `spec-run abandon`, `install-root` with every outward anchor, `npm run typecheck` in the hook — Done 15, S2 · proved by `abandon ends an open row`, `install-root holds every outward anchor`
+- [x] 1. Step P: copy and redact ZZ-1, AG-9 and AG-11, the resume test on the copies, `scripts/` in the type check and lint — D2, D5, D23 · proved by `resumes the owner copies`, `copies hold no path or name`
+- [x] 2. Two runs in one process, the served hang-up — D10 · proved by `two runs stay apart`, `served hang-up`
+- [x] 3. The stored names test, the `specRun` shape test, the corpora — D5, D10 · proved by `stored names`, `specRun shape`
+- [x] 4. `spec-run abandon`, `install-root` with every outward anchor, `npm run typecheck` in the hook — Done 15, S2 · proved by `abandon ends an open row`, `install-root holds every outward anchor`
 
 ### Slice 1, one agent
 
 - [ ] 5. The map of every file, the cruiser rules for checks 1 to 6, 8 to 10 and 16, the 43 overrides out of `biome.json`, the place exclusion files — D15, D18 · proved by `boundary samples`, `npm run lint`
 - [ ] 6. Biome plugins for checks 7, 12 and 15, the own test for checks 11, 13, 14, 17 and 19, the T4 cycle broken — D18 · proved by `process words`, `code patterns`, `plugin scopes match the map`
+  - From the slice 0 review: the Done 24 check holds its own session prefix and place marks, not the redactor's; `native-packages` refuses an empty `--os=` or `--cpu=` and gets a test · proved by `stored names`, `native packages refuse a bare or empty flag`
 - [ ] 7. `AGENTS.md` with every rule and the frozen list, Vale, the pointer line in ADR_0001, the hook's guardrails line — D12, D13, D20, D27 · proved by `nix-shell --run 'vale AGENTS.md README.md'`
 
 ### Slice 2, a frame step and four lanes
@@ -48,6 +49,7 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 - [ ] 10. Lane: the port libraries' isolation tests and contract suites — D10 · proved by `<library> isolation`, `<library> contract`
 - [ ] 11. Lane: `deadline-waits`, `resource-scope`, `scope-registry`, `pipeline`, `write-sequence`, `command-contract` — design slice 2 · proved by `<library> contract`
 - [ ] 12. Lane: `Locks`, `boardPolicy` with nothing inside the folder, the claim and both locks on it — D29, L1 · proved by `two tryTake calls in one tick`, `board lock folder stays empty`, `board lock left by a killed holder`
+  - From the slice 0 review: the claim reads the row again under the lock, so `abandon` and `resume` cannot race; a lock held by another live pid is refused; an empty or `0` pid file counts as half-made · proved by `claim reads the row under the lock`, `lock of another live pid`, `pid file of 0 is half-made`
 
 ### Slice 3, a frame step and three lanes
 
@@ -171,7 +173,7 @@ Places: this Mac, with Obsidian open on the vault `Manager` and the plugin on `1
 | A frozen check file does not change without `AGENTS.md` or an ADR (D12, D19)                                                                                                                            | a scratch clone `/private/tmp/sf1-guard-probe`                                   | `/usr/bin/git clone --branch SF-1 ~/Development/spec-flow /private/tmp/sf1-guard-probe && /usr/bin/git -C /private/tmp/sf1-guard-probe config agents.repoHooks commit-guard`, change `biome.json`, then `/usr/bin/git -C /private/tmp/sf1-guard-probe commit -am probe` is refused                                                                                                                                                                                                                                                                     | —      |
 | `AGENTS.md` and `README.md` pass the plain-language check (D13, D27)                                                                                                                                    | SF-1 checkout                                                                    | `nix-shell --run 'vale AGENTS.md README.md'`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | —      |
 | ADR_0002 links the level 3 view                                                                                                                                                                         | SF-1 checkout                                                                    | `/usr/bin/grep -c 'spec-run-3-components.drawio.svg' docs/ADR/ADR_0002.md` prints 1 or more                                                                                                                                                                                                                                                                                                                                                                                                                                                            | —      |
-| `spec-run abandon` ends an open row (summary, *What*)                                                                                                                                                   | SF-1 checkout, a temporary store                                                 | `sqlite3 /private/tmp/sf1-abandon-home/.local/state/spec-run/spec-run.db < src/run-continuity/open-row-copies/ZZ-1.fixture.sql`, then `env HOME=/private/tmp/sf1-abandon-home ~/Development/spec-flow/bin/spec-run abandon ZZ-1` and `env HOME=/private/tmp/sf1-abandon-home ~/Development/spec-flow/bin/spec-run status` shows ZZ-1 ended                                                                                                                                                                                                             | —      |
+| `spec-run abandon` ends an open row (summary, *What*)                                                                                                                                                   | SF-1 checkout, a temporary store                                                 | `mkdir -p /private/tmp/sf1-abandon-home/.local/state/spec-run && sqlite3 /private/tmp/sf1-abandon-home/.local/state/spec-run/spec-run.db < src/run-continuity/open-row-copies/ZZ-1.fixture.sql`, then `env HOME=/private/tmp/sf1-abandon-home ~/Development/spec-flow/bin/spec-run abandon ZZ-1` and `env HOME=/private/tmp/sf1-abandon-home ~/Development/spec-flow/bin/spec-run status` shows ZZ-1 ended                                                                                                                                             | —      |
 
 ## Log
 
@@ -188,3 +190,5 @@ Places: this Mac, with Obsidian open on the vault `Manager` and the plugin on `1
 - 2026-12-07 16:14 — 2 reopened questions on D30 waiting on the user
 - 2026-12-07 16:23 — answered: frames reviewed, round limit 120
 - 2026-12-07 16:42 — architect done: ADR_0002 proposed, 53 tasks in 19 slices, 33 gate rows
+- 2026-12-07 17:30 — loop limit: developer critics 2 of 2
+- 2026-12-07 17:31 — owner: Podnieś do 120

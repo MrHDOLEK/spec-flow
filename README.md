@@ -280,6 +280,7 @@ The help wraps to the width of the terminal. It uses colour in a terminal only. 
 | `spec-run new [<ID>] <title> [--brief <file> \| --work <file>] [--worktree] [--auto]` | Opens a spec with `mode: run`, its ticket folder and its card in Backlog. `--work` puts the file into the analyst's `## Work` |
 | `spec-run start <ID> [--auto \| --noauto] [--server <url>]`                           | Runs from the next actor until a suspend or the end. `--server` starts the spec on a running `serve`                          |
 | `spec-run resume <ID> [--accept-lines] [--auto \| --noauto]`                          | Asks the open questions and permissions again, then goes on. `--accept-lines` accepts log lines the run did not write         |
+| `spec-run abandon <ID>`                                                               | Ends a run that is not live and marks its row `ended`, so that `spec-run start` can claim the spec again                      |
 
 The run refuses a spec whose `mode:` is not `run` with `this spec runs in the session flow`.
 
@@ -381,13 +382,13 @@ An interrupt works like this:
 
 1. The run stops the actor's process. The step does not fail, and it counts as no round and no re-entry.
 2. The run withdraws the actor's open prompts. A permission prompt gets a deny with the reason `the owner interrupted`.
-   A question stays open in the note, so the actor sees it unanswered when it goes on.
+   A question stays open in the note. When the actor goes on, it sees the question with no answer.
 3. The run writes `owner interrupted` into the actor's note. The progress log shows it once, as
    `log: owner interrupted`.
 4. The view asks for your words for that actor. The line terminal asks for them on a line. The view ignores Esc for
    400 ms after the prompt opens, so a double Esc does not answer it.
 5. The run starts the same step again in the same session. The actor reads that you interrupted it, then your words as
-   `owner told: <words>`. It also reads that a tool call can have stopped part-way, so it checks the files first.
+   `owner told: <words>`. It also reads that a tool call can stop part-way, so it checks the files first.
 6. If you send no words, or press Esc, the actor reads `The owner interrupted you and let you go on.`
 
 The words prompt waits as long as a question. In `spec-run serve`, that is `serve.answerWaitMinutes`. When the wait
@@ -452,7 +453,7 @@ spec-run as a user without root rights, or use ask or auto`.
 A run starts in `permissions.start` and Shift+Tab goes up to `permissions.highest`. A new mode applies from the next
 launch of an actor, a critic or a slice in this run. A session that already runs keeps its mode, because
 `@mastra/claude` does not give the run the SDK query's `setPermissionMode`. `spec-run access <actor>` shows the mode
-that a launch would use.
+that a launch uses.
 
 ### Languages
 
@@ -742,16 +743,23 @@ whole index again. On the `obsidian` backend, search stays the plugin's.
 ## The claim
 
 `start` and `resume` claim a spec before the first actor, in the CLI and in `serve` alike. The claim is the lock
-folder `~/.local/state/spec-run/locks/<ID>.lock`, which holds the PID and the run ID.
+folder `~/.local/state/spec-run/locks/<ID>.lock`, which holds the PID and the run ID. `abandon` takes the same lock
+while it reads and writes the run's row.
 
-| Case                                                        | Answer                                                       |
-| ----------------------------------------------------------- | ------------------------------------------------------------ |
-| A run of the spec is `running`                              | `a run for <ID> exists`                                      |
-| `start` on a `suspended` or `interrupted` run               | `a run for <ID> exists: <status>. Run spec-run resume <ID>.` |
-| `resume` with no `suspended`, `interrupted` or `failed` run | `no suspended run for <ID>. Run spec-run start <ID>.`        |
+| Case                                                          | Answer                                                       |
+| ------------------------------------------------------------- | ------------------------------------------------------------ |
+| A run of the spec is `running`                                | `a run for <ID> exists`                                      |
+| `start` on a `suspended` or `interrupted` run                 | `a run for <ID> exists: <status>. Run spec-run resume <ID>.` |
+| `resume` with no `suspended`, `interrupted` or `failed` run   | `no suspended run for <ID>. Run spec-run start <ID>.`        |
+| `abandon` with no run, or with a `success` or `ended` run     | `<ID>: no open run`                                          |
+| `abandon` on a `running` run                                  | `<ID>: the run is running in pid <PID>. Stop it first.`      |
+| `abandon` while a live process holds the lock                 | `<ID>: pid <PID> holds the run lock. Stop it first.`         |
+| `abandon` while a lock with no PID file is less than 10 s old | `<ID>: another process holds the run lock. Stop it first.`   |
 
-A run's status is `running`, `suspended`, `success`, `failed` or `interrupted`. A `running` run whose PID is dead
-reads `interrupted`. A refused claim never removes a lock it did not take, and a run releases only its own lock.
+A run's status is `running`, `suspended`, `success`, `failed`, `interrupted` or `ended`. A `running` run whose PID is
+dead reads `interrupted`. `spec-run abandon` writes `ended`, and an `ended` run no longer holds the spec, so
+`spec-run start` can claim it. A refused claim never removes a lock it did not take, and a run releases only its own
+lock.
 
 On SIGHUP, SIGTERM or SIGINT, the run does these steps:
 
@@ -794,7 +802,7 @@ A new command is one file `src/cli/<command>.ts` that exports `command`. `spec-r
 `spec` holds its group, summary, description, arguments, options, own commands and examples. The command parses its
 arguments with `parsedArguments` of `src/cli-help/argument-parser.ts`, so the parser takes exactly the options of the
 `spec`. The help, the error panels and the completion scripts come from the same `spec`.
-`src/cli/command-metadata.test.ts` fails when a command reads an option that its `spec` does not list, or the reverse.
+If a command reads an option that its `spec` does not list, or the reverse, `src/cli/command-metadata.test.ts` fails.
 
 The checks run in the Nix shell of `shell.nix`. The repository's verification command and the single-test command are
 in [docs/specs/README.md](docs/specs/README.md). The scripts of `package.json` are `test`, `typecheck`, `lint`

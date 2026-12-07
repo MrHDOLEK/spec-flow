@@ -23,8 +23,9 @@ import {
   worktreeWanted,
 } from './worktree-place.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
+import { installPath } from '../lib/install-root/index.ts';
 
-const REPOSITORY_LINT_CONFIG = join(import.meta.dirname, '..', '..', '.markdownlint-cli2.yaml');
+const REPOSITORY_LINT_CONFIG = installPath('.markdownlint-cli2.yaml');
 
 const markdownlint = (process.env.PATH ?? '')
   .split(':')

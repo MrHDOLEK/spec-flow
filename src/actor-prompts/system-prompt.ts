@@ -5,9 +5,10 @@ import { ACTOR_NAMES, type ActorName } from '../run-configuration/configuration-
 import type { ActorProfile } from '../flow-contracts/actor-profile.ts';
 import type { LanguageSettings } from '../flow-contracts/owner-language.ts';
 import { LANGUAGES_HEADING, languageLines } from './language-lines.ts';
+import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 
 export const BASE_PROMPT = `${PROMPTS_FOLDER}/base.md`;
-export const TOOL_REPOSITORY = join(import.meta.dirname, '..', '..');
+export const TOOL_REPOSITORY = INSTALL_ROOT;
 
 export type ActorSystemPrompt = { type: 'custom'; prompt: string; snapshot: false };
 

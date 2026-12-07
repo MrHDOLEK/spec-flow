@@ -9,8 +9,9 @@ import type { CallPolicy } from './call-decision.ts';
 import { startCommitRules } from './commit-check.ts';
 import type { PermissionGateRun } from './owner-permission.ts';
 import type { TakingInbox } from './told-words.ts';
+import { installPath } from '../lib/install-root/index.ts';
 
-export const COMMIT_CHECK = join(import.meta.dirname, '..', '..', 'commit-check', 'commit-msg');
+export const COMMIT_CHECK = installPath('commit-check', 'commit-msg');
 
 export type CallbackRun = PermissionGateRun & { queue: PromptQueue; redactor: SecretRedactor; lines: string[]; grants: Set<string>; first(): Suspension | undefined };
 
