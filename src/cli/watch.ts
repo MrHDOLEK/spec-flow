@@ -1,5 +1,5 @@
 import { homedir } from 'node:os';
-import { parseArgs } from 'node:util';
+import { parsedArguments } from '../cli-help/argument-parser.ts';
 import type { RunViewFactory } from '../flow-contracts/run-view.ts';
 import { readStatus } from '../mastra/workflows/run-store.ts';
 import { followProgress } from '../run-progress/progress-follow.ts';
@@ -9,7 +9,7 @@ import { lineView } from '../run-view/line-view.ts';
 import { ProgressRows } from '../run-view/progress-rows.ts';
 import { terminalView } from '../run-view/terminal-view.ts';
 import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
-import { type CliCommand, type CliDeps, EXIT, UsageError } from './cli-command.ts';
+import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
 
 export const WATCH_LINES = 20;
@@ -17,6 +17,22 @@ export const WATCH_POLL_MS = 250;
 export const RUN_CHECK_MS = 2000;
 const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 const NO_PROMPTS = { answer: () => {}, ownerLine: () => {} };
+
+const spec: CliCommandSpec = {
+  name: 'watch',
+  group: 'Inspect',
+  summary: 'Follow the progress log of a spec.',
+  description: `Prints the last ${WATCH_LINES} lines of the progress log of a spec, then each new line, until you stop it with Ctrl-C.`,
+  arguments: [{ name: 'ID', description: 'The spec ID, such as AG-9.', required: true }],
+  options: [
+    { name: 'actor', type: 'string', value: 'name', description: 'Show the lines of this actor or slice only.' },
+    { name: 'until-end', type: 'boolean', description: 'Stop when the row of the actor ends or the run stops. It needs --actor.' },
+  ],
+  examples: [
+    { command: 'spec-run watch AG-9', description: 'Follow every line of the run of AG-9.' },
+    { command: 'spec-run watch AG-9 --actor developer --until-end', description: 'Follow the developer until its row ends.' },
+  ],
+};
 
 function ownerOf(line: string): string | undefined {
   const read = readProgressLine(line);
@@ -47,14 +63,10 @@ export async function watchProgress(
   view: RunViewFactory = lineView(deps.print),
   runCheckMs = pollMs,
 ): Promise<number> {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: { actor: { type: 'string' }, 'until-end': { type: 'boolean' } },
-  });
-  const id = formedId(oneId(positionals, 'watch'), 'watch');
-  const actor = values.actor;
-  const untilEnd = values['until-end'] === true;
+  const parsed = parsedArguments(spec, args);
+  const id = formedId(oneId(parsed.positionals, 'watch'), 'watch');
+  const actor = parsed.text('actor');
+  const untilEnd = parsed.flag('until-end') === true;
   if (untilEnd && actor === undefined) throw new UsageError('watch --until-end needs --actor <name>');
   const ended = new AbortController();
   const shown = view(NO_PROMPTS);
@@ -87,7 +99,7 @@ export async function watchProgress(
 }
 
 export const command: CliCommand = {
-  usage: ['watch <ID> [--actor <name>] [--until-end]'],
+  spec,
   run: async (args, deps) => {
     const stop = new AbortController();
     const listener = () => stop.abort();

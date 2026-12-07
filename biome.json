@@ -1777,6 +1777,93 @@
     },
     {
       "includes": [
+        "src/cli-help/**",
+        "!**/*.test.ts",
+        "!**/*.fixture.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**/cli.ts",
+                      "**/cli/**",
+                      "**/machine-setup/**",
+                      "**/mastra/index.ts",
+                      "**/run-server/**",
+                      "**/run-wiring.ts",
+                      "**/session-server/**",
+                      "**/store-path.ts"
+                    ],
+                    "message": "src/cli-help is layer 7 and may not import layer 1: README.md, Change it"
+                  },
+                  {
+                    "group": [
+                      "**/workflows/**"
+                    ],
+                    "message": "src/cli-help is layer 7 and may not import layer 2: README.md, Change it"
+                  },
+                  {
+                    "group": [
+                      "**/actor-browser/**",
+                      "**/actor-callbacks/**",
+                      "**/actor-launch/**",
+                      "**/actor-profiles/**",
+                      "**/actor-prompts/**",
+                      "**/actor-ssh-agent/**",
+                      "**/context-hand-off/**",
+                      "**/context-meter/**",
+                      "**/flow-order/**",
+                      "**/loop-limits/**",
+                      "**/mastra-agent-runner/**",
+                      "**/owner-prompts/**",
+                      "**/run-progress/**",
+                      "**/run-telemetry/**",
+                      "**/run-view/**",
+                      "**/terminal-hosts/**"
+                    ],
+                    "message": "src/cli-help is layer 7 and may not import layer 3: README.md, Change it"
+                  },
+                  {
+                    "group": [
+                      "**/actor-operations/**",
+                      "**/vault-flow/**"
+                    ],
+                    "message": "src/cli-help is layer 7 and may not import layer 4: README.md, Change it"
+                  },
+                  {
+                    "group": [
+                      "**/board/**",
+                      "**/flow-record/**",
+                      "**/knowledge/**",
+                      "**/worktrees/**"
+                    ],
+                    "message": "src/cli-help is layer 7 and may not import layer 5: README.md, Change it"
+                  },
+                  {
+                    "group": [
+                      "**/claude-accounts/**",
+                      "**/notes-index/**",
+                      "**/run-configuration/**",
+                      "**/secret-redaction/**",
+                      "**/secret-source/**",
+                      "**/vault-client/**"
+                    ],
+                    "message": "src/cli-help is layer 7 and may not import layer 6: README.md, Change it"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
         "src/actor-stream/**",
         "!**/*.test.ts",
         "!**/*.fixture.ts"

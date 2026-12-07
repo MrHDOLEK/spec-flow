@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { parseArgs } from 'node:util';
+import { parsedArguments } from '../cli-help/argument-parser.ts';
 import { holdsSpec, type RunSnapshot, type RunStore } from '../mastra/workflows/run-store.ts';
 import { loadConfiguration } from '../run-configuration/run-configuration.ts';
 import { lazySecretSource } from '../secret-source/configured-secrets.ts';
@@ -7,7 +7,7 @@ import { vaultKeyReader } from '../secret-source/vault-key.ts';
 import { type ConfiguredNotes, configuredNotes, homeOf, NotesSettingsError } from '../vault-client/notes-backends.ts';
 import { NotesIndexFailure } from '../notes-index/notes-index.ts';
 import { exportNotes, importNotes, TransferRefused } from '../vault-client/vault-transfer.ts';
-import { type CliCommand, type CliDeps, EXIT, UsageError } from './cli-command.ts';
+import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 
 const ACTIONS = ['reindex', 'search', 'export', 'import'] as const;
 type Action = (typeof ACTIONS)[number];
@@ -93,14 +93,55 @@ function checkedArguments(action: Action, positionals: string[], force: boolean)
   if ((action === 'export' || action === 'import') && positionals.length !== 1) throw new UsageError(`vault ${action} takes <folder>`);
 }
 
+const spec: CliCommandSpec = {
+  name: 'vault',
+  group: 'Board and notes',
+  summary: 'Search the notes index, and move notes between places.',
+  description: 'Works on the notes of notes.backend. The notes index serves the folder backend only.',
+  subcommands: [
+    {
+      name: 'reindex',
+      summary: 'Rebuild the notes index of the folder backend.',
+      description: 'Reads every note of the folder backend again and rebuilds the notes index.',
+      examples: [{ command: 'spec-run vault reindex', description: 'Rebuild the notes index.' }],
+    },
+    {
+      name: 'search',
+      summary: 'Find the notes that hold some words.',
+      description: 'Prints the path and a snippet of each note that holds the words, best match first. It exits with 1 when no note holds them.',
+      arguments: [{ name: 'words', description: 'The words to find.', required: true, variadic: true }],
+      examples: [{ command: 'spec-run vault search retry fetch', description: 'Find the notes about the retry of the fetch.' }],
+    },
+    {
+      name: 'export',
+      summary: 'Copy every note of the backend into a folder.',
+      description: 'Copies the tickets, the knowledge pages and the boards of the notes backend into a folder.',
+      arguments: [{ name: 'folder', description: 'The folder to write the notes into.', required: true }],
+      examples: [{ command: 'spec-run vault export ~/notes-copy', description: 'Copy every note into ~/notes-copy.' }],
+    },
+    {
+      name: 'import',
+      summary: 'Copy the notes of a folder into the backend.',
+      description: 'Copies the notes of a folder into the notes backend. It refuses to replace a note unless you add --force.',
+      arguments: [{ name: 'folder', description: 'The folder to read the notes from.', required: true }],
+      options: [{ name: 'force', type: 'boolean', description: 'Replace the notes that the backend holds already.' }],
+      examples: [{ command: 'spec-run vault import ~/notes-copy --force', description: 'Copy the notes back and replace the notes there.' }],
+    },
+  ],
+  examples: [
+    { command: 'spec-run vault search retry', description: 'Find the notes that name a retry.' },
+    { command: 'spec-run vault export ~/notes-copy', description: 'Copy every note into a folder.' },
+  ],
+};
+
 export const command: CliCommand = {
-  usage: ['vault reindex | search <words> | export <folder> | import <folder> [--force]'],
+  spec,
   run: async (args, deps) => {
-    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { force: { type: 'boolean' } } });
-    const [action, ...rest] = positionals;
+    const parsed = parsedArguments(spec, args);
+    const [action, ...rest] = parsed.positionals;
     const chosen = ACTIONS.find((name) => name === action);
     if (!chosen) throw new UsageError('vault takes reindex, search, export or import');
-    const force = values.force === true;
+    const force = parsed.flag('force') === true;
     checkedArguments(chosen, rest, force);
     try {
       return await vault(deps, chosen, rest, force);

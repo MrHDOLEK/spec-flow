@@ -76,7 +76,17 @@ install_machine() {
   exec "$(nvm which "$version")" "$project/src/cli.ts" install "$@"
 }
 
-if [ "${1:-}" = install ]; then
+asks_help() {
+  local word
+  for word in "$@"; do
+    case "$word" in
+      --help | -h) return 0 ;;
+    esac
+  done
+  return 1
+}
+
+if [ "${1:-}" = install ] && ! asks_help "$@"; then
   shift
   install_machine "$@"
 fi

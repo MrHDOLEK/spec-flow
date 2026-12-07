@@ -8,7 +8,7 @@ import { ACTOR_MARKER_NAME } from '../flow-contracts/actor-environment.ts';
 import { type ConfigurationPlaces, loadConfiguration, userFile } from '../run-configuration/run-configuration.ts';
 import { editUserFile, setUserValue } from '../run-configuration/user-file-edit.ts';
 import { ConfigurationError } from '../run-configuration/yaml-layer.ts';
-import { type CliCommand, type CliDeps, EXIT, UsageError } from './cli-command.ts';
+import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 
 const ACTIONS = ['add', 'list', 'remove'] as const;
 type Action = (typeof ACTIONS)[number];
@@ -70,8 +70,43 @@ function account(deps: CliDeps, action: Action, name: string | undefined): numbe
   return action === 'add' ? add(deps, name) : remove(deps, name);
 }
 
+const NAME_ARGUMENT = { name: 'name', description: 'The name of the account, such as work.', required: true } as const;
+
+const spec: CliCommandSpec = {
+  name: 'account',
+  group: 'Set up',
+  summary: 'Add, list or remove the Claude Code account homes.',
+  description: 'Each account is a Claude Code home of its own, listed under accounts in the user file. An actor profile names the account it runs with.',
+  subcommands: [
+    {
+      name: 'add',
+      summary: 'Make an account home and list it in the user file.',
+      description: 'Makes the home of the account and writes it under accounts in the user file. Then you log in once in that home.',
+      arguments: [NAME_ARGUMENT],
+      examples: [{ command: 'spec-run account add work', description: 'Add the account work.' }],
+    },
+    {
+      name: 'list',
+      summary: 'List each account and its home.',
+      description: 'Prints each account with its home, and marks a home that is missing.',
+      examples: [{ command: 'spec-run account list', description: 'List the accounts.' }],
+    },
+    {
+      name: 'remove',
+      summary: 'Remove an account home and its entry.',
+      description: 'Removes the home of the account and its entry in the user file.',
+      arguments: [NAME_ARGUMENT],
+      examples: [{ command: 'spec-run account remove work', description: 'Remove the account work.' }],
+    },
+  ],
+  examples: [
+    { command: 'spec-run account add work', description: 'Add the account work.' },
+    { command: 'spec-run account list', description: 'List the accounts.' },
+  ],
+};
+
 export const command: CliCommand = {
-  usage: ['account add <name> | list | remove <name>'],
+  spec,
   run: async (args, deps) => {
     const [action, name, ...extra] = args;
     const known = ACTIONS.find((candidate) => candidate === action);

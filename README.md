@@ -259,37 +259,90 @@ takes the recommended answer. The kinds are `scope`, `design`,
 
 ## Commands
 
-| Command                                                                                    | Does                                                                                                                          |
-| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| `spec-run new [<ID>] <title> [--brief <file> \| --work <file>] [--worktree] [--auto]`      | Opens a spec with `mode: run`, its ticket folder and its card in Backlog. `--work` puts the file into the analyst's `## Work` |
-| `spec-run start <ID> [--auto \| --noauto] [--server <url>]`                                | Runs from the next actor until a suspend or the end. `--server` starts the spec on a running `serve`                          |
-| `spec-run resume <ID> [--accept-lines] [--auto \| --noauto]`                               | Asks the open questions and permissions again, then goes on. `--accept-lines` accepts log lines the run did not write         |
-| `spec-run status [<ID>] [--history]`                                                       | The latest run of each spec, or of one. `--history` adds every log line of its notes and spec file                            |
-| `spec-run watch <ID> [--actor <name>] [--until-end]`                                       | Follows the progress log: its last 20 lines, then each new one. `--until-end` needs `--actor`                                 |
-| `spec-run attach <ID> [--url <url>]`                                                       | Follows a spec that runs under `serve`, and answers its prompts                                                               |
-| `spec-run serve`                                                                           | The run server, see [The server and Studio](#the-server-and-studio)                                                           |
-| `spec-run mcp`                                                                             | The session server over stdio, for a Claude Code session or Codex                                                             |
-| `spec-run board init \| sync \| show`                                                      | The board in the vault                                                                                                        |
-| `spec-run vault reindex \| search <words> \| export <folder> \| import <folder> [--force]` | The notes index of the folder backend, and moving notes between places                                                        |
-| `spec-run config show [<actor>] [--origin] \| check \| set <path> <value> \| edit`         | Shows, checks and edits the configuration. `--origin` names the layer of each value                                           |
-| `spec-run access <actor> [--json]`                                                         | The reads, writes, hosts and loads of one actor, with no process started. Secret names, never values                          |
-| `spec-run account add <name> \| list \| remove <name>`                                     | The Claude Code account homes                                                                                                 |
-| `spec-run align <file>...`                                                                 | Pads the tables of Markdown files                                                                                             |
-| `spec-run install [--check]`, `spec-run install --uninstall-nvm`                           | Sets up or checks the machine. If `install` put nvm there, `--uninstall-nvm` removes it                                       |
-| `npm run studio`                                                                           | Mastra Studio on `127.0.0.1:4111` over the same store, open only with the Studio token                                        |
+`spec-run --help` lists the commands in five groups, the same groups as the tables below. `spec-run <command> --help`
+and `spec-run help <command>` show the arguments, the options with their defaults, and examples of one command. A
+command with its own commands, such as `config`, shows each of them the same way: `spec-run config show --help`.
+`spec-run --version` prints the version of spec-run and of Node.
 
 Exit codes: 0 done, 1 failed, 2 wrong usage, 3 suspended.
 
-The run refuses a spec whose `mode:` is not `run` with `this spec runs in the session flow`. `spec-run mcp` exits
-inside an actor process with `inside a run, use the run's tools`.
+A wrong command, a wrong option or a missing argument prints a red panel `Error` with one line. For a typo, the panel
+names the nearest command or option. A last line names the help to read, such as `Try 'spec-run start --help'`. The
+exit code is 2.
+
+The help wraps to the width of the terminal. It uses colour in a terminal only. `NO_COLOR` turns the colour off.
+`FORCE_COLOR` turns it on, and `FORCE_COLOR=0` turns it off.
+
+### Group: Run a spec
+
+| Command                                                                               | Does                                                                                                                          |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `spec-run new [<ID>] <title> [--brief <file> \| --work <file>] [--worktree] [--auto]` | Opens a spec with `mode: run`, its ticket folder and its card in Backlog. `--work` puts the file into the analyst's `## Work` |
+| `spec-run start <ID> [--auto \| --noauto] [--server <url>]`                           | Runs from the next actor until a suspend or the end. `--server` starts the spec on a running `serve`                          |
+| `spec-run resume <ID> [--accept-lines] [--auto \| --noauto]`                          | Asks the open questions and permissions again, then goes on. `--accept-lines` accepts log lines the run did not write         |
+
+The run refuses a spec whose `mode:` is not `run` with `this spec runs in the session flow`.
+
+### Group: Inspect
+
+| Command                                              | Does                                                                                                 |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `spec-run status [<ID>] [--history]`                 | The latest run of each spec, or of one. `--history` adds every log line of its notes and spec file   |
+| `spec-run watch <ID> [--actor <name>] [--until-end]` | Follows the progress log: its last 20 lines, then each new one. `--until-end` needs `--actor`        |
+| `spec-run access <actor> [--json]`                   | The reads, writes, hosts and loads of one actor, with no process started. Secret names, never values |
+
+### Group: Board and notes
+
+| Command                                                                                    | Does                                                                   |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `spec-run board init \| sync \| show`                                                      | The board in the vault                                                 |
+| `spec-run vault reindex \| search <words> \| export <folder> \| import <folder> [--force]` | The notes index of the folder backend, and moving notes between places |
+| `spec-run align <file>...`                                                                 | Pads the tables of Markdown files                                      |
+
+### Group: Server and sessions
+
+| Command                              | Does                                                                                   |
+| ------------------------------------ | -------------------------------------------------------------------------------------- |
+| `spec-run serve`                     | The run server, see [The server and Studio](#the-server-and-studio)                    |
+| `spec-run attach <ID> [--url <url>]` | Follows a spec that runs under `serve`, and answers its prompts                        |
+| `spec-run mcp`                       | The session server over stdio, for a Claude Code session or Codex                      |
+| `npm run studio`                     | Mastra Studio on `127.0.0.1:4111` over the same store, open only with the Studio token |
+
+`spec-run mcp` exits inside an actor process with `inside a run, use the run's tools`.
+
+### Group: Set up
+
+| Command                                                                            | Does                                                                                    |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `spec-run install [--check]`, `spec-run install --uninstall-nvm`                   | Sets up or checks the machine. If `install` put nvm there, `--uninstall-nvm` removes it |
+| `spec-run config show [<actor>] [--origin] \| check \| set <path> <value> \| edit` | Shows, checks and edits the configuration. `--origin` names the layer of each value     |
+| `spec-run account add <name> \| list \| remove <name>`                             | The Claude Code account homes                                                           |
+| `spec-run completion zsh \| bash \| fish`                                          | Prints a shell completion script, see [Shell completion](#shell-completion)             |
+
+### Shell completion
+
+`spec-run completion <shell>` prints a completion script for zsh, bash or fish. The script completes the commands,
+their own commands, their options and the actor names. It comes from the same metadata as the help. Install it once,
+and again after an update that adds a command:
+
+```bash
+mkdir -p ~/.zfunc && spec-run completion zsh > ~/.zfunc/_spec-run
+spec-run completion bash > ~/.local/share/bash-completion/completions/spec-run
+spec-run completion fish > ~/.config/fish/completions/spec-run.fish
+```
+
+- zsh: put `fpath=(~/.zfunc $fpath)` into `~/.zshrc` before the line that runs `compinit`. Then open a new shell.
+- bash: the package bash-completion loads the file. Without that package, add `source <(spec-run completion bash)` to
+  `~/.bashrc`.
+- fish: fish loads the file in each new shell.
+
+### The run's terminal
 
 While a run works, the owner types into its terminal:
 
 - `status` shows the actor, the step, each live process and a row per actor and slice.
 - `help` lists the words.
 - `tell [<actor>] <words>` writes `owner told: <words>` into the actor's note, then a callback hands the words over.
-
-### The run's terminal
 
 In a terminal, the run shows its work inline, the way Claude Code does. Finished output goes to the terminal's
 scrollback.
@@ -724,7 +777,7 @@ no two folders import each other. Biome holds this map in `biome.json`.
 | 4     | `actor-operations/`, `vault-flow/`                                                                                                     |
 | 5     | `flow-record/`, `board/`, `knowledge/`, `worktrees/`                                                                                   |
 | 6     | `vault-client/`, `notes-index/`, `run-configuration/`, `secret-source/`, `secret-redaction/`, `claude-accounts/`                       |
-| 7     | `flow-contracts/`, `run-stops/`, `actor-stream/`, `actor-transcript/`, `folder-lock/`, `error-text/`, `regex-literal/`                 |
+| 7     | `flow-contracts/`, `run-stops/`, `actor-stream/`, `actor-transcript/`, `folder-lock/`, `error-text/`, `regex-literal/`, `cli-help/`    |
 
 `src/spec-id/` imports no folder and is not on the map.
 
@@ -737,8 +790,11 @@ Within a layer, Biome also fixes the direction of these pairs:
 - `run-configuration/`, `secret-source/` and `notes-index/` import no `vault-client/`. `run-configuration/` imports
   neither `secret-source/` nor `notes-index/`, and `secret-source/` imports no `notes-index/`.
 
-A new command is one file `src/cli/<command>.ts` that exports `command` with its `usage` lines. `spec-run` finds it by
-name.
+A new command is one file `src/cli/<command>.ts` that exports `command`. `spec-run` finds it by name. The command's
+`spec` holds its group, summary, description, arguments, options, own commands and examples. The command parses its
+arguments with `parsedArguments` of `src/cli-help/argument-parser.ts`, so the parser takes exactly the options of the
+`spec`. The help, the error panels and the completion scripts come from the same `spec`.
+`src/cli/command-metadata.test.ts` fails when a command reads an option that its `spec` does not list, or the reverse.
 
 The checks run in the Nix shell of `shell.nix`. The repository's verification command and the single-test command are
 in [docs/specs/README.md](docs/specs/README.md). The scripts of `package.json` are `test`, `typecheck`, `lint`

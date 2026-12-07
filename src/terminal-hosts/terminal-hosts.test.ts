@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EXIT, type CliDeps } from '../cli/cli-command.ts';
 import { command as watchCommand, watchProgress } from '../cli/watch.ts';
+import { usageLine } from '../cli-help/help-pages.ts';
 import { MemoryRunStore, newSnapshot } from '../mastra/workflows/run-store.ts';
 import { streamProgress } from '../run-progress/progress-line.ts';
 import { progressLogPath } from '../run-progress/progress-log.ts';
@@ -243,7 +244,7 @@ describe('hosts', { timeout: PROCESS_TEST_MS }, () => {
     stop.abort();
     expect(await watching).toBe(EXIT.done);
     expect(printed).toEqual(['2026-12-05 09:00:00 analyst work: started']);
-    expect(watchCommand.usage).toEqual(['watch <ID> [--actor <name>] [--until-end]']);
+    expect(usageLine('spec-run', [watchCommand.spec])).toBe('spec-run watch <ID> [options]');
     await expect(watchProgress(deps, [], stop.signal, 10)).rejects.toThrow('watch takes one spec ID');
   });
 

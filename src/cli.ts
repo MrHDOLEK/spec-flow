@@ -1,7 +1,13 @@
-import { existsSync, readdirSync, realpathSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { type CliCommand, type CliDeps, EXIT, isCliCommand, UsageError } from './cli/cli-command.ts';
+import { fileURLToPath } from 'node:url';
+import { isParseError, scannedArguments, unknownOptionError } from './cli-help/argument-parser.ts';
+import { type CommandSpec, HELP_OPTION, subcommandNamed, subcommandsOf, VERSION_OPTION } from './cli-help/command-spec.ts';
+import { commandHelp, errorPage, helpCommand, type ToolSpec, toolHelp } from './cli-help/help-pages.ts';
+import { nearestName } from './cli-help/nearest-name.ts';
+import { type Screen, screenOf } from './cli-help/terminal-screen.ts';
+import { type CliCommand, type CliDeps, COMMAND_GROUPS, EXIT, TOOL_NAME, UsageError } from './cli/cli-command.ts';
+import { allCommands, commandNamed } from './cli/command-catalog.ts';
 import type { Mastra } from '@mastra/core';
 import type { ProcessWiring } from './mastra/run-wiring.ts';
 import type { CollectorExporter } from './run-telemetry/collector-export.ts';
@@ -11,47 +17,117 @@ import { errorText } from './error-text/error-text.ts';
 export { EXIT } from './cli/cli-command.ts';
 export type { CliCommand, CliDeps } from './cli/cli-command.ts';
 
-const COMMAND_FOLDER = join(import.meta.dirname, 'cli');
-const COMMAND_NAME = /^[a-z][a-z-]*$/;
-const COMMAND_FILE = /^([a-z][a-z-]*)\.ts$/;
+const TOOL: ToolSpec = {
+  name: TOOL_NAME,
+  summary: "runs the spec flow's actors on a spec, each actor in its own Claude Agent SDK session.",
+  groups: COMMAND_GROUPS,
+};
+const HELP_WORD = 'help';
+const HELP_FLAGS: ReadonlySet<string> = new Set([`--${HELP_OPTION.name}`, `-${HELP_OPTION.short}`]);
+const VERSION_FLAG = `--${VERSION_OPTION.name}`;
+const TOP_WORDS = [HELP_WORD, ...HELP_FLAGS, VERSION_FLAG];
+const PACKAGE_FILE = join(import.meta.dirname, '..', 'package.json');
 
-async function commandNamed(name: string): Promise<CliCommand | undefined> {
-  if (!COMMAND_NAME.test(name)) return undefined;
-  const path = join(COMMAND_FOLDER, `${name}.ts`);
-  if (!existsSync(path)) return undefined;
-  const loaded: { command?: unknown } = await import(pathToFileURL(path).href);
-  return isCliCommand(loaded.command) ? loaded.command : undefined;
+export type Screens = { out: Screen; err: Screen };
+
+function processScreens(env: CliDeps['env']): Screens {
+  return { out: screenOf(process.stdout, env), err: screenOf(process.stderr, env) };
 }
 
-export async function usage(): Promise<string> {
-  const names = readdirSync(COMMAND_FOLDER)
-    .map((file) => COMMAND_FILE.exec(file)?.[1])
-    .filter((name): name is string => name !== undefined)
-    .sort();
-  const lines: string[] = [];
-  for (const name of names) lines.push(...((await commandNamed(name))?.usage ?? []));
-  return ['usage: spec-run <command>', ...lines.map((line) => `  ${line}`)].join('\n');
+function versionLines(): string[] {
+  const { version } = JSON.parse(readFileSync(PACKAGE_FILE, 'utf8')) as { version?: unknown };
+  return [`${TOOL_NAME} ${String(version)}`, `node ${process.version}`];
 }
 
-async function dispatch(argv: string[], deps: CliDeps): Promise<number> {
-  const [name, ...rest] = argv;
-  const command = name === undefined ? undefined : await commandNamed(name);
-  if (!command) throw new UsageError(name ? `unknown command: ${name}` : 'no command');
-  return command.run(rest, deps);
+function usageProblem(error: unknown): UsageError | undefined {
+  if (error instanceof UsageError) return error;
+  return isParseError(error) ? new UsageError(error.message) : undefined;
 }
 
-export async function main(argv: string[], deps: CliDeps): Promise<number> {
-  try {
-    return await dispatch(argv, deps);
-  } catch (error) {
-    if (error instanceof UsageError || (error instanceof TypeError && 'code' in error && String(error.code).startsWith('ERR_PARSE_ARGS'))) {
-      deps.warn(error.message);
-      deps.warn(await usage());
+class CommandLine {
+  readonly #deps: CliDeps;
+  readonly #screens: Screens;
+  #path: string[] = [];
+
+  constructor(deps: CliDeps, screens: Screens) {
+    this.#deps = deps;
+    this.#screens = screens;
+  }
+
+  async run(argv: string[]): Promise<number> {
+    try {
+      return await this.#dispatch(argv);
+    } catch (error) {
+      const problem = usageProblem(error);
+      if (!problem) {
+        this.#deps.warn(`${TOOL_NAME}: ${errorText(error)}`);
+        return EXIT.failed;
+      }
+      this.#deps.warn(errorPage(problem, helpCommand(TOOL_NAME, this.#path), this.#screens.err));
       return EXIT.usage;
     }
-    deps.warn(`spec-run: ${errorText(error)}`);
-    return EXIT.failed;
   }
+
+  async #dispatch(argv: string[]): Promise<number> {
+    const [first, ...rest] = argv;
+    if (first === undefined || HELP_FLAGS.has(first)) return this.#toolHelp();
+    if (first === HELP_WORD) return this.#help(rest);
+    if (first === VERSION_FLAG) return this.#version();
+    if (first.startsWith('-')) throw new UsageError(`unknown option ${first}`, nearestName(first, TOP_WORDS));
+    const command = await this.#command(first);
+    const scan = scannedArguments(command.spec, rest);
+    const sub = subcommandsOf(command.spec).length > 0 ? this.#subcommand(command.spec, scan.positionals[0]) : undefined;
+    if (scan.helpAsked) return this.#commandHelp(command.spec, sub);
+    const unknown = unknownOptionError(command.spec, rest);
+    if (unknown) throw unknown;
+    return command.run(rest, this.#deps);
+  }
+
+  async #command(name: string): Promise<CliCommand> {
+    const command = await commandNamed(name);
+    if (!command) {
+      const names = (await allCommands()).map((known) => known.spec.name);
+      throw new UsageError(`unknown command ${name}`, nearestName(name, [...names, HELP_WORD]));
+    }
+    this.#path = [name];
+    return command;
+  }
+
+  #subcommand(spec: CommandSpec, name: string | undefined): CommandSpec | undefined {
+    if (name === undefined) return undefined;
+    const sub = subcommandNamed(spec, name);
+    if (!sub) throw new UsageError(`unknown command ${name} for ${spec.name}`, nearestName(name, subcommandsOf(spec).map((known) => known.name)));
+    this.#path = [spec.name, name];
+    return sub;
+  }
+
+  async #help(words: string[]): Promise<number> {
+    const [name, subName, ...extra] = words;
+    if (name === undefined) return this.#toolHelp();
+    if (extra.length > 0) throw new UsageError(`${HELP_WORD} takes a command and one of its commands at most`);
+    const command = await this.#command(name);
+    return this.#commandHelp(command.spec, this.#subcommand(command.spec, subName));
+  }
+
+  async #toolHelp(): Promise<number> {
+    const commands = (await allCommands()).map((command) => command.spec);
+    this.#deps.print(toolHelp(TOOL, commands, this.#screens.out));
+    return EXIT.done;
+  }
+
+  #commandHelp(spec: CommandSpec, sub: CommandSpec | undefined): number {
+    this.#deps.print(commandHelp(TOOL_NAME, sub ? [spec, sub] : [spec], this.#screens.out));
+    return EXIT.done;
+  }
+
+  #version(): number {
+    for (const line of versionLines()) this.#deps.print(line);
+    return EXIT.done;
+  }
+}
+
+export async function main(argv: string[], deps: CliDeps, screens: Screens = processScreens(deps.env)): Promise<number> {
+  return new CommandLine(deps, screens).run(argv);
 }
 
 type ProcessDeps = { deps: CliDeps; shutdown(): Promise<void>; hangingUp(): boolean };

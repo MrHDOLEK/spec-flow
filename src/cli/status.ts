@@ -1,10 +1,10 @@
-import { parseArgs } from 'node:util';
+import { parsedArguments } from '../cli-help/argument-parser.ts';
 import { ACTORS, logLines } from '../flow-record/note-format.ts';
 import { SPEC_LOG } from '../mastra/workflows/flow-record-port.ts';
 import { type RunSnapshot, statusLine } from '../mastra/workflows/run-store.ts';
 import { lastProgressLine, progressLines, progressLogPath } from '../run-progress/progress-log.ts';
 import { ProgressRows, rowText } from '../run-view/progress-rows.ts';
-import { type CliCommand, type CliDeps, EXIT, UsageError } from './cli-command.ts';
+import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { formedId } from './spec-id-argument.ts';
 
 async function status(deps: CliDeps, positionals: string[], history: boolean): Promise<number> {
@@ -41,10 +41,24 @@ async function status(deps: CliDeps, positionals: string[], history: boolean): P
   return EXIT.done;
 }
 
+const spec: CliCommandSpec = {
+  name: 'status',
+  group: 'Inspect',
+  summary: 'Show the latest run of each spec, or of one.',
+  description:
+    'Prints one line per spec with the status, the actor, the step and the stop of its latest run. Under it come the last progress line and a row per actor and slice.',
+  arguments: [{ name: 'ID', description: 'The spec ID, such as AG-9. Without it, every spec with a run shows.', required: false }],
+  options: [{ name: 'history', type: 'boolean', description: 'Add every log line of the notes and of the spec file. It needs an ID.' }],
+  examples: [
+    { command: 'spec-run status', description: 'Show the latest run of each spec.' },
+    { command: 'spec-run status AG-9 --history', description: 'Show the run of AG-9 and every log line of its notes.' },
+  ],
+};
+
 export const command: CliCommand = {
-  usage: ['status [<ID>] [--history]'],
+  spec,
   run: async (args, deps) => {
-    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { history: { type: 'boolean' } } });
-    return status(deps, positionals, values.history === true);
+    const parsed = parsedArguments(spec, args);
+    return status(deps, parsed.positionals, parsed.flag('history') === true);
   },
 };
