@@ -25,6 +25,7 @@ import type { PendingPrompt } from './run-store.ts';
 import type { ContextLimitEnd } from '../../context-hand-off/hand-off-guard.ts';
 import { contextLimitLine, freshSessionPrompt, handOffQuestion } from '../../context-hand-off/hand-off-note.ts';
 import { waitsForOwner } from '../../run-stops/owner-waits.ts';
+import { interruptedInstruction, OWNER_INTERRUPTED, OWNER_WORDS_DETAIL, resumedStep } from './owner-interrupt.ts';
 
 export type EngineDeps = {
   control: RunControl;
@@ -42,7 +43,7 @@ export type EngineResult =
 
 type Phase = 'work' | 'slices' | 'control' | 'critic' | 'clarify' | 'boundary' | 'settle' | 'feedback' | 'finished';
 
-export type SliceRun = { slice: string; kind: ActorOutcome['kind']; reason?: string };
+export type SliceRun = { slice: string; kind: LaunchEnd['kind']; reason?: string };
 
 export type DeveloperLead =
   | { kind: 'result'; result: EngineResult }
@@ -56,7 +57,9 @@ type NextStep = RunStep | 'done';
 
 type HandOffChoice = 'fresh' | 'go-on' | 'away';
 
-type AfterLimit = { kind: 'again'; step: ActorStep } | { kind: 'outcome'; outcome: ActorOutcome };
+type LaunchEnd = Exclude<ActorOutcome, { kind: 'interrupted' }>;
+
+type AfterLimit = { kind: 'again'; step: ActorStep } | { kind: 'outcome'; outcome: LaunchEnd };
 
 const HUNG_UP_REASON = 'the run hung up';
 
@@ -318,7 +321,7 @@ export class SpecRunEngine {
     return this.#prompt(`${instruction}${live}`);
   }
 
-  async #launch(step: ActorStep): Promise<ActorOutcome> {
+  async #launch(step: ActorStep): Promise<LaunchEnd> {
     if (this.#control.hangingUp()) return { kind: 'failed', sessionId: '', reason: HUNG_UP_REASON };
     if (this.#inFlight === 0 && (await this.checkForeign(false))) {
       const suspension = this.#control.suspended() ?? { stop: 'foreign-line', detail: '' };
@@ -329,6 +332,12 @@ export class SpecRunEngine {
       let current = step;
       for (;;) {
         const outcome = await this.#launchChecked(current);
+        if (outcome.kind === 'interrupted') {
+          const after = await this.#afterInterrupt(current, outcome);
+          if (after.kind === 'outcome') return after.outcome;
+          current = after.step;
+          continue;
+        }
         if (outcome.kind !== 'ended' || outcome.contextLimit === undefined || outcome.contextLimit.kind === 'none') return outcome;
         const after = await this.#afterContextLimit(current, outcome, outcome.contextLimit);
         if (after.kind === 'outcome') return after.outcome;
@@ -337,6 +346,18 @@ export class SpecRunEngine {
     } finally {
       this.#inFlight -= 1;
     }
+  }
+
+  async #afterInterrupt(step: ActorStep, outcome: Extract<ActorOutcome, { kind: 'interrupted' }>): Promise<AfterLimit> {
+    const { sessionId, text } = outcome;
+    await this.#control.own.noteLog(step.noteActor, OWNER_INTERRUPTED);
+    const asked = await this.#control.askWords({ owner: step.owner, sessionId }, step.noteActor);
+    if (this.#control.hangingUp()) return { kind: 'outcome', outcome: { kind: 'failed', sessionId, reason: HUNG_UP_REASON } };
+    if (asked.kind === 'away') await this.#control.suspend(step.noteActor, { stop: 'owner-words', detail: OWNER_WORDS_DETAIL });
+    const suspension = this.#control.suspended();
+    if (suspension) return { kind: 'outcome', outcome: { kind: 'suspended', sessionId, suspension, text } };
+    const words = asked.kind === 'words' ? asked.words : '';
+    return { kind: 'again', step: resumedStep(step, sessionId, await this.#prompt(interruptedInstruction(words))) };
   }
 
   #limitOutcome(outcome: Extract<ActorOutcome, { kind: 'ended' }>, result: EngineResult): AfterLimit {
@@ -649,7 +670,7 @@ export class SpecRunEngine {
     return undefined;
   }
 
-  async #outcome(actor: string, outcome: ActorOutcome): Promise<EngineResult | undefined> {
+  async #outcome(actor: string, outcome: LaunchEnd): Promise<EngineResult | undefined> {
     if (outcome.kind === 'ended') return this.#control.suspended() ? this.#finishSuspend() : undefined;
     if (outcome.kind === 'suspended') return this.#finishSuspend();
     return this.#fail(actor, `${actor} failed: ${this.#shownCut(outcome.reason, 200)}`);
@@ -883,7 +904,7 @@ export class SpecRunEngine {
         recommended: 'yes',
       })),
     );
-    if (asked.kind === 'away') {
+    if (asked.kind !== 'answered') {
       await this.#control.suspend(await this.#closingActor(), { stop: 'postmortem-actions', detail: `${actions.length} actions waiting on the owner` });
       return this.#finishSuspend();
     }
@@ -940,6 +961,7 @@ export class SpecRunEngine {
       await this.#control.own.bump(facts.step, 'doing', `resumed after ${stop}`);
     }
     if (stop === 'permission-prompt') return this.#reaskPermissions(pending);
+    if (stop === 'owner-words') return this.#reaskWords(pending);
     if (stop === 'clarify' && detail === LEAVING_AUTO) return this.leaveAuto();
     if (stop === 'clarify') return this.#reaskQuestions(pending);
     if (stop === 'final-review' && options.leavingAuto) return undefined;
@@ -978,23 +1000,42 @@ export class SpecRunEngine {
       const allowed = answer.kind === 'allow';
       if (allowed) this.#control.grant(prompt.sessionId, prompt.inputHash);
       await this.#control.own.noteLog(prompt.noteActor, `owner ${allowed ? 'allowed' : 'denied'} ${prompt.inputHash}`);
-      const role = (this.#control.snapshot.sessions[prompt.owner]?.role as ActorRole | undefined) ?? 'actor';
-      const outcome = await this.#launch({
-        owner: prompt.owner,
-        noteActor: prompt.noteActor,
-        role,
-        step: 'resume',
-        cwd: this.#control.snapshot.sessions[prompt.owner]?.worktree ?? (role === 'postmortem' ? await this.#control.record.postmortemCwd() : ''),
-        prompt: allowed ? 'The owner allowed the call you asked for. Make the same call again.' : OWNER_DENIED,
-        resumeSession: prompt.sessionId,
-      });
-      const record = this.#control.snapshot.sessions[prompt.owner];
-      if (outcome.kind === 'ended' && record?.role === 'slice') record.done = true;
-      if (outcome.kind === 'ended' && record?.role === 'critic') await this.#keepFindings(prompt.owner, prompt.noteActor, outcome.text);
-      await this.#control.save();
+      const outcome = await this.#resumeSession(prompt, allowed ? 'The owner allowed the call you asked for. Make the same call again.' : OWNER_DENIED);
       if (outcome.kind !== 'ended') return this.#outcome(prompt.noteActor, outcome);
     }
     return undefined;
+  }
+
+  async #reaskWords(pending: PendingPrompt[]): Promise<EngineResult | undefined> {
+    for (const prompt of pending) {
+      if (prompt.kind !== 'words') continue;
+      const asked = await this.#control.askWords({ owner: prompt.owner, sessionId: prompt.sessionId }, prompt.noteActor);
+      if (asked.kind === 'away') {
+        await this.#control.suspend(prompt.noteActor, { stop: 'owner-words', detail: OWNER_WORDS_DETAIL });
+        return this.#finishSuspend();
+      }
+      const outcome = await this.#resumeSession(prompt, await this.#prompt(interruptedInstruction(asked.words)));
+      if (outcome.kind !== 'ended') return this.#outcome(prompt.noteActor, outcome);
+    }
+    return undefined;
+  }
+
+  async #resumeSession(prompt: PendingPrompt, text: string): Promise<LaunchEnd> {
+    const role = (this.#control.snapshot.sessions[prompt.owner]?.role as ActorRole | undefined) ?? 'actor';
+    const outcome = await this.#launch({
+      owner: prompt.owner,
+      noteActor: prompt.noteActor,
+      role,
+      step: 'resume',
+      cwd: this.#control.snapshot.sessions[prompt.owner]?.worktree ?? (role === 'postmortem' ? await this.#control.record.postmortemCwd() : ''),
+      prompt: text,
+      resumeSession: prompt.sessionId,
+    });
+    const record = this.#control.snapshot.sessions[prompt.owner];
+    if (outcome.kind === 'ended' && record?.role === 'slice') record.done = true;
+    if (outcome.kind === 'ended' && record?.role === 'critic') await this.#keepFindings(prompt.owner, prompt.noteActor, outcome.text);
+    await this.#control.save();
+    return outcome;
   }
 
   async #reaskQuestions(pending: PendingPrompt[]): Promise<EngineResult | undefined> {
@@ -1078,7 +1119,7 @@ export class SpecRunEngine {
         recommended: 'accept',
       },
     ]);
-    if (asked.kind === 'away') {
+    if (asked.kind !== 'answered') {
       await this.#control.suspend(closing, { stop: 'final-review', detail: 'the final review waits on the owner' });
       return this.#finishSuspend();
     }
@@ -1104,7 +1145,7 @@ export class SpecRunEngine {
         recommended: 'shown',
       })),
     );
-    if (asked.kind === 'away') {
+    if (asked.kind !== 'answered') {
       await this.#control.suspend(closing, { stop: 'final-review', detail: `${rows.length} paused rows wait on the owner` });
       return this.#finishSuspend();
     }
@@ -1135,7 +1176,7 @@ export class SpecRunEngine {
           recommended: 'keep',
         })),
       );
-      if (asked.kind === 'away') {
+      if (asked.kind !== 'answered') {
         await this.#control.suspend(await runNote(this.#control.record, this.#control.snapshot.actor), { stop: 'clarify', detail: LEAVING_AUTO });
         return this.#finishSuspend();
       }

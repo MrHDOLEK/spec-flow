@@ -3,8 +3,4 @@ export type Language = (typeof LANGUAGES)[number];
 
 export type LanguageSettings = { owner: Language; record: Language; knowledge: Language };
 
-export function ownerLineMarker(language: Language): string {
-  return `*${language}:*`;
-}
-
-export type OwnerLanguageLine = { language: Language; text: string };
+export const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', pl: 'Polish' };

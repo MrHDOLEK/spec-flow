@@ -56,21 +56,30 @@ describe('prompt parts', () => {
     expect(listed.filter(({ name }) => !readFileSync(referencePath(REPOSITORY, name), 'utf8'))).toEqual([]);
   });
 
-  it('prompt parts: the owner line appears only when the owner reads another language than the record', () => {
+  it('prompt parts: the owner-language fields of ask_owner appear only when the owner reads another language than the record', () => {
     const apart = languageLines(settings('pl', 'en', 'en')).join('\n');
     expect(apart).toContain('Write the record in English');
-    expect(apart).toContain('`*pl:*`');
-    expect(apart).toContain('Polish');
+    expect(apart).toContain('Write each question in your ## Clarify, and the label and the description of each option, in English only.');
+    expect(apart).toContain('give each question in Polish as `ownerText`, the label of each option as `ownerLabel` and its description as `ownerDescription`');
+    expect(apart).not.toMatch(/`\*(en|pl):\*`|both languages/);
     const same = languageLines(settings('en', 'en', 'en')).join('\n');
-    expect(same).not.toMatch(/`\*(en|pl):\*`/);
+    expect(same).not.toContain('ownerText');
     expect(same).toContain('Write each question to the owner and the label of each option in English');
+  });
+
+  it("prompt parts: the actor's free text in the session follows the owner's language, the vault keeps the record's", () => {
+    const apart = languageLines(settings('pl', 'en', 'en')).join('\n');
+    expect(apart).toContain(
+      '- Write the free text of your session in Polish, because the owner reads it in the terminal. What you write through the vault tools keeps the languages above.',
+    );
+    expect(languageLines(settings('en', 'en', 'en')).join('\n')).toContain('Write the free text of your session in English');
   });
 
   it('prompt parts: the record and the knowledge pages follow their own settings', () => {
     const lines = languageLines(settings('pl', 'pl', 'en')).join('\n');
     expect(lines).toContain('Write the record in Polish');
     expect(lines).toContain('Write a knowledge page in English');
-    expect(lines).not.toContain('`*pl:*`');
+    expect(lines).not.toContain('ownerText');
     expect(languageLines(settings('en', 'en', 'pl')).join('\n')).toContain('Write a knowledge page in Polish');
   });
 

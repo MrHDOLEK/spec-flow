@@ -283,6 +283,11 @@ describe('launch', { timeout: PROCESS_TEST_MS }, () => {
     expect(options.env?.SPEC_RUN_ACTOR).toBe('ZZ-1');
     expect(options.env?.CLAUDE_CONFIG_DIR).toBe(run.policy.claudeHome);
     expect(JSON.stringify(options)).not.toMatch(/bypassPermissions|allowDangerouslySkipPermissions|updatedPermissions/);
+    const auto = actorSdkOptions({ ...run, permissionMode: () => 'auto' }, step('/tmp'), {});
+    expect(auto.permissionMode).toBe('auto');
+    expect(JSON.stringify(auto)).not.toMatch(/bypassPermissions|allowDangerouslySkipPermissions|updatedPermissions/);
+    const boundary = actorSdkOptions({ ...run, permissionMode: () => 'boundary' }, step('/tmp'), {});
+    expect([boundary.permissionMode, boundary.allowDangerouslySkipPermissions]).toEqual(['bypassPermissions', true]);
   });
 
   it('launch: model from the profile', async () => {
@@ -431,6 +436,21 @@ describe('launch', { timeout: PROCESS_TEST_MS }, () => {
     expect(run.lines.at(-1)).toMatch(/^developer: run suspended: stalled: /);
     await until(() => run.processes.children().length === 0);
     expect(run.processes.children()).toEqual([]);
+  });
+
+  it('interrupt: the owner stops one actor through its abort, the outcome names the session, and it is no failure, stall or suspension', async () => {
+    const box = stubBox('protocol');
+    const run = fakeRun(box.claude, answering('allow'), { STUB_LOG: box.log, STUB_MODE: 'silent' });
+    const interrupts = new Map<string, () => void>();
+    Object.assign(run, { interrupts });
+    const launched = launchActor(run, step(box.folder));
+    await until(() => run.sessions.length > 0 && interrupts.has('developer'));
+    interrupts.get('developer')?.();
+    expect(await launched).toEqual({ kind: 'interrupted', sessionId: 'stub-session-1', text: '' });
+    expect(interrupts.size).toBe(0);
+    expect(run.first).toBeUndefined();
+    expect(run.lines).toEqual([]);
+    await until(() => run.processes.children().length === 0);
   });
 
   it('stop: usage-limit', async () => {

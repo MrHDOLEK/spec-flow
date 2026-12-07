@@ -1,3 +1,4 @@
+import { isPermissionMode, modeRank } from '../flow-contracts/permission-modes.ts';
 import { configurationSchema, type RunConfiguration } from './configuration-schema.ts';
 import { ConfigurationError, type ConfigurationPath, type LayerName, type YamlLayer } from './yaml-layer.ts';
 
@@ -8,14 +9,15 @@ export type MergedConfiguration = {
   origins: Map<string, Origin[]>;
 };
 
-export type EnvironmentValue = { variable: string; path: ConfigurationPath; value: number };
+export type EnvironmentValue = { variable: string; path: ConfigurationPath; value: number | string };
 
 type Tree = Record<string, unknown>;
 
-type RepositoryRule = 'join' | 'lower' | 'false-only' | 'free';
+type RepositoryRule = 'join' | 'lower' | 'lower-mode' | 'false-only' | 'free';
 
 const ANY = '*';
 const NARROW_ONLY = 'repository files may only narrow';
+const OWNER_ONLY_MODE = 'boundary';
 
 const JOINED: ConfigurationPath[] = [
   ['rules', 'deny'],
@@ -30,6 +32,7 @@ const JOINED: ConfigurationPath[] = [
 const REPOSITORY_RULES: [ConfigurationPath, RepositoryRule][] = [
   ...JOINED.map((path): [ConfigurationPath, RepositoryRule] => [path, 'join']),
   [['limits', ANY], 'lower'],
+  [['permissions', ANY], 'lower-mode'],
   [['commits', 'body'], 'false-only'],
   [['commits', 'trailers'], 'false-only'],
   [['commits', 'noVerify'], 'false-only'],
@@ -84,9 +87,15 @@ function repositoryRule(path: ConfigurationPath): RepositoryRule | undefined {
   return REPOSITORY_RULES.find(([pattern]) => matches(pattern, path))?.[1];
 }
 
+function loweredMode(current: unknown, incoming: unknown): boolean {
+  if (!isPermissionMode(current) || !isPermissionMode(incoming) || incoming === OWNER_ONLY_MODE) return false;
+  return modeRank(incoming) <= modeRank(current);
+}
+
 function narrows(rule: RepositoryRule | undefined, current: unknown, incoming: unknown): boolean {
   if (rule === 'join' || rule === 'free') return true;
   if (rule === 'lower') return typeof current === 'number' && typeof incoming === 'number' && incoming <= current;
+  if (rule === 'lower-mode') return loweredMode(current, incoming);
   if (rule === 'false-only') return incoming === false || (incoming === true && current === true);
   return false;
 }

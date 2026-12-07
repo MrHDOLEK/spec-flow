@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EXIT, main, type CliDeps } from '../cli.ts';
+import { BOUNDARY_AS_ROOT } from '../flow-contracts/permission-modes.ts';
 import { MemoryRunStore, newSnapshot } from '../mastra/workflows/run-store.ts';
 import { actorProfile, loadConfiguration } from '../run-configuration/run-configuration.ts';
 import { SCHEMA_FILE, schemaText } from '../run-configuration/schema-file.ts';
@@ -107,6 +108,36 @@ describe('config', { timeout: PROCESS_TEST_MS }, () => {
       writeFileSync(s.repoFile, text);
       expect(() => loadConfiguration(places(s))).toThrow(`${path}: repository files may only narrow`);
     }
+  });
+
+  it('config: permission modes start at ask up to auto, boundary comes only from the user or the environment and never starts as root, and a repository only lowers them', () => {
+    const s = scene();
+    expect(loadConfiguration(places(s)).configuration.permissions).toEqual({ start: 'ask', highest: 'auto' });
+
+    writeUser(s, 'permissions:\n  start: auto\n  highest: boundary\n');
+    expect(loadConfiguration(places(s)).configuration.permissions).toEqual({ start: 'auto', highest: 'boundary' });
+    writeFileSync(s.repoFile, 'permissions:\n  highest: auto\n');
+    expect(loadConfiguration(places(s)).configuration.permissions).toEqual({ start: 'auto', highest: 'auto' });
+    for (const text of ['permissions:\n  highest: boundary\n', 'permissions:\n  start: boundary\n']) {
+      writeFileSync(s.repoFile, text);
+      expect(() => loadConfiguration(places(s))).toThrow('repository files may only narrow');
+    }
+    writeFileSync(s.repoFile, '# none\n');
+
+    writeUser(s, 'permissions:\n  start: boundary\n');
+    expect(() => loadConfiguration(places(s))).toThrow(`${s.userFile}:2 permissions.start: the start mode is above the highest mode`);
+
+    writeUser(s, '# none\n');
+    const env = { ...s.deps.env, SPEC_RUN_PERMISSIONS_START: 'boundary', SPEC_RUN_PERMISSIONS_HIGHEST: 'boundary' };
+    expect(loadConfiguration({ ...places(s), env }).configuration.permissions).toEqual({ start: 'boundary', highest: 'boundary' });
+    expect(() => loadConfiguration({ ...places(s), env }, { uid: 0 })).toThrow(`SPEC_RUN_PERMISSIONS_START permissions.start: ${BOUNDARY_AS_ROOT}`);
+    writeUser(s, 'permissions:\n  start: boundary\n  highest: boundary\n');
+    expect(() => loadConfiguration(places(s), { uid: 0 })).toThrow(`${s.userFile}:2 permissions.start: ${BOUNDARY_AS_ROOT}`);
+    expect(loadConfiguration(places(s), { uid: 501 }).configuration.permissions.start).toBe('boundary');
+    writeUser(s, 'permissions:\n  start: auto\n  highest: boundary\n');
+    expect(loadConfiguration(places(s), { uid: 0 }).configuration.permissions).toEqual({ start: 'auto', highest: 'boundary' });
+    writeUser(s, '# none\n');
+    expect(() => loadConfiguration({ ...places(s), env: { ...env, SPEC_RUN_PERMISSIONS_START: 'all' } })).toThrow('SPEC_RUN_PERMISSIONS_START=all: one of ask, auto, boundary');
   });
 
   it('config: the user file replaces a field and joins the deny rules', () => {

@@ -15,6 +15,8 @@ const SPEC_ROUTES: Allowed[] = [
   { method: 'GET', path: new RegExp(`^${RUNS_PATH}/${SPEC_PART}/prompts$`) },
   { method: 'POST', path: new RegExp(`^${RUNS_PATH}/${SPEC_PART}/prompts/[^/]+$`) },
   { method: 'POST', path: new RegExp(`^${RUNS_PATH}/${SPEC_PART}/lines$`) },
+  { method: 'POST', path: new RegExp(`^${RUNS_PATH}/${SPEC_PART}/interrupt$`) },
+  { method: 'POST', path: new RegExp(`^${RUNS_PATH}/${SPEC_PART}/mode$`) },
   { method: 'GET', path: new RegExp(`^${RUNS_PATH}/${SPEC_PART}/progress$`) },
 ];
 

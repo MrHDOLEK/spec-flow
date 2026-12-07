@@ -8,6 +8,7 @@ import { BROWSER_SERVER_NAME } from '../flow-contracts/browser-server.ts';
 import { ACTOR_NAMES } from '../run-configuration/configuration-schema.ts';
 import { actorProfile, loadConfiguration } from '../run-configuration/run-configuration.ts';
 import { claudeHome } from './claude-home.fixture.ts';
+import { BOUNDARY_AS_ROOT } from '../flow-contracts/permission-modes.ts';
 import { type ProfileLaunch, type ProfileOptions, profileOptions } from './profile-options.ts';
 import { claudeSecretFiles, placedProfile, policyPaths } from './profile-places.ts';
 
@@ -67,6 +68,18 @@ describe('profile', () => {
     expect(Object.keys(built.mcpServers ?? {})).toEqual([FLOW_SERVER_NAME]);
     expect(built.skills).toEqual(['spec-flow', 'iso-24495-plain-language:iso-24495-3', 'drawio:drawio']);
     expect(JSON.stringify({ ...built, mcpServers: undefined })).not.toMatch(/bypassPermissions|allowDangerouslySkipPermissions/);
+  });
+
+  it('profile: ask and auto never hand Claude Code a bypass, boundary does, and boundary refuses root', () => {
+    const home = claudeHome(DEFAULT_PLUGINS);
+    const shown = (built: ProfileOptions) => JSON.stringify({ ...built, mcpServers: undefined });
+    const auto = options(profileOptions(launch('architect', home, { permissionMode: 'auto', uid: 501 })));
+    expect(auto.permissionMode).toBe('auto');
+    expect(shown(auto)).not.toMatch(/bypassPermissions|allowDangerouslySkipPermissions/);
+    const boundary = options(profileOptions(launch('architect', home, { permissionMode: 'boundary', uid: 501 })));
+    expect([boundary.permissionMode, boundary.allowDangerouslySkipPermissions]).toEqual(['bypassPermissions', true]);
+    expect(profileOptions(launch('architect', home, { permissionMode: 'boundary', uid: 0 }))).toEqual({ refused: BOUNDARY_AS_ROOT });
+    expect(options(profileOptions(launch('architect', home, { permissionMode: 'auto', uid: 0 }))).permissionMode).toBe('auto');
   });
 
   it('profile: on the all-sources path the user, project and local settings load with hooks off, and every plugin not on the profile is turned off', () => {

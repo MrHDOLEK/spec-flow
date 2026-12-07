@@ -19,7 +19,8 @@ export type PendingPrompt =
       inputHash: string;
       title: string;
       detail: string;
-    };
+    }
+  | { kind: 'words'; owner: string; noteActor: string; sessionId: string };
 
 export type SessionRecord = { sessionId: string; worktree?: string; role: string; noteActor: string; done?: boolean };
 

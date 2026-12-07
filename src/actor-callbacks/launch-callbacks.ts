@@ -1,8 +1,9 @@
 import type { HookCallback, HookCallbackMatcher, HookEvent, HookInput, SyncHookJSONOutput } from '@anthropic-ai/claude-agent-sdk';
 import type { ActorRole } from '../flow-contracts/actor-server.ts';
+import type { PermissionMode } from '../flow-contracts/permission-modes.ts';
 import type { Redactor } from '../flow-contracts/secret-redactor.ts';
 import type { HandOffGuard } from '../context-hand-off/hand-off-guard.ts';
-import { OWNER_AWAY_AT_PERMISSION, OWNER_DENIED } from '../owner-prompts/permission-reply.ts';
+import { OWNER_AWAY_AT_PERMISSION, OWNER_DENIED, OWNER_INTERRUPTED_CALL } from '../owner-prompts/permission-reply.ts';
 import { type CallDecision, type CallPolicy, decideCall } from './call-decision.ts';
 import { CallbackWatch } from './callback-watch.ts';
 import { exitZeroInput, redactedToolOutput } from './model-input.ts';
@@ -20,6 +21,7 @@ export type CallbackInput = {
   policy: CallPolicy;
   sessionId: () => string;
   permissionMinutes: number;
+  mode?: PermissionMode | undefined;
   inbox?: TakingInbox | undefined;
   modelInputRedactor?: Redactor | undefined;
   handOff?: HandOffGuard | undefined;
@@ -46,6 +48,12 @@ function decided(event: GuardedEvent, decision: 'allow' | 'deny', reason?: strin
   };
 }
 
+const NO_DECISION: SyncHookJSONOutput = {};
+
+function leftToMode(mode: PermissionMode | undefined, event: GuardedEvent): boolean {
+  return mode === 'boundary' || (mode === 'auto' && event === 'PreToolUse');
+}
+
 function record(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
 }
@@ -62,8 +70,10 @@ async function settle(
     return decided(event, 'deny', `The run refused this call: ${call.decision.reason}.`);
   }
   if (call.decision.kind === 'pass') return decided(event, 'allow');
+  if (call.decision.source === 'unlisted' && leftToMode(callbacks.mode, event)) return NO_DECISION;
   const outcome = await askOwnerPermission({ run, owner: step.owner, noteActor: step.noteActor, sessionId: callbacks.sessionId }, call.tool, call.input, '');
   if (outcome.kind === 'away') return { continue: false, stopReason: OWNER_AWAY_AT_PERMISSION, ...decided(event, 'deny', OWNER_AWAY_AT_PERMISSION) };
+  if (outcome.kind === 'withdrawn') return decided(event, 'deny', OWNER_INTERRUPTED_CALL);
   const answer = outcome.kind === 'deny' ? 'deny' : 'allow';
   if (call.id) answers.set(call.id, answer);
   return answer === 'allow' ? decided(event, 'allow') : decided(event, 'deny', OWNER_DENIED);

@@ -152,8 +152,57 @@ describe('callbacks', () => {
   it('callback: an allow rule from a repository does not pass a call outside the profile', async () => {
     const { place } = setup('never');
     const policy = callPolicy(place);
-    expect(decideCall('Bash', { command: 'touch zz-allowed' }, policy)).toEqual({ kind: 'ask' });
+    expect(decideCall('Bash', { command: 'touch zz-allowed' }, policy)).toEqual({ kind: 'ask', source: 'unlisted' });
     expect(decideCall('Bash', { command: 'touch zz-allowed' }, { ...policy, allow: ['Bash(touch *)'] })).toEqual({ kind: 'pass' });
+  });
+
+  it('callback: mode: auto and boundary leave an unlisted or unparsed call to Claude Code, while a rules.ask call asks the owner and a deny holds', async () => {
+    const calls = { unlisted: 'touch zz-free', unparsed: "echo 'open", ruled: 'gh pr merge 7', denied: 'git push --force origin main' };
+    const seen: Record<string, string> = {};
+    for (const mode of ['ask', 'auto', 'boundary'] as const) {
+      const { run, callbacks } = setup('allow', { mode });
+      const pre = hook(callbacks, 'PreToolUse');
+      for (const [name, command] of Object.entries(calls)) {
+        const before = run.lines.filter((line) => line.includes('permission asked')).length;
+        const output = await pre(preToolUse('Bash', { command }, `toolu-${name}`), `toolu-${name}`, SIGNAL);
+        const asked = run.lines.filter((line) => line.includes('permission asked')).length > before;
+        seen[`${mode} ${name}`] = `${decision(output) ?? 'none'}${asked ? ' asked' : ''}`;
+      }
+    }
+    expect(seen).toEqual({
+      'ask unlisted': 'allow asked',
+      'ask unparsed': 'allow asked',
+      'ask ruled': 'allow asked',
+      'ask denied': 'deny',
+      'auto unlisted': 'none',
+      'auto unparsed': 'none',
+      'auto ruled': 'allow asked',
+      'auto denied': 'deny',
+      'boundary unlisted': 'none',
+      'boundary unparsed': 'none',
+      'boundary ruled': 'allow asked',
+      'boundary denied': 'deny',
+    });
+  });
+
+  it('callback: mode: a skill shell command stays with the owner in auto, which has no classifier for it, and goes to the mode in boundary', async () => {
+    const shell: HookInput = { ...base('toolu-1'), hook_event_name: 'PreSkillShellCommand', tool_name: 'Bash', tool_input: { command: 'touch zz-free' }, command_name: 'spec-flow', invoked_by: 'claude' };
+    const auto = setup('allow', { mode: 'auto' });
+    expect(decision(await hook(auto.callbacks, 'PreSkillShellCommand')(shell, 'toolu-1', SIGNAL))).toBe('allow');
+    expect(auto.run.lines.some((line) => line.includes('permission asked'))).toBe(true);
+    const boundary = setup('allow', { mode: 'boundary' });
+    expect(await hook(boundary.callbacks, 'PreSkillShellCommand')(shell, 'toolu-1', SIGNAL)).toEqual({});
+    expect(boundary.run.lines).toEqual([]);
+  });
+
+  it('callback: a permission that an interrupt withdraws is denied with the reason the owner interrupted', async () => {
+    const { run, callbacks } = setup('never');
+    const asked = hook(callbacks, 'PreToolUse')(preToolUse('Bash', { command: 'git tag zz-built' }), 'toolu-1', SIGNAL);
+    await vi.waitFor(() => expect(run.queue.pending()).toHaveLength(1));
+    expect(run.queue.withdraw('developer')).toBe(1);
+    expect(await asked).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: 'the owner interrupted' } });
+    expect(run.lines.at(-1)).toBe(`developer: permission withdrawn ${inputHash({ command: 'git tag zz-built' })}: the owner interrupted`);
+    expect(run.first()).toBeUndefined();
   });
 
   it('callback: a denied call is logged and returns deny with the owner words', async () => {
@@ -392,9 +441,9 @@ describe('callbacks', () => {
     expect(decideCall('Bash', { command: 'ls -la $HOME/.ssh-backup' }, policy)).toEqual({ kind: 'pass' });
     expect(decideCall('Bash', { command: 'ls -la $HOME/.ssh/config' }, policy)).toEqual({ kind: 'refuse', reason: 'a secret path: $HOME/.ssh' });
     expect(decideCall('Bash', { command: "cat > today.sh <<'EOF'\ndate\nEOF" }, policy)).toEqual({ kind: 'pass' });
-    expect(decideCall('Bash', { command: 'printf x > today.sh' }, policy)).toEqual({ kind: 'ask' });
+    expect(decideCall('Bash', { command: 'printf x > today.sh' }, policy)).toEqual({ kind: 'ask', source: 'unlisted' });
     expect(decideCall('Edit', { file_path: join(place.worktree, 'docs') }, policy)).toEqual({ kind: 'pass' });
     expect(decideCall('Edit', { file_path: join(place.worktree, 'docs', 'specs', 'a.md') }, policy)).toEqual({ kind: 'pass' });
-    expect(decideCall('Edit', { file_path: join(place.worktree, 'docsx') }, policy)).toEqual({ kind: 'ask' });
+    expect(decideCall('Edit', { file_path: join(place.worktree, 'docsx') }, policy)).toEqual({ kind: 'ask', source: 'unlisted' });
   });
 });

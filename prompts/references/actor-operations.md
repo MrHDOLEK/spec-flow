@@ -24,7 +24,7 @@ texts, such as `Error: … not found` and `Created: <path>`.
 | `section_line`                           | `section`, `text`. Session scope adds `spec`, `actor`                                                                                                                                                                                                                                                                 | `ok` or a refusal                                                                                      | own note only                                                           | yes           |
 | `note_log`                               | `line`. Session scope adds `spec`, `actor`                                                                                                                                                                                                                                                                            | `ok`                                                                                                   | own note only                                                           | yes           |
 | `summary_section`                        | `section`, `body`. Session scope adds `spec`                                                                                                                                                                                                                                                                          | `ok` or a refusal                                                                                      | own summary sections only                                               | yes           |
-| `ask_owner`                              | `questions`: each `id`, `options` (`key`, `label`, an optional one-line `description`), `recommended`, and its decision `kind`                                                                                                                                                                                        | each answer: `id`, `key`, the owner's words                                                            | the five actors only: not close, the post-mortem, the critic or a slice | no            |
+| `ask_owner`                              | `questions`: each `id`, `options` (`key`, `label`, an optional one-line `description`), `recommended`, and its decision `kind`. The owner-language fields are below                                                                                                                                                   | each answer: `id`, `key`, the owner's words                                                            | the five actors only: not close, the post-mortem, the critic or a slice | no            |
 | `stop`                                   | `name` (a named stop), `line`. With `postmortem-actions` also `entry`: the whole post-mortem entry, its `- [ ] A<n> — …` lines included                                                                                                                                                                               | `stopped: <name>. End your step now.`, or a refusal                                                    | every actor                                                             | no            |
 | `knowledge`                              | `words`                                                                                                                                                                                                                                                                                                               | paths, `no page for <words>`, or `the vault did not answer`                                            | every actor                                                             | yes           |
 | `knowledge_topics`                       | none                                                                                                                                                                                                                                                                                                                  | topic names                                                                                            | every actor                                                             | yes           |
@@ -69,7 +69,22 @@ The run serves none of these: `bump`, `move_card`, `open_note`, `reopen`, the lo
 
 `ask_owner` refuses a question ID whose `**Answer:** —` is not in the actor's `## Clarify`. So the note holds every
 question first. Each terminal shows the `description` of an option on its own line under the label. The run writes no
-description into the note. Under each answered question the run writes one line:
+description into the note.
+
+The note holds the record language only. When the owner's language differs from the record's, each question carries
+its words in the owner's language:
+
+| Field              | Where         | Required                          |
+| ------------------ | ------------- | --------------------------------- |
+| `ownerText`        | each question | always                            |
+| `ownerLabel`       | each option   | always                            |
+| `ownerDescription` | each option   | when the option has `description` |
+
+`ask_owner` refuses a question that lacks a required field, also with `auto`. Both terminals show these fields in place
+of the question text, the label and the description. The run writes none of them into the note. Enter on an option
+keeps its `label` as the owner's words. When both languages are the same, the terminals show the plain fields.
+
+Under each answered question the run writes one line:
 
 ```markdown
 **Answer:** <key>. "<the owner's words>" (owner, <date>)

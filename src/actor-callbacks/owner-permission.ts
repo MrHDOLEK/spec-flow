@@ -69,6 +69,7 @@ export async function askOwnerPermission(ask: OwnerAsk, tool: string, input: Rec
   );
   if (outcome.kind === 'allow') await ask.run.noteLog(ask.noteActor, `owner allowed ${hash}`);
   if (outcome.kind === 'deny') await ask.run.noteLog(ask.noteActor, `owner denied ${hash}`);
+  if (outcome.kind === 'withdrawn') await ask.run.noteLog(ask.noteActor, `permission withdrawn ${hash}: the owner interrupted`);
   if (outcome.kind === 'away') await ask.run.suspend(ask.noteActor, { stop: 'permission-prompt', detail });
   return outcome;
 }

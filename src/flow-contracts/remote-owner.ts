@@ -23,5 +23,7 @@ export interface RemoteOwnerChannel {
   openPrompts(): OpenPrompt[];
   answer(promptId: string, answer: PromptAnswer): AnswerResult;
   tell(words: string): string;
+  interrupt(owner: string): string;
+  switchMode(): string;
   follow(listener: (event: ViewEvent) => void): () => void;
 }

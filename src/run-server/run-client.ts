@@ -1,5 +1,6 @@
 import type { AnswerResult, RunRequestBody } from '../flow-contracts/remote-owner.ts';
 import type { PromptAnswer, RunView, RunViewFactory, ViewEvent } from '../flow-contracts/run-view.ts';
+import { isModeSwitchLine } from '../flow-contracts/permission-modes.ts';
 import { LINE_TAKEN } from '../owner-prompts/remote-owner.ts';
 import { isLocalHost, notLocal, urlHost } from './local-hosts.ts';
 import { WORKFLOW_PATH } from './route-allow-list.ts';
@@ -90,6 +91,16 @@ export class RunClient {
     return ((await response.json()) as { reply: string }).reply;
   }
 
+  async interrupt(owner: string): Promise<string> {
+    const response = await this.#call(`${this.#spec}/interrupt`, { method: 'POST', body: { owner } });
+    return ((await response.json()) as { reply: string }).reply;
+  }
+
+  async switchMode(): Promise<string> {
+    const response = await this.#call(`${this.#spec}/mode`, { method: 'POST', body: {} });
+    return ((await response.json()) as { reply: string }).reply;
+  }
+
   async start(request: RunRequestBody): Promise<StartedRun> {
     const created = (await (await this.#call(`${WORKFLOW_PATH}/create-run`, { method: 'POST', body: {} })).json()) as { runId: string };
     const answer = this.#call(`${WORKFLOW_PATH}/start-async?runId=${encodeURIComponent(created.runId)}`, { method: 'POST', body: { inputData: request } })
@@ -150,6 +161,20 @@ export async function attachRun(options: AttachOptions): Promise<void> {
         .line(line)
         .then((reply) => {
           if (reply !== LINE_TAKEN) say(reply);
+        })
+        .catch((error: unknown) => say(String(error)));
+    },
+    interrupt: (owner) => {
+      client
+        .interrupt(owner)
+        .then(say)
+        .catch((error: unknown) => say(String(error)));
+    },
+    switchMode: () => {
+      client
+        .switchMode()
+        .then((reply) => {
+          if (!isModeSwitchLine(reply)) say(reply);
         })
         .catch((error: unknown) => say(String(error)));
     },

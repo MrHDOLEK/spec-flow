@@ -18,6 +18,7 @@ import { fakeFlowRecord, type FakeFlowRecord } from './flow-record.fixture.ts';
 import { lineText, logLines } from '../../flow-record/note-format.ts';
 import { claimRun } from './run-claim.ts';
 import type { KeptSlice } from './developer-slices.ts';
+import { resumedStep } from './owner-interrupt.ts';
 import { RunControl } from './run-control.ts';
 import { standInRunDeps } from './run-deps.fixture.ts';
 import { NO_FINAL_REVIEW, noFinalReview, SpecRunEngine } from './run-engine.ts';
@@ -453,6 +454,83 @@ describe('run engine', () => {
     expect(await noteLogTexts(record, 'analyst')).toEqual(before);
     expect(record.cards[0]).toBe('Researcher');
     expect(record.cards).not.toContain('Analyst');
+  });
+
+  it('interrupt: the owner stops an actor, gives words, and the same step resumes its session with them, logged once and never counted as a round or a re-entry', async () => {
+    const asked: string[] = [];
+    const given = ['look at the cache first', ''];
+    const terminal = Object.assign(new ScriptedTerminal(), {
+      words: async (owner: string) => {
+        asked.push(owner);
+        return given.shift() ?? '';
+      },
+    });
+    let interruptions = 0;
+    const script: Script = async (act) => {
+      if (act.step.noteActor !== 'analyst' || act.step.role !== 'actor' || act.step.step !== 'work' || interruptions >= 2) return undefined;
+      interruptions += 1;
+      return { kind: 'interrupted', sessionId: '', text: '' };
+    };
+    const h = harness(fakeFlowRecord('ZZ-1'), { terminal, script });
+    await started(h);
+    expect(await h.engine.runUntil('analyst')).toEqual({ status: 'continue' });
+    const work = h.launches.filter((step) => step.noteActor === 'analyst' && step.role === 'actor' && step.step === 'work');
+    expect(work).toHaveLength(3);
+    const [first, second, third] = work;
+    expect([second?.resumeSession, third?.resumeSession]).toEqual([expect.stringMatching(/^session-analyst-/), expect.stringMatching(/^session-analyst-/)]);
+    expect(second?.resumeSession).toBe(third?.resumeSession);
+    expect(first?.resumeSession).toBeUndefined();
+    expect(work.map((step) => step.contextStart)).toEqual([undefined, undefined, undefined]);
+    const handedOn: ActorStep = { ...(first as ActorStep), contextStart: 'fresh' };
+    expect(resumedStep(handedOn, 'session-analyst-9', 'go on').contextStart).toBe('fresh');
+    expect(second?.prompt).toContain('The owner interrupted you.\n\nowner told: look at the cache first');
+    expect(second?.prompt).toContain('Check the state of the files before you go on.');
+    expect(third?.prompt).toContain('The owner interrupted you and let you go on.');
+    expect(asked).toEqual(['analyst', 'analyst']);
+    const logs = await noteLogTexts(h.record, 'analyst');
+    expect(logs.filter((text) => text === 'owner interrupted')).toHaveLength(2);
+    expect(logs.filter((text) => /loop limit|reentr|round/.test(text))).toEqual([]);
+    expect(h.launches.filter((step) => step.noteActor === 'analyst' && step.role === 'critic')).toHaveLength(1);
+  });
+
+  it('interrupt: a hangup at the words prompt suspends at owner-words, and the resume asks for the words again and resumes the session with them', async () => {
+    let shown = false;
+    const held = Object.assign(new ScriptedTerminal(), {
+      words: (_owner: string, signal: AbortSignal) => {
+        shown = true;
+        return new Promise<string>((_resolve, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true }));
+      },
+    });
+    let interrupted = false;
+    const script: Script = async (act) => {
+      if (act.step.noteActor !== 'analyst' || act.step.step !== 'work' || interrupted) return undefined;
+      interrupted = true;
+      return { kind: 'interrupted', sessionId: '', text: '' };
+    };
+    const h = harness(fakeFlowRecord('ZZ-1'), { terminal: held, script });
+    await started(h);
+    const running = h.engine.runUntil('analyst');
+    await until(() => shown);
+    await hangupHandler(h.control.hangupSteps(() => {}))('SIGHUP');
+    await running;
+    const snapshot = (await h.store.latest('ZZ-1')) as RunSnapshot;
+    expect([snapshot.status, snapshot.stop, snapshot.stopDetail]).toEqual(['suspended', 'owner-words', "interrupted, waiting for the owner's words"]);
+    expect(snapshot.queue).toEqual([{ kind: 'words', owner: 'analyst', noteActor: 'analyst', sessionId: expect.stringMatching(/^session-analyst-/) }]);
+    expect(await noteLogTexts(h.record, 'analyst')).toContain("run suspended: owner-words: interrupted, waiting for the owner's words");
+    const sessionId = snapshot.queue[0]?.sessionId;
+    const asked: string[] = [];
+    const answering = Object.assign(new ScriptedTerminal(), {
+      words: async (owner: string) => {
+        asked.push(owner);
+        return 'look again';
+      },
+    });
+    const again = resumed(h, snapshot, { terminal: answering });
+    expect(await again.engine.resume(false)).toBeUndefined();
+    expect(asked).toEqual(['analyst']);
+    const [resumedLaunch] = again.launches;
+    expect(resumedLaunch?.resumeSession).toBe(sessionId);
+    expect(resumedLaunch?.prompt).toContain('owner told: look again');
   });
 
   it('context limit: a hand-off goes on in a fresh session that logs fresh session, and a critic at the limit restarts without a second critic started', async () => {

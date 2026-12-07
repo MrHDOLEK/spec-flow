@@ -16,6 +16,8 @@ import { terminalView } from './terminal-view.ts';
 const CONTROL = new RegExp(`[${String.fromCharCode(0)}-${String.fromCharCode(8)}${String.fromCharCode(0x0b)}-${String.fromCharCode(0x1f)}${String.fromCharCode(0x7f)}]`);
 const DOWN = '\u001b[B';
 const ENTER = '\r';
+const ESCAPE = '\u001b';
+const SHIFT_TAB = '\u001b[Z';
 const CLEAR_SCROLLBACK = '\u001b[3J';
 const ALTERNATE_SCREEN = '\u001b[?1049h';
 const SHOWN_PREFIX = 5;
@@ -286,6 +288,69 @@ describe('view', () => {
     expect(screen.text()).toContain('The key is [secret: DUMMY] and [secret: ghp_]. Done');
   });
 
+  it('controls: Esc interrupts the one working actor or offers a list, Shift+Tab switches the mode, and an interrupt asks for words, ignoring Esc for 400 ms', async () => {
+    const screen = new ScreenStandIn();
+    const interrupted: string[] = [];
+    let switched = 0;
+    let clock = AT.getTime();
+    const terminal = new ViewTerminal({ specId: 'ZZ-4', view: terminalView({ terminal: screen, promptLine: true, now: () => new Date(clock), redactor: new SecretRedactor() }) });
+    terminal.control({
+      interrupt: (owner) => {
+        interrupted.push(owner);
+        return `interrupting ${owner}`;
+      },
+      switchMode: () => {
+        switched += 1;
+        return 'mode: auto, from the next actor launch';
+      },
+    });
+    terminal.showMode('ask');
+    const progress = showProgress(terminal);
+    progress(progressLine({ at: AT, specId: 'ZZ-4', actor: 'analyst', step: 'work', what: 'started: session s-1' }), 'ZZ-4');
+    await shows(screen, 'ZZ-4 · mode ask · analyst work');
+    await shows(screen, 'Esc interrupts, Shift+Tab mode');
+    screen.type(ESCAPE);
+    expect(interrupted).toEqual(['analyst']);
+    await shows(screen, 'interrupting analyst');
+    screen.type(SHIFT_TAB);
+    expect(switched).toBe(1);
+    terminal.showMode('auto');
+    await shows(screen, 'ZZ-4 · mode auto · analyst work');
+
+    progress(progressLine({ at: AT, specId: 'ZZ-4', actor: 'developer', slice: 'S1', step: 'slice', what: 'started: session s-2' }), 'ZZ-4');
+    screen.type(ESCAPE);
+    await shows(screen, 'Interrupt which actor? Esc closes this list.');
+    screen.type(ESCAPE);
+    expect(interrupted).toEqual(['analyst']);
+    screen.type(ESCAPE);
+    screen.type(DOWN);
+    screen.type(DOWN);
+    screen.type(ENTER);
+    expect(interrupted).toEqual(['analyst', 'analyst', 'S1']);
+
+    const words = terminal.words('analyst', new AbortController().signal);
+    await shows(screen, 'You interrupted analyst. Your words for analyst:');
+    screen.type('check the cache');
+    screen.type(ENTER);
+    expect(await words).toBe('check the cache');
+    await shows(screen, 'analyst → check the cache');
+    const none = terminal.words('analyst', new AbortController().signal);
+    await shows(screen, 'Enter alone or Esc lets it go on');
+    let answered = false;
+    void none.then(() => {
+      answered = true;
+    });
+    clock += 399;
+    screen.type(ESCAPE);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(answered).toBe(false);
+    clock += 1;
+    screen.type(ESCAPE);
+    expect(await none).toBe('');
+    await shows(screen, 'analyst → go on');
+    terminal.close();
+  });
+
   it('question: options carry their description, the recommended one first and marked, then other', () => {
     const items = questionItems({
       id: 'D1',
@@ -301,6 +366,48 @@ describe('view', () => {
       { value: 'A', label: 'A: one' },
       { value: 'other', label: 'other: type your words' },
     ]);
+  });
+
+  it("question: options show the owner's label and description when the question carries them", () => {
+    const items = questionItems({
+      id: 'D1',
+      text: 'Which?',
+      ownerText: 'Który?',
+      options: [
+        { key: 'A', label: 'one', ownerLabel: 'jeden' },
+        { key: 'B', label: 'two', ownerLabel: 'dwa', description: 'the cheaper one', ownerDescription: 'tańszy' },
+      ],
+      recommended: 'B',
+    });
+    expect(items).toEqual([
+      { value: 'B', label: 'B: dwa (recommended)', description: 'tańszy' },
+      { value: 'A', label: 'A: jeden' },
+      { value: 'other', label: 'other: type your words' },
+    ]);
+  });
+
+  it("question: the inline view asks in the owner's language and Enter keeps the record's label as the words", async () => {
+    const screen = new ScreenStandIn();
+    const terminal = new ViewTerminal({ specId: 'ZZ-4', view: terminalView({ terminal: screen, promptLine: false, redactor: new SecretRedactor() }) });
+    const question = {
+      id: 'Q1',
+      text: '#### Q1 — Which store?',
+      ownerText: 'Który magazyn?',
+      options: [{ key: 'A', label: 'one file', ownerLabel: 'jeden plik', description: 'beside the run store', ownerDescription: 'obok magazynu przebiegu' }],
+      recommended: 'A',
+    };
+    const chosen = terminal.choose(question, new AbortController().signal, 'architect');
+    await shows(screen, 'architect asks Q1: Który magazyn?');
+    await shows(screen, 'A: jeden plik (recommended)');
+    await shows(screen, 'obok magazynu przebiegu');
+    expect(screen.text()).not.toContain('Which store');
+    screen.type(ENTER);
+    await shows(screen, 'Enter keeps "jeden plik", or add your words');
+    screen.type(ENTER);
+    expect(await chosen).toEqual({ id: 'Q1', key: 'A', words: 'one file' });
+    await shows(screen, 'Q1 → A: jeden plik');
+    expect(screen.text()).not.toContain('Q1 → A: one file');
+    terminal.close();
   });
 
   it('question: the answer line reaches the scrollback only when the run took the answer', async () => {

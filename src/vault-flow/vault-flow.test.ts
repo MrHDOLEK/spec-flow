@@ -127,9 +127,9 @@ describe('the join over a vault in a folder', { timeout: PROCESS_TEST_MS }, () =
     await opened(s);
     s.script = async (act: ToolAct) => {
       if (act.step.owner !== 'analyst' || act.step.step !== 'work') return undefined;
-      await act.call('set_section', { section: 'Clarify', body: '### Q1 — Which format?\n\n*pl:* Jaki format?\n\n**Answer:** —\n' });
+      await act.call('set_section', { section: 'Clarify', body: '### Q1 — Which format?\n\n**Answer:** —\n' });
       const reply = await act.call('ask_owner', {
-        questions: [{ id: 'Q1', options: [{ key: 'A', label: 'ISO 8601' }, { key: 'B', label: 'local' }], recommended: 'A' }],
+        questions: [{ id: 'Q1', ownerText: 'Jaki format?', options: [{ key: 'A', label: 'ISO 8601', ownerLabel: 'ISO 8601' }, { key: 'B', label: 'local', ownerLabel: 'lokalny' }], recommended: 'A' }],
       });
       expect(JSON.parse(reply)).toEqual([{ id: 'Q1', key: 'A', words: 'ISO please' }]);
       await act.call('note_log', { line: 'work written' });
@@ -162,8 +162,6 @@ describe('the join over a vault in a folder', { timeout: PROCESS_TEST_MS }, () =
         '',
         '#### Q1 — Which format for <ID>?',
         '',
-        '*pl:* Jaki format dla <ID>?',
-        '',
         '**Answer:** —',
         '',
         '## Critique',
@@ -178,7 +176,7 @@ describe('the join over a vault in a folder', { timeout: PROCESS_TEST_MS }, () =
     s.script = async (act: ToolAct) => {
       if (act.step.owner !== 'analyst' || act.step.step !== 'work') return undefined;
       const reply = await act.call('ask_owner', {
-        questions: [{ id: 'Q1', options: [{ key: 'A', label: 'ISO 8601' }, { key: 'B', label: 'local' }], recommended: 'A' }],
+        questions: [{ id: 'Q1', ownerText: 'Jaki format?', options: [{ key: 'A', label: 'ISO 8601', ownerLabel: 'ISO 8601' }, { key: 'B', label: 'local', ownerLabel: 'lokalny' }], recommended: 'A' }],
       });
       expect(JSON.parse(reply)).toEqual([{ id: 'Q1', key: 'A', words: 'ISO please' }]);
       await act.call('note_log', { line: 'work written' });
@@ -187,7 +185,7 @@ describe('the join over a vault in a folder', { timeout: PROCESS_TEST_MS }, () =
     const started = await s.cli(['start', 'ZZ-1'], { terminal: new ScriptedTerminal([{ key: 'A', words: 'ISO please' }]) });
     expect(started.err).toEqual([]);
     const analyst = s.note(TICKET, 'analyst');
-    expect(analyst).toContain('#### Q1 — Which format for <ID>?\n\n*pl:* Jaki format dla <ID>?\n\n**Answer:** A. "ISO please" (owner, ');
+    expect(analyst).toContain('#### Q1 — Which format for <ID>?\n\n**Answer:** A. "ISO please" (owner, ');
     expect(analyst).toMatch(/— clarify answered\n/);
   });
 

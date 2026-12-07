@@ -1,5 +1,3 @@
-import { type Language, type OwnerLanguageLine, ownerLineMarker } from '../flow-contracts/owner-language.ts';
-
 export type WordsCheck = { kind: 'line'; line: string } | { kind: 'refused'; message: string };
 
 export type QuestionBlock = { id: string; start: number; answerLine: number; text: string };
@@ -54,17 +52,6 @@ export function questionBlocks(clarify: string): QuestionBlock[] {
     }
   });
   return blocks;
-}
-
-export function ownerLanguageLine(block: QuestionBlock, language: Language): OwnerLanguageLine | undefined {
-  const mark = ownerLineMarker(language);
-  for (const line of block.text.split('\n')) {
-    const trimmed = line.trim();
-    if (!trimmed.startsWith(mark)) continue;
-    const text = trimmed.slice(mark.length).trim();
-    if (text !== '') return { language, text };
-  }
-  return undefined;
 }
 
 export function openQuestion(clarify: string, id: string): QuestionBlock | undefined {

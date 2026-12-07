@@ -1,9 +1,11 @@
 import { createInterface } from 'node:readline/promises';
 import type { Readable, Writable } from 'node:stream';
 import type { OpenPrompt, PromptAnswer, RunView, RunViewFactory, TranscriptEvent, ViewEvent } from '../flow-contracts/run-view.ts';
+import { answerLine, shownDescription, shownLabel, shownQuestionText } from '../flow-contracts/owner-questions.ts';
+import type { PermissionMode } from '../flow-contracts/permission-modes.ts';
 import type { Redactor } from '../flow-contracts/secret-redactor.ts';
 import { checkWords } from './owner-words.ts';
-import type { ChosenAnswer, OwnerTerminal, PermissionAnswer, ShownPermission, ShownQuestion } from './prompt-queue.ts';
+import type { ChosenAnswer, OwnerControls, OwnerTerminal, PermissionAnswer, ShownPermission, ShownQuestion } from './prompt-queue.ts';
 
 const OTHER = 'other';
 const LINE_BREAKS = /\s*[\r\n]+\s*/g;
@@ -151,12 +153,20 @@ export class LineTerminal implements OwnerTerminal {
     return this.#prompt(() => this.#allowOrDeny(permission, minutes, signal));
   }
 
+  words(owner: string, signal: AbortSignal): Promise<string> {
+    return this.#prompt(async () => {
+      this.#write(`\nYou interrupted ${owner}. Type your words for ${owner}, or press Enter to let it go on.\n`);
+      return this.#ask(`${owner}> `, signal);
+    });
+  }
+
   async #choose(question: ShownQuestion, signal: AbortSignal): Promise<ChosenAnswer> {
-    this.#write(`\n${question.text}\n`);
+    this.#write(`\n${shownQuestionText(question)}\n`);
     question.options.forEach((option, index) => {
       const mark = option.key === question.recommended ? ' (recommended)' : '';
-      this.#write(`  ${index + 1}. ${option.key}: ${option.label}${mark}\n`);
-      if (option.description) this.#write(`     ${oneLine(option.description)}\n`);
+      this.#write(`  ${index + 1}. ${option.key}: ${shownLabel(option)}${mark}\n`);
+      const description = shownDescription(option);
+      if (description) this.#write(`     ${oneLine(description)}\n`);
     });
     this.#write(`  ${question.options.length + 1}. ${OTHER}: type your words\n`);
     for (;;) {
@@ -169,14 +179,16 @@ export class LineTerminal implements OwnerTerminal {
         this.#write('Pick a number or a key from the list.\n');
         continue;
       }
-      const words = await this.#ask(option ? `Enter keeps "${option.label}", or add your words: ` : 'Your words: ', signal);
+      const words = await this.#ask(option ? `Enter keeps "${shownLabel(option)}", or add your words: ` : 'Your words: ', signal);
       const text = option && (words === '' || isListPick(question, words)) ? option.label : words;
       const checked = checkWords(text);
       if (checked.kind === 'refused') {
         this.#write(`${checked.message}\n`);
         continue;
       }
-      return { id: question.id, key: option ? option.key : OTHER, words: checked.line };
+      const chosen = { id: question.id, key: option ? option.key : OTHER, words: checked.line };
+      this.#write(`${answerLine(question, chosen)}\n`);
+      return chosen;
     }
   }
 
@@ -211,6 +223,7 @@ export class ViewTerminal implements OwnerTerminal {
   readonly #specId: string;
   readonly #open = new Map<string, OpenAnswer>();
   #idle: IdleLine | undefined;
+  #controls: OwnerControls | undefined;
   #count = 0;
   #closed = false;
 
@@ -236,6 +249,20 @@ export class ViewTerminal implements OwnerTerminal {
     this.show(event);
   }
 
+  control(controls: OwnerControls): void {
+    this.#controls = controls;
+  }
+
+  showMode(mode: PermissionMode): void {
+    this.show({ kind: 'mode', mode });
+  }
+
+  async words(owner: string, signal: AbortSignal): Promise<string> {
+    const answer = await this.#ask((id) => ({ id, specId: this.#specId, owner, kind: 'words' }), signal);
+    if (answer.kind !== 'words') throw new Error(`no words for ${owner}`);
+    return answer.words;
+  }
+
   async choose(question: ShownQuestion, signal: AbortSignal, owner = ''): Promise<ChosenAnswer> {
     const answer = await this.#ask((id) => ({ id, specId: this.#specId, owner, kind: 'question', questions: [question] }), signal);
     const chosen = answer.kind === 'question' ? answer.answers[0] : undefined;
@@ -259,7 +286,15 @@ export class ViewTerminal implements OwnerTerminal {
   }
 
   #opened(): RunView {
-    this.#view ??= this.#factory({ answer: (id, answer) => this.#answered(id, answer), ownerLine: (line) => this.#idle?.(line) });
+    this.#view ??= this.#factory({
+      answer: (id, answer) => this.#answered(id, answer),
+      ownerLine: (line) => this.#idle?.(line),
+      interrupt: (owner) => {
+        const reply = this.#controls?.interrupt(owner);
+        if (reply !== undefined) this.print(reply);
+      },
+      switchMode: () => this.#controls?.switchMode(),
+    });
     return this.#view;
   }
 

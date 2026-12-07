@@ -247,7 +247,7 @@ spec-run board sync && spec-run board show
 7. The run ends after close and the post-mortem, with exit code 0.
 
 Ctrl-C stops the run as [The claim](#the-claim) says. Its status reads `interrupted`, and `resume` goes on from the same
-place.
+place. Esc stops one actor only, as [The run's terminal](#the-runs-terminal) says.
 
 If the run has `--auto` and the kind of a question is in `auto.waitFor`, the question waits for you. Otherwise the run
 takes the recommended answer. The kinds are `scope`, `design`,
@@ -306,12 +306,44 @@ scrollback.
 - One line per answer goes to the scrollback after the run takes the answer, such as `D1 → A: <words>`.
 - A small live region stays at the bottom. It holds one block per working actor, cut to its last 8 lines, so the text
   of two actors never mixes.
-- Under the blocks is the status line. It shows the spec and the time since the start. For each actor, it shows the
-  step, the context against the limit, the cost and the idle time.
+- Under the blocks is the status line. It shows the spec, the permission mode and the time since the start. For each
+  actor, it shows the step, the context against the limit, the cost and the idle time.
 - The last part is the open question or permission. Without one, it is the input for your words. Enter sends them, and
   Shift+Enter starts a new line.
 - A question lists its options, each with its description under the label. The recommended option comes first, and
   `other` takes your own words.
+
+The keys of the view:
+
+| Key         | Does                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------- |
+| Esc         | Interrupts the working actor. With more than one at work, it first lists them and `all`           |
+| Esc         | On that list, closes the list. At the words prompt, lets the actor go on after 400 ms             |
+| Shift+Tab   | Switches the permission mode: `ask`, `auto`, `boundary`, then `ask` again, up to the highest mode |
+| Ctrl-C      | Stops the whole run, as [The claim](#the-claim) says                                              |
+| Enter       | Sends your words or picks the marked option                                                       |
+| Shift+Enter | Starts a new line in your words                                                                   |
+
+An interrupt works like this:
+
+1. The run stops the actor's process. The step does not fail, and it counts as no round and no re-entry.
+2. The run withdraws the actor's open prompts. A permission prompt gets a deny with the reason `the owner interrupted`.
+   A question stays open in the note, so the actor sees it unanswered when it goes on.
+3. The run writes `owner interrupted` into the actor's note. The progress log shows it once, as
+   `log: owner interrupted`.
+4. The view asks for your words for that actor. The line terminal asks for them on a line. The view ignores Esc for
+   400 ms after the prompt opens, so a double Esc does not answer it.
+5. The run starts the same step again in the same session. The actor reads that you interrupted it, then your words as
+   `owner told: <words>`. It also reads that a tool call can have stopped part-way, so it checks the files first.
+6. If you send no words, or press Esc, the actor reads `The owner interrupted you and let you go on.`
+
+The words prompt waits as long as a question. In `spec-run serve`, that is `serve.answerWaitMinutes`. When the wait
+ends, the actor goes on as if you sent no words. If the run hangs up at the words prompt, it suspends at the named
+stop `owner-words`. Then `resume` asks for your words again.
+
+Each switch of the mode writes one line, such as `mode: auto, from the next actor launch`, to the scrollback and to the
+progress log. `spec-run attach` sends Esc, Shift+Tab and your words to the server through their own routes, with the
+server token.
 
 A resize of the terminal redraws the whole view and clears the terminal's scrollback. The progress log still holds
 every progress line.
@@ -319,6 +351,66 @@ every progress line.
 Without a terminal, for example behind a pipe, the run prints the progress lines only. `spec-run watch` shows the
 progress lines in the same view. `spec-run attach` shows the finished blocks and the tool rows of a served run, but
 not the text while it streams.
+
+### Permission modes
+
+The permission mode decides who settles a tool call that is not on the actor's allow list. Claude Code gets the mode
+as these options:
+
+| Mode       | Claude Code gets                                                            |
+| ---------- | --------------------------------------------------------------------------- |
+| `ask`      | `permissionMode: 'default'`                                                 |
+| `auto`     | `permissionMode: 'auto'`                                                    |
+| `boundary` | `permissionMode: 'bypassPermissions'` and `allowDangerouslySkipPermissions` |
+
+The run's PreToolUse hook judges each call first. This table shows what happens to each kind of call in each mode:
+
+| Call                                                                     | `ask`          | `auto`                    | `boundary`     |
+| ------------------------------------------------------------------------ | -------------- | ------------------------- | -------------- |
+| a `deny` rule, a secret or policy path, a `WebFetch` host not listed     | denied         | denied                    | denied         |
+| a `rules.ask` or actor `ask` entry, a commit ask, a git host command ask | asks you       | asks you                  | asks you       |
+| a call on the allow list                                                 | runs           | runs                      | runs           |
+| any other call, or a Bash command the run cannot parse                   | asks you       | Claude Code's classifier  | runs           |
+| any other shell command of a skill                                       | asks you       | asks you                  | runs           |
+
+A skill's shell command stays with you in `auto`, because Claude Code runs it unless a hook refuses it. No classifier
+sees it.
+
+The sandbox settings hold in every mode, because the operating system enforces them:
+
+- Bash commands write only to the profile's `sandbox.write` folders, and read nothing that the sandbox denies.
+- Bash commands reach only the hosts in the profile's `domains`. The run sets `network.strictAllowlist`, so the sandbox
+  denies any other host and asks nobody.
+- `git push`, `git fetch`, `git ls-remote` and `gh` run outside the sandbox. The PreToolUse hook judges each of them.
+
+In `boundary`, the machine is the boundary. The run polices network reach only through the sandbox settings and the
+`WebFetch` host check. An MCP server or another tool reaches what the machine lets it reach.
+
+Use `boundary` only on a machine that holds nothing else. An example is a WSL instance, reached with
+`wsl.exe -e spec-run attach <ID>`. As root, the run refuses `boundary` in three places:
+
+- The configuration check refuses `permissions.start: boundary`.
+- Shift+Tab and the `mode` route skip `boundary` and go on to `ask`.
+- The launch of an actor in `boundary` fails.
+
+The configuration check and the launch print this line: `the boundary permission mode does not run as root: start
+spec-run as a user without root rights, or use ask or auto`.
+
+A run starts in `permissions.start` and Shift+Tab goes up to `permissions.highest`. A new mode applies from the next
+launch of an actor, a critic or a slice in this run. A session that already runs keeps its mode, because
+`@mastra/claude` does not give the run the SDK query's `setPermissionMode`. `spec-run access <actor>` shows the mode
+that a launch would use.
+
+### Languages
+
+The run talks to you in `language.owner` and keeps the vault in `language.record`. With the defaults, the terminal is
+in Polish and the notes are in English.
+
+- Each question shows its Polish text, option labels and descriptions in the terminal. The note keeps only the English
+  text.
+- The actor writes its free text in the session in Polish, because you read it in the terminal. What it writes
+  through the vault tools stays in English.
+- Your typed answers are written exactly as you typed them.
 
 The operations and their rules are in [actor-operations.md](prompts/references/actor-operations.md). The prompts are in
 `prompts/`: `base.md`, one brief per actor in `briefs/`, and the references in `references/`.
@@ -330,7 +422,7 @@ The configuration has four layers, lowest first:
 1. The tool's defaults, `config/defaults.yaml`. It holds one full profile per actor.
 2. The user file, `~/.config/spec-run/config.yaml`. `spec-run install` writes a first one.
 3. A repository file, `.spec-run.yaml` at the repository root. It only narrows.
-4. Environment variables, for the three time limits only.
+4. Environment variables, for the three time limits and the two permission modes.
 
 The merge rules:
 
@@ -340,8 +432,11 @@ The merge rules:
 - Deny and ask lists join across all layers: `rules.deny`, `rules.ask`, `rules.denyRead`, and each actor's `deny`,
   `ask`, `sandbox.denyRead` and `sandbox.denyWrite`.
 - The repository file can lower `limits.*`, set `commits.body`, `commits.trailers` and `commits.noVerify` to `false`,
-  and set `language.record`. Any other key stops the run with this line:
+  and set `language.record`. It can lower `permissions.start` and `permissions.highest`, but never to `boundary`. Any
+  other key stops the run with this line:
   `<file>:<line> <path>: repository files may only narrow`.
+- Only the user file and the environment can set `boundary`. `permissions.start` must not be above
+  `permissions.highest`.
 - A layer with YAML anchors, aliases, merge keys or custom tags is refused.
 - The zod schema is in `src/run-configuration/configuration-schema.ts`. `npm run config-schema` writes
   `config/schema.json` from it. If that file is stale, a test fails.
@@ -394,6 +489,7 @@ actors:
 | `commits.check`                                                            | `commit-check/commit-msg`, relative to this repository                                   |
 | `commits.body`, `commits.trailers`, `commits.noVerify`                     | `false`                                                                                  |
 | `language.owner`, `language.record`, `language.knowledge`                  | `pl`, `en`, `en`                                                                         |
+| `permissions.start`, `permissions.highest`                                 | `ask`, `auto`. The other value is `boundary`                                             |
 | `environment`                                                              | the variable names that every actor sees, such as `PATH`, `HOME` and the proxy variables |
 | `rules.deny`                                                               | force pushes and `--no-verify` pushes                                                    |
 | `rules.ask`                                                                | `Bash(gh pr merge *)`                                                                    |
@@ -428,6 +524,7 @@ Profile paths take the tokens `{tmp}`, `{worktree}`, `{git}`, `{repository}` and
 | Environment variable                                                             | Sets                                                                             |
 | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `SPEC_RUN_STALL_MINUTES`, `SPEC_RUN_TASK_MINUTES`, `SPEC_RUN_PERMISSION_MINUTES` | the time limits of `limits.*`                                                    |
+| `SPEC_RUN_PERMISSIONS_START`, `SPEC_RUN_PERMISSIONS_HIGHEST`                     | `permissions.start` and `permissions.highest`                                    |
 | `SPEC_VAULT`                                                                     | the vault name in place of `notes.vault`                                         |
 | `SPEC_VAULT_DIR`                                                                 | the Obsidian vault's folder on disk, which `{notes}` names                       |
 | `SPEC_LOCK_DIR`                                                                  | the folder of the board lock and the note locks, by default `~/.cache/spec-flow` |
@@ -538,13 +635,13 @@ The progress log `~/.local/state/spec-run/<ID>.progress.log` gets one line per e
 
 ## The named stops
 
-The run suspends with one of 16 named stops. Each has a test named `stop: <name>`, and the list is in
+The run suspends with one of 17 named stops. Each has a test named `stop: <name>`, and the list is in
 `src/run-stops/named-stops.ts`.
 
 | Who stops | Named stops                                                                                                                            |
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | an actor  | `reopened`, `blocks`, `gate-step`, `red-rounds`, `agents-over-5`, `public-push`, `postmortem-actions`, `final-review`, `close-stopped` |
-| the run   | `clarify`, `loop-limit`, `permission-prompt`, `stalled`, `usage-limit`, `foreign-line`, `context-limit`                                |
+| the run   | `clarify`, `loop-limit`, `permission-prompt`, `stalled`, `usage-limit`, `foreign-line`, `context-limit`, `owner-words`                 |
 
 With `auto`, `public-push` does not stop. The push goes on the final review's list instead.
 

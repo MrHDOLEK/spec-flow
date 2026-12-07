@@ -8,6 +8,7 @@ import { ActorProcesses } from '../actor-launch/actor-processes.ts';
 import { LaunchLog, type StallTimer } from '../actor-launch/step-watch.ts';
 import { FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
 import type { MeterEvent } from '../flow-contracts/context-meter.ts';
+import type { PermissionMode } from '../flow-contracts/permission-modes.ts';
 import type { TranscriptEvent } from '../flow-contracts/run-view.ts';
 import { transcriptEvents } from '../actor-transcript/actor-transcript.ts';
 import { callbackRun, policyPlace } from './callback-run.fixture.ts';
@@ -89,6 +90,23 @@ describe('callback launch', { timeout: PROCESS_TEST_MS }, () => {
     expect(stand.lines.filter((line) => line.includes('callback missed'))).toEqual([]);
   }, PROCESS_TEST_MS);
 
+  it('policy: a policy deny still denies in the auto and the boundary mode, while the launch hands Claude Code that mode', async () => {
+    const modes: [PermissionMode, string[]][] = [
+      ['auto', ['--permission-mode=auto']],
+      ['boundary', ['--permission-mode=bypassPermissions', '--allow-dangerously-skip-permissions']],
+    ];
+    for (const [mode, argv] of modes) {
+      const stand = standIn('hooked');
+      Object.assign(stand.run, { permissionMode: () => mode, env: { ...stand.run.env, STUB_CALL: JSON.stringify({ command: 'git push --force origin main' }) } });
+      const outcome = await launchActor(stand.run, stand.step);
+      expect(outcome.kind).toBe('ended');
+      const started = stand.entries().find((entry) => 'argv' in entry) as { argv: string[] };
+      expect(started.argv).toEqual(expect.arrayContaining(argv));
+      const hook = stand.entries().find((entry) => 'hook' in entry)?.hook as { hookSpecificOutput?: { permissionDecision?: string } } | undefined;
+      expect(hook?.hookSpecificOutput?.permissionDecision).toBe('deny');
+    }
+  }, PROCESS_TEST_MS);
+
   it('profile: the launch sends the profile options and hooks, the environment list only, and the actor ssh agent socket', async () => {
     const stand = standIn('hooked');
     await launchActor(stand.run, stand.step);
@@ -147,7 +165,7 @@ describe('callback launch', { timeout: PROCESS_TEST_MS }, () => {
     expect(prompt).toContain("# The run's base prompt");
     expect(prompt).toContain('# Your brief: developer');
     expect(prompt).toContain('# Reference: prompts/references/shell.md');
-    expect(prompt).toContain('*pl:*');
+    expect(prompt).toContain('`ownerText`');
   }, PROCESS_TEST_MS);
 
   it("skills: the tool's skills folder reaches the CLI as an added directory that no actor may write", async () => {

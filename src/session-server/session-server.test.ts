@@ -214,9 +214,9 @@ describe('mcp', { timeout: PROCESS_TEST_MS }, () => {
       if (act.step.owner !== 'analyst' || act.step.step !== 'work') return undefined;
       if (!asked) {
         asked = true;
-        await act.call('set_section', { section: 'Clarify', body: '### Q1 — Which format?\n\n*pl:* Jaki format?\n\n**Answer:** —\n' });
+        await act.call('set_section', { section: 'Clarify', body: '### Q1 — Which format?\n\n**Answer:** —\n' });
         const reply = await act.call('ask_owner', {
-          questions: [{ id: 'Q1', options: [{ key: 'A', label: 'ISO 8601' }, { key: 'B', label: 'local' }], recommended: 'A' }],
+          questions: [{ id: 'Q1', ownerText: 'Jaki format?', options: [{ key: 'A', label: 'ISO 8601', ownerLabel: 'ISO 8601' }, { key: 'B', label: 'local', ownerLabel: 'lokalny' }], recommended: 'A' }],
         });
         expect(reply).toBe('The owner is away. End your step.');
         return { kind: 'ended', sessionId: '', text: '' };

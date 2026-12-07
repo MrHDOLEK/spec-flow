@@ -9,7 +9,7 @@ import {
 } from './named-stops.ts';
 
 const EXTRA_FILE_LIST =
-  'clarify, reopened, blocks, gate-step, loop-limit, red-rounds, agents-over-5, public-push, postmortem-actions, permission-prompt, stalled, final-review, close-stopped, usage-limit, foreign-line, context-limit';
+  'clarify, reopened, blocks, gate-step, loop-limit, red-rounds, agents-over-5, public-push, postmortem-actions, permission-prompt, stalled, final-review, close-stopped, usage-limit, foreign-line, context-limit, owner-words';
 
 function provesActorStop(name: ActorCalledStop, line: string) {
   const decision = decideStop(name, line, false);
@@ -22,7 +22,7 @@ function provesActorStop(name: ActorCalledStop, line: string) {
 }
 
 describe('named stops', () => {
-  it('named stops: the sixteen names of the extra file, in its order', () => {
+  it('named stops: the seventeen names of the extra file, in its order', () => {
     expect(NAMED_STOPS.join(', ')).toBe(EXTRA_FILE_LIST);
   });
 

@@ -1,3 +1,4 @@
+import type { PermissionMode } from './permission-modes.ts';
 import type { ChosenAnswer, PermissionAnswer, ShownPermission, ShownQuestion } from './owner-questions.ts';
 
 export type ViewRow = {
@@ -14,9 +15,13 @@ export type ViewRow = {
 
 export type OpenPrompt =
   | { id: string; specId: string; owner: string; kind: 'question'; questions: ShownQuestion[] }
-  | { id: string; specId: string; owner: string; kind: 'permission'; permission: ShownPermission; minutes: number };
+  | { id: string; specId: string; owner: string; kind: 'permission'; permission: ShownPermission; minutes: number }
+  | { id: string; specId: string; owner: string; kind: 'words' };
 
-export type PromptAnswer = { kind: 'question'; answers: ChosenAnswer[] } | { kind: 'permission'; answer: PermissionAnswer };
+export type PromptAnswer =
+  | { kind: 'question'; answers: ChosenAnswer[] }
+  | { kind: 'permission'; answer: PermissionAnswer }
+  | { kind: 'words'; words: string };
 
 export type TranscriptEvent =
   | { kind: 'text-delta'; owner: string; delta: string }
@@ -30,11 +35,14 @@ export type ViewEvent =
   | { kind: 'row-ended'; owner: string }
   | { kind: 'line'; line: string }
   | { kind: 'prompt'; prompt: OpenPrompt }
-  | { kind: 'prompt-closed'; id: string };
+  | { kind: 'prompt-closed'; id: string }
+  | { kind: 'mode'; mode: PermissionMode };
 
 export interface ViewPrompts {
   answer(promptId: string, answer: PromptAnswer): void;
   ownerLine(line: string): void;
+  interrupt?(owner: string): void;
+  switchMode?(): void;
 }
 
 export interface RunView {

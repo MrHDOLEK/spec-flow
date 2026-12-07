@@ -1,15 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import type { ProgressEvent } from '../flow-contracts/progress-events.ts';
 import type { AnswerResult, RemoteOwnerChannel, RunMeter } from '../flow-contracts/remote-owner.ts';
+import type { PermissionMode } from '../flow-contracts/permission-modes.ts';
 import { contextOf } from '../run-progress/progress-line.ts';
 import type { OpenPrompt, PromptAnswer, TranscriptEvent, ViewEvent, ViewRow } from '../flow-contracts/run-view.ts';
 import { checkWords } from './owner-words.ts';
-import type { ChosenAnswer, OwnerTerminal, PermissionAnswer, ShownPermission, ShownQuestion } from './prompt-queue.ts';
+import type { ChosenAnswer, OwnerControls, OwnerTerminal, PermissionAnswer, ShownPermission, ShownQuestion } from './prompt-queue.ts';
 
 const OTHER = 'other';
 
 export const NO_LINE_READER = 'the run reads no owner lines now';
 export const LINE_TAKEN = 'taken';
+const NO_CONTROLS = 'the run takes no interrupt or mode switch now';
 
 type Accepted<T> = { kind: 'accepted'; value: T } | { kind: 'refused'; message: string };
 
@@ -28,6 +30,11 @@ function chosenAnswer(question: ShownQuestion, answer: PromptAnswer): Accepted<C
   return { kind: 'accepted', value: { id: question.id, key: chosen.key, words: words.line } };
 }
 
+function wordsAnswer(answer: PromptAnswer): Accepted<string> {
+  if (answer.kind !== 'words') return { kind: 'refused', message: 'this prompt takes words for the actor' };
+  return { kind: 'accepted', value: answer.words };
+}
+
 function permissionAnswer(answer: PromptAnswer): Accepted<PermissionAnswer> {
   if (answer.kind !== 'permission') return { kind: 'refused', message: 'a permission prompt takes allow or deny' };
   return { kind: 'accepted', value: answer.answer };
@@ -43,6 +50,8 @@ export class RemoteOwnerTerminal implements OwnerTerminal, RemoteOwnerChannel {
   readonly #followers = new Set<(event: ViewEvent) => void>();
   readonly #rows = new Map<string, ViewRow>();
   #idle: ((line: string) => void) | undefined;
+  #controls: OwnerControls | undefined;
+  #mode: PermissionMode | undefined;
   #closed = false;
   #count = 0;
 
@@ -97,6 +106,28 @@ export class RemoteOwnerTerminal implements OwnerTerminal, RemoteOwnerChannel {
     return this.#wait(prompt, signal, permissionAnswer);
   }
 
+  words(owner: string, signal: AbortSignal): Promise<string> {
+    const prompt: OpenPrompt = { id: this.#nextId(), specId: this.specId, owner, kind: 'words' };
+    return this.#wait(prompt, signal, wordsAnswer);
+  }
+
+  control(controls: OwnerControls): void {
+    this.#controls = controls;
+  }
+
+  showMode(mode: PermissionMode): void {
+    this.#mode = mode;
+    this.#emit({ kind: 'mode', mode });
+  }
+
+  interrupt(owner: string): string {
+    return this.#closed || !this.#controls ? NO_CONTROLS : this.#controls.interrupt(owner);
+  }
+
+  switchMode(): string {
+    return this.#closed || !this.#controls ? NO_CONTROLS : this.#controls.switchMode();
+  }
+
   openPrompts(): OpenPrompt[] {
     return [...this.#open.values()].map((waiting) => waiting.prompt);
   }
@@ -115,6 +146,7 @@ export class RemoteOwnerTerminal implements OwnerTerminal, RemoteOwnerChannel {
 
   follow(listener: (event: ViewEvent) => void): () => void {
     for (const row of this.#rows.values()) listener({ kind: 'row', row });
+    if (this.#mode) listener({ kind: 'mode', mode: this.#mode });
     for (const prompt of this.openPrompts()) listener({ kind: 'prompt', prompt });
     this.#followers.add(listener);
     return () => {
@@ -156,5 +188,6 @@ export class RemoteOwnerTerminal implements OwnerTerminal, RemoteOwnerChannel {
   close(): void {
     this.#closed = true;
     this.#idle = undefined;
+    this.#controls = undefined;
   }
 }

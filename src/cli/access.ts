@@ -8,9 +8,11 @@ import { browserToolNames, listsEvaluate } from '../actor-browser/browser-server
 import { type ActorContext, actorOperationsFor } from '../actor-operations/actor-scope.ts';
 import { type AccountPlaces, claudeAccounts } from '../claude-accounts/claude-accounts.ts';
 import { type LaunchPlan, launchPlan, type ProfileStep, stepProfile } from '../actor-profiles/launch-plan.ts';
+import { modeOptions } from '../actor-profiles/profile-options.ts';
 import type { ActorProfile } from '../flow-contracts/actor-profile.ts';
 import { type ActorRole, FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
 import { BROWSER_SERVER_NAME } from '../flow-contracts/browser-server.ts';
+import type { PermissionMode } from '../flow-contracts/permission-modes.ts';
 import { notesPlace, runLaunchPolicy, stepPlaces } from '../mastra/run-launch-policy.ts';
 import { repositoryPath } from '../mastra/run-wiring.ts';
 import { ACTOR_NAMES, type ActorName, type RunConfiguration } from '../run-configuration/configuration-schema.ts';
@@ -31,6 +33,7 @@ type AccessList = {
   model?: string;
   effort?: string;
   sandbox: string;
+  permissionMode: string;
   tools: string[];
   allow: string[];
   ask: string[];
@@ -151,7 +154,8 @@ async function accessList(deps: CliDeps, actor: ActorName): Promise<AccessList> 
   const role = ROLES[actor] ?? 'actor';
   const step: ProfileStep = { specId: 'access', owner: actor, noteActor: actor, role, cwd: deps.cwd };
   const profile = stepProfile(policy, step);
-  const plan = launchPlan(policy, step, { profile, flowServer: createSdkMcpServer({ name: FLOW_SERVER_NAME, tools: [] }) });
+  const flowServer = createSdkMcpServer({ name: FLOW_SERVER_NAME, tools: [] });
+  const plan = launchPlan(policy, step, { profile, flowServer, permissionMode: configuration.permissions.start });
   if (!('refused' in plan)) await plan.browser?.close();
   const sshKey = await sshKeyEntry(profile.credentials.sshKey, configuration, deps, home);
   return {
@@ -161,6 +165,7 @@ async function accessList(deps: CliDeps, actor: ActorName): Promise<AccessList> 
     ...(profile.model === undefined ? {} : { model: profile.model }),
     ...(profile.effort === undefined ? {} : { effort: profile.effort }),
     sandbox: profile.sandbox.kind,
+    permissionMode: modeText(configuration.permissions.start),
     tools: profile.tools,
     allow: profile.allow,
     ask: profile.ask,
@@ -176,6 +181,12 @@ async function accessList(deps: CliDeps, actor: ActorName): Promise<AccessList> 
   };
 }
 
+function modeText(mode: PermissionMode): string {
+  const options = modeOptions(mode);
+  const skips = options.allowDangerouslySkipPermissions ? ' with allowDangerouslySkipPermissions' : '';
+  return `${mode} (Claude Code permissionMode ${options.permissionMode}${skips})`;
+}
+
 function listText(name: string, values: readonly string[]): string {
   return `${name}: ${values.length > 0 ? values.join(', ') : 'none'}`;
 }
@@ -188,6 +199,7 @@ function textLines(list: AccessList): string[] {
     ...(list.model === undefined ? [] : [`model: ${list.model}`]),
     ...(list.effort === undefined ? [] : [`effort: ${list.effort}`]),
     `sandbox: ${list.sandbox}`,
+    `permission mode: ${list.permissionMode}`,
     ...(list.refused === undefined ? [] : [`refused at launch: ${list.refused}`]),
     listText('tools', list.tools),
     listText('allow', list.allow),

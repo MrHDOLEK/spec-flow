@@ -292,6 +292,32 @@
       ],
       "additionalProperties": false
     },
+    "permissions": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "auto",
+            "boundary"
+          ]
+        },
+        "highest": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "auto",
+            "boundary"
+          ]
+        }
+      },
+      "required": [
+        "start",
+        "highest"
+      ],
+      "additionalProperties": false
+    },
     "environment": {
       "type": "array",
       "items": {
@@ -2040,6 +2066,7 @@
     "limits",
     "commits",
     "language",
+    "permissions",
     "environment",
     "rules",
     "actors"
