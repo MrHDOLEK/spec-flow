@@ -13,7 +13,7 @@ import type { OwnerTerminal } from '../owner-prompts/prompt-queue.ts';
 import { loadConfiguration } from '../run-configuration/run-configuration.ts';
 import { ProgressPrinter } from '../run-progress/progress-printer.ts';
 import { progressLogPath } from '../run-progress/progress-log.ts';
-import type { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import type { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { lazySecretSource } from '../secret-source/configured-secrets.ts';
 import type { SecretSource } from '../secret-source/secret-source.ts';
 import { secretNames } from '../secret-source/secret-names.ts';
@@ -26,7 +26,7 @@ import { LibsqlRunStore } from './workflows/run-store.ts';
 import type { OpenedRun, RunWiring } from './workflows/run-session.ts';
 import { type HangupDecided, type HangupExit, hangupHandler, installHangup } from '../owner-prompts/hangup.ts';
 import { processVaultCommands, vaultFlowParts } from '../vault-flow/vault-flow-parts.ts';
-import { systemClock } from '../flow-record/clock.ts';
+import { systemTextClock } from '../lib/clock/index.ts';
 import type { ProgressSink } from '../flow-contracts/progress-events.ts';
 import type { RunMeterSink } from '../flow-contracts/context-meter.ts';
 import { ProgressRows, showProgress } from '../run-view/progress-rows.ts';
@@ -203,7 +203,7 @@ export function processWiring(options: WiringOptions): ProcessWiring {
     sshKey: (name) => secrets.sshKey(name),
     policy,
     redactor,
-    today: systemClock.today,
+    today: systemTextClock.today,
     now: () => new Date(),
     record: (specId) => parts.record(specId),
     launch: launchActor,

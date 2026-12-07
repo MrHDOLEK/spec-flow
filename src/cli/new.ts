@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { parsedArguments } from '../cli-help/argument-parser.ts';
+import { parsedArguments } from '../lib/command-help/index.ts';
 import { specNewRefusal } from '../actor-operations/text-rules.ts';
 import { isSpecId } from '../spec-id/spec-id-form.ts';
 import { type CliCommand, type CliCommandSpec, EXIT, UsageError } from './cli-command.ts';
@@ -13,7 +13,7 @@ function fileText(path: string | undefined, option: string): string | undefined 
 const spec: CliCommandSpec = {
   name: 'new',
   group: 'Run a spec',
-  summary: 'Open a spec with its ticket folder and its card in Backlog.',
+  headline: 'Open a spec with its ticket folder and its card in Backlog.',
   description:
     'Opens a spec with mode: run, its ticket folder in the vault and its card in Backlog. A Claude Code session or Codex opens one the same way through the operation spec_new of spec-run mcp.',
   arguments: [

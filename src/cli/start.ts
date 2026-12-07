@@ -1,5 +1,4 @@
-import { type ParsedArguments, parsedArguments } from '../cli-help/argument-parser.ts';
-import type { OptionSpec } from '../cli-help/command-spec.ts';
+import { type ParsedArguments, parsedArguments, type OptionShape } from '../lib/command-help/index.ts';
 import { repoPlace } from '../flow-record/repo-place.ts';
 import { specFileIn } from '../flow-record/spec-resolution.ts';
 import { type EngineResult, INTERRUPTED } from '../mastra/workflows/run-engine.ts';
@@ -9,7 +8,7 @@ import { isSpecId } from '../spec-id/spec-id-form.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
 
-export const AUTO_OPTIONS: readonly OptionSpec[] = [
+export const AUTO_OPTIONS: readonly OptionShape[] = [
   { name: 'auto', type: 'boolean', description: 'Let the agents settle the questions in this run. Some kinds of question still wait for you.' },
   { name: 'noauto', type: 'boolean', description: 'Ask you every question in this run. Without --auto or --noauto, the run keeps the auto of the spec.' },
 ];
@@ -74,7 +73,7 @@ export async function runSpecCommand(request: RunRequest, deps: CliDeps): Promis
 const spec: CliCommandSpec = {
   name: 'start',
   group: 'Run a spec',
-  summary: 'Run a spec from its next actor until a suspend or the end.',
+  headline: 'Run a spec from its next actor until a suspend or the end.',
   description:
     'Runs each actor in turn, from the next one, until a suspend or the end. When the run suspends, it names the stop and exits with code 3. Then you do what the stop asks and run resume.',
   arguments: [SPEC_ID_ARGUMENT],

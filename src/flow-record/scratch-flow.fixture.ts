@@ -3,11 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { folderVault } from '../vault-client/folder-vault.fixture.ts';
 import { guardedVault } from '../vault-client/guarded-vault.ts';
-import type { Clock } from './clock.ts';
+import type { TextClock } from '../lib/clock/index.ts';
 import { BOARD, type FlowContext, boardLockPath } from './flow-context.ts';
 import { branchTagOf } from './repo-place.ts';
 
-export const SCRATCH_CLOCK: Clock = {
+export const SCRATCH_CLOCK: TextClock = {
   now: () => '2026-12-03 10:00',
   today: () => '2026-12-03',
 };
@@ -21,7 +21,7 @@ export type ScratchFlow = {
 
 export const SMALL_BOARD = '---\nkanban-plugin: basic\n---\n\n## Backlog\n\n## Developer\n\n## QA\n\n## Done\n';
 
-export function scratchFlow(options: { clock?: Clock; board?: string } = {}): ScratchFlow {
+export function scratchFlow(options: { clock?: TextClock; board?: string } = {}): ScratchFlow {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'spec-run-flow-')));
   const vaultFolder = join(folder, 'vault');
   const specRoot = join(folder, 'specs');

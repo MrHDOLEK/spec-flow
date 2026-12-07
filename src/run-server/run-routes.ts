@@ -3,7 +3,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { AnswerResult } from '../flow-contracts/remote-owner.ts';
 import type { PromptAnswer, ViewEvent } from '../flow-contracts/run-view.ts';
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 import type { RunStore } from '../mastra/workflows/run-store.ts';
 import { followProgress } from '../run-progress/progress-follow.ts';
 import { progressLogPath } from '../run-progress/progress-log.ts';

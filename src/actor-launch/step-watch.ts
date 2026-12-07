@@ -2,8 +2,8 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { type StreamEvent, toolCalls } from '../actor-stream/actor-stream.ts';
 import type { Suspension } from '../run-stops/named-stops.ts';
-import { localTime } from '../flow-record/clock.ts';
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import { localTime } from '../lib/clock/index.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { compactedTokens } from '../context-meter/context-meter.ts';
 
 const MINUTE = 60_000;

@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { withoutVaultKey } from './child-environment.ts';
+import { VAULT_KEY_NAME } from '../flow-contracts/actor-environment.ts';
+import { childEnvironment } from '../lib/child-environment/index.ts';
 
 export const PLANTED_CONFIG_OFF = ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '--no-optional-locks'];
 const FSMONITOR_OFF = ['-c', 'core.fsmonitor=false', '--no-optional-locks'];
@@ -9,12 +10,12 @@ const STEERING_VARIABLE =
 const HOOKED_OR_NETWORK = new Set(['commit', 'push', 'fetch', 'pull', 'merge', 'switch', 'checkout', 'worktree', 'rebase', 'am', 'cherry-pick', 'revert']);
 
 export function readEnvironment(overrides: Readonly<Record<string, string>> = {}): NodeJS.ProcessEnv {
-  const inherited = Object.entries(withoutVaultKey(process.env)).filter(([name]) => !GIT_VARIABLE.test(name));
+  const inherited = Object.entries(childEnvironment(process.env, undefined, [VAULT_KEY_NAME])).filter(([name]) => !GIT_VARIABLE.test(name));
   return { ...Object.fromEntries(inherited), ...overrides, GIT_CONFIG_NOSYSTEM: '1', GIT_OPTIONAL_LOCKS: '0' } as NodeJS.ProcessEnv;
 }
 
 function hookedEnvironment(): NodeJS.ProcessEnv {
-  const inherited = Object.entries(withoutVaultKey(process.env)).filter(([name]) => !STEERING_VARIABLE.test(name));
+  const inherited = Object.entries(childEnvironment(process.env, undefined, [VAULT_KEY_NAME])).filter(([name]) => !STEERING_VARIABLE.test(name));
   return { ...Object.fromEntries(inherited), GIT_OPTIONAL_LOCKS: '0' } as NodeJS.ProcessEnv;
 }
 

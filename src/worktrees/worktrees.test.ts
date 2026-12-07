@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BOARD, type FlowContext } from '../flow-record/flow-context.ts';
 import { type ScratchFlow, scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
-import { markdownTable } from '../flow-record/markdown-table.ts';
+import { markdownTable } from '../lib/markdown-sections/index.ts';
 import { finished } from '../flow-record/notes.ts';
 import { git } from '../flow-record/repo-place.ts';
 import { GitSliceWorktrees } from '../mastra/workflows/developer-slices.ts';

@@ -2,9 +2,9 @@ import { createClient, type Client } from '@libsql/client';
 import type { AskedQuestion } from '../../owner-prompts/ask-owner.ts';
 import type { NotesBackendKind } from '../../flow-contracts/notes-backend.ts';
 import type { NamedStop } from '../../run-stops/named-stops.ts';
-import { pidAlive } from '../../folder-lock/folder-lock.ts';
+import { pidAlive } from '../../lib/folder-lock/index.ts';
 import type { RunStatus } from '../../flow-contracts/run-status.ts';
-import type { Redactor } from '../../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../../lib/secret-redaction/index.ts';
 
 export type { RunStatus } from '../../flow-contracts/run-status.ts';
 

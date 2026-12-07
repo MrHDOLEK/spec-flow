@@ -1,6 +1,6 @@
 import type { LogEvent } from '@mastra/core/observability';
 import { MastraStorageExporter } from '@mastra/observability';
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { redactedCopy } from './span-redaction.ts';
 
 export class LogRedactingStorageExporter extends MastraStorageExporter {

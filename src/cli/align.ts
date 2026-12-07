@@ -1,10 +1,10 @@
-import { alignFileTables } from '../flow-record/markdown-table.ts';
+import { alignFileTables } from '../flow-record/markdown-table-file.ts';
 import { type CliCommand, type CliCommandSpec, EXIT, UsageError } from './cli-command.ts';
 
 const spec: CliCommandSpec = {
   name: 'align',
   group: 'Board and notes',
-  summary: 'Pad the tables of Markdown files.',
+  headline: 'Pad the tables of Markdown files.',
   description: 'Pads the cells of each table in each file, so the columns line up. It counts wide characters and emoji as two columns.',
   arguments: [{ name: 'file', description: 'A Markdown file to align.', required: true, variadic: true }],
   examples: [{ command: 'spec-run align docs/specs/AG-9-print-the-date.md', description: 'Align the tables of one spec file.' }],

@@ -9,7 +9,7 @@ import { setSection } from './notes.ts';
 import { gitCommonDir, git, onDefaultBranch, type RepoPlace } from './repo-place.ts';
 import { INDEX_MARKER, type Spec } from './spec-resolution.ts';
 import { mapFrontmatter, readSpecLines, withFlags, writeSpecLines } from './spec-file.ts';
-import { escapeRegex } from '../regex-literal/regex-literal.ts';
+import { escapeRegex } from '../lib/regex-literal/index.ts';
 
 export const SUMMARY_MARKER = /^## Where it stands$/m;
 export const FINAL_REVIEW_MARKER = /^## Final review$/m;

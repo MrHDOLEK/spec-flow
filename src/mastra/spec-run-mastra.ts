@@ -6,7 +6,7 @@ import { MastraCompositeStore, type PruneResult, type RetentionConfig } from '@m
 import { ObservabilityStorageDuckDB } from '@mastra/duckdb';
 import { LibSQLStore } from '@mastra/libsql';
 import { Observability } from '@mastra/observability';
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { type HangupExit, SHUTDOWN_LIMIT_MS } from '../owner-prompts/hangup.ts';
 import { BriefDuckDBAccess } from '../run-telemetry/brief-duckdb-access.ts';
 import { LogRedactingStorageExporter } from '../run-telemetry/log-redaction.ts';

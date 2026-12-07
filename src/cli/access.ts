@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createSdkMcpServer, type McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
-import { parsedArguments } from '../cli-help/argument-parser.ts';
+import { parsedArguments } from '../lib/command-help/index.ts';
 import { browserToolNames, listsEvaluate } from '../actor-browser/browser-server.ts';
 import { type ActorContext, actorOperationsFor } from '../actor-operations/actor-scope.ts';
 import { type AccountPlaces, claudeAccounts } from '../claude-accounts/claude-accounts.ts';
@@ -225,7 +225,7 @@ function textLines(list: AccessList): string[] {
 const spec: CliCommandSpec = {
   name: 'access',
   group: 'Inspect',
-  summary: 'Show what one actor may read, write, reach and load.',
+  headline: 'Show what one actor may read, write, reach and load.',
   description:
     'Lists the runner, the account, the sandbox, the tools, the reads, the writes, the hosts, the servers, the plugins and the skills of one actor. No process starts. It names secrets, never their values.',
   arguments: [{ name: 'actor', description: 'The actor to show.', required: true, choices: ACTOR_NAMES }],

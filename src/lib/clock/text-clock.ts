@@ -1,4 +1,4 @@
-export type Clock = {
+export type TextClock = {
   now(): string;
   today(): string;
 };
@@ -16,7 +16,7 @@ export function localTime(date: Date, withSeconds = false): string {
   return `${localDay(date)} ${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}${seconds}`;
 }
 
-export const systemClock: Clock = {
+export const systemTextClock: TextClock = {
   now: () => localTime(new Date()),
   today: () => localDay(new Date()),
 };

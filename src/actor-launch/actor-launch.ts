@@ -15,7 +15,7 @@ import { actorSystemPrompt } from '../actor-prompts/system-prompt.ts';
 import type { Suspension } from '../run-stops/named-stops.ts';
 import type { Environment } from '../flow-contracts/actor-environment.ts';
 import type { RecordedWrite } from '../flow-contracts/flow-record.ts';
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 import type { PermissionMode } from '../flow-contracts/permission-modes.ts';
 import type { ActorProfile } from '../flow-contracts/actor-profile.ts';
 import { type ClaudeAccount, DEFAULT_ACCOUNT } from '../flow-contracts/claude-account.ts';
@@ -36,7 +36,7 @@ import {
   type LaunchLog,
 } from './step-watch.ts';
 import type { StreamEvent } from '../actor-stream/actor-stream.ts';
-import { errorText } from '../error-text/error-text.ts';
+import { errorText } from '../lib/error-text/index.ts';
 import { agentTracingOptions } from '../run-telemetry/span-meter.ts';
 import type { ContextLimitEnd, SessionStart } from '../context-hand-off/hand-off-guard.ts';
 import { writeHandOff } from '../context-hand-off/hand-off-note.ts';

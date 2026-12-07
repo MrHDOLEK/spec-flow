@@ -6,7 +6,7 @@ import type { FlowContext } from './flow-context.ts';
 import { FlowFailure } from './flow-failure.ts';
 import { fixedSection, keptLines, refuseFaultySection } from './note-lint.ts';
 import { ACTORS, type Actor, finished as finishedNote, isActor } from './note-format.ts';
-import { escapeRegex } from '../regex-literal/regex-literal.ts';
+import { escapeRegex } from '../lib/regex-literal/index.ts';
 
 const NOTE_FILES: Record<Actor, string> = {
   analyst: '01-analyst',

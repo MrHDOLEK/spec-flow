@@ -1,8 +1,8 @@
 import { homedir } from 'node:os';
-import { parsedArguments } from '../cli-help/argument-parser.ts';
+import { parsedArguments } from '../lib/command-help/index.ts';
 import type { RunRequestBody } from '../flow-contracts/remote-owner.ts';
 import type { RunViewFactory } from '../flow-contracts/run-view.ts';
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
 
@@ -25,7 +25,7 @@ export async function attachTo(place: AttachPlace, deps: CliDeps, view: ViewChoi
   const home = deps.env.HOME || homedir();
   const { loadConfiguration } = await import('../run-configuration/run-configuration.ts');
   const { configuredSecretSource } = await import('../secret-source/configured-secrets.ts');
-  const { SecretRedactor } = await import('../secret-redaction/secret-redaction.ts');
+  const { SecretRedactor } = await import('../lib/secret-redaction/index.ts');
   const { SERVE_TOKEN_NAME } = await import('../run-server/run-server.ts');
   const { serverUrl } = await import('../run-server/local-hosts.ts');
   const { attachRun, RunClient, ServerRefused } = await import('../run-server/run-client.ts');
@@ -53,7 +53,7 @@ export async function attachTo(place: AttachPlace, deps: CliDeps, view: ViewChoi
 const spec: CliCommandSpec = {
   name: 'attach',
   group: 'Server and sessions',
-  summary: 'Follow a spec that runs under serve, and answer its prompts.',
+  headline: 'Follow a spec that runs under serve, and answer its prompts.',
   description: 'Connects to the run server, shows the run of one spec and takes your answers to its questions and permissions. It opens no panels.',
   arguments: [{ name: 'ID', description: 'The spec ID, such as AG-9.', required: true }],
   options: [{ name: 'url', type: 'string', value: 'url', description: 'The URL of the run server. Without it, the URL comes from serve.host and serve.port.' }],

@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { lockReleased, lockTaken, staleIdentity, takenOver } from '../folder-lock/folder-lock.ts';
+import { lockReleased, lockTaken, staleIdentity, takenOver } from '../lib/folder-lock/index.ts';
 
 export type NoteLockPlace = {
   folder: string;

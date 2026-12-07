@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { TranscriptEvent } from '../flow-contracts/run-view.ts';
 import { LineTerminal, ViewTerminal } from '../owner-prompts/owner-terminal.ts';
 import { contextWhat, progressLine } from '../run-progress/progress-line.ts';
-import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { lineView } from './line-view.ts';
 import { LiveTranscript, STREAM_LINES } from './live-transcript.ts';
 import { questionItems } from './owner-dialog.ts';

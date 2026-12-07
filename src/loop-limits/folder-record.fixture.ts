@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Clock } from '../flow-record/clock.ts';
+import type { TextClock } from '../lib/clock/index.ts';
 import type { FlowContext } from '../flow-record/flow-context.ts';
 import { notePath } from '../flow-record/notes.ts';
 import { scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
@@ -24,7 +24,7 @@ export type FolderRecord = Pick<FlowRecord, 'noteText' | 'noteLog' | 'bump'> & {
 
 let minute = 0;
 
-const COUNTING_CLOCK: Clock = {
+const COUNTING_CLOCK: TextClock = {
   now() {
     minute += 1;
     return `2026-12-03 ${String(Math.floor(minute / 60) % 24).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;

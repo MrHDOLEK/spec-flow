@@ -3,7 +3,7 @@ import type { Readable, Writable } from 'node:stream';
 import type { OpenPrompt, PromptAnswer, RunView, RunViewFactory, TranscriptEvent, ViewEvent } from '../flow-contracts/run-view.ts';
 import { answerLine, shownDescription, shownLabel, shownQuestionText } from '../flow-contracts/owner-questions.ts';
 import type { PermissionMode } from '../flow-contracts/permission-modes.ts';
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { checkWords } from './owner-words.ts';
 import type { ChosenAnswer, OwnerControls, OwnerTerminal, PermissionAnswer, ShownPermission, ShownQuestion } from './prompt-queue.ts';
 

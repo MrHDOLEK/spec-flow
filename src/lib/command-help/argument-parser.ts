@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
-import { argumentsOf, type CommandSpec, HELP_OPTION, type OptionSpec, parsedOptionsOf, subcommandsOf } from './command-spec.ts';
-import { nearestName } from './nearest-name.ts';
+import { argumentsOf, type CommandShape, HELP_OPTION, type OptionShape, parsedOptionsOf, subcommandsOf } from './command-shape.ts';
+import { nearestName } from '../similar-names/index.ts';
 import { UsageError } from './usage-error.ts';
 
 type ParserOption = { type: 'boolean' | 'string'; short?: string; default?: string | boolean };
@@ -9,7 +9,7 @@ type ArgumentScan = { helpAsked: boolean; unknown: string | undefined; positiona
 
 const PARSE_ERROR_CODE = 'ERR_PARSE_ARGS';
 
-function parserOption(option: OptionSpec): ParserOption {
+function parserOption(option: OptionShape): ParserOption {
   return {
     type: option.type,
     ...(option.short === undefined ? {} : { short: option.short }),
@@ -17,11 +17,11 @@ function parserOption(option: OptionSpec): ParserOption {
   };
 }
 
-export function parserOptions(spec: CommandSpec): Record<string, ParserOption> {
+export function parserOptions(spec: CommandShape): Record<string, ParserOption> {
   return Object.fromEntries(parsedOptionsOf(spec).map((option) => [option.name, parserOption(option)]));
 }
 
-export function scannedArguments(spec: CommandSpec, args: string[]): ArgumentScan {
+export function scannedArguments(spec: CommandShape, args: string[]): ArgumentScan {
   const options = { ...parserOptions(spec), [HELP_OPTION.name]: parserOption(HELP_OPTION) };
   const { tokens } = parseArgs({ args, options, strict: false, allowPositionals: true, tokens: true });
   const scan: ArgumentScan = { helpAsked: false, unknown: undefined, positionals: [] };
@@ -34,11 +34,11 @@ export function scannedArguments(spec: CommandSpec, args: string[]): ArgumentSca
   return scan;
 }
 
-function optionWords(spec: CommandSpec): string[] {
+function optionWords(spec: CommandShape): string[] {
   return [...parsedOptionsOf(spec), HELP_OPTION].map((option) => `--${option.name}`);
 }
 
-export function unknownOptionError(spec: CommandSpec, args: string[]): UsageError | undefined {
+export function unknownOptionError(spec: CommandShape, args: string[]): UsageError | undefined {
   const { unknown } = scannedArguments(spec, args);
   if (unknown === undefined) return undefined;
   return new UsageError(`unknown option ${unknown}`, nearestName(unknown, optionWords(spec)));
@@ -48,7 +48,7 @@ export function isParseError(error: unknown): error is TypeError & { code: strin
   return error instanceof TypeError && 'code' in error && String(error.code).startsWith(PARSE_ERROR_CODE);
 }
 
-function checkedChoices(spec: CommandSpec, values: Readonly<Record<string, unknown>>): void {
+function checkedChoices(spec: CommandShape, values: Readonly<Record<string, unknown>>): void {
   for (const option of parsedOptionsOf(spec)) {
     const value = values[option.name];
     if (option.choices === undefined || typeof value !== 'string' || option.choices.includes(value)) continue;
@@ -58,10 +58,10 @@ function checkedChoices(spec: CommandSpec, values: Readonly<Record<string, unkno
 
 export class ParsedArguments {
   readonly positionals: string[];
-  readonly #spec: CommandSpec;
+  readonly #spec: CommandShape;
   readonly #values: Readonly<Record<string, unknown>>;
 
-  constructor(spec: CommandSpec, values: Readonly<Record<string, unknown>>, positionals: string[]) {
+  constructor(spec: CommandShape, values: Readonly<Record<string, unknown>>, positionals: string[]) {
     this.#spec = spec;
     this.#values = values;
     this.positionals = positionals;
@@ -77,14 +77,14 @@ export class ParsedArguments {
     return typeof value === 'string' ? value : undefined;
   }
 
-  #value(name: string, type: OptionSpec['type']): unknown {
+  #value(name: string, type: OptionShape['type']): unknown {
     const option = parsedOptionsOf(this.#spec).find((listed) => listed.name === name);
     if (option?.type !== type) throw new Error(`${this.#spec.name} lists no ${type} option --${name}`);
     return this.#values[name];
   }
 }
 
-export function parsedArguments(spec: CommandSpec, args: string[]): ParsedArguments {
+export function parsedArguments(spec: CommandShape, args: string[]): ParsedArguments {
   const unknown = unknownOptionError(spec, args);
   if (unknown) throw unknown;
   const allowPositionals = argumentsOf(spec).length > 0 || subcommandsOf(spec).length > 0;

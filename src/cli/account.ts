@@ -75,25 +75,25 @@ const NAME_ARGUMENT = { name: 'name', description: 'The name of the account, suc
 const spec: CliCommandSpec = {
   name: 'account',
   group: 'Set up',
-  summary: 'Add, list or remove the Claude Code account homes.',
+  headline: 'Add, list or remove the Claude Code account homes.',
   description: 'Each account is a Claude Code home of its own, listed under accounts in the user file. An actor profile names the account it runs with.',
   subcommands: [
     {
       name: 'add',
-      summary: 'Make an account home and list it in the user file.',
+      headline: 'Make an account home and list it in the user file.',
       description: 'Makes the home of the account and writes it under accounts in the user file. Then you log in once in that home.',
       arguments: [NAME_ARGUMENT],
       examples: [{ command: 'spec-run account add work', description: 'Add the account work.' }],
     },
     {
       name: 'list',
-      summary: 'List each account and its home.',
+      headline: 'List each account and its home.',
       description: 'Prints each account with its home, and marks a home that is missing.',
       examples: [{ command: 'spec-run account list', description: 'List the accounts.' }],
     },
     {
       name: 'remove',
-      summary: 'Remove an account home and its entry.',
+      headline: 'Remove an account home and its entry.',
       description: 'Removes the home of the account and its entry in the user file.',
       arguments: [NAME_ARGUMENT],
       examples: [{ command: 'spec-run account remove work', description: 'Remove the account work.' }],

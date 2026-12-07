@@ -4,7 +4,7 @@ import { moveCard } from '../board/board-cards.ts';
 import { placeholderNotice } from '../board/project-hook.ts';
 import type { FlowContext } from '../flow-record/flow-context.ts';
 import { FlowFailure } from '../flow-record/flow-failure.ts';
-import { markdownTable } from '../flow-record/markdown-table.ts';
+import { markdownTable } from '../lib/markdown-sections/index.ts';
 import { checkedSection } from '../flow-record/note-lint.ts';
 import { noteLog, notePath, openNote, setSection } from '../flow-record/notes.ts';
 import { branchTagOf, git, onDefaultBranch } from '../flow-record/repo-place.ts';

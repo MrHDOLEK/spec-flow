@@ -10,7 +10,7 @@ import {
   TracingEventType,
 } from '@mastra/core/observability';
 import { OtelExporter } from '@mastra/otel-exporter';
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 import type { RunConfiguration } from '../run-configuration/configuration-schema.ts';
 import { CONTEXT_ATTRIBUTES } from './span-meter.ts';
 

@@ -19,7 +19,7 @@ import { openRun } from '../mastra/workflows/run-session.ts';
 import type { ToolAct } from './tool-launch.fixture.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { allNotes, CARD, cleanScenes, count, opened, scene, specPath, TICKET } from './join-scene.fixture.ts';
-import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 
 afterEach(cleanScenes);
 

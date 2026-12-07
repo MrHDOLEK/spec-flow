@@ -1,5 +1,5 @@
 import { type Component, Markdown, stripTerminalSequences, Text } from '@earendil-works/pi-tui';
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { MARKDOWN_THEME } from './view-styles.ts';
 
 const CHECK_WIDTH = 200;

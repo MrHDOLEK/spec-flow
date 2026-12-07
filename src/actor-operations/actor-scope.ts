@@ -1,10 +1,10 @@
 import type { z } from 'zod';
 import type { ActorRole } from '../flow-contracts/actor-server.ts';
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 import type { HandOffNotes } from '../flow-contracts/context-hand-off.ts';
 import type { RecordedWrite } from '../flow-contracts/flow-record.ts';
 import type { FlowContext } from '../flow-record/flow-context.ts';
-import { alignFileTables } from '../flow-record/markdown-table.ts';
+import { alignFileTables } from '../flow-record/markdown-table-file.ts';
 import { isActor, sectionLines } from '../flow-record/note-format.ts';
 import { lockedNote, notePath } from '../flow-record/notes.ts';
 import type { Spec } from '../flow-record/spec-resolution.ts';
@@ -23,7 +23,7 @@ import {
 import type { NamedStop } from '../run-stops/named-stops.ts';
 import { type ActorOperationName, type ArgsOf, type OwnerQuestion, actorShapes } from './operation-schemas.ts';
 import { escapeRefusal, textRefusal, vaultPageRefusal } from './text-rules.ts';
-import { escapeRegex } from '../regex-literal/regex-literal.ts';
+import { escapeRegex } from '../lib/regex-literal/index.ts';
 
 export type ActorContext = {
   flow: FlowContext;

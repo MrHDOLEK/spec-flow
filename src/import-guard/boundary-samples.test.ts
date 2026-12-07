@@ -81,7 +81,7 @@ const HAND_SAMPLES: readonly Sample[] = [
   { name: 'a process spawns a program', refusedBy: 'check-6-node-module-in-engine-or-process', files: { [`${P}/spec-flow/io/spawn.ts`]: [{ to: `${CORE}child_process` }] } },
   { name: 'the engine joins paths', files: { [`${E}/operators/paths.ts`]: [{ to: `${CORE}path` }] } },
   { name: 'two files import each other', refusedBy: 'check-8-file-cycle', files: { 'src/run-stops/cycle-a.ts': [{ to: 'src/run-stops/cycle-b.ts' }], 'src/run-stops/cycle-b.ts': [{ to: 'src/run-stops/cycle-a.ts' }] }, violator: 'src/run-stops/cycle-a.ts' },
-  { name: 'two files import each other as types', files: { 'src/error-text/type-a.ts': [{ to: 'src/error-text/type-b.ts', kind: 'type' }], 'src/error-text/type-b.ts': [{ to: 'src/error-text/type-a.ts', kind: 'type' }] } },
+  { name: 'two files import each other as types', files: { 'src/lib/error-text/type-a.ts': [{ to: 'src/lib/error-text/type-b.ts', kind: 'type' }], 'src/lib/error-text/type-b.ts': [{ to: 'src/lib/error-text/type-a.ts', kind: 'type' }] } },
   {
     name: 'two folders of an adapter import each other as types',
     refusedBy: 'check-8-folder-cycle',

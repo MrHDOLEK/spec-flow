@@ -44,7 +44,7 @@ import { decideStop, suspendLine } from '../run-stops/named-stops.ts';
 import { HEARTBEAT, lastEventName, RUN_EVENT_METADATA } from '../run-telemetry/collector-export.ts';
 import { AGENT_ID_PREFIX, agentTracingOptions, CONTEXT_ATTRIBUTES, CONTEXT_METRIC } from '../run-telemetry/span-meter.ts';
 import { specTraceId } from '../run-telemetry/spec-trace.ts';
-import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { SESSION_SERVER_NAME } from '../session-server/session-server.ts';
 import { noteLockPath } from '../vault-client/note-lock.ts';
 import type { RowCopy } from './open-row-copies/row-redaction.ts';

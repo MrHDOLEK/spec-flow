@@ -1,4 +1,4 @@
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 
 type Redacted = { value: unknown; changed: boolean };
 

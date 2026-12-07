@@ -8,11 +8,11 @@ import { LocalFilesystem, WORKSPACE_TOOLS, Workspace, type WorkspaceSandbox } fr
 import type { CallPolicy } from '../actor-callbacks/call-decision.ts';
 import type { PermissionGateRun } from '../actor-callbacks/owner-permission.ts';
 import { type TakingInbox, toldWordsTaker } from '../actor-callbacks/told-words.ts';
-import { errorText } from '../error-text/error-text.ts';
+import { errorText } from '../lib/error-text/index.ts';
 import type { Environment } from '../flow-contracts/actor-environment.ts';
 import type { ActorProfile, PathPlaces } from '../flow-contracts/actor-profile.ts';
 import type { ActorRunner, RunnerEvent, RunnerOutcome, RunnerStep, TokenUsage } from '../flow-contracts/actor-runner.ts';
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { type AgentApproval, agentApproval } from './agent-approval.ts';
 import type { HandOffGuard } from '../context-hand-off/hand-off-guard.ts';
 import { handOffApproval, handOffProcessor } from '../context-hand-off/mastra-hand-off.ts';

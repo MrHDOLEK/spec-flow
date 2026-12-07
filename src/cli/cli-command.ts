@@ -1,10 +1,10 @@
-import type { CommandSpec } from '../cli-help/command-spec.ts';
+import type { CommandShape } from '../lib/command-help/index.ts';
 import type { FlowParts } from '../flow-contracts/flow-parts.ts';
 import type { EngineResult } from '../mastra/workflows/run-engine.ts';
 import type { RunRequest } from '../mastra/workflows/run-session.ts';
 import type { RunStore } from '../mastra/workflows/run-store.ts';
 
-export { UsageError } from '../cli-help/usage-error.ts';
+export { UsageError } from '../lib/command-help/index.ts';
 
 export type CliDeps = {
   store(): RunStore;
@@ -22,7 +22,7 @@ export const TOOL_NAME = 'spec-run';
 export const COMMAND_GROUPS = ['Run a spec', 'Inspect', 'Board and notes', 'Server and sessions', 'Set up'] as const;
 export type CommandGroup = (typeof COMMAND_GROUPS)[number];
 
-export type CliCommandSpec = CommandSpec & { group: CommandGroup };
+export type CliCommandSpec = CommandShape & { group: CommandGroup };
 
 export type CliCommand = {
   spec: CliCommandSpec;

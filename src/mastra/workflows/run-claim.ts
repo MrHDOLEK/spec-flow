@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { lockOwner, lockReleased, lockTaken, staleIdentity, takenOver } from '../../folder-lock/folder-lock.ts';
+import { lockHolder, lockReleased, lockTaken, staleIdentity, takenOver } from '../../lib/folder-lock/index.ts';
 import { LIVE_RUNS, newRunId, readStatus, type RunSnapshot, type RunStore } from './run-store.ts';
 
 export type ClaimKind = 'start' | 'resume';
@@ -29,7 +29,7 @@ function staleAfterMs(owner: number): number {
 
 function lockTakenOrTakenOver(folder: string, token: string): boolean {
   if (lockTaken(folder, token)) return true;
-  const stale = staleIdentity(folder, staleAfterMs(lockOwner(folder)));
+  const stale = staleIdentity(folder, staleAfterMs(lockHolder(folder)));
   return stale !== undefined && takenOver(folder, stale) && lockTaken(folder, token);
 }
 
@@ -41,7 +41,7 @@ export function runLockTaken(folder: string, token: string): boolean {
 
 export function runLockReleased(folder: string, token: string): void {
   LIVE_RUNS.remove(folder, token);
-  if (lockOwner(folder) === process.pid) lockReleased(folder, token);
+  if (lockHolder(folder) === process.pid) lockReleased(folder, token);
 }
 
 export async function claimRun(store: RunStore, stateFolder: string, specId: string, kind: ClaimKind): Promise<Claim> {

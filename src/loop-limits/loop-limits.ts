@@ -1,6 +1,6 @@
 import { CRITIC_RESTARTED, HAND_OFF_MISSING, HAND_OFF_WRITTEN } from '../flow-contracts/context-hand-off.ts';
 import { datedLine } from '../flow-record/note-format.ts';
-import { escapeRegex } from '../regex-literal/regex-literal.ts';
+import { escapeRegex } from '../lib/regex-literal/index.ts';
 
 export const LIMIT_KINDS = ['reentries', 'rounds', 'critics', 'handOffs', 'criticRestarts'] as const;
 

@@ -12,7 +12,7 @@ import { developerProfile } from '../actor-profiles/launch-policy.fixture.ts';
 import type { ActorProfile } from '../flow-contracts/actor-profile.ts';
 import type { RunnerEvent, RunnerStep } from '../flow-contracts/actor-runner.ts';
 import { FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
-import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { placedProfile } from '../actor-profiles/profile-places.ts';
 import { stallMark } from '../actor-launch/actor-launch.ts';
 import { dockerMounts, dockerProbeRefusal, PROBE_PREFIX } from './docker-agent-sandbox.ts';

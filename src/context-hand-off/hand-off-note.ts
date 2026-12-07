@@ -2,7 +2,7 @@ import type { ActorRole } from '../flow-contracts/actor-server.ts';
 import { CRITIC_RESTARTED, HAND_OFF_MISSING, HAND_OFF_WRITTEN, type HandOffNotes, handOffHeading } from '../flow-contracts/context-hand-off.ts';
 import type { DecisionKind } from '../flow-contracts/decision-kinds.ts';
 import type { AskedQuestion } from '../flow-contracts/owner-questions.ts';
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { sectionBody } from '../flow-record/note-format.ts';
 import type { ContextLimitEnd } from './hand-off-guard.ts';
 

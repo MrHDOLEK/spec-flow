@@ -44,11 +44,11 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 
 ### Slice 2, a frame step and four lanes
 
-- [ ] 8. Frame: the move tool, the 22 libraries into `src/lib/`, the nine renames, `cli-help/` split — D17 · proved by the verification command whole
-- [ ] 9. Lane: the pure libraries' isolation tests and contract suites — D10 · proved by `<library> isolation`, `<library> contract`
-- [ ] 10. Lane: the port libraries' isolation tests and contract suites — D10 · proved by `<library> isolation`, `<library> contract`
-- [ ] 11. Lane: `deadline-waits`, `resource-scope`, `scope-registry`, `pipeline`, `write-sequence`, `command-contract` — design slice 2 · proved by `<library> contract`
-- [ ] 12. Lane: `Locks`, `boardPolicy` with nothing inside the folder, the claim and both locks on it — D29, L1 · proved by `two tryTake calls in one tick`, `board lock folder stays empty`, `board lock left by a killed holder`
+- [x] 8. Frame: the move tool, the 9 libraries with a whole source moved into `src/lib/`, the nine renames, `cli-help/` split, `child-environment` and `version-order` built, the file reads out of `markdown-sections`, the `Clock` port, the 22 libraries in `AGENTS.md` — D17, D31 · proved by the verification command whole, `clock contract`
+- [ ] 9. Lane: the isolation tests of `regex-literal`, `shell-words`, `markdown-sections`, `similar-names`, `error-text`, `version-order`, `secret-redaction`, `command-help`, `install-root` and `child-environment`, the library-only cases out of the two moved tests — D10, D31 · proved by `<library> isolation`
+- [ ] 10. Lane: `spawned-programs` on `clock`, with `actor-processes.ts` on it, its isolation test and contract suite, and isolation cases for `clock` — D10, D31 · proved by `clock isolation`, `spawned-programs isolation`, `spawned-programs contract`
+- [ ] 11. Lane: `deadline-waits`, `resource-scope`, `scope-registry`, `pipeline`, `write-sequence`, `command-contract` — design slice 2 · proved by `<library> isolation`
+- [ ] 12. Lane: `Locks`, `boardPolicy` with nothing inside the folder, the claim and both locks on it — D29, L1 · proved by `locks contract`, `two tryTake calls in one tick`, `board lock folder stays empty`, `board lock left by a killed holder`
   - From the slice 0 review: the claim reads the row again under the lock, so `abandon` and `resume` cannot race. A lock that another live pid holds is refused. An empty or `0` pid file counts as half-made · proved by `claim reads the row under the lock`, `lock of another live pid`, `pid file of 0 is half-made`
 
 ### Slice 3, a frame step and three lanes
@@ -67,14 +67,14 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 
 ### Slice 5, a frame step and three lanes
 
-- [ ] 21. Frame: the `E/io` ports, `FlowContext` out, the adapters' moves, the wiring in `C/start-up`, `studio:smoke` — design slice 5 · proved by the verification command whole, `<port> contract`, `studio:smoke`
-- [ ] 22. Lane: `A/spec-files` and `P/io` — design slice 5 · proved by `spec records contract`
+- [ ] 21. Frame: the `E/io` ports, `FlowContext` out, the adapters' moves, the wiring in `C/start-up`, `studio:smoke`, the libraries `layered-settings`, `git-commands` and `text-files` with their callers on them — design slice 5, D31 · proved by the verification command whole, `<port> contract`, `layered-settings isolation`, `git-commands contract`, `text-files contract`, `studio:smoke`
+- [ ] 22. Lane: `A/spec-files` and `P/io`, `sectionOf` and `setSection` in `markdown-sections` — design slice 5, D31 · proved by `spec records contract`, `sectionOf and setSection isolation`
 - [ ] 23. Lane: `A/execution-store-database` — design slice 5 · proved by `execution store contract`
 - [ ] 24. Lane: the other slice 5 adapters and `A/vault-knowledge` — design slice 5 · proved by `<port> contract`
 
 ### Slice 6, a frame step and three lanes
 
-- [ ] 25. Frame: the runner folders moved and split, `context-hand-off/` by its row, the runner ports with one contract suite — design slice 6, L2 · proved by the verification command whole, `agent runner contract`
+- [ ] 25. Frame: the runner folders moved and split, `context-hand-off/` by its row, the runner ports with one contract suite, `pidAlive` to `spawned-programs` as `alive(pid)` — design slice 6, L2 · proved by the verification command whole, `agent runner contract`
 - [ ] 26. Lane: `A/coding-agent` — design slice 6 · proved by `agent runner contract`, `raw stream`
 - [ ] 27. Lane: `A/model-agent` with its hand-off — design slice 6 · proved by `agent runner contract`, `context hand-off`
 - [ ] 28. Lane: the engine side, O2, `interrupted`, the skills decision, the hand-off guard — design slice 6, L2 · proved by `skills decision`, `interrupted turn end`, `context hand-off`

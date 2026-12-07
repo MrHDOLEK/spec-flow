@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
-import { parsedArguments } from '../cli-help/argument-parser.ts';
-import { lockOwner } from '../folder-lock/folder-lock.ts';
+import { parsedArguments } from '../lib/command-help/index.ts';
+import { lockHolder } from '../lib/folder-lock/index.ts';
 import { stateFolder } from '../mastra/store-path.ts';
 import { madeRunLockFolder, runLockReleased, runLockTaken } from '../mastra/workflows/run-claim.ts';
 import { holdsSpec, readStatus, type RunSnapshot, type RunStore, statusLine } from '../mastra/workflows/run-store.ts';
@@ -11,7 +11,7 @@ import { SPEC_ID_ARGUMENT } from './start.ts';
 const spec: CliCommandSpec = {
   name: 'abandon',
   group: 'Run a spec',
-  summary: 'End the open run of a spec, so that a new run can start.',
+  headline: 'End the open run of a spec, so that a new run can start.',
   description:
     'Ends a suspended, interrupted or failed run without a close. The run then no longer holds the spec, and spec-run start begins a new run. A run that is still running stays as it is.',
   arguments: [SPEC_ID_ARGUMENT],
@@ -23,7 +23,7 @@ type RunLock = { taken: true; release: () => void } | { taken: false; owner: num
 function runLock(home: string, specId: string): RunLock {
   const folder = madeRunLockFolder(stateFolder(home), specId);
   const token = `${specId}-abandon-${process.pid}`;
-  if (!runLockTaken(folder, token)) return { taken: false, owner: lockOwner(folder) };
+  if (!runLockTaken(folder, token)) return { taken: false, owner: lockHolder(folder) };
   return { taken: true, release: () => runLockReleased(folder, token) };
 }
 

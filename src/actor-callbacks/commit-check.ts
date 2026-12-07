@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { gitWords } from '../flow-record/guarded-git.ts';
 import { commandWords, leadingAssignments } from './read-only-commands.ts';
-import type { Segment, Word } from './shell-words.ts';
+import type { Segment, Word } from '../lib/shell-words/index.ts';
 
 export type CommitSettings = { check: string; body: boolean; trailers: boolean; noVerify: boolean };
 

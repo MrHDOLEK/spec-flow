@@ -1,6 +1,6 @@
 import { basename } from 'node:path';
 import { commandWords } from './read-only-commands.ts';
-import type { Segment, Word } from './shell-words.ts';
+import type { Segment, Word } from '../lib/shell-words/index.ts';
 
 export type InnerScript = { text: string } | { unknown: true };
 

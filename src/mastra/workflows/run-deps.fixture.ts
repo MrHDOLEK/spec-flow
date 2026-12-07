@@ -1,7 +1,7 @@
 import { loadConfiguration } from '../../run-configuration/run-configuration.ts';
 import { runLaunchPolicy } from '../run-launch-policy.ts';
 import type { RunControlDeps, RunSshAgents } from './run-control.ts';
-import { SecretRedactor } from '../../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
 
 export type StandInRunDeps = Pick<RunControlDeps, 'taskMinutes' | 'sshAgents' | 'sshKey' | 'policy' | 'progress' | 'hosts' | 'languages' | 'redactor' | 'now'>;
 

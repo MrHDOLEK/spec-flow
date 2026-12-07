@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createClient } from '@libsql/client';
 import { afterEach, expect, it } from 'vitest';
-import { lockTaken } from '../folder-lock/folder-lock.ts';
+import { lockTaken } from '../lib/folder-lock/index.ts';
 import { installPath } from '../lib/install-root/index.ts';
 import { stateFolder, storeUrl } from '../mastra/store-path.ts';
 import { claimRun, madeRunLockFolder } from '../mastra/workflows/run-claim.ts';

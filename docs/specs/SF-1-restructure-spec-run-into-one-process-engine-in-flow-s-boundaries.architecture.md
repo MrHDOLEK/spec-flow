@@ -147,8 +147,9 @@ commit, and the commit guard refuses it otherwise from slice 14.
 **A slice with lanes** (0, 2, 3, 5, 6, 14):
 
 1. The frame step, one agent (slice 0 has none). It makes every move and split of the slice and edits every shared
-   file. It proves its moves with the verification command whole. One review round reads it, and the orchestrator
-   commits it only after a green round.
+   file. After each move it runs `/usr/bin/git grep -n <old path> -- ':!src'`, and fixes each hit outside `src/`. It
+   proves its moves with the verification command whole. One review round reads it, and the orchestrator commits it
+   only after a green round.
 2. Up to 4 lanes at once, each in its own worktree off the frame commit. A lane changes only the paths it owns. It runs
    only its own proofs with `nix-shell --run "npm test -- -t '<name>'"` and `npm run typecheck`, never the full suite.
 3. The join, by the orchestrator, for each lane in turn:
@@ -294,22 +295,49 @@ Tasks:
 
 Frame commit: not written yet.
 
-- **Task 8, frame.** Write the move tool `scripts/folder-move.ts` with ts-morph and its imports-only list. Move the 22
-  folders into `src/lib/`. Make the nine renames for check 11. Split `cli-help/` into `command-help` and
-  `similar-names`. Add the places of the six new libraries to the map and to `AGENTS.md`.
-  - Proof: the verification command whole.
-- **Task 9, lane L1.** The pure libraries get isolation tests and contract suites.
-  - Proofs: `<library> isolation`, `<library> contract`.
-- **Task 10, lane L2.** The port libraries, except `folder-lock`, get isolation tests and contract suites.
-  - Proofs: `<library> isolation`, `<library> contract`.
+- **Task 8, frame.** Write the move tool `scripts/folder-move.ts` with ts-morph and its imports-only list. Move the 9
+  libraries that have a whole source today into `src/lib/` with it: `regex-literal`, `error-text`, `folder-lock`,
+  `secret-redaction`, `shell-words`, `markdown-sections`, `clock`, and `command-help` and `similar-names` as the split
+  of `cli-help/`. Make the nine renames for check 11. Build `child-environment` and `version-order` from the pure parts
+  of their sources (D31). Take the file reads out of `markdown-sections` into `src/flow-record/markdown-table-file.ts`.
+  Add the `Clock` port of part 12 with `SystemClock` and `ManualClock` beside the string clock, and its contract
+  suite. `after(ms, signal?)` rejects with the signal's reason on abort. List all 22 libraries in `AGENTS.md`, each
+  with the task or slice that builds it.
+  - Proofs: the verification command whole, `clock contract`.
+- **Task 9, lane L1.** These libraries get isolation tests: `regex-literal`, `shell-words`, `markdown-sections`,
+  `similar-names`, `error-text`, `version-order`, `secret-redaction`, `command-help`, `install-root` and
+  `child-environment`. Part 12 gives them no contract suite. The lane moves the library-only cases of the two tests the
+  frame moved out of the libraries into the library tests, and keeps only their integration cases. Once its
+  `version-order isolation` test uses the types `Version` and `VersionDifference`, it removes their annotations in
+  `src/actor-launch/cli-version.ts:21-22,27`.
+  - Owns: the test files of those libraries, `src/actor-launch/cli-version.ts`,
+    `src/run-progress/secret-redaction.test.ts`, `src/flow-record/markdown-table.test.ts`.
+  - Proof: `<library> isolation`.
+- **Task 10, lane L2.** Builds `spawned-programs` on the `Clock` port from the spawn and grace loop of
+  `src/actor-launch/actor-processes.ts`, which then uses it (D31). `spawned-programs` gets an isolation test and a
+  contract suite. `clock` gets isolation cases beside the frame's contract suite. The lane changes no member of the
+  `Clock` port. `ManualClock.advance` lets continuations run only through promise steps between two waits. A
+  continuation that waits on real I/O, `setImmediate` or `setTimeout` between waits needs a test that advances one step
+  at a time.
+  - Owns: `src/lib/clock/clock.test.ts`, `src/lib/spawned-programs/`, `src/actor-launch/actor-processes.ts`.
+  - Proofs: `clock isolation`, `spawned-programs isolation`, `spawned-programs contract`.
 - **Task 11, lane L3.** The new libraries: `deadline-waits` with `settle`, `resource-scope`, `scope-registry`,
-  `pipeline`, `write-sequence`, `command-contract`.
-  - Proof: `<library> contract`.
+  `pipeline`, `write-sequence`, `command-contract`. Part 12 gives them no contract suite. `deadline-waits` withdraws a
+  wait through the `AbortSignal` of `Clock.after`.
+  - Owns: `src/lib/deadline-waits/`, `src/lib/resource-scope/`, `src/lib/scope-registry/`, `src/lib/pipeline/`,
+    `src/lib/write-sequence/`, `src/lib/command-contract/`.
+  - Proof: `<library> isolation`.
 - **Task 12, lane L4.** `Locks` with synchronous `tryTake` and `release`. `boardPolicy` as part 6 says. The claim, the
-  note lock and the board lock move onto `Locks`.
+  note lock and the board lock move onto `Locks`. `pidAlive` stays in `folder-lock` in slice 2, and `Locks` takes
+  `alive(pid)` as a parameter. The slice 6 frame (task 25) moves it to `spawned-programs` as `alive(pid)`.
+  `ManualClock.advance` lets continuations run only through promise steps between two waits. A continuation that waits
+  on real I/O, `setImmediate` or `setTimeout` between waits needs a test that advances one step at a time.
+  `Clock.after(Infinity)` never settles and holds no timer. `SystemClock` measures with the wall clock, so a step back of
+  X ms delays every pending wait by X ms.
   - Owns: `src/lib/folder-lock/`, `src/mastra/workflows/run-claim.ts`, `src/vault-client/note-lock.ts`.
   - Owns: `src/board/board-lock.ts`, `src/flow-record/flow-context.ts`.
-  - Proofs: `two tryTake calls in one tick`, `board lock folder stays empty`, `board lock left by a killed holder`.
+  - Proofs: `locks contract`, `two tryTake calls in one tick`, `board lock folder stays empty`, `board lock left by a
+    killed holder`.
 - **Must not.** The move tool uses only the language service's `getEditsForFileRename`. `Directory.move` drops the
   `.ts` extension.
 
@@ -364,8 +392,12 @@ Tasks:
 
 Frame commit: not written yet.
 
-- **Task 21, frame.** The frame does six things:
+- **Task 21, frame.** The frame does nine things:
   - the `E/io` ports, with their contract suites and stand-ins
+  - `layered-settings` as `mergeLayers<T>`, with `run-configuration/layer-merge.ts` and `A/settings-files` on it, and
+    its isolation test (D31)
+  - `git-commands` on `spawned-programs`, with the git calls of `A/version-history` on it (D31)
+  - `text-files`, with `alignFileTables` of `src/flow-record/markdown-table-file.ts` and its three callers on it (D31)
   - `FlowContext` out of its 23 files in 8 folders
   - the adapters' folders moved into `A/`
   - `vault-flow/vault-flow-parts.ts` moved to `C/start-up/`, where it builds each adapter by the constructor the frame
@@ -373,9 +405,12 @@ Frame commit: not written yet.
   - the adapter parts of `configuration-schema.ts`
   - `scripts/studio-smoke.ts`, the scripts `studio:smoke` and `config-schema`, `docs/specs/README.md:26-27`, and the
     `AGENTS.md` lines
-  - Proofs: the verification command whole, `<port> contract`, and `studio:smoke`, seen red once.
-- **Task 22, lane L1.** Owns `A/spec-files/**` and `P/io/**`.
-  - Proof: `spec records contract`.
+  - Proofs: the verification command whole, `<port> contract`, `layered-settings isolation`, `git-commands contract`,
+    `text-files contract`, and `studio:smoke`, seen red once.
+- **Task 22, lane L1.** Owns `A/spec-files/**` and `P/io/**`. It builds `sectionOf` and `setSection` in
+  `markdown-sections` from the section edit of `src/flow-record/notes.ts:61-83`, and `P/io` writes notes through them.
+  - Owns: `src/lib/markdown-sections/`.
+  - Proofs: `spec records contract`, `sectionOf and setSection isolation`.
 - **Task 23, lane L2.** Owns `A/execution-store-database/**`.
   - Proof: `execution store contract`.
 - **Task 24, lane L3.** Owns the other slice 5 adapters under `A/`, and `A/vault-knowledge/**`.
@@ -387,7 +422,7 @@ Frame commit: not written yet.
 
 Frame commit: not written yet.
 
-- **Task 25, frame.** The frame does five things:
+- **Task 25, frame.** The frame does six things:
   - moves and splits `actor-launch/`, `actor-stream/`, `actor-transcript/` and `mastra-agent-runner/`
   - moves `context-hand-off/` by its row: the guard to `E/operators`, `mastra-hand-off.ts` to `A/model-agent`,
     `freshSessionPrompt` to `P/io`, the texts to `P/values`
@@ -395,6 +430,7 @@ Frame commit: not written yet.
   - writes the `E/io` ports `AgentRunner`, `TurnHost` with its hand-off member, `RunnerCheck`, `AgentToolServer` and
     `RunnerAbilities.loadsSkills`, with one contract suite and a stand-in
   - adds `SpanParent`, check 11 for runner words, and the `AGENTS.md` lines
+  - moves `pidAlive` from `folder-lock` to `spawned-programs` as `alive(pid)`, with its callers
   - Proofs: the verification command whole, `agent runner contract`.
 - **Task 26, lane L1.** Owns `A/coding-agent/**`. The `LaunchLevel` and `ToolCallKind` maps. The raw stream test.
   Each turn chooses the skills it loads. `restart` and `SessionStart` in the launch. The author-marks probe.

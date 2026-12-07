@@ -12,7 +12,7 @@ import { QUIET_SSH_AGENTS, standInRunDeps } from '../mastra/workflows/run-deps.f
 import type { RunWiring } from '../mastra/workflows/run-session.ts';
 import { MemoryRunStore, type RunSnapshot, type RunStore } from '../mastra/workflows/run-store.ts';
 import { specRun, useRunWiring } from '../mastra/workflows/spec-run.ts';
-import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 
 const folders: string[] = [];
 

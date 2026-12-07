@@ -1,13 +1,12 @@
-import { parsedArguments } from '../cli-help/argument-parser.ts';
-import { completionScript, type Shell, SHELLS } from '../cli-help/completion-scripts.ts';
-import { nearestName } from '../cli-help/nearest-name.ts';
+import { parsedArguments, completionScript, type Shell, SHELLS } from '../lib/command-help/index.ts';
+import { nearestName } from '../lib/similar-names/index.ts';
 import { type CliCommand, type CliCommandSpec, EXIT, TOOL_NAME, UsageError } from './cli-command.ts';
 import { allCommands } from './command-catalog.ts';
 
 const spec: CliCommandSpec = {
   name: 'completion',
   group: 'Set up',
-  summary: 'Print a shell completion script.',
+  headline: 'Print a shell completion script.',
   description:
     'Prints a completion script for zsh, bash or fish. It completes the commands, their commands, their options and the actor names. Save it where your shell reads completions.',
   arguments: [{ name: 'shell', description: 'The shell to complete in.', required: true, choices: SHELLS }],

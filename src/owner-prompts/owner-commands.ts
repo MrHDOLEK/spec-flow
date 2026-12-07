@@ -1,5 +1,5 @@
 import type { ToldWords } from '../flow-contracts/actor-inbox.ts';
-import { errorText } from '../error-text/error-text.ts';
+import { errorText } from '../lib/error-text/index.ts';
 
 export type RunPlace = {
   statusLines(): string[];

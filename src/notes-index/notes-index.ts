@@ -3,7 +3,7 @@ import { dirname, join, relative } from 'node:path';
 import { type Client, createClient, type InStatement } from '@libsql/client';
 import type { Language } from '../flow-contracts/owner-language.ts';
 import { noteFacts, noteLinks } from './note-facts.ts';
-import { errorText } from '../error-text/error-text.ts';
+import { errorText } from '../lib/error-text/index.ts';
 
 export const NOTES_INDEX_FILE = 'notes-index.db';
 export const BUSY_TIMEOUT_MS = 5000;

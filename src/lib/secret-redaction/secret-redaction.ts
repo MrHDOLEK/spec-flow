@@ -1,5 +1,5 @@
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
-import { escapeRegex } from '../regex-literal/regex-literal.ts';
+import type { Redactor } from './secret-redactor.ts';
+import { escapeRegex } from '../regex-literal/index.ts';
 
 const TAB = 0x09;
 const LINE_FEED = 0x0a;

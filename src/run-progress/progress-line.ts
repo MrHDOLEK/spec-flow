@@ -1,5 +1,5 @@
 import type { ProgressEvent } from '../flow-contracts/progress-events.ts';
-import { localTime } from '../flow-record/clock.ts';
+import { localTime } from '../lib/clock/index.ts';
 import { type StreamEvent, toolCalls } from '../actor-stream/actor-stream.ts';
 
 export const TOOL_CALL_CHARACTERS = 80;

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { ActorInbox, ToldWords } from '../flow-contracts/actor-inbox.ts';
 import { type OwnerTerminal, PromptQueue } from '../owner-prompts/prompt-queue.ts';
 import { suspendLine, type Suspension } from '../run-stops/named-stops.ts';
-import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import type { CallPolicy } from './call-decision.ts';
 import { startCommitRules } from './commit-check.ts';
 import type { PermissionGateRun } from './owner-permission.ts';

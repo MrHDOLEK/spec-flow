@@ -13,7 +13,7 @@ import { progressLogPath } from './progress-log.ts';
 import { ProgressPrinter } from './progress-printer.ts';
 import { lastProgressLine } from './progress-log.ts';
 import { RunActivity } from './run-activity.ts';
-import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 
 const folders: string[] = [];
 

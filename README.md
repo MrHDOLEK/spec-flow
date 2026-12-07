@@ -777,9 +777,9 @@ holds it. `src/import-guard/boundary-map.ts` maps every place and layer. depende
 `biome.json` gives them. The test `plugin scopes match the map` keeps those files equal to the places of the map.
 
 A new command is one file `src/cli/<command>.ts` that exports `command`. `spec-run` finds it by name. The command's
-`spec` holds its group, summary, description, arguments, options, own commands and examples. The command parses its
-arguments with `parsedArguments` of `src/cli-help/argument-parser.ts`, so the parser takes exactly the options of the
-`spec`. The help, the error panels and the completion scripts come from the same `spec`.
+`spec` holds its group, headline, description, arguments, options, own commands and examples. The command parses its
+arguments with `parsedArguments` of `src/lib/command-help/argument-parser.ts`, so the parser takes exactly the options
+of the `spec`. The help, the error panels and the completion scripts come from the same `spec`.
 If a command reads an option that its `spec` does not list, or the reverse, `src/cli/command-metadata.test.ts` fails.
 
 The checks run in the Nix shell of `shell.nix`. The repository's verification command and the single-test command are

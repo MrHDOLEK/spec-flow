@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type CliDeps, EXIT, main, type Screens } from './cli.ts';
-import { screenOf } from './cli-help/terminal-screen.ts';
+import { screenOf } from './lib/command-help/index.ts';
 import { PROCESS_TEST_MS } from './process-test-timeout.fixture.ts';
 import { installPath } from './lib/install-root/index.ts';
 

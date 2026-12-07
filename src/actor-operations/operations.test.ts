@@ -4,7 +4,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { markdownTable } from '../flow-record/markdown-table.ts';
+import { markdownTable } from '../lib/markdown-sections/index.ts';
 import { notePath, openNote } from '../flow-record/notes.ts';
 import { type ScratchFlow, scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
 import { type Spec, resolveSpec } from '../flow-record/spec-resolution.ts';
@@ -17,7 +17,7 @@ import { BRIEFS_FOLDER, briefPath, namedTools } from './brief-files.ts';
 import { ACTOR_NAMES } from '../run-configuration/configuration-schema.ts';
 import type { OwnerQuestion } from './operation-schemas.ts';
 import { type SessionContext, sessionOperations } from './session-scope.ts';
-import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { writeHandOff } from '../context-hand-off/hand-off-note.ts';
 import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 

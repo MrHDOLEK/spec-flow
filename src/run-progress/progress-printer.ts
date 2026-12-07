@@ -1,9 +1,9 @@
 import { appendFileSync, chmodSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { ProgressEvent, ProgressSink } from '../flow-contracts/progress-events.ts';
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { oneLine, progressLine, shortWhat } from './progress-line.ts';
-import { errorText } from '../error-text/error-text.ts';
+import { errorText } from '../lib/error-text/index.ts';
 
 const OWNER_ONLY_FOLDER = 0o700;
 const OWNER_ONLY_FILE = 0o600;

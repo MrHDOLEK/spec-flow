@@ -3,7 +3,7 @@ import { type GuardedVault, guardedVault } from '../vault-client/guarded-vault.t
 import type { VaultCommands } from '../flow-contracts/notes-backend.ts';
 import { lockFolderOf } from '../vault-client/note-lock.ts';
 import { vaultNameOf } from '../vault-client/vault-name.ts';
-import { type Clock, systemClock } from './clock.ts';
+import { type TextClock, systemTextClock } from '../lib/clock/index.ts';
 import { type RepoPlace, repoPlace } from './repo-place.ts';
 
 export const BOARD = 'Boards/Pipeline.md';
@@ -20,7 +20,7 @@ export type FlowContext = {
   vault: GuardedVault;
   vaultName: string;
   place: RepoPlace;
-  clock: Clock;
+  clock: TextClock;
   boardLock: BoardLockSettings;
 };
 
@@ -32,7 +32,7 @@ export type FlowContextOptions = {
   commands: VaultCommands;
   cwd?: string;
   env?: NodeJS.ProcessEnv;
-  clock?: Clock;
+  clock?: TextClock;
   retryMs?: number;
   lockWaitMs?: number;
 };
@@ -49,7 +49,7 @@ export function flowContext(options: FlowContextOptions): FlowContext {
     }),
     vaultName,
     place: repoPlace(options.cwd ?? process.cwd(), env.SPEC_FLOW_ROOT),
-    clock: options.clock ?? systemClock,
+    clock: options.clock ?? systemTextClock,
     boardLock: {
       path: boardLockPath(lockFolder, vaultName),
       tries: 240,

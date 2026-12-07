@@ -35,6 +35,47 @@ Places outside the seven packages:
 - the folders of today, each with its legacy layer from 1 to 7, until a slice moves it
 - `src/mastra/workflows/`, the legacy engine, until slice 13 empties it
 
+## Libraries
+
+`src/lib/` holds 22 libraries. Each library holds one concept and exports it through its `index.ts`. A pure library
+takes no clock, randomness, timers or global `process` (check 7). The map holds the place of each library before its
+code exists.
+
+| Library             | Pure | Where it is, or who builds it                                                                                                             |
+| ------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `pipeline`          | yes  | slice 2, task 11                                                                                                                          |
+| `write-sequence`    | yes  | slice 2, task 11                                                                                                                          |
+| `regex-literal`     | yes  | in `src/lib/`                                                                                                                             |
+| `shell-words`       | yes  | in `src/lib/`                                                                                                                             |
+| `markdown-sections` | yes  | in `src/lib/`. Slice 5, task 22 adds `sectionOf` and `setSection`                                                                         |
+| `similar-names`     | yes  | in `src/lib/`                                                                                                                             |
+| `layered-settings`  | yes  | slice 5, task 21                                                                                                                          |
+| `error-text`        | yes  | in `src/lib/`                                                                                                                             |
+| `version-order`     | yes  | in `src/lib/`: `versionText(text)`, `parseVersion(text)`, `compareVersions(have: Version, want: Version): VersionDifference \| undefined` |
+| `secret-redaction`  | yes  | in `src/lib/`                                                                                                                             |
+| `command-contract`  | no   | slice 2, task 11                                                                                                                          |
+| `command-help`      | no   | in `src/lib/`                                                                                                                             |
+| `scope-registry`    | no   | slice 2, task 11                                                                                                                          |
+| `deadline-waits`    | no   | slice 2, task 11. It withdraws a wait through the `AbortSignal` of `Clock.after`                                                          |
+| `resource-scope`    | no   | slice 2, task 11                                                                                                                          |
+| `child-environment` | no   | in `src/lib/`                                                                                                                             |
+| `install-root`      | no   | in `src/lib/`                                                                                                                             |
+| `clock`             | no   | in `src/lib/`: the port `Clock` with `now()` and `after(ms, signal?)`                                                                     |
+| `spawned-programs`  | no   | slice 2, task 10                                                                                                                          |
+| `git-commands`      | no   | slice 5, task 21                                                                                                                          |
+| `folder-lock`       | no   | in `src/lib/`. Slice 6, task 25 moves `pidAlive` out                                                                                      |
+| `text-files`        | no   | slice 5, task 21                                                                                                                          |
+
+`ManualClock.advance` lets continuations run only through promise steps between two waits. A continuation that waits
+on real I/O, `setImmediate` or `setTimeout` between waits needs a test that advances one step at a time.
+
+Two libraries meet only by one of these declared edges (check 9):
+
+- `git-commands` imports `spawned-programs`.
+- `folder-lock`, `spawned-programs` and `deadline-waits` import `clock`.
+- `command-help` imports `similar-names`.
+- `secret-redaction` imports `regex-literal`.
+
 ## Rules and their checks
 
 | #  | Rule                                                                                                                                                                                             | Tool                   |
@@ -145,6 +186,7 @@ Run each command in the Nix shell of `shell.nix`, from the repository root:
 nix-shell --run 'npm run lint'
 nix-shell --run "npm test -- -t '<name>'"
 nix-shell --run 'vale AGENTS.md README.md'
+nix-shell --run "node scripts/folder-move.ts <old path> <new path> --imports-only <list file>"
 ```
 
 `docs/specs/README.md` holds the full verification command. dependency-cruiser prints the warning

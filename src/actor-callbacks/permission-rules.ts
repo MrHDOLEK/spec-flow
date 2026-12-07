@@ -2,8 +2,8 @@ import { basename } from 'node:path';
 import { innerScript } from './inner-scripts.ts';
 import { type PathReach, pathFormsMatch, type RulePlaces, rulePlace } from './input-paths.ts';
 import { commandWords, listReadOnly, OUTPUT_REDIRECTS, programChangingAssignments, SAFE_TARGETS, systemName } from './read-only-commands.ts';
-import { readShell, type Segment, type ShellList } from './shell-words.ts';
-import { escapeRegex } from '../regex-literal/regex-literal.ts';
+import { readShell, type Segment, type ShellList } from '../lib/shell-words/index.ts';
+import { escapeRegex } from '../lib/regex-literal/index.ts';
 
 export type PermissionRule = { tool: string; content: string | undefined };
 

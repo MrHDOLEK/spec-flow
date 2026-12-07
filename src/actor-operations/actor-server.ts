@@ -1,6 +1,6 @@
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { FLOW_SERVER_NAME } from '../flow-contracts/actor-server.ts';
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { type ActorContext, actorOperationsFor } from './actor-scope.ts';
 
 function redactedArgument(value: unknown, redactor: Redactor): unknown {

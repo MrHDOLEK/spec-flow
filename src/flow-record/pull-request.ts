@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { withoutVaultKey } from './child-environment.ts';
+import { VAULT_KEY_NAME } from '../flow-contracts/actor-environment.ts';
+import { childEnvironment } from '../lib/child-environment/index.ts';
 import { git, type GitAnswer, type RepoPlace } from './repo-place.ts';
 import { autoPrCheck } from './spec-progress.ts';
 
@@ -17,7 +18,7 @@ function gh(dir: string, args: string[]): GitAnswer {
     cwd: dir,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: withoutVaultKey(process.env) as NodeJS.ProcessEnv,
+    env: childEnvironment(process.env, undefined, [VAULT_KEY_NAME]) as NodeJS.ProcessEnv,
   });
   return { code: answer.status ?? 1, stdout: (answer.stdout ?? '').trim(), stderr: (answer.stderr ?? '').trim() };
 }

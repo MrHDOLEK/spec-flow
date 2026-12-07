@@ -4,7 +4,7 @@ import type { Mastra } from '@mastra/core';
 import { SimpleAuth } from '@mastra/core/server';
 import { MastraServer } from '@mastra/hono';
 import { Hono } from 'hono';
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { runCollector } from '../mastra/run-collector.ts';
 import { observabilityFileBeside, shutdownWithin, specRunMastra } from '../mastra/spec-run-mastra.ts';
 import type { RunWiring } from '../mastra/workflows/run-session.ts';

@@ -1,6 +1,6 @@
 import { actorServer } from '../actor-operations/actor-server.ts';
 import { boardInit, boardShow, boardSync } from '../board/board-cards.ts';
-import type { Clock } from '../flow-record/clock.ts';
+import type { TextClock } from '../lib/clock/index.ts';
 import { type FlowContext, flowContext } from '../flow-record/flow-context.ts';
 import type { BoardAction, FlowParts } from '../flow-contracts/flow-parts.ts';
 import type { NotesBackend } from '../flow-contracts/notes-backend.ts';
@@ -18,7 +18,7 @@ export type VaultFlowOptions = {
   commands: VaultCommands;
   cwd?: string;
   env?: NodeJS.ProcessEnv;
-  clock?: Clock;
+  clock?: TextClock;
   retryMs?: number;
   lockWaitMs?: number;
 };

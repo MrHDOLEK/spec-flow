@@ -3,9 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LaunchLog } from '../actor-launch/step-watch.ts';
-import { ProgressPrinter } from '../run-progress/progress-printer.ts';
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
-import { SecretRedactor } from './secret-redaction.ts';
+import { ProgressPrinter } from './progress-printer.ts';
+import { type Redactor, SecretRedactor } from '../lib/secret-redaction/index.ts';
 
 const ESC = String.fromCharCode(0x1b);
 const BEL = String.fromCharCode(0x07);

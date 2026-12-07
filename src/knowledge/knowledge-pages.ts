@@ -10,7 +10,7 @@ import {
   knowledgeStopReason,
   knowledgeTopics,
 } from './knowledge-names.ts';
-import { escapeRegex } from '../regex-literal/regex-literal.ts';
+import { escapeRegex } from '../lib/regex-literal/index.ts';
 import { isSpecId } from '../spec-id/spec-id-form.ts';
 
 export type KnowledgeAnswer = { code: number; text: string };

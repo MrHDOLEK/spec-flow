@@ -13,7 +13,7 @@ async function serve(deps: CliDeps): Promise<number> {
   const { SERVE_TOKEN_NAME, ServeRefused, startRunServer } = await import('../run-server/run-server.ts');
   const { ServedRuns } = await import('../run-server/served-runs.ts');
   const { configuration } = loadConfiguration({ home, cwd: deps.cwd, env: deps.env });
-  const { SecretRedactor } = await import('../secret-redaction/secret-redaction.ts');
+  const { SecretRedactor } = await import('../lib/secret-redaction/index.ts');
   const redactor = new SecretRedactor();
   const wiring = processWiring({ redactor, terminal: absentTerminal(redactor), home, cwd: deps.cwd, env: deps.env, print: () => {} });
   const verdict = await checkInstalledCli(wiring.claudePath);
@@ -60,7 +60,7 @@ async function serve(deps: CliDeps): Promise<number> {
 const spec: CliCommandSpec = {
   name: 'serve',
   group: 'Server and sessions',
-  summary: 'Start the run server.',
+  headline: 'Start the run server.',
   description:
     'Starts the run server on serve.host and serve.port, by default 127.0.0.1:4112. Every route but GET /health needs the serve token. start --server and attach reach the runs through it.',
   examples: [{ command: 'spec-run serve', description: 'Start the run server in this terminal.' }],

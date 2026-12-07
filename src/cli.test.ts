@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EXIT, main, type CliDeps, type Screens } from './cli.ts';
-import { markdownTable } from './flow-record/markdown-table.ts';
+import { markdownTable } from './lib/markdown-sections/index.ts';
 import type { BoardAction, NewSpecOptions } from './mastra/run-wiring.ts';
 import { fakeFlowRecord } from './mastra/workflows/flow-record.fixture.ts';
 import type { EngineResult } from './mastra/workflows/run-engine.ts';

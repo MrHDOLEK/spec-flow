@@ -23,7 +23,7 @@ import { RunControl } from './run-control.ts';
 import { standInRunDeps } from './run-deps.fixture.ts';
 import { NO_FINAL_REVIEW, noFinalReview, SpecRunEngine } from './run-engine.ts';
 import { holdsSpec, LibsqlRunStore, MemoryRunStore, newSnapshot, type RunSnapshot, type RunStore } from './run-store.ts';
-import { SecretRedactor } from '../../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
 
 const folders: string[] = [];
 

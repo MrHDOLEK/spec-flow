@@ -9,7 +9,7 @@ import {
   shownQuestionText,
 } from '../flow-contracts/owner-questions.ts';
 import type { OpenPrompt, ViewPrompts } from '../flow-contracts/run-view.ts';
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { checkWords } from '../owner-prompts/owner-words.ts';
 import { FixedLine } from './fixed-line.ts';
 import { dim, EDITOR_THEME, LIST_THEME } from './view-styles.ts';

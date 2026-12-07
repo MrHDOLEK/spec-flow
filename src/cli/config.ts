@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { parsedArguments } from '../cli-help/argument-parser.ts';
+import { parsedArguments } from '../lib/command-help/index.ts';
 import { ACTOR_NAMES, type ActorName } from '../run-configuration/configuration-schema.ts';
 import { dotted, leaves, type Origin } from '../run-configuration/layer-merge.ts';
 import { ACTOR_MARKER_NAME } from '../flow-contracts/actor-environment.ts';
@@ -99,13 +99,13 @@ async function config(deps: CliDeps, action: Action, positionals: string[], with
 const spec: CliCommandSpec = {
   name: 'config',
   group: 'Set up',
-  summary: 'Show, check and edit the configuration.',
+  headline: 'Show, check and edit the configuration.',
   description:
     'The configuration has four layers: the defaults, the user file, the repository file and the environment. set and edit change the user file only. Inside an actor, set and edit refuse.',
   subcommands: [
     {
       name: 'show',
-      summary: 'Print each value of the configuration.',
+      headline: 'Print each value of the configuration.',
       description: 'Prints each value as a dotted path and its value, after all layers join.',
       arguments: [{ name: 'actor', description: 'Show the values under actors for this actor only.', required: false, choices: ACTOR_NAMES }],
       options: [{ name: 'origin', type: 'boolean', description: 'Name the layer and the file of each value.' }],
@@ -113,13 +113,13 @@ const spec: CliCommandSpec = {
     },
     {
       name: 'check',
-      summary: 'Check the configuration and the notes backend of the open runs.',
+      headline: 'Check the configuration and the notes backend of the open runs.',
       description: 'Loads every layer and names the files. It fails when an open or suspended run uses another notes backend.',
       examples: [{ command: 'spec-run config check', description: 'Check the configuration.' }],
     },
     {
       name: 'set',
-      summary: 'Set one value in the user file.',
+      headline: 'Set one value in the user file.',
       description: 'Writes one value into the user file, then checks the whole configuration. A change of the notes backend refuses while a run holds it.',
       arguments: [
         { name: 'path', description: 'The dotted path of the value, such as limits.critics.', required: true },
@@ -129,7 +129,7 @@ const spec: CliCommandSpec = {
     },
     {
       name: 'edit',
-      summary: 'Open the user file in VISUAL or EDITOR.',
+      headline: 'Open the user file in VISUAL or EDITOR.',
       description: 'Opens a copy of the user file in VISUAL or EDITOR, checks it, then writes it back.',
       examples: [{ command: 'EDITOR=vim spec-run config edit', description: 'Edit the user file in vim.' }],
     },

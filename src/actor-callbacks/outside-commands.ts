@@ -5,7 +5,7 @@ import { ghJudgement } from './gh-reach.ts';
 import { gitJudgement } from './git-targets.ts';
 import { refuse } from './refusal.ts';
 import { commandWords } from './read-only-commands.ts';
-import { readShell, type Segment, type ShellList, type Word } from './shell-words.ts';
+import { readShell, type Segment, type ShellList, type Word } from '../lib/shell-words/index.ts';
 
 export const OUTSIDE_COMMANDS: readonly string[] = ['git push *', 'git fetch *', 'git ls-remote *', 'gh *'];
 

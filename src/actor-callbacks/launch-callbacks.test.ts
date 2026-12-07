@@ -8,7 +8,7 @@ import { decideCall } from './call-decision.ts';
 import { callbackRun, callPolicy, inboxOf, policyPlace } from './callback-run.fixture.ts';
 import { CallbackWatch, missedLine } from './callback-watch.ts';
 import { type CallbackInput, launchCallbacks } from './launch-callbacks.ts';
-import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { ASK_IN_RESULT, inputHash } from './owner-permission.ts';
 import { bashReadOnly } from './read-only-commands.ts';
 import { TOLD_INTRO } from './told-words.ts';

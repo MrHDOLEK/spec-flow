@@ -9,7 +9,7 @@ import { type OutsideJudgement, outsideJudgement, type UrlTargets } from './outs
 import { bashAllowed, bashParts, domainListed, ruleMatches, segmentCandidates } from './permission-rules.ts';
 import { commandWords, PS_ENVIRONMENT } from './read-only-commands.ts';
 import { refuse } from './refusal.ts';
-import type { Segment } from './shell-words.ts';
+import type { Segment } from '../lib/shell-words/index.ts';
 
 export type { UrlTargets } from './outside-commands.ts';
 

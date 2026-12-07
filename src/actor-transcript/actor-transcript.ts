@@ -1,6 +1,6 @@
 import type { StreamEvent } from '../actor-stream/actor-stream.ts';
 import type { TranscriptEvent } from '../flow-contracts/run-view.ts';
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 
 const SUMMARY_CHARACTERS = 120;
 const ELLIPSIS = '…';

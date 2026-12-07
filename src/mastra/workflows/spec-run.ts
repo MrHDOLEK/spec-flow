@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { RunStep } from '../../flow-order/actor-order.ts';
 import type { EngineResult, SliceRun } from './run-engine.ts';
 import { beginRun, driveRun, endRun, openRun, type OpenedRun, type RunRequest, type RunWiring } from './run-session.ts';
-import { errorText } from '../../error-text/error-text.ts';
+import { errorText } from '../../lib/error-text/index.ts';
 import type { LivenessRow } from '../../run-telemetry/collector-export.ts';
 import { startInSpecTrace } from '../../run-telemetry/spec-trace.ts';
 import { specIdSchema } from '../../spec-id/spec-id-form.ts';

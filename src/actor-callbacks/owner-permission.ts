@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { ActorRole } from '../flow-contracts/actor-server.ts';
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 import type { PermissionOutcome, PromptQueue } from '../owner-prompts/prompt-queue.ts';
 import type { Suspension } from '../run-stops/named-stops.ts';
 

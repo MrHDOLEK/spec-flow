@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { FlowFailure } from '../flow-record/flow-failure.ts';
-import { alignFileTables } from '../flow-record/markdown-table.ts';
+import { alignFileTables } from '../flow-record/markdown-table-file.ts';
 import { type RepoPlace, branchTagOf, git } from '../flow-record/repo-place.ts';
 import { fieldOf, linesOf, mapFrontmatter, readSpecLines, writeSpecLines } from '../flow-record/spec-file.ts';
 

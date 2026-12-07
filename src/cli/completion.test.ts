@@ -1,7 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { SHELLS, type Shell } from '../cli-help/completion-scripts.ts';
-import { subcommandsOf } from '../cli-help/command-spec.ts';
+import { SHELLS, type Shell, subcommandsOf } from '../lib/command-help/index.ts';
 import { ACTOR_NAMES } from '../run-configuration/configuration-schema.ts';
 import { type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { allCommands } from './command-catalog.ts';

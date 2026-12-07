@@ -1,6 +1,6 @@
 import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import type { AskedQuestion, AskOwnerResult } from './owner-questions.ts';
-import type { Redactor } from './secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 import type { HandOffNotes } from './context-hand-off.ts';
 import type { RecordedWrite } from './flow-record.ts';
 

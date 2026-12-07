@@ -1,4 +1,4 @@
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { costText, oneLine, shortText, streamCost, streamProgress, streamToolCalls } from './progress-line.ts';
 
 export type ActivitySession = { owner: string; role: string; noteActor: string; sessionId: string };

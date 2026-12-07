@@ -2,7 +2,8 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { PassThrough } from 'node:stream';
 import type { SpawnedProcess, SpawnOptions } from '@anthropic-ai/claude-agent-sdk';
 import { type StreamEvent, streamEvent } from '../actor-stream/actor-stream.ts';
-import { withoutVaultKey } from '../flow-record/child-environment.ts';
+import { VAULT_KEY_NAME } from '../flow-contracts/actor-environment.ts';
+import { childEnvironment } from '../lib/child-environment/index.ts';
 
 export type StreamReader = (event: StreamEvent) => void;
 
@@ -60,7 +61,7 @@ export class ActorProcesses {
     if (this.#refusing) throw new Error(SPAWN_REFUSED);
     const child = spawn(options.command, options.args, {
       cwd: options.cwd,
-      env: withoutVaultKey(options.env) as NodeJS.ProcessEnv,
+      env: childEnvironment(options.env, undefined, [VAULT_KEY_NAME]) as NodeJS.ProcessEnv,
       stdio: ['pipe', 'pipe', 'pipe'],
       detached: true,
     });

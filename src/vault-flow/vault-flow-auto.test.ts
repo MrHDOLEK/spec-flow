@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EXIT } from '../cli.ts';
-import { alignTables } from '../flow-record/markdown-table.ts';
+import { alignTables } from '../lib/markdown-sections/index.ts';
 import { ScriptedTerminal } from '../mastra/workflows/actor-script.fixture.ts';
 import { QA_UNFINISHED } from '../mastra/workflows/run-engine.ts';
 import { pullRequestTitle } from './spec-record.ts';

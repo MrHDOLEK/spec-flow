@@ -14,7 +14,7 @@ import type { OpenedRun } from '../mastra/workflows/run-session.ts';
 import { EXIT_WITHIN_MS, type HangupDecided, type HangupExit, hangupHandler } from '../owner-prompts/hangup.ts';
 import { type OwnerTerminal, PromptQueue } from '../owner-prompts/prompt-queue.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
-import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { collectorExporter, metadataOnly } from './collector-export.ts';
 import { lastEvents, type OtlpReceiver, otlpReceiver } from './otlp-receiver.fixture.ts';
 import { agentTracingOptions, SpanMeter } from './span-meter.ts';

@@ -16,7 +16,7 @@ import { fakeFlowRecord, type FakeFlowRecord } from './flow-record.fixture.ts';
 import { RunControl, type RunControlDeps } from './run-control.ts';
 import { standInRunDeps } from './run-deps.fixture.ts';
 import { MemoryRunStore, newSnapshot, type RunSnapshot } from './run-store.ts';
-import { SecretRedactor } from '../../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
 
 const folders: string[] = [];
 

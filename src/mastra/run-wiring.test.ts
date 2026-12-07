@@ -9,7 +9,7 @@ import { STAND_IN_KEY, type PluginStandIn, startPluginStandIn } from '../vault-c
 import { processFlowParts, processWiring, runTerminal } from './run-wiring.ts';
 import { LineTerminal, ViewTerminal } from '../owner-prompts/owner-terminal.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
-import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 
 const folders: string[] = [];
 const standIns: PluginStandIn[] = [];

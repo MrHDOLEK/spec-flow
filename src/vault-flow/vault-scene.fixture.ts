@@ -13,7 +13,7 @@ import { folderVault } from '../vault-client/folder-vault.fixture.ts';
 import type { VaultCommands } from '../flow-contracts/notes-backend.ts';
 import { type ToolScript, toolLaunch } from './tool-launch.fixture.ts';
 import { vaultFlowParts } from './vault-flow-parts.ts';
-import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 
 export const SCENE_HOOK = [
   '# Specs',

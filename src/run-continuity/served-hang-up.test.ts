@@ -14,7 +14,7 @@ import { MemoryRunStore } from '../mastra/workflows/run-store.ts';
 import { EXIT_WITHIN_MS, serveHangup } from '../owner-prompts/hangup.ts';
 import { startRunServer } from '../run-server/run-server.ts';
 import { ServedRuns } from '../run-server/served-runs.ts';
-import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 
 const TOKEN = 'dummy-hang-up-token-7c3e19';
 const WORKFLOW = '/api/workflows/specRun';

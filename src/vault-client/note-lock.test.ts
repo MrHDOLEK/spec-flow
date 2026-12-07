@@ -10,7 +10,7 @@ import {
   noteLockPath,
   withNoteLock,
 } from './note-lock.ts';
-import { staleIdentity, takenOver } from '../folder-lock/folder-lock.ts';
+import { staleIdentity, takenOver } from '../lib/folder-lock/index.ts';
 
 const NOTE = 'Tickets/ZZ-1-a/04-developer.md';
 const roots: string[] = [];

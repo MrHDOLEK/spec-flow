@@ -24,7 +24,7 @@ import { ProgressPrinter } from '../run-progress/progress-printer.ts';
 import { progressLogPath } from '../run-progress/progress-log.ts';
 import { lastEvents, otlpReceiver } from '../run-telemetry/otlp-receiver.fixture.ts';
 import { agentTracingOptions, CONTEXT_METRIC } from '../run-telemetry/span-meter.ts';
-import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import type { ViewEvent, ViewPrompts } from '../flow-contracts/run-view.ts';
 import { attachRun, RunClient } from './run-client.ts';
 import { startRunServer } from './run-server.ts';

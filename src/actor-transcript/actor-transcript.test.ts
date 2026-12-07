@@ -6,7 +6,7 @@ import { ContextMeter } from '../context-meter/context-meter.ts';
 import type { MeterEvent } from '../flow-contracts/context-meter.ts';
 import { streamProgress } from '../run-progress/progress-line.ts';
 import { RunActivity } from '../run-progress/run-activity.ts';
-import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { inputSummary, transcriptEvents } from './actor-transcript.ts';
 
 function streamed(event: Record<string, unknown>, parent: string | null = null): StreamEvent {

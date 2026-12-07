@@ -1,7 +1,7 @@
 import type { HookCallback, HookCallbackMatcher, HookEvent, HookInput, SyncHookJSONOutput } from '@anthropic-ai/claude-agent-sdk';
 import type { ActorRole } from '../flow-contracts/actor-server.ts';
 import type { PermissionMode } from '../flow-contracts/permission-modes.ts';
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 import type { HandOffGuard } from '../context-hand-off/hand-off-guard.ts';
 import { OWNER_AWAY_AT_PERMISSION, OWNER_DENIED, OWNER_INTERRUPTED_CALL } from '../owner-prompts/permission-reply.ts';
 import { type CallDecision, type CallPolicy, decideCall } from './call-decision.ts';

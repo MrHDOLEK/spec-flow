@@ -1,6 +1,6 @@
 import { type Component, Spacer, truncateToWidth } from '@earendil-works/pi-tui';
 import type { TranscriptEvent } from '../flow-contracts/run-view.ts';
-import type { Redactor } from '../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { FixedLine } from './fixed-line.ts';
 import { GuardedMarkdown } from './guarded-markdown.ts';
 import { dim, red } from './view-styles.ts';

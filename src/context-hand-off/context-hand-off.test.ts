@@ -5,7 +5,7 @@ import { ContextMeter } from '../context-meter/context-meter.ts';
 import { CRITIC_RESTARTED } from '../flow-contracts/context-hand-off.ts';
 import type { MeterEvent } from '../flow-contracts/context-meter.ts';
 import { limitVerdict } from '../loop-limits/loop-limits.ts';
-import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { HAND_OFF_MESSAGE, HandOffGuard, type HandOffSettings } from './hand-off-guard.ts';
 import {
   contextLimitLine,

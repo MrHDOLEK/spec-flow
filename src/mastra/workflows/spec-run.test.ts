@@ -16,7 +16,7 @@ import { standInRunDeps } from './run-deps.fixture.ts';
 import { runAnswerLine } from './agent-count.ts';
 import { MemoryRunStore } from './run-store.ts';
 import { specRun, useRunWiring } from './spec-run.ts';
-import { SecretRedactor } from '../../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
 
 const folders: string[] = [];
 

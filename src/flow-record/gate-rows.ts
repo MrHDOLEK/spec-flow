@@ -1,5 +1,5 @@
 import type { RowResult } from '../flow-contracts/flow-record.ts';
-import { alignTables } from './markdown-table.ts';
+import { alignTables } from '../lib/markdown-sections/index.ts';
 
 export type { RowResult } from '../flow-contracts/flow-record.ts';
 

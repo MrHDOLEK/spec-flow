@@ -1,4 +1,3 @@
-import { readFileSync, writeFileSync } from 'node:fs';
 import stringWidth from 'string-width';
 
 type Alignment = 'none' | 'left' | 'right' | 'center';
@@ -92,9 +91,9 @@ function isRowLine(line: string, indent: string): boolean {
   return line.startsWith(indent) && line.trim() !== '' && UNESCAPED_PIPE.test(line);
 }
 
-type AlignedDocument = { text: string; tables: number };
+export type AlignedMarkdown = { readonly text: string; readonly tables: number };
 
-function alignedDocument(markdown: string, touched?: ReadonlySet<number>): AlignedDocument {
+export function alignedMarkdown(markdown: string, touched?: ReadonlySet<number>): AlignedMarkdown {
   const lines = markdown.split('\n');
   const out: string[] = [];
   let tables = 0;
@@ -136,12 +135,5 @@ function alignedDocument(markdown: string, touched?: ReadonlySet<number>): Align
 }
 
 export function alignTables(markdown: string, touched?: ReadonlySet<number>): string {
-  return alignedDocument(markdown, touched).text;
-}
-
-export function alignFileTables(path: string): number {
-  const before = readFileSync(path, 'utf8');
-  const { text, tables } = alignedDocument(before);
-  if (tables > 0) writeFileSync(path, text);
-  return tables;
+  return alignedMarkdown(markdown, touched).text;
 }

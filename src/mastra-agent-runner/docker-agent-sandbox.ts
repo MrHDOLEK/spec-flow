@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { DockerSandbox, type DockerSandboxOptions } from '@mastra/docker';
-import { errorText } from '../error-text/error-text.ts';
+import { errorText } from '../lib/error-text/index.ts';
 import type { Environment } from '../flow-contracts/actor-environment.ts';
 import type { AgentPlaces } from './local-agent-sandbox.ts';
 

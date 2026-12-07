@@ -15,7 +15,7 @@ export function pidAlive(pid: number): boolean {
   }
 }
 
-export function lockOwner(lock: string): number {
+export function lockHolder(lock: string): number {
   try {
     return Number(readFileSync(join(lock, OWNER_FILE), 'utf8').trim());
   } catch {
@@ -24,7 +24,7 @@ export function lockOwner(lock: string): number {
 }
 
 function ownerDead(lock: string): boolean {
-  const pid = lockOwner(lock);
+  const pid = lockHolder(lock);
   return Number.isInteger(pid) && pid > 0 && !pidAlive(pid);
 }
 

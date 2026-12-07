@@ -2,8 +2,8 @@ import { type ChildProcess, execFile, spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { errorText } from '../error-text/error-text.ts';
-import { pidAlive } from '../folder-lock/folder-lock.ts';
+import { errorText } from '../lib/error-text/index.ts';
+import { pidAlive } from '../lib/folder-lock/index.ts';
 
 const run = promisify(execFile);
 

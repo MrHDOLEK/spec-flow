@@ -1,4 +1,4 @@
-import { parsedArguments } from '../cli-help/argument-parser.ts';
+import { parsedArguments } from '../lib/command-help/index.ts';
 import type { CliCommand, CliCommandSpec, CliDeps } from './cli-command.ts';
 import { oneId } from './spec-id-argument.ts';
 import { AUTO_OPTIONS, autoFlag, runSpecCommand, SPEC_ID_ARGUMENT } from './start.ts';
@@ -6,7 +6,7 @@ import { AUTO_OPTIONS, autoFlag, runSpecCommand, SPEC_ID_ARGUMENT } from './star
 const spec: CliCommandSpec = {
   name: 'resume',
   group: 'Run a spec',
-  summary: 'Ask the open questions and permissions again, then go on.',
+  headline: 'Ask the open questions and permissions again, then go on.',
   description:
     'Goes on with a suspended, interrupted or failed run from the place it stopped. It asks the open questions and permissions again first.',
   arguments: [SPEC_ID_ARGUMENT],

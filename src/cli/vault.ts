@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { parsedArguments } from '../cli-help/argument-parser.ts';
+import { parsedArguments } from '../lib/command-help/index.ts';
 import { holdsSpec, type RunSnapshot, type RunStore } from '../mastra/workflows/run-store.ts';
 import { loadConfiguration } from '../run-configuration/run-configuration.ts';
 import { lazySecretSource } from '../secret-source/configured-secrets.ts';
@@ -96,32 +96,32 @@ function checkedArguments(action: Action, positionals: string[], force: boolean)
 const spec: CliCommandSpec = {
   name: 'vault',
   group: 'Board and notes',
-  summary: 'Search the notes index, and move notes between places.',
+  headline: 'Search the notes index, and move notes between places.',
   description: 'Works on the notes of notes.backend. The notes index serves the folder backend only.',
   subcommands: [
     {
       name: 'reindex',
-      summary: 'Rebuild the notes index of the folder backend.',
+      headline: 'Rebuild the notes index of the folder backend.',
       description: 'Reads every note of the folder backend again and rebuilds the notes index.',
       examples: [{ command: 'spec-run vault reindex', description: 'Rebuild the notes index.' }],
     },
     {
       name: 'search',
-      summary: 'Find the notes that hold some words.',
+      headline: 'Find the notes that hold some words.',
       description: 'Prints the path and a snippet of each note that holds the words, best match first. It exits with 1 when no note holds them.',
       arguments: [{ name: 'words', description: 'The words to find.', required: true, variadic: true }],
       examples: [{ command: 'spec-run vault search retry fetch', description: 'Find the notes about the retry of the fetch.' }],
     },
     {
       name: 'export',
-      summary: 'Copy every note of the backend into a folder.',
+      headline: 'Copy every note of the backend into a folder.',
       description: 'Copies the tickets, the knowledge pages and the boards of the notes backend into a folder.',
       arguments: [{ name: 'folder', description: 'The folder to write the notes into.', required: true }],
       examples: [{ command: 'spec-run vault export ~/notes-copy', description: 'Copy every note into ~/notes-copy.' }],
     },
     {
       name: 'import',
-      summary: 'Copy the notes of a folder into the backend.',
+      headline: 'Copy the notes of a folder into the backend.',
       description: 'Copies the notes of a folder into the notes backend. It refuses to replace a note unless you add --force.',
       arguments: [{ name: 'folder', description: 'The folder to read the notes from.', required: true }],
       options: [{ name: 'force', type: 'boolean', description: 'Replace the notes that the backend holds already.' }],

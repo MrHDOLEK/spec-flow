@@ -24,7 +24,7 @@ import type { StreamEvent } from '../actor-stream/actor-stream.ts';
 import { stubBox } from './stub-claude.fixture.ts';
 import { claudeHome } from '../actor-profiles/claude-home.fixture.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
-import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { standInModel } from '../mastra-agent-runner/stand-in-model.fixture.ts';
 import { Mastra } from '@mastra/core';
 import { type AnyExportedSpan, SpanType, TracingEventType } from '@mastra/core/observability';

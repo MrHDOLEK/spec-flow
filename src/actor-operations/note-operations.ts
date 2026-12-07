@@ -10,7 +10,7 @@ import { summaryPath } from '../flow-record/spec-progress.ts';
 import { CONSTRAINTS_LINE } from '../flow-record/summary-parts.ts';
 import { notFound } from '../vault-client/guarded-vault.ts';
 import { sectionRefusal, summaryRefusal, textRefusal } from './text-rules.ts';
-import { errorText } from '../error-text/error-text.ts';
+import { errorText } from '../lib/error-text/index.ts';
 
 export async function answered(work: () => Promise<string>): Promise<string> {
   try {

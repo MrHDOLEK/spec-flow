@@ -3,9 +3,9 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, read
 import { dirname, join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { emptyReadsLeft, folderVault, setEmptyReads } from '../vault-client/folder-vault.fixture.ts';
-import { systemClock } from './clock.ts';
+import { systemTextClock } from '../lib/clock/index.ts';
 import { pausedRows, withRowResults } from './gate-rows.ts';
-import { markdownTable } from './markdown-table.ts';
+import { markdownTable } from '../lib/markdown-sections/index.ts';
 import { type FlowContext, flowContext } from './flow-context.ts';
 import { type GhStandIn, ghStandIn, repoViewJson } from './gh-stand-in.fixture.ts';
 import { autoAnswers, finished, noteLog, notePath, openNote, sectionLine, setSection } from './notes.ts';
@@ -62,7 +62,7 @@ describe('flow: the record', { timeout: PROCESS_TEST_MS }, () => {
   const emptyReads = (count: number): void => setEmptyReads(fake, count);
 
   beforeAll(async () => {
-    flow = scratchFlow({ clock: systemClock });
+    flow = scratchFlow({ clock: systemTextClock });
     ctx = flow.ctx;
     fake = flow.vaultFolder;
     specPath = join(flow.specRoot, 'ZZ-1-a-test.md');

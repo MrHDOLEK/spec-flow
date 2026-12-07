@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EXIT, type CliDeps } from '../cli/cli-command.ts';
 import { command as watchCommand, watchProgress } from '../cli/watch.ts';
-import { usageLine } from '../cli-help/help-pages.ts';
+import { usageLine } from '../lib/command-help/index.ts';
 import { MemoryRunStore, newSnapshot } from '../mastra/workflows/run-store.ts';
 import { streamProgress } from '../run-progress/progress-line.ts';
 import { progressLogPath } from '../run-progress/progress-log.ts';
@@ -13,7 +13,7 @@ import { ProgressPrinter } from '../run-progress/progress-printer.ts';
 import { hostStandIn, type HostStandIn } from './host-stand-in.fixture.ts';
 import { terminalHosts } from './terminal-hosts.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
-import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { installPath } from '../lib/install-root/index.ts';
 
 const folders: string[] = [];

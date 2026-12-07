@@ -1,5 +1,5 @@
 import { homedir } from 'node:os';
-import { parsedArguments } from '../cli-help/argument-parser.ts';
+import { parsedArguments } from '../lib/command-help/index.ts';
 import type { RunViewFactory } from '../flow-contracts/run-view.ts';
 import { readStatus } from '../mastra/workflows/run-store.ts';
 import { followProgress } from '../run-progress/progress-follow.ts';
@@ -8,7 +8,7 @@ import { progressLogPath } from '../run-progress/progress-log.ts';
 import { lineView } from '../run-view/line-view.ts';
 import { ProgressRows } from '../run-view/progress-rows.ts';
 import { terminalView } from '../run-view/terminal-view.ts';
-import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
 
@@ -21,7 +21,7 @@ const NO_PROMPTS = { answer: () => {}, ownerLine: () => {} };
 const spec: CliCommandSpec = {
   name: 'watch',
   group: 'Inspect',
-  summary: 'Follow the progress log of a spec.',
+  headline: 'Follow the progress log of a spec.',
   description: `Prints the last ${WATCH_LINES} lines of the progress log of a spec, then each new line, until you stop it with Ctrl-C.`,
   arguments: [{ name: 'ID', description: 'The spec ID, such as AG-9.', required: true }],
   options: [

@@ -1,7 +1,7 @@
 import type { ActorOutcome, ActorStep, LaunchRun } from '../../actor-launch/actor-launch.ts';
 import type { NotesBackendKind } from '../../flow-contracts/notes-backend.ts';
 import type { ProgressSink } from '../../flow-contracts/progress-events.ts';
-import type { Redactor } from '../../flow-contracts/secret-redactor.ts';
+import type { Redactor } from '../../lib/secret-redaction/index.ts';
 import type { RunStep } from '../../flow-order/actor-order.ts';
 import type { SliceWorktrees } from './developer-slices.ts';
 import type { FlowRecord, SpecFacts } from '../../flow-contracts/flow-record.ts';

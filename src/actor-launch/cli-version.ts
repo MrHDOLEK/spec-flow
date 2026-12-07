@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
+import { compareVersions, parseVersion, type Version, type VersionDifference, versionText } from '../lib/version-order/index.ts';
 
 export type CliVersionVerdict =
   | { kind: 'ok' }
@@ -11,41 +12,30 @@ export type CliVersionVerdict =
   | { kind: 'refused'; message: string };
 
 const SDK_PACKAGE = '@anthropic-ai/claude-agent-sdk';
-const VERSION_PATTERN = /(\d+)\.(\d+)\.(\d+)/;
-
-type Version = { major: number; minor: number; patch: number };
-
-function toVersion(text: string): Version | undefined {
-  const match = VERSION_PATTERN.exec(text);
-  if (!match) return undefined;
-  const [, major, minor, patch] = match;
-  return { major: Number(major), minor: Number(minor), patch: Number(patch) };
-}
 
 export function parseCliVersion(output: string): string {
-  return VERSION_PATTERN.exec(output)?.[0] ?? '';
+  return versionText(output);
 }
 
 export function compareCliVersion(installed: string, expected: string): CliVersionVerdict {
-  const have = toVersion(installed);
-  const want = toVersion(expected);
+  const have: Version | undefined = parseVersion(installed);
+  const want: Version | undefined = parseVersion(expected);
   if (!have || !want) {
     return { kind: 'refused', message: `refused: claude printed no version, the agent SDK expects ${expected}` };
   }
   const expectedBy = `${expected}, the version the agent SDK expects`;
-  if (have.major !== want.major || have.minor !== want.minor) {
+  const difference: VersionDifference | undefined = compareVersions(have, want);
+  if (difference === undefined) return { kind: 'ok' };
+  if (difference.part !== 'patch') {
     return {
       kind: 'refused',
       message: `refused: claude ${installed} differs in major or minor from ${expectedBy}. Update the SDK in package.json.`,
     };
   }
-  if (have.patch < want.patch) {
+  if (!difference.newer) {
     return { kind: 'refused', message: `refused: claude ${installed} is older than ${expectedBy}. Update claude.` };
   }
-  if (have.patch > want.patch) {
-    return { kind: 'warning', message: `warning: claude ${installed} is newer than ${expectedBy}` };
-  }
-  return { kind: 'ok' };
+  return { kind: 'warning', message: `warning: claude ${installed} is newer than ${expectedBy}` };
 }
 
 export function sdkExpectedCliVersion(): string {

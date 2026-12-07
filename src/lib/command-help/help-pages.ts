@@ -1,19 +1,19 @@
 import {
-  type ArgumentSpec,
+  type ArgumentShape,
   argumentsOf,
-  type CommandSpec,
+  type CommandShape,
   type Example,
-  type GroupedCommandSpec,
+  type GroupedCommandShape,
   HELP_OPTION,
-  type OptionSpec,
+  type OptionShape,
   optionsOf,
   subcommandsOf,
   VERSION_OPTION,
-} from './command-spec.ts';
+} from './command-shape.ts';
 import { type Cell, panel, panelInnerWidth, type Row, tableLines, wrapCell } from './text-panel.ts';
 import { Paint, type Screen } from './terminal-screen.ts';
 
-export type ToolSpec = { name: string; summary: string; groups: readonly string[] };
+export type ToolShape = { name: string; headline: string; groups: readonly string[] };
 
 const COMMAND_WORD = '<command>';
 const OPTIONS_WORD = '[options]';
@@ -21,15 +21,15 @@ const EXAMPLE_INDENT = '  ';
 const PARAGRAPH_FRAME_WIDTH = 2;
 const TITLES = { arguments: 'Arguments', options: 'Options', commands: 'Commands', examples: 'Examples', error: 'Error' } as const;
 
-function argumentName(argument: ArgumentSpec): string {
+function argumentName(argument: ArgumentShape): string {
   return `<${argument.name}>${argument.variadic ? '...' : ''}`;
 }
 
-function argumentWord(argument: ArgumentSpec): string {
+function argumentWord(argument: ArgumentShape): string {
   return argument.required ? argumentName(argument) : `[${argumentName(argument)}]`;
 }
 
-export function usageLine(tool: string, path: readonly CommandSpec[]): string {
+export function usageLine(tool: string, path: readonly CommandShape[]): string {
   const last = path.at(-1);
   const tail = last === undefined || subcommandsOf(last).length > 0 ? [COMMAND_WORD] : argumentsOf(last).map(argumentWord);
   return [tool, ...path.map((spec) => spec.name), ...tail, OPTIONS_WORD].join(' ');
@@ -69,19 +69,19 @@ class HelpWriter {
     return wrapCell(segments, this.#screen.width - PARAGRAPH_FRAME_WIDTH).map((line) => ` ${line}`);
   }
 
-  titleCell(tool: ToolSpec): Cell {
-    return [{ text: `${tool.name}:`, paint: this.#paint.bold }, { text: tool.summary }];
+  titleCell(tool: ToolShape): Cell {
+    return [{ text: `${tool.name}:`, paint: this.#paint.bold }, { text: tool.headline }];
   }
 
   usage(line: string): string[] {
     return [` ${this.#paint.bold('Usage:')} ${line}`];
   }
 
-  commandRow(spec: CommandSpec): Row {
-    return [[{ text: spec.name, paint: this.#paint.name }], [{ text: spec.summary }]];
+  commandRow(spec: CommandShape): Row {
+    return [[{ text: spec.name, paint: this.#paint.name }], [{ text: spec.headline }]];
   }
 
-  optionRow(option: OptionSpec): Row {
+  optionRow(option: OptionShape): Row {
     const notes = [
       ...(option.default === undefined || option.default === false ? [] : [`[default: ${String(option.default)}]`]),
       ...(option.choices === undefined ? [] : [`[choices: ${option.choices.join(', ')}]`]),
@@ -94,7 +94,7 @@ class HelpWriter {
     ];
   }
 
-  argumentRow(argument: ArgumentSpec): Row {
+  argumentRow(argument: ArgumentShape): Row {
     return [
       [{ text: argument.required ? '*' : '', paint: this.#paint.red }],
       [{ text: argumentName(argument), paint: this.#paint.cyan }],
@@ -116,12 +116,12 @@ class HelpWriter {
   }
 }
 
-function groupOrder(tool: ToolSpec, commands: readonly GroupedCommandSpec[]): string[] {
+function groupOrder(tool: ToolShape, commands: readonly GroupedCommandShape[]): string[] {
   const named = commands.map((spec) => spec.group);
   return [...tool.groups.filter((group) => named.includes(group)), ...new Set(named.filter((group) => !tool.groups.includes(group)))];
 }
 
-export function toolHelp(tool: ToolSpec, commands: readonly GroupedCommandSpec[], screen: Screen): string {
+export function toolHelp(tool: ToolShape, commands: readonly GroupedCommandShape[], screen: Screen): string {
   const writer = new HelpWriter(screen);
   const groups = groupOrder(tool, commands).flatMap((group) =>
     writer.panel(group, writer.table(commands.filter((spec) => spec.group === group).map((spec) => writer.commandRow(spec)))),
@@ -138,7 +138,7 @@ export function toolHelp(tool: ToolSpec, commands: readonly GroupedCommandSpec[]
   ].join('\n');
 }
 
-export function commandHelp(tool: string, path: readonly CommandSpec[], screen: Screen): string {
+export function commandHelp(tool: string, path: readonly CommandShape[], screen: Screen): string {
   const writer = new HelpWriter(screen);
   const spec = path.at(-1);
   if (spec === undefined) return '';
@@ -147,7 +147,7 @@ export function commandHelp(tool: string, path: readonly CommandSpec[], screen: 
   return [
     ...writer.usage(usageLine(tool, path)),
     '',
-    ...writer.paragraph(spec.summary),
+    ...writer.paragraph(spec.headline),
     ...(spec.description === '' ? [] : ['', ...writer.paragraph(spec.description)]),
     '',
     ...(argumentLines.length > 0 ? writer.panel(TITLES.arguments, argumentLines) : []),

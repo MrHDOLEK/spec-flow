@@ -15,7 +15,7 @@ import { callbackRun, policyPlace } from '../actor-callbacks/callback-run.fixtur
 import { type HookedMode, hookedBox } from '../actor-callbacks/hooked-claude.fixture.ts';
 import { developerProfile, launchPolicy } from './launch-policy.fixture.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
-import { SecretRedactor } from '../secret-redaction/secret-redaction.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 
 const SOCKET = '/tmp/spec-run-agents/1-developer.sock';
 const MINUTE_MS = 60_000;

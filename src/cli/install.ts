@@ -1,4 +1,4 @@
-import { parsedArguments } from '../cli-help/argument-parser.ts';
+import { parsedArguments } from '../lib/command-help/index.ts';
 import { ACTOR_MARKER_NAME } from '../flow-contracts/actor-environment.ts';
 import { processMachineContext } from '../machine-setup/machine-context.ts';
 import { installMachine } from '../machine-setup/machine-setup.ts';
@@ -7,7 +7,7 @@ import { type CliCommand, type CliCommandSpec, EXIT } from './cli-command.ts';
 const spec: CliCommandSpec = {
   name: 'install',
   group: 'Set up',
-  summary: 'Set up or check the machine.',
+  headline: 'Set up or check the machine.',
   description:
     'Sets up each part of the machine that is missing, such as Node through nvm, the packages and the notes vault. Open Obsidian once before the install.',
   options: [

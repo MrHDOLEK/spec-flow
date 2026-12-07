@@ -1,25 +1,38 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { isParseError, scannedArguments, unknownOptionError } from './cli-help/argument-parser.ts';
-import { type CommandSpec, HELP_OPTION, subcommandNamed, subcommandsOf, VERSION_OPTION } from './cli-help/command-spec.ts';
-import { commandHelp, errorPage, helpCommand, type ToolSpec, toolHelp } from './cli-help/help-pages.ts';
-import { nearestName } from './cli-help/nearest-name.ts';
-import { type Screen, screenOf } from './cli-help/terminal-screen.ts';
+import {
+  commandHelp,
+  type CommandShape,
+  errorPage,
+  HELP_OPTION,
+  helpCommand,
+  isParseError,
+  scannedArguments,
+  type Screen,
+  screenOf,
+  subcommandNamed,
+  subcommandsOf,
+  toolHelp,
+  type ToolShape,
+  unknownOptionError,
+  VERSION_OPTION,
+} from './lib/command-help/index.ts';
+import { nearestName } from './lib/similar-names/index.ts';
 import { type CliCommand, type CliDeps, COMMAND_GROUPS, EXIT, TOOL_NAME, UsageError } from './cli/cli-command.ts';
 import { allCommands, commandNamed } from './cli/command-catalog.ts';
 import type { Mastra } from '@mastra/core';
 import type { ProcessWiring } from './mastra/run-wiring.ts';
 import type { CollectorExporter } from './run-telemetry/collector-export.ts';
 import type { SpanMeter } from './run-telemetry/span-meter.ts';
-import { errorText } from './error-text/error-text.ts';
+import { errorText } from './lib/error-text/index.ts';
 import { installPath } from './lib/install-root/index.ts';
 
 export { EXIT } from './cli/cli-command.ts';
 export type { CliCommand, CliDeps } from './cli/cli-command.ts';
 
-const TOOL: ToolSpec = {
+const TOOL: ToolShape = {
   name: TOOL_NAME,
-  summary: "runs the spec flow's actors on a spec, each actor in its own Claude Agent SDK session.",
+  headline: "runs the spec flow's actors on a spec, each actor in its own Claude Agent SDK session.",
   groups: COMMAND_GROUPS,
 };
 const HELP_WORD = 'help';
@@ -93,7 +106,7 @@ class CommandLine {
     return command;
   }
 
-  #subcommand(spec: CommandSpec, name: string | undefined): CommandSpec | undefined {
+  #subcommand(spec: CommandShape, name: string | undefined): CommandShape | undefined {
     if (name === undefined) return undefined;
     const sub = subcommandNamed(spec, name);
     if (!sub) throw new UsageError(`unknown command ${name} for ${spec.name}`, nearestName(name, subcommandsOf(spec).map((known) => known.name)));
@@ -115,7 +128,7 @@ class CommandLine {
     return EXIT.done;
   }
 
-  #commandHelp(spec: CommandSpec, sub: CommandSpec | undefined): number {
+  #commandHelp(spec: CommandShape, sub: CommandShape | undefined): number {
     this.#deps.print(commandHelp(TOOL_NAME, sub ? [spec, sub] : [spec], this.#screens.out));
     return EXIT.done;
   }
@@ -136,7 +149,7 @@ const RUN_VIEW_COMMANDS: ReadonlySet<string | undefined> = new Set(['start', 're
 
 async function processDeps(command: string | undefined): Promise<ProcessDeps> {
   const { processFlowParts, processHangupWiring, repositoryPath, runTerminal, StaleLines } = await import('./mastra/run-wiring.ts');
-  const { SecretRedactor } = await import('./secret-redaction/secret-redaction.ts');
+  const { SecretRedactor } = await import('./lib/secret-redaction/index.ts');
   const { SpanMeter } = await import('./run-telemetry/span-meter.ts');
   const stale = new StaleLines();
   const redactor = new SecretRedactor();

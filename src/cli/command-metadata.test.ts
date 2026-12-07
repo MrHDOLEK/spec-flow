@@ -1,8 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parserOptions } from '../cli-help/argument-parser.ts';
-import { type CommandSpec, parsedOptionsOf, subcommandsOf } from '../cli-help/command-spec.ts';
+import { parserOptions, type CommandShape, parsedOptionsOf, subcommandsOf } from '../lib/command-help/index.ts';
 import { COMMAND_GROUPS } from './cli-command.ts';
 import { allCommands } from './command-catalog.ts';
 
@@ -23,11 +22,11 @@ function importedText(name: string): string {
   return [...source(name).matchAll(LOCAL_IMPORT)].map(([, imported]) => source(imported ?? '')).join('\n');
 }
 
-function listedOptions(spec: CommandSpec): Set<string> {
+function listedOptions(spec: CommandShape): Set<string> {
   return new Set(parsedOptionsOf(spec).map((option) => `${option.type} --${option.name}`));
 }
 
-function everySpec(spec: CommandSpec): CommandSpec[] {
+function everySpec(spec: CommandShape): CommandShape[] {
   return [spec, ...subcommandsOf(spec)];
 }
 
@@ -68,7 +67,7 @@ describe('command metadata', () => {
     for (const { spec } of commands) {
       expect(COMMAND_GROUPS).toContain(spec.group);
       for (const each of everySpec(spec)) {
-        expect(each.summary, each.name).toMatch(/^[A-Z].*\.$/);
+        expect(each.headline, each.name).toMatch(/^[A-Z].*\.$/);
         expect(each.description, each.name).not.toBe('');
         expect(each.examples.length, each.name).toBeGreaterThan(0);
         expect(each.examples.length, each.name).toBeLessThanOrEqual(MOST_EXAMPLES);

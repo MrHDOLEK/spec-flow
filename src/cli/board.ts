@@ -6,24 +6,24 @@ const BOARD_ACTIONS: BoardAction[] = ['init', 'sync', 'show'];
 const spec: CliCommandSpec = {
   name: 'board',
   group: 'Board and notes',
-  summary: 'Make, sync or show the board in the vault.',
+  headline: 'Make, sync or show the board in the vault.',
   description: 'The board in the vault holds one card per spec. Each command works on the board of this repository.',
   subcommands: [
     {
       name: 'init',
-      summary: "Make the board and the repository's project hook.",
+      headline: "Make the board and the repository's project hook.",
       description: 'Makes Boards/Pipeline.md in the vault and the project hook docs/specs/README.md in this repository.',
       examples: [{ command: 'spec-run board init', description: 'Prepare this repository for the flow.' }],
     },
     {
       name: 'sync',
-      summary: "Rebuild this repository's cards from its spec files.",
+      headline: "Rebuild this repository's cards from its spec files.",
       description: 'Rebuilds the card of each spec of this repository from its spec file.',
       examples: [{ command: 'spec-run board sync', description: 'Rebuild the cards of this repository.' }],
     },
     {
       name: 'show',
-      summary: 'Print the board.',
+      headline: 'Print the board.',
       description: 'Prints each column of the board with its cards.',
       examples: [{ command: 'spec-run board show', description: 'Print the board.' }],
     },
