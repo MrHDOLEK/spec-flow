@@ -30,6 +30,15 @@ function folderWithSpec(id: string): string {
   return folder;
 }
 
+function panelText(lines: string[]): string {
+  return lines
+    .join('\n')
+    .split('\n')
+    .filter((line) => line.startsWith('│'))
+    .map((line) => line.slice(1, -1).trim())
+    .join(' ');
+}
+
 function cli(result: EngineResult = { status: 'success' }) {
   const out: string[] = [];
   const err: string[] = [];
@@ -112,7 +121,7 @@ describe('cli', { timeout: PROCESS_TEST_MS }, () => {
     await store.put(newSnapshot('ZZ-1', false));
     expect(await main(['status', '--history'], deps)).toBe(EXIT.usage);
     expect(out).toEqual([]);
-    expect(err[0]).toBe('status --history takes one spec ID');
+    expect(panelText(err)).toBe('status --history takes one spec ID');
   });
 
   it('cli: start passes --auto and --noauto, and start alone keeps the spec’s auto', async () => {
@@ -131,7 +140,7 @@ describe('cli', { timeout: PROCESS_TEST_MS }, () => {
     const { deps, requests, err } = cli();
     expect(await main(['start', 'ZZ-1', '--auto', '--noauto'], deps)).toBe(EXIT.usage);
     expect(requests).toEqual([]);
-    expect(err[0]).toBe('--auto and --noauto exclude each other');
+    expect(panelText(err)).toBe('--auto and --noauto exclude each other');
   });
 
   it('cli: resume passes --accept-lines', async () => {
@@ -198,7 +207,7 @@ describe('cli', { timeout: PROCESS_TEST_MS }, () => {
       { title: 'A title', id: undefined, brief: 'why\n', work: undefined, worktree: true, auto: true },
       { title: 'Print the date', id: 'ZZ-7', brief: undefined, work: 'why\n', worktree: false, auto: false },
     ]);
-    expect(err[0]).toBe(`--brief names a file, and ${join(folder, 'missing.md')} is none`);
+    expect(panelText(err.slice(0, 1))).toBe(`--brief names a file, and ${join(folder, 'missing.md')} is none`);
     expect(boards).toEqual(['sync']);
     expect(out).toEqual(['ZZ-4 opened', 'ZZ-4 opened', 'board sync']);
   });
@@ -210,10 +219,11 @@ describe('cli', { timeout: PROCESS_TEST_MS }, () => {
     expect(sessions).toEqual(['served']);
   });
 
-  it('cli: an unknown command or option prints the usage', async () => {
+  it('cli: an unknown command or option prints an error panel and the help to try', async () => {
     const { deps, err } = cli();
     expect(await main(['stop', 'ZZ-1'], deps)).toBe(EXIT.usage);
     expect(await main(['start', 'ZZ-1', '--bypass'], deps)).toBe(EXIT.usage);
-    expect(err.filter((line) => line.startsWith('usage: spec-run'))).toHaveLength(2);
+    expect(err.map((page) => page.split('\n').at(-1))).toEqual([" Try 'spec-run --help'", " Try 'spec-run start --help'"]);
+    expect(panelText(err)).toBe('unknown command stop unknown option --bypass');
   });
 });

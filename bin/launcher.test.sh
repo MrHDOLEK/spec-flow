@@ -131,6 +131,12 @@ launch "$launcher" install --uninstall-nvm
 check sh -c 'test "$1" = 1 && grep -q "not installed by spec-run" "$2" && ! grep -q "^brew" "$3"' _ "$(code)" "$tmp/err" "$log"
 
 fresh; with_nvm_dir; : > "$tmp/node-installed"
+name="install --help shows the help and installs nothing"
+launch "$launcher" install --help
+check logged "node $project/src/cli.ts install --help"
+check not_logged "nvm install"
+
+fresh; with_nvm_dir; : > "$tmp/node-installed"
 name="the run path execs node with no op run"
 launch "$launcher" status ZZ-1
 check logged "node $project/src/cli.ts status ZZ-1"

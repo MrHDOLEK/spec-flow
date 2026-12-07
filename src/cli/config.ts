@@ -1,14 +1,14 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { parseArgs } from 'node:util';
+import { parsedArguments } from '../cli-help/argument-parser.ts';
 import { ACTOR_NAMES, type ActorName } from '../run-configuration/configuration-schema.ts';
 import { dotted, leaves, type Origin } from '../run-configuration/layer-merge.ts';
 import { ACTOR_MARKER_NAME } from '../flow-contracts/actor-environment.ts';
 import { type ConfigurationPlaces, loadConfiguration, userFile } from '../run-configuration/run-configuration.ts';
 import { editUserFile, setUserValue } from '../run-configuration/user-file-edit.ts';
 import { ConfigurationError } from '../run-configuration/yaml-layer.ts';
-import { type CliCommand, type CliDeps, EXIT, UsageError } from './cli-command.ts';
+import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { heldRuns, notesChangeRefusal, notesInUse, openRuns } from './vault.ts';
 
 const ACTIONS = ['show', 'check', 'set', 'edit'] as const;
@@ -96,16 +96,61 @@ async function config(deps: CliDeps, action: Action, positionals: string[], with
   return EXIT.done;
 }
 
+const spec: CliCommandSpec = {
+  name: 'config',
+  group: 'Set up',
+  summary: 'Show, check and edit the configuration.',
+  description:
+    'The configuration has four layers: the defaults, the user file, the repository file and the environment. set and edit change the user file only. Inside an actor, set and edit refuse.',
+  subcommands: [
+    {
+      name: 'show',
+      summary: 'Print each value of the configuration.',
+      description: 'Prints each value as a dotted path and its value, after all layers join.',
+      arguments: [{ name: 'actor', description: 'Show the values under actors for this actor only.', required: false, choices: ACTOR_NAMES }],
+      options: [{ name: 'origin', type: 'boolean', description: 'Name the layer and the file of each value.' }],
+      examples: [{ command: 'spec-run config show qa --origin', description: 'Show each value of qa and the layer it comes from.' }],
+    },
+    {
+      name: 'check',
+      summary: 'Check the configuration and the notes backend of the open runs.',
+      description: 'Loads every layer and names the files. It fails when an open or suspended run uses another notes backend.',
+      examples: [{ command: 'spec-run config check', description: 'Check the configuration.' }],
+    },
+    {
+      name: 'set',
+      summary: 'Set one value in the user file.',
+      description: 'Writes one value into the user file, then checks the whole configuration. A change of the notes backend refuses while a run holds it.',
+      arguments: [
+        { name: 'path', description: 'The dotted path of the value, such as limits.critics.', required: true },
+        { name: 'value', description: 'The new value.', required: true },
+      ],
+      examples: [{ command: 'spec-run config set limits.critics 3', description: 'Allow three critic rounds.' }],
+    },
+    {
+      name: 'edit',
+      summary: 'Open the user file in VISUAL or EDITOR.',
+      description: 'Opens a copy of the user file in VISUAL or EDITOR, checks it, then writes it back.',
+      examples: [{ command: 'EDITOR=vim spec-run config edit', description: 'Edit the user file in vim.' }],
+    },
+  ],
+  examples: [
+    { command: 'spec-run config check', description: 'Check the configuration.' },
+    { command: 'spec-run config set notes.backend folder', description: 'Keep the notes in a folder.' },
+  ],
+};
+
 export const command: CliCommand = {
-  usage: ['config show [<actor>] [--origin] | check | set <path> <value> | edit'],
+  spec,
   run: async (args, deps) => {
-    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { origin: { type: 'boolean' } } });
-    const [action, ...rest] = positionals;
+    const parsed = parsedArguments(spec, args);
+    const [action, ...rest] = parsed.positionals;
     const known = ACTIONS.find((name) => name === action);
     if (!known) throw new UsageError('config takes show, check, set or edit');
-    if (values.origin && known !== 'show') throw new UsageError('--origin goes with config show');
+    const origin = parsed.flag('origin') === true;
+    if (origin && known !== 'show') throw new UsageError('--origin goes with config show');
     try {
-      return await config(deps, known, rest, values.origin === true);
+      return await config(deps, known, rest, origin);
     } catch (error) {
       if (!(error instanceof ConfigurationError)) throw error;
       deps.warn(error.message);

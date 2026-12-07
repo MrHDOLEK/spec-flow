@@ -1,9 +1,9 @@
 import { homedir } from 'node:os';
-import { parseArgs } from 'node:util';
+import { parsedArguments } from '../cli-help/argument-parser.ts';
 import type { RunRequestBody } from '../flow-contracts/remote-owner.ts';
 import type { RunViewFactory } from '../flow-contracts/run-view.ts';
 import type { Redactor } from '../flow-contracts/secret-redactor.ts';
-import { type CliCommand, type CliDeps, EXIT } from './cli-command.ts';
+import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
 
 const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
@@ -50,13 +50,26 @@ export async function attachTo(place: AttachPlace, deps: CliDeps, view: ViewChoi
   }
 }
 
+const spec: CliCommandSpec = {
+  name: 'attach',
+  group: 'Server and sessions',
+  summary: 'Follow a spec that runs under serve, and answer its prompts.',
+  description: 'Connects to the run server, shows the run of one spec and takes your answers to its questions and permissions. It opens no panels.',
+  arguments: [{ name: 'ID', description: 'The spec ID, such as AG-9.', required: true }],
+  options: [{ name: 'url', type: 'string', value: 'url', description: 'The URL of the run server. Without it, the URL comes from serve.host and serve.port.' }],
+  examples: [
+    { command: 'spec-run attach AG-9', description: 'Follow AG-9 on the local run server.' },
+    { command: 'spec-run attach AG-9 --url http://127.0.0.1:4112', description: 'Follow AG-9 on the run server at this URL.' },
+  ],
+};
+
 async function attach(view: ViewChoice, args: string[], deps: CliDeps): Promise<number> {
-  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { url: { type: 'string' } } });
-  const specId = formedId(oneId(positionals, 'attach'), 'attach');
-  return attachTo({ specId, url: values.url }, deps, view);
+  const parsed = parsedArguments(spec, args);
+  const specId = formedId(oneId(parsed.positionals, 'attach'), 'attach');
+  return attachTo({ specId, url: parsed.text('url') }, deps, view);
 }
 
 export const command: CliCommand = {
-  usage: ['attach <ID> [--url <url>]'],
+  spec,
   run: (args, deps) => attach(shownView, args, deps),
 };

@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { parseArgs } from 'node:util';
 import { createSdkMcpServer, type McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
+import { parsedArguments } from '../cli-help/argument-parser.ts';
 import { browserToolNames, listsEvaluate } from '../actor-browser/browser-server.ts';
 import { type ActorContext, actorOperationsFor } from '../actor-operations/actor-scope.ts';
 import { type AccountPlaces, claudeAccounts } from '../claude-accounts/claude-accounts.ts';
@@ -18,7 +18,7 @@ import { repositoryPath } from '../mastra/run-wiring.ts';
 import { ACTOR_NAMES, type ActorName, type RunConfiguration } from '../run-configuration/configuration-schema.ts';
 import { loadConfiguration } from '../run-configuration/run-configuration.ts';
 import { secretSource } from '../secret-source/secret-source.ts';
-import { type CliCommand, type CliDeps, EXIT, UsageError } from './cli-command.ts';
+import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 
 type ServerEntry = { name: string; kind: string; tools?: string[] };
 
@@ -222,14 +222,28 @@ function textLines(list: AccessList): string[] {
   ];
 }
 
+const spec: CliCommandSpec = {
+  name: 'access',
+  group: 'Inspect',
+  summary: 'Show what one actor may read, write, reach and load.',
+  description:
+    'Lists the runner, the account, the sandbox, the tools, the reads, the writes, the hosts, the servers, the plugins and the skills of one actor. No process starts. It names secrets, never their values.',
+  arguments: [{ name: 'actor', description: 'The actor to show.', required: true, choices: ACTOR_NAMES }],
+  options: [{ name: 'json', type: 'boolean', description: 'Print the list as JSON.' }],
+  examples: [
+    { command: 'spec-run access developer', description: 'Show what the developer may read, write and open.' },
+    { command: 'spec-run access qa --json', description: 'Print the access of qa as JSON.' },
+  ],
+};
+
 export const command: CliCommand = {
-  usage: ['access <actor> [--json]'],
+  spec,
   run: async (args, deps) => {
-    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { json: { type: 'boolean' } } });
-    const [actor, ...extra] = positionals;
+    const parsed = parsedArguments(spec, args);
+    const [actor, ...extra] = parsed.positionals;
     if (actor === undefined || extra.length > 0 || !isActorName(actor)) throw new UsageError(`access takes one of ${ACTOR_NAMES.join(', ')}`);
     const list = await accessList(deps, actor);
-    if (values.json === true) deps.print(JSON.stringify(list, null, 2));
+    if (parsed.flag('json') === true) deps.print(JSON.stringify(list, null, 2));
     else for (const line of textLines(list)) deps.print(line);
     return EXIT.done;
   },
