@@ -114,12 +114,12 @@ describe('callbacks', () => {
   });
 
   it('callback: a mode that the definition does not list refuses the call and names the listed modes', async () => {
-    const { callbacks } = setup('never', { mode: 'read-only' });
+    const { callbacks } = setup('never', { mode: 'unlisted' });
 
     const read = await hook(callbacks, 'PreToolUse')(preToolUse('Read', { file_path: '/tmp/today.sh' }), 'toolu-1', SIGNAL);
 
     expect(read).toMatchObject({
-      hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: 'The run refused this call: read-only is no permission mode of spec-flow: use one of ask, auto, boundary.' },
+      hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: `The run refused this call: unlisted is no permission mode of spec-flow: use one of ${specFlow.permissions.map((mode) => mode.name).join(', ')}.` },
     });
   });
 

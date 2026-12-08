@@ -10,6 +10,7 @@ import { claudeHome } from './claude-home.fixture.ts';
 import { type ProfileLaunch, type ProfileOptions, profileOptions } from './profile-options.ts';
 import { claudeSecretFiles, placedProfile, policyPaths } from './profile-places.ts';
 import { INSTALL_ROOT } from '../lib/install-root/index.ts';
+import { specFlow } from '../processes/spec-flow/dsl/index.ts';
 
 const REPOSITORY = INSTALL_ROOT;
 const FLOW_SERVER = createSdkMcpServer({ name: FLOW_SERVER_NAME, tools: [] });
@@ -84,9 +85,9 @@ describe('profile', () => {
   it('profile: a mode that the definition does not list stops the start with the names of its modes', () => {
     const home = claudeHome(DEFAULT_PLUGINS);
 
-    const outcome = profileOptions(launch('architect', home, { permissionMode: 'read-only' }));
+    const outcome = profileOptions(launch('architect', home, { permissionMode: 'unlisted' }));
 
-    expect(outcome).toEqual({ refused: 'read-only is no permission mode of spec-flow: use one of ask, auto, boundary' });
+    expect(outcome).toEqual({ refused: `unlisted is no permission mode of spec-flow: use one of ${specFlow.permissions.map((mode) => mode.name).join(', ')}` });
   });
 
   it('profile: on the all-sources path the user, project and local settings load with hooks off, and every plugin not on the profile is turned off', () => {
