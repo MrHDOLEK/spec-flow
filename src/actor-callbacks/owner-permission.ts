@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { type ActorRole, shownInput } from '../core/process-engine/values/index.ts';
+import { HumanGate } from '../core/process-engine/operators/index.ts';
+import { type ActorRole, ENGINE_PATH, type OperatorFlags, shownInput } from '../core/process-engine/values/index.ts';
 import type { Redactor } from '../lib/secret-redaction/index.ts';
-import type { PermissionOutcome, PromptQueue } from '../owner-prompts/prompt-queue.ts';
+import type { PermissionOutcome, PromptOwner, PromptQueue, ShownPermission } from '../owner-prompts/prompt-queue.ts';
 import type { Suspension } from '../run-stops/named-stops.ts';
 
 export type PermissionAsker = Pick<PromptQueue, 'askPermission'>;
@@ -22,6 +23,7 @@ export const ASK_REFUSALS: Record<ActorRole, string> = {
 export interface PermissionGateRun {
   readonly queue: PermissionAsker;
   readonly redactor: Redactor;
+  readonly operators: OperatorFlags;
   noteLog(noteActor: string, line: string): Promise<void>;
   suspend(noteActor: string, suspension: Suspension): Promise<void>;
   takeGrant(sessionId: string, inputHash: string): boolean;
@@ -56,13 +58,31 @@ export async function askOwnerPermission(ask: OwnerAsk, tool: string, input: Rec
   const { redactor } = ask.run;
   const detail = permissionDetail(tool, input, sessionId, redactor);
   await ask.run.noteLog(ask.noteActor, `permission asked: ${detail}`);
-  const outcome = await ask.run.queue.askPermission(
-    { owner: ask.owner, sessionId },
-    { tool, inputText: inputText(input, redactor), inputHash: hash, title: redactor.redact(title) },
-  );
+  const shown = { tool, inputText: inputText(input, redactor), inputHash: hash, title: redactor.redact(title) };
+  if (ask.run.operators.humanGate === ENGINE_PATH) return permissionGate(ask, { owner: ask.owner, sessionId }, shown, detail);
+  const outcome = await ask.run.queue.askPermission({ owner: ask.owner, sessionId }, shown);
+  await outcomeLogged(ask, hash, outcome);
+  if (outcome.kind === 'away') await ask.run.suspend(ask.noteActor, { stop: 'permission-prompt', detail });
+  return outcome;
+}
+
+function permissionGate(ask: OwnerAsk, asker: PromptOwner, shown: ShownPermission, detail: string): Promise<OwnerAnswer> {
+  return new HumanGate<PermissionOutcome, OwnerAnswer, PermissionOutcome>('turn-permission', {
+    ask: async () => {
+      const outcome = await ask.run.queue.askPermission(asker, shown);
+      return outcome.kind === 'away' ? { kind: 'away', waiting: outcome } : { kind: 'answered', answer: outcome };
+    },
+    hold: () => ask.run.suspend(ask.noteActor, { stop: 'permission-prompt', detail }),
+    held: async (outcome) => outcome,
+    passed: async (outcome) => {
+      await outcomeLogged(ask, shown.inputHash, outcome);
+      return outcome;
+    },
+  }).pass();
+}
+
+async function outcomeLogged(ask: OwnerAsk, hash: string, outcome: PermissionOutcome): Promise<void> {
   if (outcome.kind === 'allow') await ask.run.noteLog(ask.noteActor, `owner allowed ${hash}`);
   if (outcome.kind === 'deny') await ask.run.noteLog(ask.noteActor, `owner denied ${hash}`);
   if (outcome.kind === 'withdrawn') await ask.run.noteLog(ask.noteActor, `permission withdrawn ${hash}: the owner interrupted`);
-  if (outcome.kind === 'away') await ask.run.suspend(ask.noteActor, { stop: 'permission-prompt', detail });
-  return outcome;
 }

@@ -6,7 +6,8 @@ import type { ActorProcesses } from '../../adapters/coding-agent/index.ts';
 import type { PermissionAsker } from '../../actor-callbacks/owner-permission.ts';
 import type { LaunchPolicy } from '../../actor-profiles/launch-plan.ts';
 import { type LaunchLog, type StallTimer, compactedLine } from '../../adapters/coding-agent/index.ts';
-import { askOwner, type AskedQuestion, type AskOwnerResult } from '../../owner-prompts/ask-owner.ts';
+import { askOwner, type AskedQuestion, type AskOwnerInput, type AskOwnerResult } from '../../owner-prompts/ask-owner.ts';
+import { HumanGate } from '../../core/process-engine/operators/index.ts';
 import type { HangupDecided, HangupExit, HangupSignal, HangupSteps } from '../../core/process-engine/runtime/index.ts';
 import { SystemClock } from '../../lib/clock/index.ts';
 import {
@@ -22,6 +23,7 @@ import {
   type Answerer,
   type DeepReadonly,
   DEFAULT_WAIT_FOR,
+  ENGINE_PATH,
   type HumanRequest,
   type LanguageSettings,
   type MeterEvent,
@@ -115,6 +117,8 @@ export type RunControlDeps = {
 type SpecFlowDefinition = ProcessDefinition<SpecPlace, SpecTraits>;
 
 const HUMAN_ANSWERS: Answerer = { kind: 'human' };
+
+type LeftQuestions = { readonly suspension: Suspension; readonly result: AskOwnerResult };
 
 export class RunControl implements LaunchRun, RunPlace {
   readonly specId: string;
@@ -598,7 +602,7 @@ export class RunControl implements LaunchRun, RunPlace {
     this.apply({ kind: 'fields-set', fields: { openQuestions: questions.map((question) => question.id) } });
     await this.save();
     try {
-      return await askOwner({
+      const input: AskOwnerInput = {
         record: this.own,
         queue: this.promptQueue,
         suspender: this,
@@ -608,13 +612,35 @@ export class RunControl implements LaunchRun, RunPlace {
         waits: this.#waits(noteActor, liveAskRoundOpen(await this.record.noteText(noteActor))),
         today: this.today(),
         languages: this.#deps.languages,
-      });
+      };
+      if (this.operators.humanGate === ENGINE_PATH) return await this.#questionsGate(input);
+      return await askOwner(input);
     } finally {
       if (!this.#first) {
         this.#pending.splice(this.#pending.indexOf(pending), 1);
         this.apply({ kind: 'fields-set', fields: { openQuestions: [] } });
       }
     }
+  }
+
+  #questionsGate(input: AskOwnerInput): Promise<AskOwnerResult> {
+    return new HumanGate<AskOwnerResult, AskOwnerResult, LeftQuestions>('turn-questions', {
+      ask: async () => {
+        const left: { suspension?: Suspension } = {};
+        const result = await askOwner({
+          ...input,
+          suspender: {
+            suspend: async (_actor, suspension) => {
+              left.suspension = suspension;
+            },
+          },
+        });
+        return left.suspension === undefined ? { kind: 'answered', answer: result } : { kind: 'away', waiting: { suspension: left.suspension, result } };
+      },
+      hold: (waiting) => this.suspend(input.actor, waiting.suspension),
+      held: async (waiting) => waiting.result,
+      passed: async (result) => result,
+    }).pass();
   }
 
   #waits(noteActor: string, humanRound: boolean): (question: WaitingQuestion) => boolean {

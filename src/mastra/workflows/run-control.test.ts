@@ -141,7 +141,7 @@ describe('run control', () => {
       close: () => {},
     };
     control = build({ extra: { redactor, store, terminal } }).control;
-    const gate = { queue: control.queue, redactor, noteLog: async () => {}, suspend: async () => {}, takeGrant: () => false };
+    const gate = { queue: control.queue, redactor, operators: control.operators, noteLog: async () => {}, suspend: async () => {}, takeGrant: () => false };
     await askOwnerPermission(
       { run: gate, owner: 'developer', noteActor: 'developer', sessionId: () => 's-1' },
       'Bash',
@@ -460,7 +460,7 @@ describe('run control', () => {
     startStep(control, 'analyst', 'analyst', 'work');
     control.interrupts.set('analyst', () => {});
     const logged: string[] = [];
-    const gate = { queue: control.queue, redactor: control.redactor, noteLog: async (_note: string, line: string) => void logged.push(line), suspend: async () => {}, takeGrant: () => false };
+    const gate = { queue: control.queue, redactor: control.redactor, operators: control.operators, noteLog: async (_note: string, line: string) => void logged.push(line), suspend: async () => {}, takeGrant: () => false };
     const asked = askOwnerPermission({ run: gate, owner: 'analyst', noteActor: 'analyst', sessionId: () => 's-1' }, 'Bash', { command: 'git tag zz' }, '');
     await until(() => shown.length === 1);
     expect(control.interrupt('analyst')).toBe('interrupting analyst');

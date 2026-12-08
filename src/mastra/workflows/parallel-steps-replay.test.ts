@@ -3,8 +3,8 @@ import type { OperatorFlags } from '../../core/process-engine/values/index.ts';
 import { replayTrace, shadowLog } from './operator-replay.fixture.ts';
 import { SLICE_SCENARIOS } from './replay-scenarios.fixture.ts';
 
-const RECORDED: OperatorFlags = { routedSteps: 'engine', agentTurn: 'engine', parallelSteps: 'legacy' };
-const REPLAYED: OperatorFlags = { routedSteps: 'engine', agentTurn: 'engine', parallelSteps: 'engine' };
+const RECORDED: OperatorFlags = { routedSteps: 'engine', agentTurn: 'engine', parallelSteps: 'legacy', humanGate: 'engine' };
+const REPLAYED: OperatorFlags = { routedSteps: 'engine', agentTurn: 'engine', parallelSteps: 'engine', humanGate: 'engine' };
 const WATCHED = ['ParallelSteps'] as const;
 
 describe('replay 13c', () => {

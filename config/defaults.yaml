@@ -102,6 +102,7 @@ engine:
     routedSteps: engine
     agentTurn: engine
     parallelSteps: engine
+    humanGate: legacy
 actors:
   analyst:
     runner: claude-code

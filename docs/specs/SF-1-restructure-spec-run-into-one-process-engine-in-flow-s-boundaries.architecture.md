@@ -1454,6 +1454,73 @@ Decisions of slice 13c:
 - Left: in one round every slice starts at once, so `#notStarted` stops a later slice only in the host's `foreach`. No
   replay reaches it.
 
+What slice 13d built:
+
+- `HumanGate` (`E/operators/human-gate.ts:14`) asks a human. An answer passes the gate with that answer. An away
+  answer carries what waits on the human: the gate holds with it, then ends held. A gate that asks nobody returns
+  `GATE_AWAY` (`:12`) and holds at once. Its binding gives it a name (`:15`), which the replay counts.
+- The setting `engine.operators.humanGate` (`E/values/operator-flags.ts:14`, `config/defaults.yaml:105`).
+- With `engine`, `#gated` (`run-engine.ts:749`) sends each forced suspend that waits on a human through the gate. The
+  hold calls the same `RunControl.suspend` with the same stop, and the held end is the old end, mostly
+  `#finishSuspend`. The bindings:
+  - in a turn: `turn-words` (`#wordsGate`, `:625`) and `hand-off` (`#handOffGate`, `:674`)
+  - at a resume: `resumed-permission` (`#permissionGates`, `:1550`) and `resumed-words` (`#wordsGates`, `:1593`)
+  - `loop-limit` (`#loopLimitGate`, `:778`) and `agent-count` (`#agentCountGate`, `:1657`)
+  - `final-review` (`:1705`), `paused-rows` (`:1731`), `postmortem-actions` (`:1454`) and `leaving-auto` (`:1768`)
+  - two holds that ask nobody, through `#heldGate` (`:758`): `final-review-held` under auto (`:1286`) and
+    `agent-count-held` for slices over 5 with no count (`:1132`)
+- `RunControl.askOwner` (`run-control.ts:616`) runs `askOwner` inside `turn-questions` (`#questionsGate`, `:626`) with
+  a suspender that only notes the stop. The gate's hold then suspends. A question at the resume takes the same call.
+- `askOwnerPermission` (`src/actor-callbacks/owner-permission.ts:62`) runs `turn-permission` (`permissionGate`,
+  `:69`). It reads the flag through the required `PermissionGateRun.operators` (`:26`). `RunControl` fills it, and
+  the stand-ins take `shippedOperators()` (`src/actor-callbacks/callback-run.fixture.ts:33`) or `control.operators`.
+- At a resume, both paths ask a permission again through `RunControl.queue` (`run-engine.ts:1536`, `:1555`), so the
+  prompt stays in `#pending` (`run-control.ts:650`). An owner away again leaves it in the row's `queue`, and the next
+  resume asks it again.
+- The question texts, `shownPermission` and the tails after an answer moved into functions and methods that both
+  paths call, such as `loopLimitQuestion` (`run-engine.ts:289`) and `#finalReviewAnswered`.
+- The replay fixture watches `HumanGate.pass` (`operator-replay.fixture.ts:65`) and counts its passes per gate name
+  (`gatePassesOf`, `:237`). Each gate scenario lists the names it must pass (`gates`, `:49`). `shadowLog` (`:248`)
+  reports each listed name that the replay did not pass. A call can set the owner away, script the owner's words and
+  script the permission answers (`ReplayTerminal`, `:96`). A scripted turn can ask a permission and call a named stop
+  (`actor-script.fixture.ts:89`, `:93`).
+- `GATE_SCENARIOS` (`replay-scenarios.fixture.ts:210`) holds 24 scenarios, and each of the 14 gate names has at least
+  one. Five come from 13a to 13c: the loop limit, the critic that asks the away owner, the final review under auto,
+  six slices with no count and the slice that asks the away owner. Nineteen are new:
+  - a question answered at once, an away owner, and an owner away at two resumes in a row
+  - a permission prompt allowed at once, one allowed at the resume, one denied there, one whose owner is away at the
+    resume too, and one whose owner is away at the first resume and allows it at the second
+  - an interrupted turn whose words come at once, and one whose words wait over two resumes
+  - a hand-off question answered `go-on`, one answered `fresh`, and one with the owner away
+  - the final review question with the owner away, and a paused row with the owner away
+  - the owner away at the loop limit, and at the agent count
+  - leaving auto with the owner away, and the post-mortem actions with the owner away
+- `replay 13d` (`src/mastra/workflows/human-gate-replay.test.ts:11`) records them with the flag at `legacy` and replays
+  them at `engine`, the other flags at `engine`. Its second test (`:20`) holds on both paths that a permission
+  answered at the second resume reaches the waiting session. The unit test `human gate` holds the pass and the hold
+  order.
+
+Decisions of slice 13d:
+
+- Decision: the gate's away answer carries what waits. Options: a holder in each binding, or a third type parameter.
+  The questions gate and the permission gate end held with the away result that the ask produced.
+- Decision: the gate holds the stops that wait on a human, not every suspend. Options: every `suspend` call, or the
+  stops a human ends. A foreign line, `blocks`, `close-stopped`, the hang-up and the launch's watchers stop on a check
+  or a tool. The owner answers none of them through a request.
+- Decision: the questions and the permission prompts of a turn run on the gate in `RunControl` and
+  `owner-permission.ts`, not in `AgentTurn`'s away part. The legacy launch calls them itself, and the away part only
+  sees the answer after the suspend.
+- Decision: the stop answer at the loop limit and a count of zero hold the gate. The old code suspends on both, as on
+  an away owner.
+- Decision: the run row holds no `operatorFlags`. Each binding calls the same methods with the same stop in the same
+  order, so the stored state stays the same.
+- Decision: the replay counts passes per gate name, read from the spy's `this`, not from stack frames. Options: one
+  count per scenario, or one per name. A count per scenario stays green when one of two bindings goes.
+- Decision: a permission asked again at a resume goes through `RunControl.queue` on both paths. This changes three
+  legacy recordings, and no other. The resume that allows and the one that denies save one more row. The owner away
+  at the resume too saves one more row, and its suspended rows keep the permission in `queue`.
+- Left: the archive question of the close asks the owner but never suspends, so it stays outside the gate.
+
 ### Slice 13 — tasks, files owned, proofs, Must not
 
 One agent. It owns these files:

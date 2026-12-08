@@ -4,8 +4,8 @@ import { ended } from './actor-script.fixture.ts';
 import { type ReplayScenario, replayTrace, shadowLog } from './operator-replay.fixture.ts';
 import { onceAt, REPLAY_SCENARIOS, SLICE_SCENARIOS } from './replay-scenarios.fixture.ts';
 
-const RECORDED: OperatorFlags = { routedSteps: 'engine', agentTurn: 'legacy', parallelSteps: 'engine' };
-const REPLAYED: OperatorFlags = { routedSteps: 'engine', agentTurn: 'engine', parallelSteps: 'engine' };
+const RECORDED: OperatorFlags = { routedSteps: 'engine', agentTurn: 'legacy', parallelSteps: 'engine', humanGate: 'engine' };
+const REPLAYED: OperatorFlags = { routedSteps: 'engine', agentTurn: 'engine', parallelSteps: 'engine', humanGate: 'engine' };
 const WATCHED = ['AgentTurn', 'SecondOpinion', 'TaskStep'] as const;
 const SLICE_WATCHED = ['AgentTurn'] as const;
 

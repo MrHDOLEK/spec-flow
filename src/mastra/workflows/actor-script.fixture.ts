@@ -1,6 +1,7 @@
+import { askOwnerPermission, type OwnerAnswer } from '../../actor-callbacks/owner-permission.ts';
 import type { ActorOutcome, ActorStep, LaunchRun } from '../../actor-launch/actor-launch.ts';
 import type { AskedQuestion, AskOwnerResult } from '../../owner-prompts/ask-owner.ts';
-import type { ChosenAnswer, OwnerTerminal, ShownQuestion } from '../../owner-prompts/prompt-queue.ts';
+import type { ChosenAnswer, OwnerTerminal, PermissionAnswer, ShownQuestion } from '../../owner-prompts/prompt-queue.ts';
 import type { Suspension } from '../../run-stops/named-stops.ts';
 import type { FakeFlowRecord } from './flow-record.fixture.ts';
 
@@ -21,7 +22,7 @@ export class ScriptedTerminal implements OwnerTerminal {
     return { id: question.id, ...next };
   }
 
-  async allowOrDeny(): Promise<'allow'> {
+  async allowOrDeny(): Promise<PermissionAnswer> {
     return 'allow';
   }
 
@@ -35,6 +36,8 @@ export type Act = {
   log(line: string): Promise<void>;
   feedback(text: string): Promise<void>;
   ask(questions: AskedQuestion[]): Promise<AskOwnerResult>;
+  permission(tool: string, input: Record<string, unknown>): Promise<OwnerAnswer>;
+  stopNamed(name: string, line: string, entry?: string): Promise<string>;
 };
 
 export type Script = (act: Act) => Promise<ActorOutcome | undefined>;
@@ -83,6 +86,11 @@ export function scriptedLaunch(record: FakeFlowRecord, launches: ActorStep[], sc
       },
       feedback: async (text) => record.setSection(step.noteActor, 'Feedback', text),
       ask: (questions) => run.askOwner({ owner: step.owner, sessionId }, step.noteActor, questions),
+      stopNamed: async (name, line, entry) => {
+        stopped = true;
+        return run.stopRequested(step.noteActor, name, line, entry);
+      },
+      permission: (tool, input) => askOwnerPermission({ run, owner: step.owner, noteActor: step.noteActor, sessionId: () => sessionId }, tool, input, tool),
     };
     const outcome = (await script?.(act)) ?? (await wellBehaved(act));
     const suspension = run.suspended();

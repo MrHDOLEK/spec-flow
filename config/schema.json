@@ -2079,12 +2079,20 @@
                 "legacy",
                 "engine"
               ]
+            },
+            "humanGate": {
+              "type": "string",
+              "enum": [
+                "legacy",
+                "engine"
+              ]
             }
           },
           "required": [
             "routedSteps",
             "agentTurn",
-            "parallelSteps"
+            "parallelSteps",
+            "humanGate"
           ],
           "additionalProperties": false
         }

@@ -584,6 +584,7 @@ actors:
 | `engine.operators.routedSteps`                                             | `engine`. The other value, `legacy`, runs the old step order                             |
 | `engine.operators.agentTurn`                                               | `engine`. The other value, `legacy`, runs the old turns                                  |
 | `engine.operators.parallelSteps`                                           | `engine`. The other value, `legacy`, runs the old slices at once                         |
+| `engine.operators.humanGate`                                               | `legacy`. The other value, `engine`, runs the stops on the operator                      |
 | `actors.<name>`                                                            | one profile per actor in `defaults.yaml`                                                 |
 
 The context limit of an actor is the lower of `context.limitTokens` and 80 % of its context window. At that limit, the

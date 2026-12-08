@@ -16,6 +16,8 @@ export type { BranchEnd, Decided, LoopBranches } from './decided-loop.ts';
 export { DecidedLoop, ONWARD } from './decided-loop.ts';
 export type { StepBranches } from './parallel-steps.ts';
 export { ParallelSteps } from './parallel-steps.ts';
+export type { GateAsked } from './human-gate.ts';
+export { GATE_AWAY, HumanGate } from './human-gate.ts';
 export type { TurnFollowing, TurnParts } from './agent-turn/agent-turn.ts';
 export { AgentTurn, TURN_DONE } from './agent-turn/agent-turn.ts';
 export type { OpinionParts } from './agent-turn/second-opinion.ts';

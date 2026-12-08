@@ -5,12 +5,12 @@ import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import { vi } from 'vitest';
 import type { ActorStep } from '../../actor-launch/actor-launch.ts';
 import { ActorProcesses, LaunchLog } from '../../adapters/coding-agent/index.ts';
-import { AgentTurn, DecidedLoop, ParallelSteps, RoutedSteps, SecondOpinion, TaskStep } from '../../core/process-engine/operators/index.ts';
+import { AgentTurn, DecidedLoop, HumanGate, ParallelSteps, RoutedSteps, SecondOpinion, TaskStep } from '../../core/process-engine/operators/index.ts';
 import { ExecutionScope } from '../../core/process-engine/runtime/index.ts';
 import type { OperatorFlags } from '../../core/process-engine/values/index.ts';
 import type { RunStep } from '../../flow-order/actor-order.ts';
 import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
-import type { ChosenAnswer } from '../../owner-prompts/prompt-queue.ts';
+import type { ChosenAnswer, PermissionAnswer } from '../../owner-prompts/prompt-queue.ts';
 import { MemoryRecordLocks } from '../../processes/spec-flow/io/record-locks.fixture.ts';
 import { ACTORS } from '../../processes/spec-flow/values/index.ts';
 import { type Script, ScriptedTerminal, scriptedLaunch } from './actor-script.fixture.ts';
@@ -32,6 +32,9 @@ export type ReplayCall = {
   readonly last: RunStep;
   readonly answers?: readonly Omit<ChosenAnswer, 'id'>[];
   readonly acceptLines?: boolean;
+  readonly away?: boolean;
+  readonly words?: readonly string[];
+  readonly permissions?: readonly PermissionAnswer[];
 };
 
 export type ReplayScenario = {
@@ -43,6 +46,7 @@ export type ReplayScenario = {
   readonly notes?: (record: FakeFlowRecord) => Promise<void>;
   readonly script?: () => Script;
   readonly calls: readonly ReplayCall[];
+  readonly gates?: readonly string[];
 };
 
 const TRACE_KINDS = ['launches', 'shown', 'rows', 'ends', 'worktrees', 'acts', 'cards', 'decisions', 'documents', 'order'] as const;
@@ -58,6 +62,7 @@ const OPERATOR_PASSES = {
   SecondOpinion: () => vi.spyOn(SecondOpinion.prototype, 'opinion'),
   TaskStep: () => vi.spyOn(TaskStep.prototype, 'run'),
   ParallelSteps: () => vi.spyOn(ParallelSteps.prototype, 'steps'),
+  HumanGate: () => vi.spyOn(HumanGate.prototype, 'pass'),
 } as const;
 
 export type OperatorName = keyof typeof OPERATOR_PASSES;
@@ -65,6 +70,8 @@ export type OperatorName = keyof typeof OPERATOR_PASSES;
 export type ReplayTrace = {
   readonly lines: Readonly<Record<TraceKind, readonly string[]>>;
   readonly operatorPasses: Readonly<Partial<Record<OperatorName, number>>>;
+  readonly gatePasses: Readonly<Record<string, number>>;
+  readonly gatesToPass: readonly string[];
 };
 
 type Trail = Record<TraceKind, string[]>;
@@ -84,6 +91,25 @@ function heard<T>(trail: Trail, kind: EventKind, list: T[], line: (item: T) => s
     for (const item of items) traced(trail, kind, line(item));
     return push(...items);
   };
+}
+
+class ReplayTerminal extends ScriptedTerminal {
+  readonly #words: string[];
+  readonly #permissions: PermissionAnswer[];
+
+  constructor(call: ReplayCall) {
+    super([...(call.answers ?? [])], call.away !== true);
+    this.#words = [...(call.words ?? [])];
+    this.#permissions = [...(call.permissions ?? [])];
+  }
+
+  async words(): Promise<string> {
+    return this.#words.shift() ?? '';
+  }
+
+  override async allowOrDeny(): Promise<PermissionAnswer> {
+    return this.#permissions.shift() ?? 'allow';
+  }
 }
 
 class TracedStore extends MemoryRunStore {
@@ -139,7 +165,7 @@ async function playedCalls(scenario: ReplayScenario, record: FakeFlowRecord, fol
   heard(trail, 'launches', launches, (step) => JSON.stringify(step));
   const launch = scriptedLaunch(record, launches, scenario.script?.());
   for (const call of scenario.calls) {
-    const terminal = new ScriptedTerminal([...(call.answers ?? [])]);
+    const terminal = new ReplayTerminal(call);
     heard(trail, 'shown', terminal.shown, (text) => text);
     const snapshot = call.kind === 'start' ? startSnapshot(scenario) : await store.latest(REPLAY_SPEC);
     if (snapshot === undefined) throw new Error(`${scenario.name}: a resume with no saved row`);
@@ -198,12 +224,20 @@ export async function replayTrace(scenario: ReplayScenario, operators: OperatorF
     await playedCalls(scenario, record, folder, operators, trail);
     trail.documents.push(...(await documentsOf(record)));
     const operatorPasses = Object.fromEntries(passes.map(([operator, spy]) => [operator, spy.mock.calls.length]));
-    return { lines: normalised(trail, [folder, record.folder.folder]), operatorPasses };
+    const gatePasses = gatePassesOf(passes.flatMap(([operator, spy]): unknown[] => (operator === 'HumanGate' ? [...spy.mock.contexts] : [])));
+    const gatesToPass = watched.includes('HumanGate') ? (scenario.gates ?? []) : [];
+    return { lines: normalised(trail, [folder, record.folder.folder]), operatorPasses, gatePasses, gatesToPass };
   } finally {
     for (const [, spy] of passes) spy.mockRestore();
     rmSync(folder, { recursive: true, force: true });
     rmSync(record.folder.folder, { recursive: true, force: true });
   }
+}
+
+function gatePassesOf(contexts: readonly unknown[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const context of contexts) if (context instanceof HumanGate) counts[context.name] = (counts[context.name] ?? 0) + 1;
+  return counts;
 }
 
 function cut(text: string | undefined): string {
@@ -217,6 +251,7 @@ export function shadowLog(recorded: ReplayTrace, replayed: ReplayTrace): string[
     ...((recorded.operatorPasses[operator] ?? 0) === 0 ? [] : [`the recording ran ${recorded.operatorPasses[operator]} ${operator} passes`]),
     ...((replayed.operatorPasses[operator] ?? 0) > 0 ? [] : [`the replay ran no ${operator} pass`]),
   ]);
+  const gates = replayed.gatesToPass.filter((name) => (replayed.gatePasses[name] ?? 0) === 0).map((name) => `the replay ran no HumanGate pass named ${name}`);
   const departures = TRACE_KINDS.flatMap((kind) => {
     const before = recorded.lines[kind];
     const after = replayed.lines[kind];
@@ -224,5 +259,5 @@ export function shadowLog(recorded: ReplayTrace, replayed: ReplayTrace): string[
       .filter((index) => before[index] !== after[index])
       .map((index) => `${kind} ${index}: recorded ${cut(before[index])}; replayed ${cut(after[index])}`);
   });
-  return [...passes, ...departures];
+  return [...passes, ...gates, ...departures];
 }

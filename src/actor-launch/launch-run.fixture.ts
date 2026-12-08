@@ -5,7 +5,7 @@ import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { Mastra } from '@mastra/core';
 import { type AnyExportedSpan, SpanType, TracingEventType } from '@mastra/core/observability';
 import { Observability } from '@mastra/observability';
-import { policyPlace } from '../actor-callbacks/callback-run.fixture.ts';
+import { policyPlace, shippedOperators } from '../actor-callbacks/callback-run.fixture.ts';
 import { developerProfile, launchPolicy } from '../actor-profiles/launch-policy.fixture.ts';
 import { PromptQueue, type OwnerTerminal } from '../owner-prompts/prompt-queue.ts';
 import { suspendLine, type Suspension } from '../run-stops/named-stops.ts';
@@ -49,6 +49,7 @@ export function fakeRun(claude: string, terminal: OwnerTerminal, extraEnv: Recor
     processes: new ActorProcesses(),
     launchLog: new LaunchLog(join(state, 'launch.log'), new SecretRedactor()),
     redactor: new SecretRedactor(),
+    operators: shippedOperators(),
     env: { ...process.env, SPEC_VAULT_KEY: 'secret-value', SPEC_RUN_CLAUDE_HOME: '/Users/someone/.claude-mastra', ...extraEnv },
     claudePath: claude,
     stallMinutes: 15,

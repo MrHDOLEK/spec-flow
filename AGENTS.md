@@ -195,6 +195,18 @@ The setting `engine.operators.parallelSteps` chooses the path of the legacy engi
 workflow host runs its slices in its own `foreach` step on both paths (`src/bridges/workflow-host/spec-run.ts`). The
 test `replay 13c` compares the two paths over the slice scenarios.
 
+The engine's `operators` layer also holds `HumanGate`. It asks a human. An answer passes the gate. An away human
+holds it: the binding writes the stop's row and line, then ends the step with the held stop. A gate that asks nobody
+holds at once, and the human answers at the resume.
+
+The setting `engine.operators.humanGate` chooses the path of the legacy engine. With `engine`, each forced suspend
+that waits on a human runs on `HumanGate`. These are the questions, the permission prompts and the owner's words, in a
+turn and at the resume. They also include the hand-off question, the loop limit and the agent count. The final review,
+the paused rows, leaving auto and the post-mortem actions join them. The other stops stay outside the gate, such as a
+foreign line, `blocks`, `close-stopped` and the stops of a launch. The test `replay 13d` compares the two paths over
+the gate scenarios. Each binding names its gate, and each gate scenario lists the names that it passes. `replay 13d`
+fails on a listed name that the replay does not pass.
+
 The engine's `io` layer also holds the port `LiveExecutions`. It lists the keys of the executions that are not over.
 `liveExecutionsOver` of the engine's `api` binds it to `ExecutionStatus.live()` of the engine's `runtime`.
 `src/command-line/start-up/live-executions.ts` calls it over the legacy store. Machine upkeep reads the live executions
@@ -371,7 +383,7 @@ More rules and the check that holds each:
 | A command is one file `src/command-line/commands/<command>.ts` that exports `command`. `command-loaders.ts` lists it, or `command-table.ts` for `completion`.     | `src/command-line/commands/command-metadata.test.ts` and the test `help lists every command`                               |
 | An import names its `.ts` extension and uses `import type` for a type. The code has no `enum`, no `namespace`, no `import … = require` and no parameter property. | `npm run typecheck`, with `allowImportingTsExtensions`, `verbatimModuleSyntax` and `erasableSyntaxOnly` in `tsconfig.json` |
 | After each change of the configuration schema, `npm run config-schema` writes `config/schema.json` again.                                                         | the test `config: schema.json is current` in `src/command-line/commands/config.test.ts`                                    |
-| On every recorded scenario, an operator path runs each side effect as often as the legacy path does, and in the same order.                                       | the tests `replay 13a`, `replay 13b` and `replay 13c` in `src/mastra/workflows/`                                           |
+| On every recorded scenario, an operator path runs each side effect as often as the legacy path does, and in the same order.                                       | the tests `replay 13a` to `replay 13d` in `src/mastra/workflows/`                                                          |
 
 ## Place exclusions
 

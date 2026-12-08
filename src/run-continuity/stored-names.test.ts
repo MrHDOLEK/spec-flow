@@ -493,6 +493,7 @@ describe('stored names', () => {
         'engine.operators.routedSteps',
         'engine.operators.agentTurn',
         'engine.operators.parallelSteps',
+        'engine.operators.humanGate',
       ],
       actors: ['analyst', 'researcher', 'architect', 'developer', 'qa', 'critic', 'close', 'postmortem'],
       actor: [

@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { WordsInbox } from '../core/process-engine/operators/index.ts';
-import type { ToldWords } from '../core/process-engine/values/index.ts';
+import type { OperatorFlags, ToldWords } from '../core/process-engine/values/index.ts';
+import { loadConfiguration } from '../adapters/settings-files/index.ts';
 import { type OwnerTerminal, PromptQueue } from '../owner-prompts/prompt-queue.ts';
 import { suspendLine, type Suspension } from '../run-stops/named-stops.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
@@ -29,6 +30,11 @@ export function ownerTerminal(answer: 'allow' | 'deny' | 'never'): OwnerTerminal
   };
 }
 
+export function shippedOperators(): OperatorFlags {
+  const folder = mkdtempSync(join(tmpdir(), 'spec-run-operators-'));
+  return loadConfiguration({ home: folder, cwd: folder, env: {} }).configuration.engine.operators;
+}
+
 export function callbackRun(answer: 'allow' | 'deny' | 'never', permissionMinutes = 10): CallbackRun {
   const lines: string[] = [];
   const grants = new Set<string>();
@@ -36,6 +42,7 @@ export function callbackRun(answer: 'allow' | 'deny' | 'never', permissionMinute
   return {
     queue: new PromptQueue({ terminal: ownerTerminal(answer), permissionMinutes }),
     redactor: new SecretRedactor(),
+    operators: shippedOperators(),
     lines,
     grants,
     first: () => first,

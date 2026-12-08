@@ -16,7 +16,7 @@ function ticksOf(text: string, pattern: RegExp): Map<string, string> {
   return found;
 }
 
-export function actionTicks(answers: ChosenAnswer[], returned: string): ActionTick[] {
+export function actionTicks(answers: readonly ChosenAnswer[], returned: string): ActionTick[] {
   const written = ticksOf(returned, WRITTEN_TICK);
   const left = ticksOf(returned, LEFT_TICK);
   return answers.map((answer) => {

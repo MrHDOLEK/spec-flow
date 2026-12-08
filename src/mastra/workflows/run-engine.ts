@@ -20,17 +20,23 @@ import { feedbackFirstLine, feedbackLines } from './note-feedback.ts';
 import { closingActor, QUESTION_ANSWERED, runNote, type ClosingActor } from './run-note.ts';
 import { liveAskRoundOpen, ownerAnswerStop } from './live-ask-round.ts';
 import type { PendingPrompt } from './run-store.ts';
+import type { PromptOwner } from '../../owner-prompts/prompt-queue.ts';
 import {
   type ActionAttachment,
   type ActionReport,
   type CallVerdict,
+  type ChosenAnswer,
   type ContextLimitEnd,
   type DeepReadonly,
   ENGINE_PATH,
   type LaunchLevel,
   NO_PROGRESS,
+  type PermissionOutcome,
   type SequenceFacts,
+  type ShownPermission,
+  type ShownQuestion,
   type TurnEnd,
+  type WordsOutcome,
 } from '../../core/process-engine/values/index.ts';
 import {
   type ActionItemParts,
@@ -40,6 +46,9 @@ import {
   contextText,
   type Decided,
   DecidedLoop,
+  GATE_AWAY,
+  type GateAsked,
+  HumanGate,
   ItemStopped,
   type LoopBranches,
   ONWARD,
@@ -109,6 +118,12 @@ type HandOffChoice = 'fresh' | 'go-on' | 'away';
 
 type LaunchEnd = Exclude<ActorOutcome, { kind: 'interrupted' }>;
 
+type PausedRow = ReturnType<typeof pausedRows>[number];
+
+type HandOffEnd = Extract<ContextLimitEnd, { kind: 'hand-off' }>;
+
+type PermissionPrompt = DeepReadonly<Extract<PendingPrompt, { kind: 'permission' }>>;
+
 type AfterLimit = { kind: 'again'; step: ActorStep } | { kind: 'outcome'; outcome: LaunchEnd };
 
 type TurnText = { sessionId: string; text: string };
@@ -116,6 +131,8 @@ type TurnText = { sessionId: string; text: string };
 type LeftAgentAnswers = { kind: 'moved'; result: EngineResult | undefined } | { kind: 'stayed' };
 
 const STAYED: LeftAgentAnswers = { kind: 'stayed' };
+
+type ChangedAnswer = { readonly actor: Actor; readonly words: string };
 
 const HUNG_UP_REASON = 'the run hung up';
 
@@ -179,6 +196,8 @@ const TITLES: Record<Actor, string> = {
   qa: 'QA',
 };
 const FINAL_REVIEW_ACCEPTED = 'final review accepted';
+const FINAL_REVIEW_WAITS_ON_OWNER = 'the final review waits on the owner';
+const OWNER_ALLOWED = 'The owner allowed the call you asked for. Make the same call again.';
 
 export function noFinalReview(actor: ClosingActor): string {
   return `${actor} ended with auto on and no accepted final review: the owner answers the final review`;
@@ -265,6 +284,90 @@ function feedbackAfterBoundaryCritics(actor: Actor, noteText: string | undefined
   const texts = sinceLastEntry(noteText);
   const lastCritic = texts.findLastIndex((text) => text.startsWith(BOUNDARY_CRITIC_STARTED));
   return lastCritic < 0 || has(texts.slice(lastCritic), 'feedback written');
+}
+
+function loopLimitQuestion(reason: string): ShownQuestion {
+  return {
+    id: 'loop-limit',
+    text: `${reason}. What now?`,
+    options: [
+      { key: 'more', label: 'more attempts; type their number' },
+      { key: 'accept', label: 'accept the problem; type your words' },
+      { key: 'decision', label: 'another decision; type it' },
+      { key: 'stop', label: 'stop here' },
+    ],
+    recommended: 'more',
+  };
+}
+
+function agentCountQuestion(total: number): ShownQuestion {
+  return {
+    id: 'agents-over-5',
+    text: `The plan names ${total} slices, one agent each, and the owner named no count. How many agents run at once?`,
+    options: [
+      { key: 'five', label: `${MAX_SLICES_AT_ONCE} at once, the rest after them` },
+      { key: 'all', label: `all ${total} at once` },
+      { key: 'count', label: 'another count; type it' },
+    ],
+    recommended: 'five',
+  };
+}
+
+function agentCountOf(answer: ChosenAnswer | undefined, total: number): number {
+  return answer?.key === 'five' ? MAX_SLICES_AT_ONCE : answer?.key === 'all' ? total : Number(/\d+/.exec(answer?.words ?? '')?.[0] ?? 0);
+}
+
+function finalReviewQuestion(withNotes: readonly Actor[]): ShownQuestion {
+  return {
+    id: 'final-review',
+    text: 'The final review is in the summary. Accept it, or name the actor whose decision or result you reject.',
+    options: [{ key: 'accept', label: 'accept' }, ...withNotes.map((actor) => ({ key: actor, label: `reject, back to the ${actor}` }))],
+    recommended: 'accept',
+  };
+}
+
+function pausedRowQuestions(rows: readonly PausedRow[]): ShownQuestion[] {
+  return rows.map((row, index) => ({
+    id: `paused-${index + 1}`,
+    text: `⏸ ${row.command}: what did it show?`,
+    options: [
+      { key: 'shown', label: 'it ran; type what it showed' },
+      { key: 'skip', label: 'leave it not run; type why' },
+    ],
+    recommended: 'shown',
+  }));
+}
+
+function autoAnswerQuestions(answers: readonly string[]): ShownQuestion[] {
+  return answers.map((line, index) => ({
+    id: `auto-${index + 1}`,
+    text: line,
+    options: [
+      { key: 'keep', label: 'keep what the agents chose' },
+      { key: 'change', label: 'change it; type the answer' },
+    ],
+    recommended: 'keep',
+  }));
+}
+
+function postmortemActionQuestions(actions: readonly RegExpExecArray[]): ShownQuestion[] {
+  return actions.map((match) => ({
+    id: match[1] ?? '',
+    text: `${match[1]} — ${match[2]}`,
+    options: [
+      { key: 'yes', label: 'do it' },
+      { key: 'no', label: 'leave it' },
+    ],
+    recommended: 'yes',
+  }));
+}
+
+function handOffAway(name: string): string {
+  return `${name}: the owner did not answer the hand-off question`;
+}
+
+function shownPermission(prompt: PermissionPrompt): ShownPermission {
+  return { tool: prompt.tool, inputText: prompt.detail.replace(/^[^:]+: /, '').replace(/ \(input .*$/, ''), inputHash: prompt.inputHash, title: prompt.title };
 }
 
 function firstLine(text: string): string {
@@ -509,6 +612,7 @@ export class SpecRunEngine {
   async #afterInterrupt(step: ActorStep, turn: TurnText): Promise<AfterLimit> {
     const { sessionId, text } = turn;
     await this.#control.own.noteLog(step.noteActor, OWNER_INTERRUPTED);
+    if (this.#gated()) return this.#wordsGate(step, turn);
     const asked = await this.#control.askWords({ owner: step.owner, sessionId }, step.noteActor);
     if (this.#control.hangingUp()) return { kind: 'outcome', outcome: { kind: 'failed', sessionId, reason: HUNG_UP_REASON } };
     if (asked.kind === 'away') await this.#control.suspend(step.noteActor, { stop: 'owner-words', detail: OWNER_WORDS_DETAIL });
@@ -516,6 +620,27 @@ export class SpecRunEngine {
     if (suspension) return { kind: 'outcome', outcome: { kind: 'suspended', sessionId, suspension, text } };
     const words = asked.kind === 'words' ? asked.words : '';
     return { kind: 'again', step: resumedStep(step, sessionId, await this.#prompt(interruptedInstruction(words))) };
+  }
+
+  #wordsGate(step: ActorStep, turn: TurnText): Promise<AfterLimit> {
+    return new HumanGate<WordsOutcome, AfterLimit>('turn-words', {
+      ask: async () => {
+        const asked = await this.#control.askWords({ owner: step.owner, sessionId: turn.sessionId }, step.noteActor);
+        return asked.kind === 'away' && !this.#control.hangingUp() ? GATE_AWAY : { kind: 'answered', answer: asked };
+      },
+      hold: () => this.#control.suspend(step.noteActor, { stop: 'owner-words', detail: OWNER_WORDS_DETAIL }),
+      held: () => this.#wordsTaken(step, turn, ''),
+      passed: async (asked) => {
+        if (this.#control.hangingUp()) return { kind: 'outcome', outcome: { kind: 'failed', sessionId: turn.sessionId, reason: HUNG_UP_REASON } };
+        return this.#wordsTaken(step, turn, asked.kind === 'words' ? asked.words : '');
+      },
+    }).pass();
+  }
+
+  async #wordsTaken(step: ActorStep, turn: TurnText, words: string): Promise<AfterLimit> {
+    const suspension = this.#control.suspended();
+    if (suspension) return { kind: 'outcome', outcome: { kind: 'suspended', sessionId: turn.sessionId, suspension, text: turn.text } };
+    return { kind: 'again', step: resumedStep(step, turn.sessionId, await this.#prompt(interruptedInstruction(words))) };
   }
 
   #limitOutcome(turn: TurnText, result: EngineResult): AfterLimit {
@@ -537,11 +662,27 @@ export class SpecRunEngine {
     }
     const counted = await this.#guard(step.noteActor, () => checkLoop(own, step.noteActor, 'handOffs', end.name));
     if (counted !== 'passed') return this.#limitOutcome(outcome, counted);
+    if (end.next !== 'fresh' && this.#gated() && this.#control.humanAnswers(step.noteActor, handOffQuestion(end.name, end.written))) return this.#handOffGate(step, outcome, end);
     const choice = end.next === 'fresh' ? 'fresh' : await this.#handOffChoice(step, end);
     if (choice === 'away') {
-      await this.#control.suspend(step.noteActor, { stop: 'context-limit', detail: `${end.name}: the owner did not answer the hand-off question` });
+      await this.#control.suspend(step.noteActor, { stop: 'context-limit', detail: handOffAway(end.name) });
       return this.#limitOutcome(outcome, { status: 'continue' });
     }
+    return this.#handOffTaken(step, outcome, end, choice);
+  }
+
+  #handOffGate(step: ActorStep, outcome: TurnText, end: HandOffEnd): Promise<AfterLimit> {
+    const question = handOffQuestion(end.name, end.written);
+    return new HumanGate<readonly ChosenAnswer[], AfterLimit>('hand-off', {
+      ask: () => this.#answered(this.#asking(step.owner), [{ id: question.id, text: question.text, options: question.options, recommended: question.recommended }]),
+      hold: () => this.#control.suspend(step.noteActor, { stop: 'context-limit', detail: handOffAway(end.name) }),
+      held: async () => this.#limitOutcome(outcome, { status: 'continue' }),
+      passed: (answers) => this.#handOffTaken(step, outcome, end, answers[0]?.key === 'go-on' ? 'go-on' : 'fresh'),
+    }).pass();
+  }
+
+  async #handOffTaken(step: ActorStep, outcome: TurnText, end: HandOffEnd, choice: Exclude<HandOffChoice, 'away'>): Promise<AfterLimit> {
+    const own = this.#control.own;
     if (choice === 'go-on') {
       return { kind: 'again', step: { ...step, resumeSession: outcome.sessionId, contextStart: 'go-on', prompt: await this.#prompt(GO_ON_PROMPT) } };
     }
@@ -550,7 +691,7 @@ export class SpecRunEngine {
     return { kind: 'again', step: freshStep(step, `${step.prompt}\n\n${freshSessionPrompt(note, end.name)}`) };
   }
 
-  async #handOffChoice(step: ActorStep, end: Extract<ContextLimitEnd, { kind: 'hand-off' }>): Promise<HandOffChoice> {
+  async #handOffChoice(step: ActorStep, end: HandOffEnd): Promise<HandOffChoice> {
     const question = handOffQuestion(end.name, end.written);
     if (!this.#control.humanAnswers(step.noteActor, question)) {
       await this.#control.own.addDecision(`${step.noteActor} ${question.id}: ${question.recommended}, assumed — auto, ${this.#control.today()}`);
@@ -601,29 +742,54 @@ export class SpecRunEngine {
     }
   }
 
+  #asking(owner: string): PromptOwner {
+    return { owner, sessionId: this.#control.snapshot.sessions[owner]?.sessionId ?? '' };
+  }
+
+  #gated(): boolean {
+    return this.#control.operators.humanGate === ENGINE_PATH;
+  }
+
+  async #answered(owner: PromptOwner, questions: ShownQuestion[]): Promise<GateAsked<readonly ChosenAnswer[]>> {
+    const asked = await this.#control.promptQueue.askQuestions(owner, questions);
+    return asked.kind === 'answered' ? { kind: 'answered', answer: asked.answers } : GATE_AWAY;
+  }
+
+  #heldGate(name: string, note: string, suspension: Suspension): Promise<EngineResult | undefined> {
+    return new HumanGate<never, EngineResult | undefined>(name, {
+      ask: async () => GATE_AWAY,
+      hold: () => this.#control.suspend(note, suspension),
+      held: () => this.#finishSuspend(),
+      passed: async () => undefined,
+    }).pass();
+  }
+
   async #askLoopLimit(actor: string, kind: LimitKind, reason: string): Promise<EngineResult | 'again'> {
-    const own = this.#control.own;
-    const asked = await this.#control.promptQueue.askQuestions(
-      { owner: actor, sessionId: this.#control.snapshot.sessions[actor]?.sessionId ?? '' },
-      [
-        {
-          id: 'loop-limit',
-          text: `${reason}. What now?`,
-          options: [
-            { key: 'more', label: 'more attempts; type their number' },
-            { key: 'accept', label: 'accept the problem; type your words' },
-            { key: 'decision', label: 'another decision; type it' },
-            { key: 'stop', label: 'stop here' },
-          ],
-          recommended: 'more',
-        },
-      ],
-    );
+    if (this.#gated()) return this.#loopLimitGate(actor, kind, reason);
+    const asked = await this.#control.promptQueue.askQuestions(this.#asking(actor), [loopLimitQuestion(reason)]);
     const answer = asked.kind === 'answered' ? asked.answers[0] : undefined;
     if (!answer || answer.key === 'stop') {
       await this.#control.suspend(actor, { stop: 'loop-limit', detail: reason });
       return (await this.#finishSuspend()) ?? { status: 'failed', reason };
     }
+    return this.#loopLimitAnswered(actor, kind, answer);
+  }
+
+  #loopLimitGate(actor: string, kind: LimitKind, reason: string): Promise<EngineResult | 'again'> {
+    return new HumanGate<ChosenAnswer, EngineResult | 'again'>('loop-limit', {
+      ask: async () => {
+        const asked = await this.#control.promptQueue.askQuestions(this.#asking(actor), [loopLimitQuestion(reason)]);
+        const answer = asked.kind === 'answered' ? asked.answers[0] : undefined;
+        return answer === undefined || answer.key === 'stop' ? GATE_AWAY : { kind: 'answered', answer };
+      },
+      hold: () => this.#control.suspend(actor, { stop: 'loop-limit', detail: reason }),
+      held: async () => (await this.#finishSuspend()) ?? { status: 'failed', reason },
+      passed: (answer) => this.#loopLimitAnswered(actor, kind, answer),
+    }).pass();
+  }
+
+  async #loopLimitAnswered(actor: string, kind: LimitKind, answer: ChosenAnswer): Promise<EngineResult | 'again'> {
+    const own = this.#control.own;
     const words = answer.words;
     if (answer.key === 'accept') {
       await own.sectionLine(actor, 'Critique', `accepted risk: ${words}`);
@@ -963,6 +1129,7 @@ export class SpecRunEngine {
     let count = ownerAgentCount(specText, note);
     if (slices.length > MAX_SLICES_AT_ONCE && count === undefined) {
       if (!sinceLastEntry(note).some(runCountStop)) {
+        if (this.#gated()) return { kind: 'result', result: await this.#heldGate('agent-count-held', actor, { stop: 'agents-over-5', detail: slicesWithoutCount(slices.length) }) };
         await this.#control.suspend(actor, { stop: 'agents-over-5', detail: slicesWithoutCount(slices.length) });
         return { kind: 'result', result: await this.#finishSuspend() };
       }
@@ -1116,6 +1283,7 @@ export class SpecRunEngine {
       }
       if (reviewsAtEnd && !has(sinceLastEntry(note), FINAL_REVIEW_ACCEPTED)) {
         if (has(sinceLastEntry(note), BODY_WRITTEN)) return this.#finalReview(actor);
+        if (this.#gated()) return this.#heldGate('final-review-held', actor, { stop: 'final-review', detail: noFinalReview(actor) });
         await this.#control.suspend(actor, { stop: 'final-review', detail: noFinalReview(actor) });
         return this.#finishSuspend();
       }
@@ -1282,23 +1450,24 @@ export class SpecRunEngine {
       .map((line) => POSTMORTEM_ACTION.exec(line.trim()))
       .filter((match): match is RegExpExecArray => match !== null);
     const session = snapshot.sessions.postmortem?.sessionId ?? '';
-    const asked = await this.#control.promptQueue.askQuestions(
-      { owner: 'postmortem', sessionId: session },
-      actions.map((match) => ({
-        id: match[1] ?? '',
-        text: `${match[1]} — ${match[2]}`,
-        options: [
-          { key: 'yes', label: 'do it' },
-          { key: 'no', label: 'leave it' },
-        ],
-        recommended: 'yes',
-      })),
-    );
+    if (this.#gated()) {
+      return new HumanGate<readonly ChosenAnswer[], 'ended' | EngineResult | undefined>('postmortem-actions', {
+        ask: () => this.#answered({ owner: 'postmortem', sessionId: session }, postmortemActionQuestions(actions)),
+        hold: async () => this.#control.suspend(await this.#closingActor(), { stop: 'postmortem-actions', detail: `${actions.length} actions waiting on the owner` }),
+        held: () => this.#finishSuspend(),
+        passed: (answers) => this.#actionsAnswered(session, answers),
+      }).pass();
+    }
+    const asked = await this.#control.promptQueue.askQuestions({ owner: 'postmortem', sessionId: session }, postmortemActionQuestions(actions));
     if (asked.kind !== 'answered') {
       await this.#control.suspend(await this.#closingActor(), { stop: 'postmortem-actions', detail: `${actions.length} actions waiting on the owner` });
       return this.#finishSuspend();
     }
-    const answers = asked.answers.map((answer) => `${answer.id}: ${answer.key} "${answer.words}"`).join('\n');
+    return this.#actionsAnswered(session, asked.answers);
+  }
+
+  async #actionsAnswered(session: string, asked: readonly ChosenAnswer[]): Promise<'ended' | EngineResult | undefined> {
+    const answers = asked.map((answer) => `${answer.id}: ${answer.key} "${answer.words}"`).join('\n');
     const outcome = await this.#launch({
       owner: 'postmortem',
       noteActor: await this.#closingActor(),
@@ -1309,7 +1478,7 @@ export class SpecRunEngine {
       ...(session ? { resumeSession: session } : {}),
     });
     if (outcome.kind !== 'ended') return this.#outcome('done', outcome);
-    for (const tick of actionTicks(asked.answers, outcome.text)) {
+    for (const tick of actionTicks(asked, outcome.text)) {
       await this.#control.own.tickPostmortemAction(tick.action, tick.outcome);
     }
     return this.#postmortemEnded();
@@ -1361,12 +1530,10 @@ export class SpecRunEngine {
   }
 
   async #reaskPermissions(pending: readonly DeepReadonly<PendingPrompt>[]): Promise<EngineResult | undefined> {
+    if (this.#gated()) return this.#permissionGates(pending);
     for (const prompt of pending) {
       if (prompt.kind !== 'permission') continue;
-      const answer = await this.#control.promptQueue.askPermission(
-        { owner: prompt.owner, sessionId: prompt.sessionId },
-        { tool: prompt.tool, inputText: prompt.detail.replace(/^[^:]+: /, '').replace(/ \(input .*$/, ''), inputHash: prompt.inputHash, title: prompt.title },
-      );
+      const answer = await this.#control.queue.askPermission({ owner: prompt.owner, sessionId: prompt.sessionId }, shownPermission(prompt));
       if (answer.kind === 'away') {
         await this.#control.suspend(prompt.noteActor, { stop: 'permission-prompt', detail: prompt.detail });
         return this.#finishSuspend();
@@ -1374,13 +1541,42 @@ export class SpecRunEngine {
       const allowed = answer.kind === 'allow';
       if (allowed) this.#control.grant(prompt.sessionId, prompt.inputHash);
       await this.#control.own.noteLog(prompt.noteActor, `owner ${allowed ? 'allowed' : 'denied'} ${prompt.inputHash}`);
-      const outcome = await this.#resumeSession(prompt, allowed ? 'The owner allowed the call you asked for. Make the same call again.' : OWNER_DENIED);
+      const outcome = await this.#resumeSession(prompt, allowed ? OWNER_ALLOWED : OWNER_DENIED);
       if (outcome.kind !== 'ended') return this.#outcome(prompt.noteActor, outcome);
     }
     return undefined;
   }
 
+  async #permissionGates(pending: readonly DeepReadonly<PendingPrompt>[]): Promise<EngineResult | undefined> {
+    for (const prompt of pending) {
+      if (prompt.kind !== 'permission') continue;
+      const gate = await new HumanGate<PermissionOutcome, BranchEnd<EngineResult | undefined>>('resumed-permission', {
+        ask: async () => {
+          const answer = await this.#control.queue.askPermission({ owner: prompt.owner, sessionId: prompt.sessionId }, shownPermission(prompt));
+          return answer.kind === 'away' ? GATE_AWAY : { kind: 'answered', answer };
+        },
+        hold: () => this.#control.suspend(prompt.noteActor, { stop: 'permission-prompt', detail: prompt.detail }),
+        held: async () => ({ kind: 'ended', end: await this.#finishSuspend() }),
+        passed: (answer) => this.#permissionAnswered(prompt, answer),
+      }).pass();
+      if (gate.kind === 'ended') return gate.end;
+    }
+    return undefined;
+  }
+
+  async #permissionAnswered(prompt: PermissionPrompt, answer: PermissionOutcome): Promise<BranchEnd<EngineResult | undefined>> {
+    const allowed = answer.kind === 'allow';
+    if (allowed) this.#control.grant(prompt.sessionId, prompt.inputHash);
+    await this.#control.own.noteLog(prompt.noteActor, `owner ${allowed ? 'allowed' : 'denied'} ${prompt.inputHash}`);
+    return this.#resumedEnd(prompt, await this.#resumeSession(prompt, allowed ? OWNER_ALLOWED : OWNER_DENIED));
+  }
+
+  async #resumedEnd(prompt: DeepReadonly<PendingPrompt>, outcome: LaunchEnd): Promise<BranchEnd<EngineResult | undefined>> {
+    return outcome.kind === 'ended' ? ONWARD : { kind: 'ended', end: await this.#outcome(prompt.noteActor, outcome) };
+  }
+
   async #reaskWords(pending: readonly DeepReadonly<PendingPrompt>[]): Promise<EngineResult | undefined> {
+    if (this.#gated()) return this.#wordsGates(pending);
     for (const prompt of pending) {
       if (prompt.kind !== 'words') continue;
       const asked = await this.#control.askWords({ owner: prompt.owner, sessionId: prompt.sessionId }, prompt.noteActor);
@@ -1390,6 +1586,23 @@ export class SpecRunEngine {
       }
       const outcome = await this.#resumeSession(prompt, await this.#prompt(interruptedInstruction(asked.words)));
       if (outcome.kind !== 'ended') return this.#outcome(prompt.noteActor, outcome);
+    }
+    return undefined;
+  }
+
+  async #wordsGates(pending: readonly DeepReadonly<PendingPrompt>[]): Promise<EngineResult | undefined> {
+    for (const prompt of pending) {
+      if (prompt.kind !== 'words') continue;
+      const gate = await new HumanGate<string, BranchEnd<EngineResult | undefined>>('resumed-words', {
+        ask: async () => {
+          const asked = await this.#control.askWords({ owner: prompt.owner, sessionId: prompt.sessionId }, prompt.noteActor);
+          return asked.kind === 'away' ? GATE_AWAY : { kind: 'answered', answer: asked.words };
+        },
+        hold: () => this.#control.suspend(prompt.noteActor, { stop: 'owner-words', detail: OWNER_WORDS_DETAIL }),
+        held: async () => ({ kind: 'ended', end: await this.#finishSuspend() }),
+        passed: async (words) => this.#resumedEnd(prompt, await this.#resumeSession(prompt, await this.#prompt(interruptedInstruction(words)))),
+      }).pass();
+      if (gate.kind === 'ended') return gate.end;
     }
     return undefined;
   }
@@ -1429,26 +1642,33 @@ export class SpecRunEngine {
   }
 
   async #askAgentCount(total: number): Promise<EngineResult | undefined> {
-    const asked = await this.#control.promptQueue.askQuestions({ owner: 'developer', sessionId: '' }, [
-      {
-        id: 'agents-over-5',
-        text: `The plan names ${total} slices, one agent each, and the owner named no count. How many agents run at once?`,
-        options: [
-          { key: 'five', label: `${MAX_SLICES_AT_ONCE} at once, the rest after them` },
-          { key: 'all', label: `all ${total} at once` },
-          { key: 'count', label: 'another count; type it' },
-        ],
-        recommended: 'five',
-      },
-    ]);
+    if (this.#gated()) return this.#agentCountGate(total);
+    const asked = await this.#control.promptQueue.askQuestions({ owner: 'developer', sessionId: '' }, [agentCountQuestion(total)]);
     const answer = asked.kind === 'answered' ? asked.answers[0] : undefined;
-    const count = answer?.key === 'five' ? MAX_SLICES_AT_ONCE : answer?.key === 'all' ? total : Number(/\d+/.exec(answer?.words ?? '')?.[0] ?? 0);
+    const count = agentCountOf(answer, total);
     if (!answer || count <= 0) {
       await this.#control.suspend('developer', { stop: 'agents-over-5', detail: slicesWithoutCount(total) });
       return this.#finishSuspend();
     }
     await this.#control.own.sectionLine('developer', 'Clarify', runAnswerLine(count, answer.words, this.#control.today()));
     return undefined;
+  }
+
+  #agentCountGate(total: number): Promise<EngineResult | undefined> {
+    return new HumanGate<{ readonly count: number; readonly words: string }, EngineResult | undefined>('agent-count', {
+      ask: async () => {
+        const asked = await this.#control.promptQueue.askQuestions({ owner: 'developer', sessionId: '' }, [agentCountQuestion(total)]);
+        const answer = asked.kind === 'answered' ? asked.answers[0] : undefined;
+        const count = agentCountOf(answer, total);
+        return answer === undefined || count <= 0 ? GATE_AWAY : { kind: 'answered', answer: { count, words: answer.words } };
+      },
+      hold: () => this.#control.suspend('developer', { stop: 'agents-over-5', detail: slicesWithoutCount(total) }),
+      held: () => this.#finishSuspend(),
+      passed: async ({ count, words }) => {
+        await this.#control.own.sectionLine('developer', 'Clarify', runAnswerLine(count, words, this.#control.today()));
+        return undefined;
+      },
+    }).pass();
   }
 
   async #reviewAccepted(closing: ClosingActor): Promise<boolean> {
@@ -1477,56 +1697,57 @@ export class SpecRunEngine {
   }
 
   async #finalReview(closing: ClosingActor): Promise<EngineResult | undefined> {
-    const own = this.#control.own;
     const unfinished = await this.#reviewerUnfinished(closing);
     if (unfinished) return unfinished;
     const withNotes: Actor[] = [];
     for (const actor of ACTORS) if ((await this.#control.record.noteText(actor)) !== undefined) withNotes.push(actor);
-    const asked = await this.#control.promptQueue.askQuestions({ owner: closing, sessionId: '' }, [
-      {
-        id: 'final-review',
-        text: 'The final review is in the summary. Accept it, or name the actor whose decision or result you reject.',
-        options: [
-          { key: 'accept', label: 'accept' },
-          ...withNotes.map((actor) => ({ key: actor, label: `reject, back to the ${actor}` })),
-        ],
-        recommended: 'accept',
-      },
-    ]);
+    if (this.#gated()) {
+      return new HumanGate<readonly ChosenAnswer[], EngineResult | undefined>('final-review', {
+        ask: () => this.#answered({ owner: closing, sessionId: '' }, [finalReviewQuestion(withNotes)]),
+        hold: () => this.#control.suspend(closing, { stop: 'final-review', detail: FINAL_REVIEW_WAITS_ON_OWNER }),
+        held: () => this.#finishSuspend(),
+        passed: (answers) => this.#finalReviewAnswered(closing, answers[0]),
+      }).pass();
+    }
+    const asked = await this.#control.promptQueue.askQuestions({ owner: closing, sessionId: '' }, [finalReviewQuestion(withNotes)]);
     if (asked.kind !== 'answered') {
-      await this.#control.suspend(closing, { stop: 'final-review', detail: 'the final review waits on the owner' });
+      await this.#control.suspend(closing, { stop: 'final-review', detail: FINAL_REVIEW_WAITS_ON_OWNER });
       return this.#finishSuspend();
     }
-    const answer = asked.answers[0];
+    return this.#finalReviewAnswered(closing, asked.answers[0]);
+  }
+
+  async #finalReviewAnswered(closing: ClosingActor, answer: ChosenAnswer | undefined): Promise<EngineResult | undefined> {
     if (!answer || answer.key === 'accept') return this.#acceptFinalReview(closing, answer?.words ?? '');
     if (!isActor(answer.key)) return undefined;
-    await own.sectionLine(answer.key, 'Clarify', `final review: ${answer.words}`);
+    await this.#control.own.sectionLine(answer.key, 'Clarify', `final review: ${answer.words}`);
     return this.#enter(answer.key, `final review: ${answer.words}`);
   }
 
   async #settlePausedRows(closing: ClosingActor): Promise<EngineResult | undefined> {
     const rows = pausedRows(await this.#deps.specText());
     if (rows.length === 0) return undefined;
-    const asked = await this.#control.promptQueue.askQuestions(
-      { owner: closing, sessionId: '' },
-      rows.map((row, index) => ({
-        id: `paused-${index + 1}`,
-        text: `⏸ ${row.command}: what did it show?`,
-        options: [
-          { key: 'shown', label: 'it ran; type what it showed' },
-          { key: 'skip', label: 'leave it not run; type why' },
-        ],
-        recommended: 'shown',
-      })),
-    );
+    if (this.#gated()) {
+      return new HumanGate<readonly ChosenAnswer[], EngineResult | undefined>('paused-rows', {
+        ask: () => this.#answered({ owner: closing, sessionId: '' }, pausedRowQuestions(rows)),
+        hold: () => this.#control.suspend(closing, { stop: 'final-review', detail: `${rows.length} paused rows wait on the owner` }),
+        held: () => this.#finishSuspend(),
+        passed: (answers) => this.#pausedRowsAnswered(rows, answers),
+      }).pass();
+    }
+    const asked = await this.#control.promptQueue.askQuestions({ owner: closing, sessionId: '' }, pausedRowQuestions(rows));
     if (asked.kind !== 'answered') {
       await this.#control.suspend(closing, { stop: 'final-review', detail: `${rows.length} paused rows wait on the owner` });
       return this.#finishSuspend();
     }
+    return this.#pausedRowsAnswered(rows, asked.answers);
+  }
+
+  async #pausedRowsAnswered(rows: readonly PausedRow[], answers: readonly ChosenAnswer[]): Promise<EngineResult | undefined> {
     const date = this.#control.today();
     await this.#control.own.writeRowResults(
       rows.map((row, index) => {
-        const answer = asked.answers[index];
+        const answer = answers[index];
         const words = answer?.words ?? '';
         return { line: row.line, result: answer?.key === 'skip' ? `⏭ not run — ${words}, ${date}` : `✅ ${words} (owner, ${date})` };
       }),
@@ -1541,32 +1762,39 @@ export class SpecRunEngine {
 
   async #leaveAgentAnswers(): Promise<LeftAgentAnswers> {
     const reviewed = this.#control.answerPolicy.traits.reviewsAtEnd;
-    const changed: { actor: Actor; words: string }[] = [];
+    const changed: ChangedAnswer[] = [];
     const answers = (await this.#control.record.autoAnswers()).split('\n').filter((line) => line.trim() !== '');
+    if (answers.length > 0 && this.#gated()) {
+      return new HumanGate<readonly ChosenAnswer[], LeftAgentAnswers>('leaving-auto', {
+        ask: () => this.#answered({ owner: 'run', sessionId: '' }, autoAnswerQuestions(answers)),
+        hold: async () => this.#control.suspend(await runNote(this.#control.record, this.#control.snapshot.actor), { stop: 'clarify', detail: LEAVING_AUTO }),
+        held: async () => ({ kind: 'moved', result: await this.#finishSuspend() }),
+        passed: async (asked) => this.#agentAnswersLeft(reviewed, await this.#autoAnswersChosen(answers, asked)),
+      }).pass();
+    }
     if (answers.length > 0) {
-      const asked = await this.#control.promptQueue.askQuestions(
-        { owner: 'run', sessionId: '' },
-        answers.map((line, index) => ({
-          id: `auto-${index + 1}`,
-          text: line,
-          options: [
-            { key: 'keep', label: 'keep what the agents chose' },
-            { key: 'change', label: 'change it; type the answer' },
-          ],
-          recommended: 'keep',
-        })),
-      );
+      const asked = await this.#control.promptQueue.askQuestions({ owner: 'run', sessionId: '' }, autoAnswerQuestions(answers));
       if (asked.kind !== 'answered') {
         await this.#control.suspend(await runNote(this.#control.record, this.#control.snapshot.actor), { stop: 'clarify', detail: LEAVING_AUTO });
         return { kind: 'moved', result: await this.#finishSuspend() };
       }
-      for (const [index, answer] of asked.answers.entries()) {
-        const actor = (answers[index] ?? '').split(':')[0] ?? '';
-        if (!isActor(actor)) continue;
-        await this.#control.own.sectionLine(actor, 'Clarify', `leaving auto: ${answer.key}. "${answer.words}"`);
-        if (answer.key === 'change') changed.push({ actor, words: answer.words });
-      }
+      changed.push(...(await this.#autoAnswersChosen(answers, asked.answers)));
     }
+    return this.#agentAnswersLeft(reviewed, changed);
+  }
+
+  async #autoAnswersChosen(answers: readonly string[], asked: readonly ChosenAnswer[]): Promise<ChangedAnswer[]> {
+    const changed: ChangedAnswer[] = [];
+    for (const [index, answer] of asked.entries()) {
+      const actor = (answers[index] ?? '').split(':')[0] ?? '';
+      if (!isActor(actor)) continue;
+      await this.#control.own.sectionLine(actor, 'Clarify', `leaving auto: ${answer.key}. "${answer.words}"`);
+      if (answer.key === 'change') changed.push({ actor, words: answer.words });
+    }
+    return changed;
+  }
+
+  async #agentAnswersLeft(reviewed: boolean, changed: readonly ChangedAnswer[]): Promise<LeftAgentAnswers> {
     await this.#control.own.setAuto(false, this.#control.snapshot.autonomy);
     this.#control.apply({ kind: 'fields-set', fields: { auto: false } });
     await this.#control.save();
