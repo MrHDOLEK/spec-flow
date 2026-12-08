@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { checkWords, type ProgressEvent, type AnswerResult, type RemoteOwnerChannel, type RunMeter, type ModeName, type OpenPrompt, type PromptAnswer, type TranscriptEvent, type ViewEvent, type ViewRow } from '../core/process-engine/values/index.ts';
+import { checkWords, LINE_TAKEN, type ProgressEvent, type AnswerResult, type RemoteOwnerChannel, type RunMeter, type ModeName, type OpenPrompt, type PromptAnswer, type TranscriptEvent, type ViewEvent, type ViewRow } from '../core/process-engine/values/index.ts';
 import { contextOf } from '../run-progress/progress-line.ts';
 import type { ChosenAnswer, OwnerControls, OwnerTerminal, PermissionAnswer, ShownPermission, ShownQuestion } from './prompt-queue.ts';
 
 const OTHER = 'other';
 
 export const NO_LINE_READER = 'the run reads no owner lines now';
-export const LINE_TAKEN = 'taken';
 const NO_CONTROLS = 'the run takes no interrupt or mode switch now';
 
 type Accepted<T> = { kind: 'accepted'; value: T } | { kind: 'refused'; message: string };

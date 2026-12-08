@@ -1,4 +1,4 @@
-import type { ActionOutcome } from '../../flow-record/spec-progress.ts';
+import type { ActionOutcome } from '../../processes/spec-flow/values/index.ts';
 import type { ChosenAnswer } from '../../owner-prompts/prompt-queue.ts';
 
 export type ActionTick = { action: string; outcome: ActionOutcome };

@@ -3,3 +3,8 @@ export { vaultSpecRecord } from './spec-record.ts';
 export type { SpecFlowPorts } from './spec-flow-ports.ts';
 export { pullRequestTitle } from './spec-record.ts';
 export { freshSessionPrompt } from './fresh-session.ts';
+export type { NoteRules, RecordLocks, RepositoryFiles } from './spec-flow-ports.ts';
+export { autoAnswers, finished, lockedNote, noteExists, noteLog, openNote, sectionLine, setSection } from './notes.ts';
+export { appendPostmortem, bump, deleteSummary, finalReview, setAuto, tickPostmortemAction, writeFinalReview } from './spec-progress.ts';
+export { boardInit, boardRebuild, boardShow, boardSync, moveCard } from './board-cards.ts';
+export { placeholderNotice } from './project-hook.ts';

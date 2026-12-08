@@ -1,5 +1,4 @@
-import { basename, join } from 'node:path';
-import type { RepoPlace } from '../../processes/spec-flow/values/index.ts';
+import { branchTagOf, type RepoPlace, repoPlaceAt } from '../../processes/spec-flow/values/index.ts';
 import { guardedGit } from './guarded-git.ts';
 
 export type GitAnswer = { code: number; stdout: string; stderr: string };
@@ -9,23 +8,14 @@ export function git(dir: string, args: string[]): GitAnswer {
   return { code: answer.code, stdout: answer.stdout.replace(/\n+$/, ''), stderr: answer.stderr.replace(/\n+$/, '') };
 }
 
-export function branchTagOf(branch: string): string {
-  return branch.replaceAll('/', '-');
-}
+export { branchTagOf };
 
 export function repoPlace(cwd: string, specRootOverride?: string): RepoPlace {
   const top = git(cwd, ['rev-parse', '--show-toplevel']);
   const repo = top.code === 0 && top.stdout ? top.stdout : cwd;
   const current = git(repo, ['branch', '--show-current']);
   const branch = current.code === 0 ? current.stdout : '-';
-  return {
-    repo,
-    repoName: basename(repo),
-    specRoot: specRootOverride || join(repo, 'docs', 'specs'),
-    branch,
-    branchTag: branchTagOf(branch),
-    specRootOverride: specRootOverride || undefined,
-  };
+  return repoPlaceAt(repo, branch, specRootOverride);
 }
 
 export function defaultBranchOf(repo: string): string {

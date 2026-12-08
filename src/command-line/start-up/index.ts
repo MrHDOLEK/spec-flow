@@ -1,4 +1,12 @@
 export type { FlowParts } from './spec-flow-parts.ts';
 export { NO_VAULT_KEY, flowOnBackend, processVaultCommands, specFlowPorts, vaultFlowParts } from './spec-flow-parts.ts';
+export type { ConfiguredNotes } from './notes-backends.ts';
+export { homeOf, notesFrom } from './notes-backends.ts';
+export { serveAgentTools } from './agent-tool-server.root.ts';
+export { fullExecutionView, lineExecutionView } from './execution-views.ts';
 export { processObjects } from './process-objects.ts';
 export { installHangup } from './process-signals.ts';
+export type { AttachPlace } from './run-server-client.root.ts';
+export { attachToServer } from './run-server-client.root.ts';
+export { RUNS_PATH, runRouteTable, startRunServer, WORKFLOW_PATH } from './run-server.root.ts';
+export { transferFiles } from './transfer-files.ts';

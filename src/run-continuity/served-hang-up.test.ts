@@ -15,8 +15,8 @@ import { observabilityFileBeside } from '../mastra/store-path.ts';
 import { EXIT_WITHIN_MS, ExecutionRegistry, serveHangup } from '../core/process-engine/runtime/index.ts';
 import { SystemClock } from '../lib/clock/index.ts';
 import { RemoteOwnerTerminal } from '../owner-prompts/remote-owner.ts';
-import { startRunServer } from '../run-server/run-server.ts';
-import { ServedRuns } from '../run-server/served-runs.ts';
+import { ServedRuns } from '../bridges/workflow-host/index.ts';
+import { startRunServer } from '../command-line/start-up/index.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 
 const TOKEN = 'dummy-hang-up-token-7c3e19';
@@ -108,7 +108,7 @@ async function servedSpecs(): Promise<ServedSpecs> {
     worktrees: () => ({ ensure: async (slice) => join(folder, slice), removeJoined: (slices) => ({ removed: slices, kept: [] }) }),
     specText: async (facts) => records.get(facts.id)?.specText() ?? '',
   };
-  const served = new ServedRuns({ registry: new ExecutionRegistry(), humanChannels: (specId) => new RemoteOwnerTerminal({ specId, questionMinutes: 10 }), sshAgents: () => QUIET_SSH_AGENTS });
+  const served = new ServedRuns({ registry: new ExecutionRegistry(), humanChannels: (specId) => new RemoteOwnerTerminal({ specId, questionMinutes: 10 }), sshAgents: () => QUIET_SSH_AGENTS, processes: () => new ActorProcesses() });
   const server = await startRunServer({
     token: TOKEN,
     host: '127.0.0.1',

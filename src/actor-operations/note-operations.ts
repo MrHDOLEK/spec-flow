@@ -1,12 +1,9 @@
 import { readFileSync } from 'node:fs';
 import type { LineRecorder } from '../core/process-engine/storage/index.ts';
 import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
-import { LOG_MARKER, noteLog, notePath, sectionLine, setSection } from '../flow-record/notes.ts';
-import { sectionLines } from '../flow-record/note-format.ts';
-import { refuseFaultyLine } from '../flow-record/note-lint.ts';
+import { CONSTRAINTS_LINE, LOG_MARKER, notePath, sectionLines, summaryPath } from '../processes/spec-flow/values/index.ts';
+import { noteLog, sectionLine, setSection } from '../processes/spec-flow/io/index.ts';
 import { fieldOf, linesOf, type Spec, hook } from '../adapters/spec-files/index.ts';
-import { summaryPath } from '../flow-record/spec-progress.ts';
-import { CONSTRAINTS_LINE } from '../flow-record/summary-parts.ts';
 import { notFound } from '../adapters/note-write-lock/index.ts';
 import { sectionRefusal, summaryRefusal, textRefusal } from './text-rules.ts';
 import { errorText } from '../lib/error-text/index.ts';
@@ -69,7 +66,7 @@ export async function sectionLineText(
 ): Promise<string> {
   const refusal = sectionRefusal(actor, section) ?? textRefusal(text, 'line');
   if (refusal) return refusal;
-  refuseFaultyLine(section, text);
+  flow.noteRules.refuseFaultyLine(section, text);
   await sectionLine(flow, notePath(spec.ticketFolder, actor), section, text);
   return 'ok';
 }
@@ -85,7 +82,7 @@ export async function noteLogLine(
 ): Promise<LoggedLine | string> {
   const refusal = sectionRefusal(actor, 'Work') ?? textRefusal(text, 'line');
   if (refusal) return refusal;
-  refuseFaultyLine('Log', text);
+  flow.noteRules.refuseFaultyLine('Log', text);
   const note = notePath(spec.ticketFolder, actor);
   return { note, line: await noteLog(flow, note, text, recorder) };
 }

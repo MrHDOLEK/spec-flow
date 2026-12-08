@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { WordsInbox } from '../core/process-engine/operators/index.ts';
-import { OWNER_TOLD, OWNER_TOLD_DELIVERED } from '../processes/spec-flow/values/index.ts';
+import { lineText, logLines, OWNER_TOLD, OWNER_TOLD_DELIVERED } from '../processes/spec-flow/values/index.ts';
 import { checkWords, type ToldWords } from '../core/process-engine/values/index.ts';
-import { lineText, logLines } from '../flow-record/note-format.ts';
 
 export type InboxNotes = {
   noteLog(note: string, line: string): Promise<void>;

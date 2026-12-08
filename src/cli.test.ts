@@ -64,6 +64,7 @@ function cli(result: EngineResult = { status: 'success' }) {
         boards.push(action);
         return `board ${action}`;
       },
+      specKnown: async (specId) => specId === 'ZZ-1',
     },
     runSpec: async (request) => {
       requests.push(request);

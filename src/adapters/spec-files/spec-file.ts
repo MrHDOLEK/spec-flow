@@ -1,18 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
+import { fileText, linesOf } from '../../processes/spec-flow/values/index.ts';
 
-export function linesOf(text: string): string[] {
-  return (text.endsWith('\n') ? text.slice(0, -1) : text).split('\n');
-}
-
-export function fileText(lines: string[]): string {
-  return `${lines.join('\n')}\n`;
-}
-
-export function fieldOf(text: string, name: string): string {
-  const prefix = `${name}:`;
-  const line = linesOf(text).find((candidate) => candidate.startsWith(prefix));
-  return line === undefined ? '' : line.slice(prefix.length).replace(/^ */, '');
-}
+export { fieldOf, frontmatterHas, linesOf, mapFrontmatter, withFlags } from '../../processes/spec-flow/values/index.ts';
 
 export function readSpecLines(path: string): string[] {
   return linesOf(readFileSync(path, 'utf8'));
@@ -20,55 +9,4 @@ export function readSpecLines(path: string): string[] {
 
 export function writeSpecLines(path: string, lines: string[]): void {
   writeFileSync(path, fileText(lines));
-}
-
-export function mapFrontmatter(lines: string[], change: (line: string) => string[]): string[] {
-  let fences = 0;
-  return lines.flatMap((line) => {
-    if (line === '---') {
-      fences += 1;
-      return [line];
-    }
-    return fences === 1 ? change(line) : [line];
-  });
-}
-
-export function frontmatterHas(lines: string[], wanted: string): boolean {
-  let fences = 0;
-  for (const line of lines) {
-    if (line === '---') {
-      fences += 1;
-      continue;
-    }
-    if (fences === 1 && line === wanted) return true;
-  }
-  return false;
-}
-
-export function withModeLine(lines: string[], mode: string): string[] {
-  let seen = false;
-  return mapFrontmatter(lines, (line) => {
-    if (line.startsWith('mode: ')) {
-      seen = true;
-      return [`mode: ${mode}`];
-    }
-    if (line.startsWith('branch: ') && !seen) {
-      seen = true;
-      return [`mode: ${mode}`, line];
-    }
-    return [line];
-  });
-}
-
-export function withAutoLine(lines: string[], auto: boolean, autonomy = ''): string[] {
-  const flags = [...(auto ? ['auto: true'] : []), ...(autonomy === '' ? [] : [`autonomy: ${autonomy}`])];
-  return mapFrontmatter(lines, (line) => {
-    if (line.startsWith('auto: ') || line.startsWith('autonomy: ')) return [];
-    if (line.startsWith('mode: ')) return [line, ...flags];
-    return [line];
-  });
-}
-
-export function withFlags(lines: string[], mode: string, auto: boolean, autonomy = ''): string[] {
-  return withAutoLine(withModeLine(lines, mode), auto, autonomy);
 }

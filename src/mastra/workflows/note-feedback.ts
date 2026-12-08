@@ -1,4 +1,4 @@
-import { filledLines } from '../../flow-record/note-format.ts';
+import { filledLines } from '../../processes/spec-flow/values/index.ts';
 
 export function feedbackLines(noteText: string | undefined): string[] {
   return filledLines(noteText, 'Feedback');

@@ -16,3 +16,14 @@ export const NOTES_BACKENDS = ['obsidian', 'folder'] as const;
 export type NotesBackendKind = (typeof NOTES_BACKENDS)[number];
 
 export type NotesBackend = DocumentCommands & { kind: NotesBackendKind };
+
+const MISSING_DOCUMENT = /^Error: .*not found/m;
+const TRAILING_NEWLINES = /\n+$/;
+
+export function notFound(answer: string): boolean {
+  return MISSING_DOCUMENT.test(answer);
+}
+
+export function withoutTrailingNewlines(text: string): string {
+  return text.replace(TRAILING_NEWLINES, '');
+}

@@ -2,7 +2,7 @@ export type { ActorRunner, AgentRunner, RunnerAbilities, RunnerCheck, RunnerOutc
 export type { ActorServerContext, ActorServerFactory, AgentToolServer } from './agent-tool-server.port.ts';
 export type { ContextHit, ContextSource } from './context-source.port.ts';
 export type { DocumentCommand, DocumentCommands, DocumentParams, Documents, NotesBackend, NotesBackendKind } from './documents.port.ts';
-export { NOTES_BACKENDS } from './documents.port.ts';
+export { NOTES_BACKENDS, notFound, withoutTrailingNewlines } from './documents.port.ts';
 export type { ExecutionView, ExecutionViewFactory, ViewPrompts } from './execution-view.port.ts';
 export type { HumanChannel, HumanControls, IdleLine } from './human-channel.port.ts';
 export type { HandOffNotes } from './hand-off-notes.port.ts';

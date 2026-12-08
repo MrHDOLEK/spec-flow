@@ -1,6 +1,6 @@
 {
   "place": "src/command-line/start-up",
-  "checks": [2, 5, 8],
+  "checks": [2, 8],
   "endsInSlice": "13",
-  "reason": "checks 2 and 5: spec-flow-parts.ts:1-15 imports adapters, folders of today, E/io, P/io, P/values and the type McpServerConfig of the coding agent package, until slice 9 wires the adapters through import() and passes the types through E/api and P/api. Check 8: spec-flow-parts.ts:2 and spec-flow-parts.ts:14 open production cycles back through src/cli/cli-command.ts:2, until slice 9 moves src/cli. notes-backends.test.ts:12 imports src/session-server/session-server.ts, whose lines 6 and 11 import this place, until slice 9 moves src/session-server. notes-backends.test.ts:13 imports vault-scene.fixture.ts of the legacy engine, whose line 15 imports this place, until slice 13 removes the legacy engine"
+  "reason": "check 2: spec-flow-parts.ts:26 and agent-tool-server.root.ts:50 load src/actor-operations, and spec-flow-parts.ts:30 loads src/worktrees, until spec opening and src/actor-operations move into P/api, which is left of slice 9 task 35. execution-views.ts:12 loads src/run-view. agent-tool-server.root.ts:82 and serve.root.ts:23 load src/mastra/store-path.ts. run-server.root.ts:77-79 load src/run-progress and src/mastra/spec-run-mastra.ts, and serve.root.ts:22 and :24 load src/mastra/run-wiring.ts and src/owner-prompts. These last until slice 13 deletes the folders of today. Check 8: the folders of today and the legacy engine import this place back, as src/mastra/run-wiring.ts:7 and vault-scene.fixture.ts:15 of the legacy engine do, until slice 13 removes the legacy engine and the folders of today"
 }

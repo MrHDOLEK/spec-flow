@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TextClock } from '../lib/clock/index.ts';
 import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
-import { notePath } from '../flow-record/notes.ts';
+import { notePath } from '../processes/spec-flow/values/index.ts';
 import { scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
 import { fieldOf, type Spec, specOf } from '../adapters/spec-files/index.ts';
 import { type FlowRecord, vaultSpecRecord } from '../processes/spec-flow/io/index.ts';

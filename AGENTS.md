@@ -66,25 +66,38 @@ No check refuses an import from a package into these outside places, so the revi
 - the test files at the top of `src/`
 - `scripts/` and `bin/`
 
+The command line has four parts:
+
+- `src/command-line/commands` holds one file per command. `command-loaders.ts` and `command-table.ts` list the
+  commands, and the help and the completion read that list.
+- `src/command-line/views` holds `EXIT`, the exit codes of the commands.
+- `src/command-line/run-server-routes` holds the replies of the run server's own routes.
+- `src/command-line/start-up` holds the roots. List C says what they import.
+
+`runRouteTable` in `src/command-line/start-up/run-server.root.ts` is the one list of the run server's routes. The bridge
+`workflow-host` builds its allow list and its token guard from that list. The root also passes the subject form of the
+spec flow, which the definition names with `subjectForm`. `agent-tool-server.root.ts` passes the spec flow's
+`AgentOperations` to the bridge `agent-tool-server`.
+
 `src/command-line/start-up` holds the objects of one process:
 
 - `processObjects()` builds `ProcessObjects`. It holds the one `ExecutionRegistry` of the process and the clock.
 - `ServedRuns` takes that registry, so the claims and the served runs share it.
 - `ProcessObjects.load` registers a closer for each loaded part, and `close()` runs the closers in reverse.
 - `process-signals.ts` holds `installHangup`, which hangs up the runs of the process on a hang-up signal.
-  `src/cli/watch.ts` and `src/cli/attach.ts` listen to the same signals, but only to stop their own view.
+  The commands `watch` and `attach` listen to the same signals, but only to stop their own view.
 
 The engine value `StatePlaces` names the state folder, the run store and the trace file. Only
-`src/session-server/session-process.ts` builds it, with `statePlaces` of `src/mastra/store-path.ts`. The other readers
-of the state folder call `stateFolder` or `storeUrl` of `store-path.ts` themselves. They are `src/mastra/run-wiring.ts`,
-`src/mastra/index.ts` and `src/cli/abandon.ts`.
+`src/command-line/start-up/agent-tool-server.root.ts` builds it, with `statePlaces` of `src/mastra/store-path.ts`. The
+other readers of the state folder call `stateFolder` or `storeUrl` of `store-path.ts` themselves. They are
+`src/mastra/run-wiring.ts`, `src/mastra/index.ts` and `src/command-line/commands/abandon.ts`.
 
 The bridge `trace-export` sends `LivenessRow` of the engine's `io`, the heartbeat row. Each caller of `runCollector`
 passes `collectedWorkflow` of the bridge `workflow-host` as the source of the rows.
 
 The agent trace key is the process value `SPEC_TRACE_KEY`. An adapter passes it to the engine value
-`subjectTraceMetadata`. A bridge imports no process, so `src/cli.ts`, `src/mastra/index.ts` and
-`src/run-server/run-server.ts` pass the key to `SpanMeter`.
+`subjectTraceMetadata`. A bridge imports no process, so `src/cli.ts` and `src/mastra/index.ts` pass the key to
+`SpanMeter`. `src/command-line/start-up/run-server.root.ts` passes it to `serveHost` of the bridge `workflow-host`.
 
 ## Layers
 
@@ -264,9 +277,9 @@ More rules and the check that holds each:
 | In `AGENTS.md` and `README.md`, a sentence over 30 words fails, and a passive sentence gives a warning (D27).                                                     | Vale, `vale AGENTS.md README.md`                                                                                           |
 | A test follows Arrange, Act, Assert and checks one behaviour once: a contract, a flow, a mechanism or a structure.                                                | the reviewer                                                                                                               |
 | The code holds no comment that the task did not ask for.                                                                                                          | the reviewer                                                                                                               |
-| A command is one file `src/cli/<command>.ts` that exports `command`.                                                                                              | `src/cli/command-metadata.test.ts`                                                                                         |
+| A command is one file `src/command-line/commands/<command>.ts` that exports `command`. `command-loaders.ts` lists it, or `command-table.ts` for `completion`.     | `src/command-line/commands/command-metadata.test.ts` and the test `help lists every command`                               |
 | An import names its `.ts` extension and uses `import type` for a type. The code has no `enum`, no `namespace`, no `import … = require` and no parameter property. | `npm run typecheck`, with `allowImportingTsExtensions`, `verbatimModuleSyntax` and `erasableSyntaxOnly` in `tsconfig.json` |
-| After each change of the configuration schema, `npm run config-schema` writes `config/schema.json` again.                                                         | the test `config: schema.json is current` in `src/cli/config.test.ts`                                                      |
+| After each change of the configuration schema, `npm run config-schema` writes `config/schema.json` again.                                                         | the test `config: schema.json is current` in `src/command-line/commands/config.test.ts`                                    |
 
 ## Place exclusions
 
@@ -274,7 +287,9 @@ A place with a violation today stays out of the checks its exclusion file names,
 `src/import-guard/place-exclusions/` names the place, the checks, the slice that ends it and the reason. The test
 `place exclusions` refuses a file that names no mapped place or no slice, so an exclusion never names a single import.
 The slice that ends a place deletes its file, and the reviewer holds this rule. A slice that ends one check of a place
-removes that check and its reason sentence from the file. This change only narrows an exclusion, so it needs no ADR.
+removes that check and its reason sentence from the file. An excluded place sits in the `includes` of
+`process-word-literals.grit` in `biome.json` as a line `!<place>/**`. When a slice ends check 12 of a place, it removes
+that line. The test `plugin scopes match the map` holds this. This change only narrows an exclusion, so it needs no ADR.
 
 A place whose exclusion file names check 8 also stays out of the folder cycle rule `check-8-folder-cycle`
 ([ADR_0004](docs/ADR/ADR_0004.md)).
@@ -289,8 +304,9 @@ These are the frozen files of *Change a check*:
 - the plain-language check: `.vale.ini`, `vale-styles/**`
 - the run's own checks: `config/notes.markdownlint.yaml`, `commit-check/commit-msg`
 - the six structure tests, at their moved paths: `src/actor-prompts/skill-paths.test.ts`,
-  `src/cli/command-metadata.test.ts`, `src/cli/completion.test.ts`, `src/mastra/studio-script.test.ts`,
-  `src/adapters/settings-files/configuration-schema.test.ts`, `src/adapters/settings-files/profile-briefs.test.ts`
+  `src/command-line/commands/command-metadata.test.ts`, `src/command-line/commands/completion.test.ts`,
+  `src/mastra/studio-script.test.ts`, `src/adapters/settings-files/configuration-schema.test.ts`,
+  `src/adapters/settings-files/profile-briefs.test.ts`
 - `commit-guard/pre-commit`, which arrives in slice 14
 
 ## Change a check

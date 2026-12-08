@@ -10,6 +10,6 @@ versionHistoryContract('MemoryVersionHistory', async () => {
     repository: REPOSITORY,
     outside: '/elsewhere',
     copyPath: (branch) => `/repositories/standing-${branch}`,
-    change: async (path) => history.change(path),
+    change: async (path, text) => history.change(path, text),
   };
 });

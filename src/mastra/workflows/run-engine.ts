@@ -1,12 +1,10 @@
 import { SpanType } from '@mastra/core/observability';
 import type { ActorOutcome, ActorRole, ActorStep, LaunchRun, RunObservation } from '../../actor-launch/actor-launch.ts';
 import { actorAfter, nextActor, orderIndex, type RunStep } from '../../flow-order/actor-order.ts';
-import { ACTORS, type Actor, finished, isActor, LOG_LINE, lineText, logLines } from '../../flow-record/note-format.ts';
+import { type Actor, ACTORS, FINAL_REVIEW_WAITS, finished, isActor, lineText, LOG_LINE, logLines, pausedRows } from '../../processes/spec-flow/values/index.ts';
 import { bumpActor, checkLoop, extendLimit, type GuardResult } from '../../loop-limits/limit-guard.ts';
 import type { LimitKind } from '../../loop-limits/loop-limits.ts';
 import { POSTMORTEM_ACTION } from '../../actor-operations/actor-scope.ts';
-import { FINAL_REVIEW_WAITS } from '../../flow-record/spec-progress.ts';
-import { pausedRows } from '../../flow-record/gate-rows.ts';
 import { stepMessage } from '../../actor-prompts/step-message.ts';
 import { OWNER_DENIED } from '../../owner-prompts/permission-reply.ts';
 import { isActorCalledStop, type Suspension } from '../../run-stops/named-stops.ts';

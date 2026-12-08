@@ -1,6 +1,0 @@
-{
-  "place": "src/adapters/vault-knowledge",
-  "checks": [8],
-  "endsInSlice": "9",
-  "reason": "Check 8: knowledge-names.ts:2, knowledge-pages.ts:1 and knowledge.test.ts:5-6 reach P/io and src/flow-record, and src/worktrees/spec-opening.ts:13 imports this adapter, until slice 9 moves spec opening and src/actor-operations into P/api and P/io imports no folder of today"
-}

@@ -1,5 +1,5 @@
 import { runCountStop } from './agent-count.ts';
-import { lineText, logLines } from '../../flow-record/note-format.ts';
+import { lineText, logLines } from '../../processes/spec-flow/values/index.ts';
 
 const REOPENED_STOP = 'run suspended: reopened';
 const AGENTS_STOP = 'run suspended: agents-over-5';

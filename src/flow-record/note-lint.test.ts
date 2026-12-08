@@ -3,10 +3,9 @@ import { join } from 'node:path';
 import { lint } from 'markdownlint/sync';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { NOTES_LINT_FILE } from './note-lint.ts';
-import { openNote, sectionLine, setSection } from './notes.ts';
+import { NOTES_LINT_FILE } from '../adapters/note-lint/index.ts';
+import { openNote, sectionLine, setSection, writeFinalReview } from '../processes/spec-flow/io/index.ts';
 import { type ScratchFlow, scratchFlow } from './scratch-flow.fixture.ts';
-import { writeFinalReview } from './spec-progress.ts';
 import type { Spec } from '../adapters/spec-files/index.ts';
 import { installPath } from '../lib/install-root/index.ts';
 

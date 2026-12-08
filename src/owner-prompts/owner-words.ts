@@ -1,4 +1,4 @@
-import { LOG_LINE } from '../flow-record/note-format.ts';
+import { LOG_LINE } from '../processes/spec-flow/values/index.ts';
 
 export type QuestionBlock = { id: string; start: number; answerLine: number; text: string };
 

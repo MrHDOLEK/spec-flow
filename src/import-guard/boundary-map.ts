@@ -197,13 +197,10 @@ export type LegacyUnit = {
 
 export const LEGACY_UNITS: readonly LegacyUnit[] = [
   { path: 'src/cli.ts', layer: 1 },
-  { path: 'src/cli', layer: 1, mayNotImport: ['src/cli.ts'] },
-  { path: 'src/machine-setup', layer: 1, mayNotImport: ['src/cli.ts', 'src/cli'] },
-  { path: 'src/session-server', layer: 1, mayNotImport: ['src/cli.ts'] },
-  { path: 'src/run-server', layer: 1, mayNotImport: ['src/cli.ts'] },
+  { path: 'src/machine-setup', layer: 1, mayNotImport: ['src/cli.ts'] },
   { path: 'src/mastra/index.ts', layer: 1, mayNotImport: ['src/cli.ts'] },
   { path: 'src/mastra/run-wiring.ts', layer: 1, mayNotImport: ['src/cli.ts', 'src/mastra/index.ts'] },
-  { path: 'src/mastra/store-path.ts', layer: 1, mayNotImport: ['src/session-server', 'src/mastra/index.ts', 'src/mastra/run-wiring.ts'] },
+  { path: 'src/mastra/store-path.ts', layer: 1, mayNotImport: ['src/mastra/index.ts', 'src/mastra/run-wiring.ts'] },
   { path: 'src/mastra' },
   { path: LEGACY_ENGINE, layer: 2 },
   { path: 'src/actor-launch', layer: 3 },

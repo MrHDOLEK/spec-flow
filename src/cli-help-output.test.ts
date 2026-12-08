@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { type CliDeps, EXIT, main, type Screens } from './cli.ts';
 import { PROCESS_TEST_MS } from './process-test-timeout.fixture.ts';
@@ -7,6 +8,15 @@ import { installPath } from './lib/install-root/index.ts';
 const PLAIN: Screens = { out: { width: 80, colour: false }, err: { width: 80, colour: false } };
 const COLOURED: Screens = { out: { width: 80, colour: true }, err: { width: 80, colour: true } };
 const ESCAPE = '\u001b[';
+const COMMAND_FOLDER = installPath('src/command-line/commands');
+const COMMAND_FILE = /^([a-z][a-z-]*)\.ts$/;
+const COMMAND_EXPORT = /^export const command\b/m;
+
+function commandFiles(): string[] {
+  return readdirSync(COMMAND_FOLDER)
+    .map((file) => COMMAND_FILE.exec(file)?.[1])
+    .filter((name): name is string => name !== undefined && COMMAND_EXPORT.test(readFileSync(join(COMMAND_FOLDER, `${name}.ts`), 'utf8')));
+}
 
 async function ran(argv: string[], screens: Screens = PLAIN) {
   const out: string[] = [];
@@ -122,6 +132,14 @@ describe('cli help', { timeout: PROCESS_TEST_MS }, () => {
     for (const argv of [[], ['--help'], ['-h'], ['help']]) {
       expect(await ran(argv)).toEqual({ code: EXIT.done, out: TOP_HELP, err: '' });
     }
+  });
+
+  it('help lists every command', async () => {
+    const names = commandFiles();
+
+    const { out } = await ran(['--help']);
+
+    expect(names.filter((name) => !out.includes(`│ ${name} `))).toEqual([]);
   });
 
   it('help: start --help, start -h and help start print the help of start', async () => {

@@ -7,7 +7,7 @@ import { type ActorOutcome, type ActorStep, actorServerContext } from '../../act
 import { actorOperations } from '../../actor-operations/actor-scope.ts';
 import { actorContextFor } from '../../processes/spec-flow/api/index.ts';
 import { ActorProcesses } from '../../adapters/coding-agent/index.ts';
-import { resultLines } from '../../cli/start.ts';
+import { resultLines } from '../../command-line/commands/index.ts';
 import { permissionGate } from '../../adapters/coding-agent/index.ts';
 import { LaunchLog } from '../../adapters/coding-agent/index.ts';
 import { hangupHandler } from '../../core/process-engine/runtime/index.ts';
@@ -15,7 +15,7 @@ import type { ChosenAnswer, OwnerTerminal, PermissionAnswer, ShownQuestion } fro
 import { ended, ScriptedTerminal, scriptedLaunch, type Script } from './actor-script.fixture.ts';
 import { ownerAgentCount } from './agent-count.ts';
 import { fakeFlowRecord, type FakeFlowRecord } from './flow-record.fixture.ts';
-import { lineText, logLines } from '../../flow-record/note-format.ts';
+import { lineText, logLines } from '../../processes/spec-flow/values/index.ts';
 import { claimRun } from './run-claim.ts';
 import type { KeptSlice } from './developer-slices.ts';
 import { resumedStep } from './owner-interrupt.ts';

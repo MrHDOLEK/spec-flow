@@ -77,10 +77,12 @@ function rememberedSecrets(source: SecretSource, redactor: SecretRedactor): Secr
 export function processFlowParts(env: NodeJS.ProcessEnv, place: FlowPartsPlace): FlowParts {
   const cwd = place.cwd ?? process.cwd();
   const stale = place.stale;
+  const configuration = () => loadConfiguration({ home: env.HOME || homedir(), cwd, env }).configuration;
   const commands = processVaultCommands({
     env,
     cwd,
-    key: vaultKeyReader(rememberedSecrets(lazySecretSource({ env, cwd }), place.redactor)),
+    key: vaultKeyReader(rememberedSecrets(lazySecretSource({ env, kind: () => configuration().secrets.source }), place.redactor)),
+    configuration,
     pluginUrl: place.pluginUrl,
     stale: stale ? (line) => stale.write(line) : undefined,
   });
@@ -148,7 +150,7 @@ export function processWiring(options: WiringOptions): ProcessWiring {
   const { configuration } = loadConfiguration({ home, cwd, env });
   const state = prepareStateFolder(home);
   const repository = repositoryPath(env);
-  const secrets = rememberedSecrets(lazySecretSource({ env, home, cwd }), redactor);
+  const secrets = rememberedSecrets(lazySecretSource({ env, home, kind: () => configuration.secrets.source }), redactor);
   const exit = options.hangupExit;
   const terminal = options.terminal ?? terminalLineChannel(redactor);
   const rows = new ProgressRows();

@@ -1,25 +1,24 @@
 import { homedir } from 'node:os';
 import type { Environment } from '../../lib/child-environment/index.ts';
-import { loadConfiguration } from '../settings-files/index.ts';
-import { type SecretSource, secretSource } from './secret-source.ts';
+import { type SecretSource, type SecretSourceKind, secretSource } from './secret-source.ts';
 import { keyFilePath } from './vault-key.ts';
 
-export type SecretPlace = { env: Environment; home?: string | undefined; cwd: string };
+export type SecretPlace = { env: Environment; home?: string | undefined; kind: SecretSourceKind };
 
-function homeOf(place: SecretPlace): string {
+export type LazySecretPlace = { env: Environment; home?: string | undefined; kind: () => SecretSourceKind };
+
+function homeOf(place: { env: Environment; home?: string | undefined }): string {
   return place.home ?? (place.env.HOME || homedir());
 }
 
 export function configuredSecretSource(place: SecretPlace): SecretSource {
-  const home = homeOf(place);
-  const { configuration } = loadConfiguration({ home, cwd: place.cwd, env: place.env });
-  return secretSource({ kind: configuration.secrets.source, env: place.env, home, referenceFile: keyFilePath() });
+  return secretSource({ kind: place.kind, env: place.env, home: homeOf(place), referenceFile: keyFilePath() });
 }
 
-export function lazySecretSource(place: SecretPlace): SecretSource {
+export function lazySecretSource(place: LazySecretPlace): SecretSource {
   let loaded: SecretSource | undefined;
   const source = (): SecretSource => {
-    loaded ??= configuredSecretSource(place);
+    loaded ??= configuredSecretSource({ env: place.env, home: place.home, kind: place.kind() });
     return loaded;
   };
   return {

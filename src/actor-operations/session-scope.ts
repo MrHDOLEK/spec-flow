@@ -1,10 +1,9 @@
 import { readFileSync } from 'node:fs';
 import type { z } from 'zod';
-import { boardInit, boardShow, boardSync } from '../board/board-cards.ts';
+import { boardInit, boardShow, boardSync, noteExists, noteLog } from '../processes/spec-flow/io/index.ts';
+import { type Actor, ACTORS, LOG_LINE, LOG_MARKER, notePath } from '../processes/spec-flow/values/index.ts';
 import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
 import { repoPlace } from '../adapters/version-history/index.ts';
-import { ACTORS, type Actor, LOG_LINE } from '../flow-record/note-format.ts';
-import { LOG_MARKER, noteExists, noteLog, notePath } from '../flow-record/notes.ts';
 import { fieldOf, type Spec, resolveSpec } from '../adapters/spec-files/index.ts';
 import { knowledgeTopics, knowledge } from '../adapters/vault-knowledge/index.ts';
 import { specNew } from '../worktrees/spec-opening.ts';

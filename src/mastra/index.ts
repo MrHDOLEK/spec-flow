@@ -16,7 +16,7 @@ const cwd = repositoryPath(env);
 prepareStateFolder(home);
 
 const { configuration } = loadConfiguration({ home, cwd, env });
-const secrets = configuredSecretSource({ env, home, cwd });
+const secrets = configuredSecretSource({ env, home, kind: configuration.secrets.source });
 const studioToken = await secrets.secret(STUDIO_TOKEN_NAME);
 const meter = new SpanMeter(SPEC_TRACE_KEY);
 const wired = studioWiring(env, cwd, meter.record);

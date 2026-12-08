@@ -4,14 +4,14 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EXIT } from '../../cli.ts';
-import { specFlowPorts, NO_VAULT_KEY, processVaultCommands, vaultFlowParts } from './index.ts';
-import { lockedNote, notePath } from '../../flow-record/notes.ts';
-import { ACTORS } from '../../flow-record/note-format.ts';
+import { specFlowPorts, NO_VAULT_KEY, notesFrom, processVaultCommands, vaultFlowParts } from './index.ts';
+import { lockedNote } from '../../processes/spec-flow/io/index.ts';
+import { ACTORS, notePath } from '../../processes/spec-flow/values/index.ts';
 import type { NotesBackendKind } from '../../core/process-engine/io/index.ts';
 import { notesIndexFile } from '../../adapters/notes-search-index/index.ts';
-import { sessionVaultCommands } from '../../session-server/session-server.ts';
+import { sessionVaultCommands } from './agent-tool-server.root.ts';
 import { type VaultScene, vaultScene } from '../../mastra/workflows/vault-scene.fixture.ts';
-import { notesFrom } from '../../adapters/notes-vault-plugin/index.ts';
+import { loadConfiguration } from '../../adapters/settings-files/index.ts';
 import { STAND_IN_KEY, type PluginStandIn, startPluginStandIn } from '../../adapters/notes-vault-plugin/plugin-stand-in.fixture.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { installPath } from '../../lib/install-root/index.ts';
@@ -34,6 +34,10 @@ function folderConfigured(s: VaultScene): void {
   writeFileSync(join(s.home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${s.vault}\n`);
 }
 
+function configurationOf(s: VaultScene, cwd: string) {
+  return () => loadConfiguration({ home: s.home, cwd, env: s.env }).configuration;
+}
+
 async function sceneOn(kind: NotesBackendKind): Promise<VaultScene> {
   const s = vaultScene();
   scenes.push(s);
@@ -43,7 +47,7 @@ async function sceneOn(kind: NotesBackendKind): Promise<VaultScene> {
     standIns.push(standIn);
     pluginUrl = standIn.url;
   }
-  const { backend } = notesFrom({ backend: kind, vault: 'Manager', folder: s.vault }, 'en', {
+  const { backend } = await notesFrom({ backend: kind, vault: 'Manager', folder: s.vault }, 'en', {
     home: s.home,
     cwd: s.repo,
     env: s.env,
@@ -89,14 +93,14 @@ describe('notes backends', { timeout: PROCESS_TEST_MS }, () => {
   it('run: the run and spec-run mcp take the backend from the configuration', async () => {
     const s = vaultScene();
     scenes.push(s);
-    expect(processVaultCommands({ env: s.env, cwd: s.repo, key: async () => '' }).kind).toBe('obsidian');
-    await expect(processVaultCommands({ env: s.env, cwd: s.repo, key: async () => '' }).run('read', { path: 'Boards/Pipeline.md' })).rejects.toThrow(NO_VAULT_KEY);
-    expect(sessionVaultCommands(s.env, async () => STAND_IN_KEY, undefined, s.repo).kind).toBe('obsidian');
+    expect(processVaultCommands({ env: s.env, cwd: s.repo, key: async () => '', configuration: configurationOf(s, s.repo) }).kind).toBe('obsidian');
+    await expect(processVaultCommands({ env: s.env, cwd: s.repo, key: async () => '', configuration: configurationOf(s, s.repo) }).run('read', { path: 'Boards/Pipeline.md' })).rejects.toThrow(NO_VAULT_KEY);
+    expect((await sessionVaultCommands(s.env, async () => STAND_IN_KEY, undefined, s.repo)).kind).toBe('obsidian');
     folderConfigured(s);
-    const backend = processVaultCommands({ env: s.env, cwd: s.repo, key: async () => '' });
+    const backend = processVaultCommands({ env: s.env, cwd: s.repo, key: async () => '', configuration: configurationOf(s, s.repo) });
     expect(backend.kind).toBe('folder');
     expect(await backend.run('create', { path: 'Boards/Pipeline.md', content: '## Backlog' })).toBe('Created: Boards/Pipeline.md');
-    expect(sessionVaultCommands(s.env, async () => '', undefined, s.repo).kind).toBe('folder');
+    expect((await sessionVaultCommands(s.env, async () => '', undefined, s.repo)).kind).toBe('folder');
     expect(await backend.run('search', { query: 'Backlog', path: 'Boards' })).toBe('Boards/Pipeline.md');
     expect(existsSync(notesIndexFile(s.home))).toBe(true);
   });
@@ -106,7 +110,7 @@ describe('notes backends', { timeout: PROCESS_TEST_MS }, () => {
     scenes.push(s);
     const places = { home: s.home, cwd: s.repo, env: s.env, key: async () => '' };
     for (const folder of [`${s.vault}/`, `${s.vault}/./`]) {
-      const { backend, folder: resolved, index } = notesFrom({ backend: 'folder', vault: 'Manager', folder }, 'en', places);
+      const { backend, folder: resolved, index } = await notesFrom({ backend: 'folder', vault: 'Manager', folder }, 'en', places);
       expect(resolved).toBe(s.vault);
       expect(await backend.run('create', { path: 'Boards/Slash.md', content: '## Backlog', overwrite: true })).toBe('Created: Boards/Slash.md');
       expect(await backend.run('read', { path: 'Boards/Slash.md' })).toBe('## Backlog\n');
@@ -119,13 +123,13 @@ describe('notes backends', { timeout: PROCESS_TEST_MS }, () => {
     const s = vaultScene();
     scenes.push(s);
     const env = { ...s.env, SPEC_VAULT: '' };
-    const { backend, index } = notesFrom({ backend: 'folder', vault: 'Elsewhere', folder: s.vault }, 'en', {
+    const { backend, index } = await notesFrom({ backend: 'folder', vault: 'Elsewhere', folder: s.vault }, 'en', {
       home: s.home,
       cwd: s.repo,
       env,
       key: async () => '',
     });
-    const ports = specFlowPorts({ commands: backend, cwd: s.repo, env });
+    const ports = await specFlowPorts({ commands: backend, cwd: s.repo, env });
     const order: string[] = [];
     await Promise.all([
       lockedNote(ports, 'Boards/Held.md', async () => {
@@ -146,7 +150,7 @@ describe('notes backends', { timeout: PROCESS_TEST_MS }, () => {
     const s = vaultScene();
     scenes.push(s);
     folderConfigured(s);
-    s.parts = (cwd = s.repo) => vaultFlowParts({ commands: processVaultCommands({ env: s.env, cwd, key: async () => '' }), cwd, env: s.env, retryMs: 0, lockWaitMs: 20 });
+    s.parts = (cwd = s.repo) => vaultFlowParts({ commands: processVaultCommands({ env: s.env, cwd, key: async () => '', configuration: configurationOf(s, cwd) }), cwd, env: s.env, retryMs: 0, lockWaitMs: 20 });
     await opened(s);
     const client = await mcpClient(s);
     try {
@@ -184,7 +188,7 @@ describe('notes backends', { timeout: PROCESS_TEST_MS }, () => {
     const s = vaultScene();
     scenes.push(s);
     folderConfigured(s);
-    s.parts = (cwd = s.repo) => vaultFlowParts({ commands: processVaultCommands({ env: s.env, cwd, key: async () => '' }), cwd, env: s.env, retryMs: 0, lockWaitMs: 20 });
+    s.parts = (cwd = s.repo) => vaultFlowParts({ commands: processVaultCommands({ env: s.env, cwd, key: async () => '', configuration: configurationOf(s, cwd) }), cwd, env: s.env, retryMs: 0, lockWaitMs: 20 });
     await opened(s);
     const record = await s.parts().record('ZZ-1');
     await record.openNote('developer', 'balanced', 'Developer');

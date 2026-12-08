@@ -1,4 +1,4 @@
-import { ACTORS, type Actor } from '../flow-record/note-format.ts';
+import { type Actor, ACTORS } from '../processes/spec-flow/values/index.ts';
 
 export const NOTE_SECTIONS = ['Work', 'Clarify', 'Critique', 'Feedback'] as const;
 export const SUMMARY_SECTIONS = ['Why', 'What', 'How', 'Decisions'] as const;

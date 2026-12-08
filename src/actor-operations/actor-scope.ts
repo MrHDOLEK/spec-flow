@@ -4,12 +4,10 @@ import type { Redactor } from '../lib/secret-redaction/index.ts';
 import type { HandOffNotes } from '../core/process-engine/io/index.ts';
 import type { RecordedWrite } from '../core/process-engine/storage/index.ts';
 import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
-import { alignFileTables, HAND_OFF_TOOL_DESCRIPTION } from '../processes/spec-flow/values/index.ts';
+import { alignFileTables, FINAL_REVIEW_WAITS, HAND_OFF_TOOL_DESCRIPTION, isActor, notePath, POSTMORTEM_ENTRY_HEADING, sectionLines } from '../processes/spec-flow/values/index.ts';
+import { lockedNote, writeFinalReview } from '../processes/spec-flow/io/index.ts';
 import { NodeTextFiles } from '../lib/text-files/index.ts';
-import { isActor, sectionLines } from '../flow-record/note-format.ts';
-import { lockedNote, notePath } from '../flow-record/notes.ts';
 import type { Spec } from '../adapters/spec-files/index.ts';
-import { FINAL_REVIEW_WAITS, POSTMORTEM_ENTRY_HEADING, writeFinalReview } from '../flow-record/spec-progress.ts';
 import { knowledgeTopics, knowledge, knowledgeWrite } from '../adapters/vault-knowledge/index.ts';
 import {
   answered,

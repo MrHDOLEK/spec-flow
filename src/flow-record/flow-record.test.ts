@@ -4,14 +4,13 @@ import { dirname, join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { emptyReadsLeft, folderVault, setEmptyReads } from '../adapters/notes-folder/folder-vault.fixture.ts';
 import { systemTextClock } from '../lib/clock/index.ts';
-import { pausedRows, withRowResults } from './gate-rows.ts';
 import { markdownTable } from '../lib/markdown-sections/index.ts';
 import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
 import { guardedVault } from '../adapters/note-write-lock/index.ts';
 import { type GhStandIn, ghStandIn, repoViewJson } from '../adapters/version-history/gh-stand-in.fixture.ts';
-import { autoAnswers, finished, noteLog, notePath, openNote, sectionLine, setSection } from './notes.ts';
+import { autoAnswers, finished, noteLog, openNote, sectionLine, setSection } from '../processes/spec-flow/io/index.ts';
 import { autoPrCheck, openPullRequest, git, repoPlace } from '../adapters/version-history/index.ts';
-import type { RepoPlace } from '../processes/spec-flow/values/index.ts';
+import { notePath, pausedRows, type RepoPlace, withRowResults } from '../processes/spec-flow/values/index.ts';
 import { type ScratchFlow, scratchFlow } from './scratch-flow.fixture.ts';
 import { type Spec, resolveSpec } from '../adapters/spec-files/index.ts';
 import {
@@ -21,7 +20,7 @@ import {
   finalReview,
   setAuto,
   tickPostmortemAction,
-} from './spec-progress.ts';
+} from '../processes/spec-flow/io/index.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 
 const SPEC_TEXT =

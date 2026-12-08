@@ -1,6 +1,6 @@
 import { ProcessComposer } from '../../../core/process-engine/api/index.ts';
 import { agentAnswersOffDefaultBranch } from '../../../core/process-engine/rules/index.ts';
-import { PROCESS_NAME, SPEC_FLOW_SETTINGS, type SpecPlace, type SpecTraits } from '../values/index.ts';
+import { PROCESS_NAME, SPEC_FLOW_SETTINGS, SPEC_ID_FORM, type SpecPlace, type SpecTraits } from '../values/index.ts';
 import { askMode } from '../rules/ask.mode.ts';
 import { autoMode } from '../rules/auto.mode.ts';
 import { boundaryMode } from '../rules/boundary.mode.ts';
@@ -15,4 +15,5 @@ export const specFlow = ProcessComposer.named<SpecPlace, SpecTraits>(PROCESS_NAM
   .answers(autoPolicy, noautoPolicy, untilArchitectPolicy)
   .floor(specFlowFloor, FLOOR_CASES)
   .guard(agentAnswersOffDefaultBranch)
+  .subjectForm(SPEC_ID_FORM)
   .compose();

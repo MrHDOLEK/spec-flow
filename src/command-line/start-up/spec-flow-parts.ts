@@ -1,24 +1,49 @@
-import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
-import { actorServer } from '../../actor-operations/actor-server.ts';
-import { boardInit, boardShow, boardSync } from '../../board/board-cards.ts';
 import { type TextClock, systemTextClock } from '../../lib/clock/index.ts';
-import { type BoardAction, type NewSpecOptions, actorContextFor } from '../../processes/spec-flow/api/index.ts';
-import type { ActorServerFactory, NotesBackend, DocumentCommands } from '../../core/process-engine/io/index.ts';
-import { type FlowRecord, type SpecFlowPorts, vaultSpecRecord } from '../../processes/spec-flow/io/index.ts';
-import { boardLockPath } from '../../processes/spec-flow/values/index.ts';
-import { guardedVault, lockFolderOf } from '../../adapters/note-write-lock/index.ts';
-import { configuredNotes, FOLDER_RETRY_MS, homeOf, lazyNotesBackend, readTriesOf, vaultNameOf } from '../../adapters/notes-vault-plugin/index.ts';
-import { GitVersionHistory, GuardedGit, repoPlace } from '../../adapters/version-history/index.ts';
+import {
+  type BoardAction,
+  type FlowRecord,
+  type NewSpecOptions,
+  type NotesBackend,
+  type SpecFlowPorts,
+  type ActorServerFactory,
+  actorContextFor,
+  boardInit,
+  boardLockPath,
+  boardShow,
+  boardSync,
+  vaultSpecRecord,
+} from '../../processes/spec-flow/api/index.ts';
+import type { DocumentCommands } from '../../core/process-engine/api/index.ts';
 import { SpawnedGit } from '../../lib/git-commands/index.ts';
 import { programGroups } from '../../lib/spawned-programs/index.ts';
-import { specNew } from '../../worktrees/spec-opening.ts';
-import { type LocatedSpec, locateSpec } from '../../adapters/spec-files/index.ts';
+import { configuredNotesBackend, FOLDER_READ_TRIES, FOLDER_RETRY_MS, homeOf, type NotesConfiguration } from './notes-backends.ts';
+
+async function specFiles() {
+  return import('../../adapters/spec-files/index.ts');
+}
+
+async function actorServers() {
+  return import('../../actor-operations/actor-server.ts');
+}
+
+async function specOpening() {
+  return import('../../worktrees/spec-opening.ts');
+}
+
+type LocatedSpec = Awaited<ReturnType<Awaited<ReturnType<typeof specFiles>>['locateSpec']>>;
+
+type ActorServers = Awaited<ReturnType<typeof actorServers>>;
+
+type OpenedRecord = { located: LocatedSpec; servers: ActorServers };
+
+type FlowToolServer = ReturnType<ActorServers['actorServer']>;
 
 export type FlowParts = {
   record(specId: string): Promise<FlowRecord>;
-  actorServer: ActorServerFactory<McpServerConfig>;
+  actorServer: ActorServerFactory<FlowToolServer>;
   newSpec(options: NewSpecOptions): Promise<string>;
   board(action: BoardAction): Promise<string>;
+  specKnown(specId: string): Promise<boolean>;
 };
 
 export const NO_VAULT_KEY = 'no SPEC_VAULT_KEY: the secret source that secrets.source names gave no vault key';
@@ -32,9 +57,21 @@ export type SpecFlowPortsOptions = {
   lockWaitMs?: number;
 };
 
-export function specFlowPorts(options: SpecFlowPortsOptions): SpecFlowPorts {
+export async function specFlowPorts(options: SpecFlowPortsOptions): Promise<SpecFlowPorts> {
   const env = options.env ?? process.env;
+  const { vaultNameOf } = await import('../../adapters/notes-vault-plugin/index.ts');
+  const { guardedVault, lockFolderOf, recordLocks } = await import('../../adapters/note-write-lock/index.ts');
+  const { GitVersionHistory, GuardedGit, repoPlace } = await import('../../adapters/version-history/index.ts');
+  const { DiskRepositoryFiles } = await import('../../adapters/spec-files/index.ts');
+  const { MarkdownNoteRules, NOTES_LINT_FILE } = await import('../../adapters/note-lint/index.ts');
+  const { notesLintSettings } = await import('../../adapters/settings-files/index.ts');
   const vaultName = vaultNameOf(env);
+  const boardLock = {
+    path: boardLockPath(lockFolderOf(env), vaultName),
+    tries: 240,
+    waitMs: options.lockWaitMs ?? 500,
+    staleMinutes: 5,
+  };
   return {
     documents: guardedVault({
       commands: options.commands,
@@ -45,12 +82,9 @@ export function specFlowPorts(options: SpecFlowPortsOptions): SpecFlowPorts {
     vaultName,
     place: repoPlace(options.cwd ?? process.cwd(), env.SPEC_FLOW_ROOT),
     clock: options.clock ?? systemTextClock,
-    boardLock: {
-      path: boardLockPath(lockFolderOf(env), vaultName),
-      tries: 240,
-      waitMs: options.lockWaitMs ?? 500,
-      staleMinutes: 5,
-    },
+    files: new DiskRepositoryFiles(),
+    locks: recordLocks(vaultName, boardLock),
+    noteRules: new MarkdownNoteRules(notesLintSettings(NOTES_LINT_FILE)),
   };
 }
 
@@ -62,31 +96,32 @@ function backendKind(commands: DocumentCommands): NotesBackend['kind'] | undefin
   return 'kind' in commands ? (commands as NotesBackend).kind : undefined;
 }
 
-export function flowOnBackend(ports: SpecFlowPorts, commands: DocumentCommands, retryMs: number | undefined): SpecFlowPorts {
+export async function flowOnBackend(ports: SpecFlowPorts, commands: DocumentCommands, retryMs: number | undefined): Promise<SpecFlowPorts> {
   if (backendKind(commands) !== 'folder') return ports;
+  const { guardedVault } = await import('../../adapters/note-write-lock/index.ts');
   const documents = guardedVault({
     commands,
     folderOnDisk: ports.documents.folderOnDisk,
-    readTries: readTriesOf('folder'),
+    readTries: FOLDER_READ_TRIES,
     retryMs: retryMs ?? FOLDER_RETRY_MS,
   });
   return { ...ports, documents };
 }
 
 export function vaultFlowParts(options: SpecFlowPortsOptions): FlowParts {
-  let base: SpecFlowPorts | undefined;
-  const context = (): SpecFlowPorts => {
-    base ??= flowOnBackend(specFlowPorts({
+  let base: Promise<SpecFlowPorts> | undefined;
+  const context = (): Promise<SpecFlowPorts> => {
+    base ??= specFlowPorts({
       commands: options.commands,
       ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
       ...(options.env === undefined ? {} : { env: options.env }),
       ...(options.clock === undefined ? {} : { clock: options.clock }),
       ...(options.retryMs === undefined ? {} : { retryMs: options.retryMs }),
       ...(options.lockWaitMs === undefined ? {} : { lockWaitMs: options.lockWaitMs }),
-    }), options.commands, options.retryMs);
+    }).then((ports) => flowOnBackend(ports, options.commands, options.retryMs));
     return base;
   };
-  const opened = new Map<string, LocatedSpec>();
+  const opened = new Map<string, OpenedRecord>();
   const boards: Record<BoardAction, (ports: SpecFlowPorts) => Promise<string>> = {
     init: boardInit,
     sync: boardSync,
@@ -95,17 +130,19 @@ export function vaultFlowParts(options: SpecFlowPortsOptions): FlowParts {
 
   return {
     async record(specId) {
-      const located = await locateSpec(context(), specId);
-      opened.set(specId, located);
+      const { locateSpec } = await specFiles();
+      const located = await locateSpec(await context(), specId);
+      opened.set(specId, { located, servers: await actorServers() });
       return vaultSpecRecord(located.ports, located.spec, located.closedText);
     },
     actorServer(server) {
-      const located = opened.get(server.specId);
-      if (!located) throw new Error(noRecordOpened(server.specId));
-      return actorServer(actorContextFor(server, located.ports, located.spec));
+      const record = opened.get(server.specId);
+      if (!record) throw new Error(noRecordOpened(server.specId));
+      return record.servers.actorServer(actorContextFor(server, record.located.ports, record.located.spec));
     },
     async newSpec(request) {
-      const answer = await specNew(context(), {
+      const { specNew } = await specOpening();
+      const answer = await specNew(await context(), {
         title: request.title,
         id: request.id,
         brief: request.brief,
@@ -115,7 +152,11 @@ export function vaultFlowParts(options: SpecFlowPortsOptions): FlowParts {
       });
       return answer.text;
     },
-    board: (action) => boards[action](context()),
+    board: async (action) => boards[action](await context()),
+    async specKnown(specId) {
+      const { specKnown } = await specFiles();
+      return specKnown(await context(), specId);
+    },
   };
 }
 
@@ -123,6 +164,7 @@ export type ProcessVaultPlace = {
   env: NodeJS.ProcessEnv;
   cwd?: string;
   key: () => Promise<string>;
+  configuration: () => NotesConfiguration;
   pluginUrl?: string | undefined;
   stale?: ((line: string) => void) | undefined;
 };
@@ -134,22 +176,24 @@ export function processVaultCommands(place: ProcessVaultPlace): NotesBackend {
     if (!value) throw new Error(NO_VAULT_KEY);
     return value;
   };
-  return lazyNotesBackend(() => {
-    const { backend } = configuredNotes({
+  const backend = configuredNotesBackend(
+    {
       home: homeOf(env),
       cwd: place.cwd ?? process.cwd(),
       env,
       key,
       ...(place.pluginUrl ? { pluginUrl: place.pluginUrl } : {}),
       ...(place.stale ? { stale: place.stale } : {}),
-    });
-    if (backend.kind === 'folder') return backend;
-    return {
-      kind: backend.kind,
-      async run(command, params) {
-        await key();
-        return backend.run(command, params);
-      },
-    };
-  });
+    },
+    place.configuration,
+  );
+  return {
+    get kind() {
+      return backend.kind;
+    },
+    async run(command, params) {
+      if (backend.kind !== 'folder') await key();
+      return backend.run(command, params);
+    },
+  };
 }

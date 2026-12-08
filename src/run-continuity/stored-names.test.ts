@@ -12,12 +12,10 @@ import { ActorProcesses } from '../adapters/coding-agent/index.ts';
 import { LaunchLog } from '../adapters/coding-agent/index.ts';
 import { actorOperations } from '../actor-operations/actor-scope.ts';
 import { sessionLine, sessionOperations } from '../actor-operations/session-scope.ts';
-import { handOffMissingLine, handOffWrittenLine } from '../processes/spec-flow/values/index.ts';
-import { OWNER_TOLD_DELIVERED, FLOW_SERVER_NAME, SPEC_TRACE_KEY } from '../processes/spec-flow/values/index.ts';
+import { ACTORS, handOffMissingLine, handOffWrittenLine, lineText, LOG_LINE, logLines } from '../processes/spec-flow/values/index.ts';
+import { OWNER_TOLD_DELIVERED, FLOW_SERVER_NAME, SESSION_SERVER_NAME, SPEC_TRACE_KEY } from '../processes/spec-flow/values/index.ts';
 import { RUNNERS, type RunStatus, subjectTraceMetadata } from '../core/process-engine/values/index.ts';
-import { underBoardLock } from '../board/board-lock.ts';
 import { specFlowPorts } from '../command-line/start-up/index.ts';
-import { ACTORS, LOG_LINE, lineText, logLines } from '../flow-record/note-format.ts';
 import { scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
 import { fieldOf, withFlags, specOf } from '../adapters/spec-files/index.ts';
 import { extensionLine, limitReason, type LimitKind } from '../loop-limits/loop-limits.ts';
@@ -39,7 +37,6 @@ import { actorSettingsSchema, configurationSchema, environmentValues, REPOSITORY
 import { decideStop, suspendLine } from '../run-stops/named-stops.ts';
 import { AGENT_ID_PREFIX, CONTEXT_ATTRIBUTES, CONTEXT_METRIC, HEARTBEAT, lastEventName, RUN_EVENT_METADATA, specTraceId } from '../bridges/trace-export/index.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
-import { SESSION_SERVER_NAME } from '../session-server/session-server.ts';
 import { noteLockPath } from '../adapters/note-write-lock/index.ts';
 import type { RowCopy } from './open-row-copies/row-redaction.ts';
 
@@ -353,14 +350,15 @@ describe('stored names', () => {
 
   it('the board lock: an empty folder board-<vault>.lock in SPEC_LOCK_DIR or ~/.cache/spec-flow, beside the note locks', async () => {
     const folder = scratchFolder();
+    const home = scratchFolder();
     const commands = { run: async () => '' };
-    const placed = specFlowPorts({ commands, cwd: folder, env: { SPEC_LOCK_DIR: folder, SPEC_VAULT: 'Work' } });
-    const homed = specFlowPorts({ commands, cwd: folder, env: { HOME: STAND_IN_HOME } });
+    const placed = await specFlowPorts({ commands, cwd: folder, env: { SPEC_LOCK_DIR: folder, SPEC_VAULT: 'Work' } });
+    const homed = await specFlowPorts({ commands, cwd: folder, env: { HOME: home } });
 
-    const inside = await underBoardLock(placed.boardLock, async () => readdirSync(placed.boardLock.path));
+    const placedInside = await placed.locks.board(async () => readdirSync(join(folder, 'board-Work.lock')));
+    const homedInside = await homed.locks.board(async () => readdirSync(join(home, '.cache', 'spec-flow', 'board-Manager.lock')));
 
-    expect([placed.boardLock.path, homed.boardLock.path]).toEqual([join(folder, 'board-Work.lock'), '/stand-in-home/.cache/spec-flow/board-Manager.lock']);
-    expect(inside).toEqual([]);
+    expect([placedInside, homedInside]).toEqual([[], []]);
     expect(noteLockPath({ folder, vault: 'Work' }, 'Tickets/ZZ-1/01-analyst.md')).toBe(join(folder, 'notes-Work', 'Tickets%2FZZ-1%2F01-analyst.md.lock'));
   });
 

@@ -3,8 +3,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REFERENCES_FOLDER } from '../actor-operations/brief-files.ts';
-import type { CliDeps } from '../cli/cli-command.ts';
-import { command as installCommand } from '../cli/install.ts';
 import { loadConfiguration } from '../adapters/settings-files/index.ts';
 import { TOOL_APM_FOLDER } from './apm-install.ts';
 import { CODEX_SKILL_FOLDER, CODEX_COPY_MARKER } from './codex-skill.ts';
@@ -280,25 +278,6 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     expect(tree(join(box.home, '.claude'))).toEqual(before);
   });
 
-  it('machine setup: spec-run install --check prints each part, and exits 1 while a part is missing', async () => {
-    const box = machine([]);
-    const out: string[] = [];
-    const err: string[] = [];
-    const deps = { env: { ...box.context.env, SPEC_RUN_MANAGED_SETTINGS: join(box.home, 'none') }, cwd: box.home, print: (line: string) => out.push(line), warn: (line: string) => err.push(line) };
-    expect(await installCommand.run(['--check'], deps as unknown as CliDeps)).toBe(1);
-    expect(out.map((line) => line.split(':')[0])).toContain('configuration');
-    expect(existsSync(join(box.home, '.config'))).toBe(false);
-  });
-
-  it('machine setup: spec-run install is refused inside an actor', async () => {
-    const box = machine([]);
-    const err: string[] = [];
-    const deps = { env: { ...box.context.env, SPEC_RUN_ACTOR: 'developer' }, cwd: box.home, print: () => {}, warn: (line: string) => err.push(line) };
-    expect(await installCommand.run([], deps as unknown as CliDeps)).toBe(1);
-    expect(err).toEqual(['install: refused inside an actor (SPEC_RUN_ACTOR=developer)']);
-    expect(readdirSync(box.home)).toEqual([]);
-  });
-
   it('machine setup: a broken config.yaml fails its line, and --check still prints every part', () => {
     const box = machine([]);
     const file = join(box.home, '.config', 'spec-run', 'config.yaml');
@@ -335,14 +314,6 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
         '/stand-in/managed-settings.json',
       ]),
     );
-  });
-
-  it('machine setup: the TypeScript install names the launcher for --uninstall-nvm', async () => {
-    const box = machine([]);
-    const err: string[] = [];
-    const deps = { env: box.context.env, cwd: box.home, print: () => {}, warn: (line: string) => err.push(line) };
-    expect(await installCommand.run(['--uninstall-nvm'], deps as unknown as CliDeps)).toBe(2);
-    expect(err.join('\n')).toContain('spec-run install --uninstall-nvm');
   });
 
   it('machine setup: the starter user file names the schema relative to the user file', () => {

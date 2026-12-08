@@ -1,4 +1,4 @@
-import { filledLines } from '../../flow-record/note-format.ts';
+import { filledLines } from '../../processes/spec-flow/values/index.ts';
 
 const BUILT_BY = /\*\*Built by:\*\*([^·\n]*)/;
 const BUILT_BY_COUNT = /\bover (\d+)\b/;

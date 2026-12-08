@@ -3,8 +3,7 @@ import { join } from 'node:path';
 import { expect, vi } from 'vitest';
 import { EXIT } from '../../cli.ts';
 import { ghStandIn, repoViewJson } from '../../adapters/version-history/gh-stand-in.fixture.ts';
-import { ACTORS } from '../../flow-record/note-format.ts';
-import { notePath } from '../../flow-record/notes.ts';
+import { ACTORS, notePath } from '../../processes/spec-flow/values/index.ts';
 import { ScriptedTerminal } from './actor-script.fixture.ts';
 import { quietGit, type VaultScene, vaultScene } from './vault-scene.fixture.ts';
 

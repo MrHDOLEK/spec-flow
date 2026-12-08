@@ -51,6 +51,20 @@ export class GitVersionHistory implements VersionHistory {
     return copies;
   }
 
+  async branches(folder: string): Promise<readonly string[]> {
+    const listed = (await this.#output(folder, ['for-each-ref', '--format=%(refname:short)', 'refs/heads'])) ?? '';
+    return listed.split('\n').filter(Boolean);
+  }
+
+  async filesAt(folder: string, branch: string, path: string): Promise<readonly string[]> {
+    const listed = (await this.#output(folder, ['ls-tree', '--name-only', branch, `${path}/`])) ?? '';
+    return listed.split('\n').filter(Boolean);
+  }
+
+  fileAt(folder: string, branch: string, path: string): Promise<string | undefined> {
+    return this.#output(folder, ['show', `${branch}:${path}`]);
+  }
+
   async hasChanges(folder: string, paths: readonly string[] = []): Promise<boolean> {
     return Boolean(await this.#output(folder, ['status', '--porcelain', '--', ...paths]));
   }

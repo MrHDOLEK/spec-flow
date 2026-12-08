@@ -1,15 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { moveCard } from '../board/board-cards.ts';
-import { placeholderNotice } from '../board/project-hook.ts';
-import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
-import { FlowFailure, isSpecId } from '../processes/spec-flow/values/index.ts';
+import { bump, moveCard, noteLog, openNote, placeholderNotice, setAuto, setSection } from '../processes/spec-flow/io/index.ts';
+import type { NoteRules, SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
+import { FlowFailure, isSpecId, notePath, RUN_MODE, summaryPath } from '../processes/spec-flow/values/index.ts';
 import { markdownTable } from '../lib/markdown-sections/index.ts';
-import { checkedSection } from '../flow-record/note-lint.ts';
-import { noteLog, notePath, openNote, setSection } from '../flow-record/notes.ts';
 import { branchTagOf, git, onDefaultBranch, inLinkedWorktree, worktreeOpen } from '../adapters/version-history/index.ts';
 import { linesOf, markDedicated, type Spec, SPEC_CARD, specCheck, vaultOpen, worktreeWanted } from '../adapters/spec-files/index.ts';
-import { RUN_MODE, bump, setAuto, summaryPath } from '../flow-record/spec-progress.ts';
 import { knowledgeOpenRefusal } from '../adapters/vault-knowledge/index.ts';
 export const SPEC_KINDS = ['change', 'fix', 'question', 'continue'] as const;
 export type SpecKind = (typeof SPEC_KINDS)[number];
@@ -137,13 +133,13 @@ async function enterAtResearcher(ports: SpecFlowPorts, spec: Spec, work: string)
   await bump(ports, spec, 'researcher', 'todo', 'continue: entered at the researcher');
 }
 
-function refuseFaultyOwnerText(request: SpecNewRequest, kind: SpecKind, title: string): void {
-  if (request.brief?.trim()) checkedSection('Why', request.brief);
+function refuseFaultyOwnerText(rules: NoteRules, request: SpecNewRequest, kind: SpecKind, title: string): void {
+  if (request.brief?.trim()) rules.checkedSection('Why', request.brief);
   if (kind === 'fix') {
-    checkedSection('Why', request.brief?.trim() || title);
-    checkedSection('What', `fix: ${title}`);
+    rules.checkedSection('Why', request.brief?.trim() || title);
+    rules.checkedSection('What', `fix: ${title}`);
   }
-  if (request.work?.trim()) checkedSection('Work', request.work);
+  if (request.work?.trim()) rules.checkedSection('Work', request.work);
 }
 
 export async function specNew(base: SpecFlowPorts, request: SpecNewRequest): Promise<SpecNewAnswer> {
@@ -163,7 +159,7 @@ export async function specNew(base: SpecFlowPorts, request: SpecNewRequest): Pro
   }
   const title = request.title.trim();
   if (!title || title.includes('\n')) throw new FlowFailure('no spec opened: the title is one line of words');
-  refuseFaultyOwnerText(request, kind, title);
+  refuseFaultyOwnerText(base.noteRules, request, kind, title);
   if (request.id !== undefined && !isSpecId(request.id)) {
     throw new FlowFailure(`no spec opened: the id '${request.id}' is no spec ID like AB-12`);
   }
@@ -214,7 +210,7 @@ export async function specNew(base: SpecFlowPorts, request: SpecNewRequest): Pro
     await setSection(ports, analyst, 'Work', request.work);
     await noteLog(ports, analyst, 'work written');
   }
-  const notice = placeholderNotice(ports.place.specRoot);
+  const notice = placeholderNotice(ports);
   const text = [
     `spec: ${path}`,
     `ticket folder: ${ticketFolder}`,

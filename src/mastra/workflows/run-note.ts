@@ -1,5 +1,5 @@
 import type { FlowRecord } from '../../processes/spec-flow/io/index.ts';
-import { ACTORS, isActor } from '../../flow-record/note-format.ts';
+import { ACTORS, isActor } from '../../processes/spec-flow/values/index.ts';
 import { feedbackFirstLine } from './note-feedback.ts';
 
 export type ClosingActor = 'analyst' | 'qa';

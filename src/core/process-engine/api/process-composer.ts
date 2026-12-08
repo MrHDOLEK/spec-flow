@@ -1,9 +1,12 @@
 import { type AnswerPolicy, type FloorCase, type Guard, type HumanFloor, type PermissionMode, permissionSettings, type ToolCallRule } from '../rules/index.ts';
-import { type CallFacts, ENGINE_SETTINGS, type OpeningFacts, type SettingsShape } from '../values/index.ts';
+import { type CallFacts, ENGINE_SETTINGS, type OpeningFacts, type SettingsShape, type SubjectForm } from '../values/index.ts';
+import type { AgentOperation } from './agent-operations.ts';
 
 type EngineSettings = typeof ENGINE_SETTINGS;
 
 type PermissionSettings = { readonly permissions: ReturnType<typeof permissionSettings> };
+
+export type RequestRecord<Place> = (place: Place) => string;
 
 export type ProcessDefinition<Place, Traits, Settings extends SettingsShape = SettingsShape> = {
   readonly name: string;
@@ -14,9 +17,17 @@ export type ProcessDefinition<Place, Traits, Settings extends SettingsShape = Se
   readonly floor: HumanFloor<Place>;
   readonly floorCases: readonly FloorCase<Place>[];
   readonly guards: readonly Guard<OpeningFacts>[];
+  readonly subjectForm: SubjectForm;
+  readonly operations: readonly AgentOperation[];
+  readonly requestRecord: RequestRecord<Place> | undefined;
 };
 
 const NO_FLOOR = (): boolean => false;
+
+const ANY_SUBJECT: SubjectForm = {
+  holds: (text): text is string => typeof text === 'string' && text !== '',
+  refusal: (text) => `not a subject: ${String(text)}`,
+};
 
 export class ProcessComposer<Place, Traits, Settings extends SettingsShape = EngineSettings> {
   readonly #parts: ProcessDefinition<Place, Traits, Settings>;
@@ -26,7 +37,7 @@ export class ProcessComposer<Place, Traits, Settings extends SettingsShape = Eng
   }
 
   static named<Place, Traits>(name: string): ProcessComposer<Place, Traits> {
-    return new ProcessComposer<Place, Traits>({ name, settings: ENGINE_SETTINGS, rules: [], permissions: [], answers: [], floor: NO_FLOOR, floorCases: [], guards: [] });
+    return new ProcessComposer<Place, Traits>({ name, settings: ENGINE_SETTINGS, rules: [], permissions: [], answers: [], floor: NO_FLOOR, floorCases: [], guards: [], subjectForm: ANY_SUBJECT, operations: [], requestRecord: undefined });
   }
 
   settings<Added extends SettingsShape>(added: Added): ProcessComposer<Place, Traits, Settings & Added> {
@@ -55,8 +66,23 @@ export class ProcessComposer<Place, Traits, Settings extends SettingsShape = Eng
     return new ProcessComposer({ ...this.#parts, guards: [...this.#parts.guards, ...guards] });
   }
 
+  subjectForm(form: SubjectForm): ProcessComposer<Place, Traits, Settings> {
+    return new ProcessComposer({ ...this.#parts, subjectForm: form });
+  }
+
+  operations(...operations: readonly AgentOperation[]): ProcessComposer<Place, Traits, Settings> {
+    const names = [...this.#parts.operations, ...operations].map((operation) => operation.name);
+    const twice = names.filter((name, at) => names.indexOf(name) !== at);
+    if (twice.length > 0) throw new Error(`agent tool ${twice.join(', ')} is listed twice`);
+    return new ProcessComposer({ ...this.#parts, operations: [...this.#parts.operations, ...operations] });
+  }
+
+  requestRecord(record: RequestRecord<Place>): ProcessComposer<Place, Traits, Settings> {
+    return new ProcessComposer({ ...this.#parts, requestRecord: record });
+  }
+
   compose(): ProcessDefinition<Place, Traits, Settings & PermissionSettings> {
-    const { settings, rules, permissions, answers, floorCases, guards } = this.#parts;
+    const { settings, rules, permissions, answers, floorCases, guards, subjectForm, operations } = this.#parts;
     return Object.freeze({
       ...this.#parts,
       settings: Object.freeze({ ...settings, permissions: permissionSettings(permissions) }),
@@ -65,6 +91,8 @@ export class ProcessComposer<Place, Traits, Settings extends SettingsShape = Eng
       answers: Object.freeze([...answers]),
       floorCases: Object.freeze([...floorCases]),
       guards: Object.freeze([...guards]),
+      subjectForm: Object.freeze({ holds: (text: unknown): text is string => subjectForm.holds(text), refusal: (text: unknown) => subjectForm.refusal(text) }),
+      operations: Object.freeze([...operations]),
     });
   }
 }

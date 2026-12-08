@@ -1,6 +1,6 @@
 import type { LimitRecord } from '../processes/spec-flow/io/index.ts';
 import type { BumpStatus } from '../processes/spec-flow/values/index.ts';
-import { finished, isActor } from '../flow-record/note-format.ts';
+import { finished, isActor } from '../processes/spec-flow/values/index.ts';
 import { extensionLine, limitReason, limitVerdict, type LimitKind } from './loop-limits.ts';
 
 export type { LimitRecord } from '../processes/spec-flow/io/index.ts';

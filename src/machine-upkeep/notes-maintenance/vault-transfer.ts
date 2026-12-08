@@ -1,9 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import type { DocumentCommands } from '../../core/process-engine/io/index.ts';
-import { filesUnder, replaceFile } from '../../adapters/notes-folder/index.ts';
-import { notFound } from '../../adapters/note-write-lock/index.ts';
-import { withoutTrailingNewlines } from '../../adapters/note-write-lock/index.ts';
+import { type DocumentCommands, notFound, withoutTrailingNewlines } from '../../core/process-engine/io/index.ts';
+import type { TransferFiles } from './transfer-files.port.ts';
 
 export const TRANSFER_FOLDERS = ['Tickets', 'Knowledge', 'Boards'] as const;
 export const STAGING_FOLDER = 'Imports';
@@ -30,8 +28,8 @@ async function contentOf(vault: DocumentCommands, path: string): Promise<string 
   return answer;
 }
 
-export async function exportNotes(vault: DocumentCommands, target: string): Promise<string[]> {
-  const taken = TRANSFER_FOLDERS.filter((folder) => filesUnder(join(target, folder)).length > 0);
+export async function exportNotes(vault: DocumentCommands, files: TransferFiles, target: string): Promise<string[]> {
+  const taken = TRANSFER_FOLDERS.filter((folder) => files.filesUnder(join(target, folder)).length > 0);
   if (taken.length > 0) throw new TransferRefused(`${target} already holds ${taken.join(', ')}: export into an empty folder`);
   const written: string[] = [];
   for (const folder of TRANSFER_FOLDERS) {
@@ -39,17 +37,17 @@ export async function exportNotes(vault: DocumentCommands, target: string): Prom
       const content = await contentOf(vault, path);
       if (content === undefined) continue;
       const kept = withoutTrailingNewlines(content);
-      replaceFile(join(target, path), kept ? `${kept}\n` : '');
+      files.replaceFile(join(target, path), kept ? `${kept}\n` : '');
       written.push(path);
     }
   }
   return written;
 }
 
-function sourceNotes(source: string): Map<string, string> {
+function sourceNotes(files: TransferFiles, source: string): Map<string, string> {
   const notes = new Map<string, string>();
   for (const folder of TRANSFER_FOLDERS) {
-    for (const file of filesUnder(join(source, folder))) {
+    for (const file of files.filesUnder(join(source, folder))) {
       if (file.endsWith('.md')) notes.set(relative(source, file), withoutTrailingNewlines(readFileSync(file, 'utf8')));
     }
   }
@@ -63,9 +61,9 @@ function ticketOf(path: string): string | undefined {
 
 type ImportPlan = { tickets: Map<string, string[]>; changedPages: string[]; notes: Map<string, string> };
 
-async function importPlan(vault: DocumentCommands, source: string): Promise<ImportPlan> {
+async function importPlan(vault: DocumentCommands, files: TransferFiles, source: string): Promise<ImportPlan> {
   if (!existsSync(source)) throw new TransferRefused(`${source} does not exist`);
-  const notes = sourceNotes(source);
+  const notes = sourceNotes(files, source);
   if (notes.size === 0) throw new TransferRefused(`${source} holds no note under ${TRANSFER_FOLDERS.join(', ')}`);
   const tickets = new Map<string, string[]>();
   const changedPages: string[] = [];
@@ -78,7 +76,7 @@ async function importPlan(vault: DocumentCommands, source: string): Promise<Impo
     const existing = await contentOf(vault, path);
     if (existing !== undefined && withoutTrailingNewlines(existing) !== content) changedPages.push(path);
   }
-  for (const [ticket, files] of tickets) if (files.length === 0) tickets.delete(ticket);
+  for (const [ticket, paths] of tickets) if (paths.length === 0) tickets.delete(ticket);
   return { tickets, changedPages, notes };
 }
 
@@ -116,16 +114,16 @@ async function staged(vault: DocumentCommands, notes: Map<string, string>): Prom
   return written;
 }
 
-export async function importNotes(vault: DocumentCommands, source: string, force: boolean): Promise<ImportResult> {
-  const plan = await importPlan(vault, source);
+export async function importNotes(vault: DocumentCommands, files: TransferFiles, source: string, force: boolean): Promise<ImportResult> {
+  const plan = await importPlan(vault, files, source);
   const conflicts = [...plan.tickets.keys(), ...plan.changedPages];
   if (conflicts.length > 0 && !force) {
     throw new TransferRefused(`${conflicts.map((path) => `${path} exists`).join(', ')}: nothing imported. --force replaces them`);
   }
   const ready = conflicts.length > 0 ? await staged(vault, plan.notes) : [];
   const removed: string[] = [];
-  for (const files of plan.tickets.values()) {
-    for (const path of files.filter((file) => !plan.notes.has(file))) {
+  for (const paths of plan.tickets.values()) {
+    for (const path of paths.filter((file) => !plan.notes.has(file))) {
       await vault.run('delete', { path });
       removed.push(path);
     }

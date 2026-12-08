@@ -1,3 +1,10 @@
+export type { AgentOperation, AgentOperations } from './agent-operations.ts';
 export { answerPolicyNamed } from './answer-choice.ts';
+export type { ProcessExecutions } from './process-executions.ts';
 export type { ProcessDefinition } from './process-composer.ts';
 export { ProcessComposer } from './process-composer.ts';
+export type { HostRole, JsonStatus, OwnRoute, RouteReply, RouteRequest, RouteTable, ServedRoute } from './served-routes.ts';
+export { HOST_KEY_PARAM, SUBJECT_PARAM } from './served-routes.ts';
+export type { AnswerResult, OpenPrompt, PromptAnswer, SubjectForm, ViewEvent } from '../values/index.ts';
+export type { DocumentCommands, ExecutionViewFactory } from '../io/index.ts';
+export type { Language } from '../values/index.ts';

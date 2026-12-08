@@ -103,9 +103,9 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 
 ### Slice 9, one agent
 
-- [ ] 33. The command chain, knip's entry, checks 10 and 16 — design slice 9 · proved by `help lists every command`
+- [x] 33. The command chain, knip's entry, checks 10 and 16 — design slice 9 · proved by `help lists every command`
   - From the slice 5 frame review: `C/start-up` builds the notes backends and passes the configuration to `A/secret-store`, so `notes-backends.ts:5-8`, `configured-secrets.ts:3` and `secret-names.ts:2` import no other adapter. `spec-flow-parts.ts` reaches its adapters through `import()`, and `src/cli` moves into the command line. This also ends the cycles of `spec-flow-parts.ts:2` and `:14` through `src/cli/cli-command.ts` (D43). Task 35 ends checks 2 and 5 of `C/start-up` · proved by `npm run lint` with `src-adapters-notes-vault-plugin.json` and `src-adapters-secret-store.json` gone, and `/usr/bin/grep -rlF "from '../../adapters/" src/command-line/start-up --exclude='*.test.ts' --exclude='*.fixture.ts'` prints nothing
-- [ ] 34. The route table and the agent tool server — design slice 9 · proved by `route table`
+- [x] 34. The route table and the agent tool server — design slice 9 · proved by `route table`
   - From the slice 4 review: the composer gains its `subjectForm`, which the root passes with the route table (D37) · proved by `route table`
 - [ ] 35. `E/api`, `P/api`, `machine-upkeep`, the knowledge tools, E3 — design slice 9 · proved by `E3 scenario`
   - From the slice 5 frame review: the board cards, the spec progress, spec opening and `src/actor-operations` move into `P/api`. The text forms of `gate-rows.ts` and `note-format.ts` move into `P/values`, so `P/io` imports no folder of today (D43) · proved by `npm run lint` with `src-adapters-vault-knowledge.json` gone
@@ -117,8 +117,8 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 ### Slice 10, one agent
 
 - [ ] 36. O5 and O6: `CheckedSequence`, `sequences`, the close saga — Done 20 · proved by `close resumes after kill`
-  - From the slice 5 frame review: the close saga takes `pullRequestTitle` and the close members of the record (`spec-record.ts:42-45`, `:114-131`) out of `P/io`, with their calls into `A/version-history`. `P/io` reads and writes the spec file through `SpecRecords` and imports no adapter. The literals of `spec-record.ts:38`, `:57`, `:93` and `:95` move into `P/values`. Without `spec-record.ts:17`, the direct check 8 cycle of `A/spec-files` and `P/io` ends (D43) · proved by `npm run lint` with `src-processes-spec-flow-io.json` and `src-adapters-spec-files.json` gone
-  - From the slice 5 frame review: once `P/io` imports no adapter, `alignFileTables` moves from `P/values/markdown-table-file.ts` into `P/io`, because `P/values` holds plain data. Its caller `src/cli/align.ts:1` sits in `C/commands` after slice 9, where List C refuses `P/io`, so it reaches `alignFileTables` through `P/api` · proved by `markdown table file`, and `/usr/bin/grep -rn alignFileTables src/processes/spec-flow/values` prints nothing
+  - From the slice 5 frame review: the close saga takes `pullRequestTitle` and the close members of the record (`spec-record.ts:41-44`, `:113-130`) out of `P/io`, with their calls into `A/version-history`. `P/io` reads and writes the spec file through `SpecRecords` and imports no adapter. The literals of `spec-record.ts:37`, `:56`, `:92` and `:94` move into `P/values`. Without `spec-record.ts:2`, the direct check 8 cycle of `A/spec-files` and `P/io` ends (D43) · proved by `npm run lint` with `src-processes-spec-flow-io.json` and `src-adapters-spec-files.json` gone
+  - From the slice 5 frame review: once `P/io` imports no adapter, `alignFileTables` moves from `P/values/markdown-table-file.ts` into `P/io`, because `P/values` holds plain data. Its caller `src/command-line/commands/align.ts:1` sits in `C/commands`, where List C refuses `P/io`, so it reaches `alignFileTables` through `P/api` · proved by `markdown table file`, and `/usr/bin/grep -rn alignFileTables src/processes/spec-flow/values` prints nothing
 - [ ] 37. The pipelines — design slice 10 · proved by `pipeline corpus`
 - [ ] 38. The stand-in runner and the close kill sweep with its gap check — D28, L5 · proved by `scripted runner writes the notes`, `sweep fails on a gap`
 
@@ -242,3 +242,4 @@ Places: this Mac, with Obsidian open on the vault `Manager` and the plugin on `1
 - 2026-12-08 10:35 — slice 5 done at ae5b06b; slice 6 frame next
 - 2026-12-08 13:02 — slice 6 done at 933ccf6; slice 7 next
 - 2026-12-08 13:50 — slice 7 done at eec32c3, slice 8 next
+- 2026-12-08 15:01 — slice 8 done at 758242c, slice 9 next

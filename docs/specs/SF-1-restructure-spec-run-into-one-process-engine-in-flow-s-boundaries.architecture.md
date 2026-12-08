@@ -771,6 +771,189 @@ Tasks:
   - Proof: `E3 scenario`.
 - **Must not.** The route table stays the one list of routes, with `/interrupt` and `/mode`.
 
+What slice 9 built, part 1 (tasks 33 and 34):
+
+- `src/cli/` moved into `C/commands`. `C/commands/command-loaders.ts:7` lists the commands, and
+  `C/commands/command-table.ts:4` adds `completion`. The folder scan and its computed `import()` are gone.
+- `completion.ts:36` reads `LISTED_COMMANDS` and adds itself, so it closes no cycle with the table.
+- `C/views/exit-codes.ts:1` holds `EXIT`. `C/commands/index.ts` and `C/views/index.ts` serve `src/cli.ts`.
+- `src/cli-help-output.test.ts:137` holds the proof `help lists every command`.
+- knip's entry lists `src/cli.ts` and `scripts/*.ts`. The table's literal `import()` lines reach the commands.
+- Checks 10 and 16 run on the whole tree. `src-cli.json` and `src-session-server.json` are gone.
+- The command cases of three outside tests moved beside their commands: `install.test.ts`, `status.test.ts` and
+  `vault.test.ts`.
+- `C/start-up/notes-backends.ts:43` builds the notes backends, and `C/start-up` loads every adapter through
+  `import()`. `notesFolderOf` moved to `A/settings-files/notes-folder-path.ts:8`.
+- `A/secret-store/configured-secrets.ts:14` takes the secret source kind from its caller. `secret-names.ts:9` takes the
+  actors' key names. So `src-adapters-notes-vault-plugin.json` and `src-adapters-secret-store.json` are gone.
+- `C/start-up/execution-views.ts:6` and `:11` load the terminal view bridge for `watch` and `attach`.
+- `C/start-up/serve.root.ts:15` holds the serve wiring, and `C/start-up/run-server-client.root.ts:22` the attach
+  client. So `serve.ts` and `attach.ts` load no bridge and no adapter.
+- `C/start-up/run-server.root.ts:50` holds `runRouteTable`, the one list of routes, with `/interrupt` and `/mode`. The
+  route types sit in `E/api/served-routes.ts`.
+- `B/workflow-host/route-allow-list.ts:41` builds the allow list from the table, and `host-server.ts:87` serves the
+  table. `C/run-server-routes/route-replies.ts:75` holds the replies.
+- `E/api/process-composer.ts:69` adds `subjectForm`. `P/dsl/spec-flow.definition.ts:18` names `SPEC_ID_FORM` of
+  `P/values/spec-id-form.ts:16`.
+- `src/command-line/start-up/route-table.test.ts:38` holds the proof `route table`.
+- `src/session-server/` moved. `B/agent-tool-server/tool-server.ts:6` serves `AgentOperations` of
+  `E/api/agent-operations.ts:10`. `C/start-up/agent-tool-server.root.ts:49` builds the spec flow's operations.
+- `run-client.ts` and `local-hosts.ts` moved into `A/run-server-client`. `served-runs.ts`, `token-guard.ts` and
+  `redacted-bodies.ts` moved into `B/workflow-host`.
+- Root edges 1 and 2: the bridge imports only the type `AgentOperations`. The root passes the operations by the
+  process key.
+- Root edge 5: the root builds the spec flow's ports with `specFlowPorts` and `flowOnBackend`. It passes them inside
+  the operations.
+- Root edges 7 and 8: the root passes the route table to `serveHost`. `redactedBodies` is in the bridge.
+- Root edges 9 and 10: the root passes the subject form of the spec flow with the table. The bridge imports no
+  `isSpecId`.
+- Slice 9 part 1 changes no `it(...)` body of `src/mastra/workflows/run-engine.test.ts`. Only its import line of
+  `resultLines` changed.
+
+Decisions of slice 9, part 1:
+
+- The command table sits in `C/commands`, not in `C/start-up`. In start-up, it closes a folder cycle with the frozen
+  structure tests in `C/commands`.
+- `C/commands` has its own exclusion of checks 2, 5 and 8 until slice 13. The commands still call the legacy engine
+  and folders of today.
+- The four edges into `B/terminal-view` now run through `C/start-up`, so no command loads a bridge.
+- `served-runs.ts` sits in `B/workflow-host` until task 35. A bridge can import runtime values and the legacy engine.
+  The root passes `ActorProcesses` in.
+- The root holds the base path `WORKFLOW_PATH` at `C/start-up/run-server.root.ts:11` and passes it to `serveHost` as
+  `hostPath`. So `attach` and `start --server` load no bridge. The table names the host routes by role, `start` and
+  `cancel`.
+- Task 35's proof "checks 2 and 5 out of `src-command-line-start-up.json`" no longer holds alone. The roots load
+  folders of today, which slice 13 ends.
+
+What slice 9 built, part 2 (task 35, first half):
+
+- `E/api/process-executions.ts:3` holds `ProcessExecutions`, the execution services that a command or a route reads.
+  `C/run-server-routes/route-replies.ts:9` takes it in place of `HostedExecutions`.
+- `src/command-line/commands/e3-command-and-screen.scenario.test.ts:89` holds the proof `E3 scenario`. It builds a
+  `plan` command, its view, a panel and a route row inside the test. It adds one row to a copy of the command table
+  and one row to the route table, and changes no engine file.
+- `VersionHistory` gains `branches`, `filesAt` and `fileAt` at `E/io/version-history.port.ts:18-20`.
+  `MemoryVersionHistory` and `GitVersionHistory` hold them, and `version-history.contract.ts:96`, `:105` and `:115`
+  prove them.
+- `A/spec-files/spec-location.ts:14-47` reads the checkouts, the branches and the files at a branch through
+  `SpecFlowPorts.history`. `:39` builds the repository place from `placeOf` with `repoPlaceAt` of
+  `P/values/repository-place.ts:16`. So `A/spec-files` imports no `A/version-history`.
+- `C/start-up/spec-flow-parts.ts:46` adds `FlowParts.specKnown`. `C/commands/start.ts:66` calls it, so `start.ts`
+  imports no adapter.
+- `M/notes-maintenance/transfer-files.port.ts:1` holds the port `TransferFiles`, with the file members only.
+  `vault-transfer.ts` takes `notFound` and `withoutTrailingNewlines` from `E/io`. `C/start-up/transfer-files.ts:3`
+  fills it, and `C/commands/vault.ts:77` and `:81` pass it in. So `vault-transfer.ts` imports no adapter.
+- The two cases of `vault-transfer.test.ts` that ran the command line moved to `C/commands/vault.test.ts:84` and
+  `:107`. `src-machine-upkeep-notes-maintenance.json` is gone.
+- `src/actor-operations/brief-files.ts:2` and `operations.test.ts:17` take `ActorName` and `ACTOR_NAMES` from
+  `P/values`.
+- Check 9 left `src-adapters-spec-files.json`. Check 8 stays until slice 10.
+- Part 2 changes no `it(...)` body of `src/mastra/workflows/run-engine.test.ts`.
+
+Decisions of slice 9, part 2:
+
+- The E3 test sits in `C/commands`, not in `src/extension-scenarios/` (Q106, changed in review round 1). Check 10
+  refuses an import of the command line from any file but the two entry files, and the test needs the command table
+  and the route table. In `C/start-up`, it closed a folder cycle with `C/commands`.
+- The served `start --server` case moved into `C/commands/start.test.ts`. It runs the command against a small server
+  that records the start body. So no test in `C/start-up` imports `C/commands`, and no folder cycle lies wholly inside
+  the command line.
+- `ProcessExecutions` names the asker of an interrupt `asker`, because check 11 refuses the process word `owner` in
+  the engine.
+- `branchTagOf` and `repoPlaceAt` moved into `P/values`, so the spec files adapter builds a repository place without
+  the version history adapter.
+- `start` asks `FlowParts.specKnown`, which reads through the ports of the run. The test stand-ins of `FlowParts`
+  gained the member.
+- `src-adapters-settings-files.json` keeps checks 2 and 8. `loadConfiguration` has about 50 callers, so passing the
+  definition in is left for the rest of task 35. The check 8 cycle now runs over `src/worktrees` and the legacy engine.
+
+What slice 9 built, part 3 (task 35, second half):
+
+- The text forms moved into `P/values`. `gate-rows.ts`, `note-format.ts` and `summary-parts.ts` moved whole.
+  `note-texts.ts`, `progress-texts.ts`, `board-texts.ts`, `project-hook-texts.ts` and `spec-file-text.ts` are new.
+- `notes.ts`, `spec-progress.ts`, `board-cards.ts` and `project-hook.ts` moved from `src/flow-record` and `src/board`
+  into `P/io`. So `P/io` imports no folder of today.
+- `SpecFlowPorts` gains three ports at `P/io/spec-flow-ports.ts:5`, `:13` and `:18`. `RepositoryFiles` reads and
+  writes the repository files, `RecordLocks` holds the note lock and the board lock, and `NoteRules` lints a section.
+- `A/spec-files/repository-files.ts:6`, `A/note-write-lock/record-locks.ts:7` and `A/note-lint/note-lint.ts:31` fill
+  the three ports. `A/settings-files/notes-lint-settings.ts:4` reads the lint rules. `C/start-up/spec-flow-parts.ts:85-87`
+  wires them.
+- `notFound` moved into the `Documents` port at `E/io/documents.port.ts:23`, and `withoutTrailingNewlines` at `:27`.
+  `A/note-write-lock` passes `notFound` on.
+- `board-lock.ts` moved into `A/note-write-lock`. `note-lint.ts` moved into `A/note-lint`.
+- The scratch fixture and the record tests stay in `src/flow-record`: `scratch-flow.fixture.ts`, `flow-record.test.ts`,
+  `note-lint.test.ts` and `spec-record.test.ts`. `board.test.ts` moved into `src/worktrees`.
+- `src-adapters-vault-knowledge.json` is gone. `npm run lint` passes without it.
+- `C/start-up/spec-flow-parts.ts:26` and `:30` load the actor server and spec opening through `import()`. The tool
+  server type comes from the loaded module, so the start-up imports no `McpServerConfig`.
+- `C/start-up` takes engine and process names through `E/api` and `P/api`. `src-command-line-start-up.json` keeps
+  checks 2 and 8 only.
+- `P/api/actor-context.ts` takes `Spec` from `P/values` and `OWN_SCOPE_ROLES` of `P/values/actor-names.ts:4`. So
+  `src-processes-spec-flow-api.json` keeps checks 2 and 8. `biome.json` drops the line `!src/processes/spec-flow/api/**`
+  from the `includes` of `process-word-literals.grit`, so check 12 covers `P/api`.
+- `E/api/process-composer.ts:73` adds `operations` and `:80` adds `requestRecord`. Two tests in
+  `process-composer.test.ts` prove `operations`. `requestRecord` has no reader yet, so no test proves it.
+- `E/api/knowledge-operations.ts:23` builds `knowledge`, `knowledge_topics`, `knowledge_read` and `knowledge_links` on
+  `ContextSource`. Six tests in `knowledge-operations.test.ts` prove them.
+- Part 3 changes no `it(...)` body of `src/mastra/workflows/run-engine.test.ts`. Only its import line of `lineText`
+  and `logLines` changed.
+
+Decisions of slice 9, part 3:
+
+- `notes.ts`, `spec-progress.ts` and the board cards sit in `P/io`, not `P/api`. `vaultSpecRecord` in `P/io` reads
+  them, and check 3 refuses `P/io` to `P/api` (Q107). `P/api` passes them on to the command line.
+- The disk, the locks and the lint sit behind ports of `SpecFlowPorts`. So the moved files need neither `node:fs` nor
+  an adapter, and the `P/io` exclusion does not grow.
+- `A/note-lint` takes parsed rules. The npm row of `yaml` leaves out `A/note-lint`, so `A/settings-files` parses the
+  file.
+- The scratch fixture and the tests that build the full ports stay in `src/flow-record`. In `P/io` or an adapter, they
+  close folder cycles between `P/io` and the adapters.
+- Names with process words, such as `NotesBackend` and `ACTOR_MARKER_NAME`, reach `C/start-up` through `P/api`. Check
+  11 refuses them in `E/api` until slice 13 renames them.
+- The engine knowledge tools are built but not served yet. `src/actor-operations` serves `knowledge` and
+  `knowledge_topics` under the same stored names.
+- `knowledge_links` reads the wiki links of a page, and the pages a search for its name finds. `ContextSource` gains
+  no member.
+
+Decisions of slice 9, review round 1:
+
+- `RepositoryFiles` and `RecordLocks` each have a stand-in beside the port: `MemoryRepositoryFiles` in
+  `P/io/repository-files.fixture.ts` and `MemoryRecordLocks` in `P/io/record-locks.fixture.ts`.
+  `repository-files.contract.ts` and `record-locks.contract.ts` in `P/io` run on both fillers of each port.
+- `NoteRules` keeps its one filler, `MarkdownNoteRules`. A stand-in would copy the lint rules, and the lint is the
+  behaviour that the record tests check.
+- `scratchFlow` keeps the disk fillers. Its tests write the spec files and the notes on disk, and the board tests read
+  the lock folder.
+- `SpecFlowPorts` holds no `boardLock`. The lock settings live in `C/start-up/spec-flow-parts.ts:69` and reach the
+  ports only inside `RecordLocks`. `scratchFlow` returns its settings beside the ports for the board tests.
+- `knowledgeOperations` and `RequestRecord` stay out of `E/api/index.ts`, because knip refuses an export that no file
+  imports.
+- The composer binds `holds` and `refusal` of the subject form, so a form that a class holds keeps its checks.
+- `C/commands/serve.ts:1` keeps its import of `C/start-up/serve.root.ts`. An export of `serveRuns` from
+  `C/start-up/index.ts` closes the file cycle `index.ts`, `serve.root.ts`, `src/mastra/run-wiring.ts`, which check 8
+  refuses until slice 13.
+
+Left of task 35 for the next agent:
+
+- Move spec opening and `src/actor-operations` into `P/api`. Then `src-processes-spec-flow-api.json` goes, and
+  `C/start-up` loads no `src/worktrees` and no `src/actor-operations`.
+- Serve the engine knowledge tools through the agent tool server, in place of the spec flow's own two tools.
+- Pass the permission modes from `C/start-up` to `A/settings-files`, and remove `src-adapters-settings-files.json`.
+  12 production files and 14 test files call `loadConfiguration`.
+- Build `LiveExecutions` in `E/io`, bind it in `C/start-up`, and let machine upkeep read it. No `ExecutionStatus` of
+  `E/runtime` exists yet to bind it to.
+- Move the run hosting of `B/workflow-host/served-runs.ts` into `E/runtime` and `E/api`: `ServedRuns`,
+  `ServedRunsOptions` and `NO_RUN`. Then check 11 leaves `src-bridges-workflow-host.json`.
+- Keep one `onDefaultBranch` rule when spec opening and the close saga move. Today `P/io/spec-progress.ts:41` and
+  `:53-56` and `A/version-history/repo-place.ts:26-27` each hold one.
+- When the agent tool server serves the engine knowledge tools, keep the answer texts of the legacy tools:
+  `no page for <words>`, `VAULT_SILENT`, the raw search text and `no topics: the vault listed none`. No stored-names
+  test and no resume test holds them, so a tool test must.
+- `HumanRequests` in `E/operators/human-requests` is the first reader of `ProcessDefinition.requestRecord`. Its test
+  proves the request record through that reader.
+- Slice 10: `A/spec-files` passes names of `P/values` on, at `spec-file.ts:4` and `spec-resolution.ts:7-8`. Its
+  callers take them from `P/values` or `P/api`, and the re-exports go.
+
 ### Slice 10 — tasks, files owned, proofs, Must not
 
 One agent. It owns these files:

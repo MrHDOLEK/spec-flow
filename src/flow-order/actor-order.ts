@@ -1,4 +1,4 @@
-import { ACTORS, type Actor, isActor } from '../flow-record/note-format.ts';
+import { type Actor, ACTORS, isActor } from '../processes/spec-flow/values/index.ts';
 
 export type RunStep = Actor | 'close' | 'postmortem';
 

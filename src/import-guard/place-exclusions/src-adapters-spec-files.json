@@ -1,6 +1,6 @@
 {
   "place": "src/adapters/spec-files",
-  "checks": [8, 9],
+  "checks": [8],
   "endsInSlice": "10",
-  "reason": "check 8: spec-location.ts:3 and spec-resolution.ts:3 take the type SpecFlowPorts of P/io, which imports this adapter at spec-record.ts:17, until slice 10 removes spec-record.ts:17. Check 9: spec-location.ts:5 imports git and repoPlace of A/version-history for the branches, the checkouts, the files at a branch and the repository place at lines 14, 21, 39, 43 and 53, and src/cli/start.ts:3 calls them, until slice 9 reads these through SpecFlowPorts.history"
+  "reason": "check 8: repository-files.ts:3, spec-location.ts:3 and spec-resolution.ts:3 take types of P/io, which imports this adapter at spec-record.ts:2, until slice 10 removes spec-record.ts:2"
 }

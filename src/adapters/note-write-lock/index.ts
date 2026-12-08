@@ -1,4 +1,5 @@
-export { READ_TRIES, VaultFailure, guardedVault, notFound } from './guarded-vault.ts';
+export { VaultFailure, guardedVault } from './guarded-vault.ts';
+export { notFound } from '../../core/process-engine/io/index.ts';
 export type { NoteLockPlace } from './note-lock.ts';
 export { lockFolderOf, noteLockPath, withNoteLock } from './note-lock.ts';
-export { withoutTrailingNewlines } from './trailing-newlines.ts';
+export { recordLocks } from './record-locks.ts';

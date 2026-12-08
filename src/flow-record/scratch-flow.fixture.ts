@@ -1,13 +1,15 @@
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parse } from 'yaml';
 import { folderVault } from '../adapters/notes-folder/folder-vault.fixture.ts';
-import { guardedVault } from '../adapters/note-write-lock/index.ts';
+import { guardedVault, recordLocks } from '../adapters/note-write-lock/index.ts';
+import { MarkdownNoteRules, NOTES_LINT_FILE } from '../adapters/note-lint/index.ts';
+import { DiskRepositoryFiles } from '../adapters/spec-files/index.ts';
 import { MemoryVersionHistory } from '../core/process-engine/io/version-history.fixture.ts';
 import type { TextClock } from '../lib/clock/index.ts';
 import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
-import { BOARD, boardLockPath } from '../processes/spec-flow/values/index.ts';
-import { branchTagOf } from '../adapters/version-history/index.ts';
+import { BOARD, type BoardLockSettings, boardLockPath, branchTagOf } from '../processes/spec-flow/values/index.ts';
 
 export const SCRATCH_CLOCK: TextClock = {
   now: () => '2026-12-03 10:00',
@@ -18,6 +20,7 @@ export type ScratchFlow = {
   folder: string;
   vaultFolder: string;
   specRoot: string;
+  boardLock: BoardLockSettings;
   ports: SpecFlowPorts;
 };
 
@@ -30,6 +33,7 @@ export function scratchFlow(options: { clock?: TextClock; board?: string } = {})
   mkdirSync(join(vaultFolder, 'Boards'), { recursive: true });
   mkdirSync(specRoot, { recursive: true });
   writeFileSync(join(vaultFolder, BOARD), options.board ?? SMALL_BOARD);
+  const boardLock: BoardLockSettings = { path: boardLockPath(join(folder, 'locks'), 'Manager'), tries: 240, waitMs: 20, staleMinutes: 5 };
   const ports: SpecFlowPorts = {
     documents: guardedVault({ commands: folderVault(vaultFolder), folderOnDisk: join(folder, 'no-vault-on-disk'), retryMs: 0 }),
     history: new MemoryVersionHistory(folder),
@@ -43,7 +47,9 @@ export function scratchFlow(options: { clock?: TextClock; board?: string } = {})
       specRootOverride: specRoot,
     },
     clock: options.clock ?? SCRATCH_CLOCK,
-    boardLock: { path: boardLockPath(join(folder, 'locks'), 'Manager'), tries: 240, waitMs: 20, staleMinutes: 5 },
+    files: new DiskRepositoryFiles(),
+    locks: recordLocks('Manager', boardLock),
+    noteRules: new MarkdownNoteRules(parse(readFileSync(NOTES_LINT_FILE, 'utf8'))),
   };
-  return { folder, vaultFolder, specRoot, ports };
+  return { folder, vaultFolder, specRoot, boardLock, ports };
 }

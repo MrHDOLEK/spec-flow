@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EXIT } from '../../cli.ts';
-import { sectionBody } from '../../flow-record/note-format.ts';
+import { sectionBody } from '../../processes/spec-flow/values/index.ts';
 import { ScriptedTerminal } from './actor-script.fixture.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { cleanScenes, opened, scene, specPath, TICKET } from './join-scene.fixture.ts';

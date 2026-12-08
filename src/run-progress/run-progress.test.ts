@@ -3,15 +3,11 @@ import { dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { EXIT, type CliDeps } from '../cli/cli-command.ts';
-import { command as statusCommand } from '../cli/status.ts';
 import type { ProgressEvent } from '../core/process-engine/values/index.ts';
-import { MemoryRunStore, newSnapshot } from '../mastra/workflows/run-store.ts';
 import { followProgress } from './progress-follow.ts';
-import { contextWhat, progressLine, shortWhat, streamProgress } from './progress-line.ts';
+import { progressLine, shortWhat, streamProgress } from './progress-line.ts';
 import { progressLogPath } from './progress-log.ts';
 import { ProgressPrinter } from './progress-printer.ts';
-import { lastProgressLine } from './progress-log.ts';
 import { RunActivity } from './run-activity.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 
@@ -34,24 +30,6 @@ function event(what: string, extra: Partial<ProgressEvent> = {}): ProgressEvent 
 }
 
 describe('progress', () => {
-  it('cli: status shows the meter, the API-price estimate and the time since the last event of each actor and slice', async () => {
-    const home = scratchHome();
-    const printer = new ProgressPrinter({ logPath: progressLogPath(home, 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
-    const at = new Date(Date.now() - 65_000);
-    printer.event(event('started: session s-1', { at, actor: 'analyst' }));
-    printer.event(event('ended: cost $0.42', { at, actor: 'analyst' }));
-    printer.event(event('started: session s-2', { at, slice: 'S12', step: 'slice' }));
-    printer.event(event(contextWhat({ usedTokens: 120_000, limitTokens: 500_000 }), { at, slice: 'S12', step: 'slice' }));
-    const store = new MemoryRunStore();
-    await store.put({ ...newSnapshot('ZZ-4', false), actor: 'developer', step: 'slice' });
-    const out: string[] = [];
-    const deps = { store: () => store, env: { HOME: home }, print: (line: string) => out.push(line), warn: () => {} } as unknown as CliDeps;
-    expect(await statusCommand.run(['ZZ-4'], deps)).toBe(EXIT.done);
-    expect(out.slice(2).join('\n')).toMatch(
-      /^ {2}analyst work · context unknown · API-price estimate \$0\.42 · idle 1m [56]s\n {2}developer\/S12 slice · context 120k of 500k · API-price estimate unknown · idle 1m [56]s$/,
-    );
-  });
-
   it('progress: a line holds the time, the actor or slice, the step and what happened', () => {
     expect(progressLine(event('log: work written'))).toBe('2026-12-05 14:02:07 developer work: log: work written');
     expect(progressLine(event('started', { slice: 'S7', step: 'slice' }))).toBe('2026-12-05 14:02:07 developer/S7 slice: started');
@@ -168,26 +146,6 @@ describe('progress', () => {
     const status = activity.lines({ head: 'ZZ-4', sessions: [{ owner: 'developer', role: 'actor', noteActor: 'developer', sessionId: 's-1' }], stallLeft: new Map(), pids: [] });
     expect([...printed, ...status].join('\n')).not.toContain(secret.slice(0, 8));
     expect(printed[0]).toContain('[secret: ');
-  });
-
-  it('progress: spec-run status names the last progress line of the run', async () => {
-    const home = scratchHome();
-    const path = progressLogPath(home, 'ZZ-4');
-    expect(lastProgressLine(path)).toBeUndefined();
-    const printer = new ProgressPrinter({ logPath: path, print: () => {}, redactor: new SecretRedactor() });
-    printer.event(event('one'));
-    printer.event(event('two'));
-    expect(lastProgressLine(path)).toBe('2026-12-05 14:02:07 developer work: two');
-    const store = new MemoryRunStore();
-    const snapshot = { ...newSnapshot('ZZ-4', false), actor: 'developer', step: 'work' };
-    await store.put(snapshot);
-    const out: string[] = [];
-    const deps = { store: () => store, env: { HOME: home }, print: (line: string) => out.push(line), warn: () => {} } as unknown as CliDeps;
-    expect(await statusCommand.run(['ZZ-4'], deps)).toBe(EXIT.done);
-    expect(out[1]).toBe('  last: 2026-12-05 14:02:07 developer work: two');
-    const without: string[] = [];
-    await statusCommand.run(['ZZ-4'], { ...deps, env: {}, print: (line: string) => without.push(line) } as CliDeps);
-    expect(without).toHaveLength(1);
   });
 });
 

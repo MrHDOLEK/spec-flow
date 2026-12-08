@@ -6,11 +6,13 @@ export type HistoryUnderTest = {
   readonly repository: string;
   readonly outside: string;
   readonly copyPath: (branch: string) => string;
-  readonly change: (path: string) => Promise<void>;
+  readonly change: (path: string, text: string) => Promise<void>;
 };
 
 const FIRST_BRANCH = 'main';
-const CHANGED_FILE = 'pages/alpha.md';
+const CHANGED_FOLDER = 'pages';
+const CHANGED_FILE = `${CHANGED_FOLDER}/alpha.md`;
+const CHANGED_TEXT = '# Alpha\n\nbody\n';
 const COPY_BRANCH = 'feature-1';
 
 export function versionHistoryContract(name: string, setUp: () => Promise<HistoryUnderTest>): void {
@@ -41,7 +43,7 @@ export function versionHistoryContract(name: string, setUp: () => Promise<Histor
 
     it('a commit of changed paths leaves no change behind', async () => {
       const { history, repository, change } = await setUp();
-      await change(CHANGED_FILE);
+      await change(CHANGED_FILE, CHANGED_TEXT);
 
       const refusal = await history.commitPaths(repository, [CHANGED_FILE], 'docs: add alpha');
 
@@ -89,6 +91,35 @@ export function versionHistoryContract(name: string, setUp: () => Promise<Histor
 
       expect(refusal).toBeUndefined();
       await expect(history.workingCopies(repository)).resolves.toEqual([{ path: repository, branch: FIRST_BRANCH }]);
+    });
+
+    it('the branches are listed by name, with the branch of an added working copy', async () => {
+      const { history, repository, copyPath } = await setUp();
+      await history.addWorkingCopy(repository, COPY_BRANCH, copyPath(COPY_BRANCH));
+
+      const branches = await history.branches(repository);
+
+      expect(branches).toEqual([COPY_BRANCH, FIRST_BRANCH]);
+    });
+
+    it('a committed file is listed in its folder at its branch', async () => {
+      const { history, repository, change } = await setUp();
+      await change(CHANGED_FILE, CHANGED_TEXT);
+      await history.commitPaths(repository, [CHANGED_FILE], 'docs: add alpha');
+
+      const files = await history.filesAt(repository, FIRST_BRANCH, CHANGED_FOLDER);
+
+      expect(files).toEqual([CHANGED_FILE]);
+    });
+
+    it('a committed file reads back at its branch without its trailing line breaks', async () => {
+      const { history, repository, change } = await setUp();
+      await change(CHANGED_FILE, CHANGED_TEXT);
+      await history.commitPaths(repository, [CHANGED_FILE], 'docs: add alpha');
+
+      const text = await history.fileAt(repository, FIRST_BRANCH, CHANGED_FILE);
+
+      expect(text).toBe('# Alpha\n\nbody');
     });
   });
 }

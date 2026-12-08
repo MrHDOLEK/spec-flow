@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ActorStep } from '../../actor-launch/actor-launch.ts';
 import { main, type CliDeps } from '../../cli.ts';
-import { notePath } from '../../flow-record/notes.ts';
+import { notePath } from '../../processes/spec-flow/values/index.ts';
 import { type FlowParts, processWiring, StaleLines } from '../run-wiring.ts';
 import { ScriptedTerminal } from './actor-script.fixture.ts';
 import { Mastra } from '@mastra/core';

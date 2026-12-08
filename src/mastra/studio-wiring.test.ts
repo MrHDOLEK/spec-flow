@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { processVaultCommands, vaultFlowParts } from '../command-line/start-up/index.ts';
+import { loadConfiguration } from '../adapters/settings-files/index.ts';
 import { vaultScene } from './workflows/vault-scene.fixture.ts';
 import type { RunMeterSink } from '../core/process-engine/io/index.ts';
 import { studioWiring } from './studio-wiring.ts';
@@ -13,7 +14,7 @@ describe('studio wiring', { timeout: PROCESS_TEST_MS }, () => {
     try {
       mkdirSync(join(s.home, '.config', 'spec-run'), { recursive: true });
       writeFileSync(join(s.home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${s.vault}\n`);
-      s.parts = (cwd = s.repo) => vaultFlowParts({ commands: processVaultCommands({ env: s.env, cwd, key: async () => '' }), cwd, env: s.env, retryMs: 0, lockWaitMs: 20 });
+      s.parts = (cwd = s.repo) => vaultFlowParts({ commands: processVaultCommands({ env: s.env, cwd, key: async () => '', configuration: () => loadConfiguration({ home: s.home, cwd, env: s.env }).configuration }), cwd, env: s.env, retryMs: 0, lockWaitMs: 20 });
       expect((await s.cli(['board', 'init'])).code).toBe(0);
       expect((await s.cli(['new', 'ZZ-1', 'Print', 'the', 'date'])).code).toBe(0);
       const env = { ...s.env, PATH: '/usr/bin:/bin' };

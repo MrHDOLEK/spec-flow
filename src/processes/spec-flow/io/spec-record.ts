@@ -1,34 +1,33 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { moveCard } from '../../../board/board-cards.ts';
-import { placeholderNotice } from '../../../board/project-hook.ts';
-import type { SpecFlowPorts } from './spec-flow-ports.ts';
-import { FlowFailure } from '../values/flow-failure.ts';
-import { withRowResults } from '../../../flow-record/gate-rows.ts';
-import {
-  type CriticLevel,
-  LOG_MARKER,
-  autoAnswers,
-  noteLog,
-  notePath,
-  openNote,
-  sectionLine,
-  setSection,
-} from '../../../flow-record/notes.ts';
-import { DEDICATED_LINE, dedicatedBranchOf, fieldOf, frontmatterHas, linesOf, type Spec, specRelativePath } from '../../../adapters/spec-files/index.ts';
-import { openPullRequest, commitClosedSpec, mainCheckoutOf, onDefaultBranch, worktreeClose } from '../../../adapters/version-history/index.ts';
-import {
-  appendPostmortem,
-  bump,
-  deleteSummary,
-  setAuto,
-  summaryPath,
-  tickPostmortemAction,
-} from '../../../flow-record/spec-progress.ts';
-import type { FlowRecord } from './index.ts';
-import type { BoardColumn, BumpStatus, SpecFacts } from '../values/index.ts';
+import { DEDICATED_LINE, dedicatedBranchOf, specRelativePath } from '../../../adapters/spec-files/index.ts';
+import { openPullRequest, commitClosedSpec, mainCheckoutOf, worktreeClose } from '../../../adapters/version-history/index.ts';
+import { notFound } from '../../../core/process-engine/io/index.ts';
 import type { LineRecorder } from '../../../core/process-engine/storage/index.ts';
-import { isActor, logLines, sectionBody } from '../../../flow-record/note-format.ts';
-import { notFound } from '../../../adapters/note-write-lock/index.ts';
+import { moveCard } from './board-cards.ts';
+import { placeholderNotice } from './project-hook.ts';
+import type { SpecFlowPorts } from './spec-flow-ports.ts';
+import type { FlowRecord } from './spec-records.port.ts';
+import { autoAnswers, noteLog, openNote, sectionLine, setSection } from './notes.ts';
+import { appendPostmortem, bump, deleteSummary, onDefaultBranch, setAuto, tickPostmortemAction } from './spec-progress.ts';
+import {
+  type BoardColumn,
+  type BumpStatus,
+  type CriticLevel,
+  FlowFailure,
+  LOG_MARKER,
+  SESSION_MODE,
+  type Spec,
+  type SpecFacts,
+  fieldOf,
+  frontmatterHas,
+  isActor,
+  linesOf,
+  logLines,
+  notePath,
+  sectionBody,
+  summaryPath,
+  withRowResults,
+} from '../values/index.ts';
 
 const CRITIC_LEVELS: readonly CriticLevel[] = ['hard', 'balanced', 'none'];
 const ISSUE_BRANCH = /^[0-9]+$/;
@@ -73,7 +72,7 @@ export function vaultSpecRecord(ports: SpecFlowPorts, spec: Spec, closedText = '
         specPath: spec.path,
         repo,
         branch: fieldOf(text, 'branch'),
-        mode: fieldOf(text, 'mode') || 'session',
+        mode: fieldOf(text, 'mode') || SESSION_MODE,
         auto: frontmatterHas(linesOf(text), 'auto: true'),
         autonomy: fieldOf(text, 'autonomy'),
         step: fieldOf(text, 'step'),
@@ -133,7 +132,7 @@ export function vaultSpecRecord(ports: SpecFlowPorts, spec: Spec, closedText = '
       held();
       writeFileSync(spec.path, withRowResults(readFileSync(spec.path, 'utf8'), results));
     },
-    hookNotice: async () => placeholderNotice(ports.place.specRoot) ?? '',
-    branchFacts: async () => ({ branch: ports.place.branch, onDefault: onDefaultBranch(ports.place) }),
+    hookNotice: async () => placeholderNotice(ports) ?? '',
+    branchFacts: async () => ({ branch: ports.place.branch, onDefault: await onDefaultBranch(ports) }),
   };
 }

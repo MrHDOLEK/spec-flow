@@ -15,6 +15,9 @@ export interface VersionHistory {
   defaultBranch(folder: string): Promise<string>;
   commonFolder(folder: string): Promise<string | undefined>;
   workingCopies(folder: string): Promise<readonly WorkingCopy[]>;
+  branches(folder: string): Promise<readonly string[]>;
+  filesAt(folder: string, branch: string, path: string): Promise<readonly string[]>;
+  fileAt(folder: string, branch: string, path: string): Promise<string | undefined>;
   hasChanges(folder: string, paths?: readonly string[]): Promise<boolean>;
   commitPaths(folder: string, paths: readonly string[], message: string): Promise<HistoryRefusal>;
   addWorkingCopy(folder: string, branch: string, path: string): Promise<HistoryRefusal>;

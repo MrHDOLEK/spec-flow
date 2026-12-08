@@ -1,23 +1,11 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { SpecFlowPorts } from '../../processes/spec-flow/io/index.ts';
-import { BOARD, FlowFailure } from '../../processes/spec-flow/values/index.ts';
+import { BOARD, FlowFailure, INDEX_MARKER, SPEC_CARD, type Spec } from '../../processes/spec-flow/values/index.ts';
 import { fieldOf, frontmatterHas, linesOf, mapFrontmatter, readSpecLines, writeSpecLines } from './spec-file.ts';
 
-export type Spec = {
-  id: string;
-  title: string;
-  name: string;
-  path: string;
-  ticketFolder: string;
-  index: string;
-  mode: string;
-  auto: boolean;
-  extra: string;
-};
-
-export const INDEX_MARKER = /^(id|ticket): /m;
-export const SPEC_CARD = '<!-- spec-card -->';
+export { INDEX_MARKER, SPEC_CARD } from '../../processes/spec-flow/values/index.ts';
+export type { Spec } from '../../processes/spec-flow/values/index.ts';
 
 export async function specCheck(ports: SpecFlowPorts): Promise<void> {
   if (/^## Backlog/m.test(await ports.documents.run('read', { path: BOARD }))) return;

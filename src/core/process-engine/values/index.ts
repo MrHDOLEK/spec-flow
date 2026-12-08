@@ -22,8 +22,10 @@ export { answerLine, shownDescription, shownLabel, shownQuestionText } from './o
 export type { ModeName, PermissionSettings } from './permission-modes.ts';
 export type { ProgressEvent } from './progress-events.ts';
 export type { AnswerResult, RemoteOwnerChannel, RunMeter, RunRequestBody, RunRow } from './remote-owner.ts';
+export { LINE_TAKEN } from './remote-owner.ts';
 export type { RunStatus } from './run-status.ts';
 export type { StatePlaces } from './state-places.ts';
+export type { SubjectForm } from './subject-form.ts';
 export type { Effort, Runner, RunnerEvent, TokenUsage } from './runner-events.ts';
 export { EFFORTS, RUNNERS } from './runner-events.ts';
 export { SANDBOX_KINDS } from './runner-sandbox.ts';

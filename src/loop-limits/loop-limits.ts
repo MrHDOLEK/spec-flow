@@ -1,5 +1,4 @@
-import { CRITIC_RESTARTED, HAND_OFF_MISSING, HAND_OFF_WRITTEN } from '../processes/spec-flow/values/index.ts';
-import { datedLine } from '../flow-record/note-format.ts';
+import { CRITIC_RESTARTED, datedLine, HAND_OFF_MISSING, HAND_OFF_WRITTEN } from '../processes/spec-flow/values/index.ts';
 import { escapeRegex } from '../lib/regex-literal/index.ts';
 import { type CountedLimit, countedVerdict, type LimitVerdict } from '../core/process-engine/rules/index.ts';
 

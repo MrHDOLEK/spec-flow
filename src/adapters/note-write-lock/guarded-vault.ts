@@ -1,8 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { DocumentCommands, Documents } from '../../core/process-engine/io/index.ts';
-import { withoutTrailingNewlines } from './trailing-newlines.ts';
+import { type DocumentCommands, type Documents, withoutTrailingNewlines } from '../../core/process-engine/io/index.ts';
 
 export class VaultFailure extends Error {}
 
@@ -60,6 +59,3 @@ export function guardedVault(options: GuardedVaultOptions): Documents {
   return vault;
 }
 
-export function notFound(answer: string): boolean {
-  return /^Error: .*not found/m.test(answer);
-}
