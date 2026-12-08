@@ -12,6 +12,7 @@ export const LISTED_COMMANDS: CommandLoaders = {
   attach: () => import('./attach.ts'),
   board: () => import('./board.ts'),
   config: () => import('./config.ts'),
+  explain: () => import('./explain.ts'),
   install: () => import('./install.ts'),
   mcp: () => import('./mcp.ts'),
   new: () => import('./new.ts'),

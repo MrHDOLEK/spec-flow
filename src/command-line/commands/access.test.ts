@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { type CliDeps, EXIT, main } from '../../cli.ts';
 import { MemoryRunStore } from '../../mastra/workflows/run-store.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
+import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
 
 const PUBLIC_KEY = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEWB15694a/gkyT5mK9unPSSMfCfDqA0OjJIpqz8F2FI zz-access-test';
 const FINGERPRINT = 'SHA256:Kr4QXjmalXYMjScf3HmS18Bd1Tr/h46EjOuEGWtJpi8';
@@ -39,6 +40,7 @@ function accessScene() {
     cwd: repo,
     print: (line) => out.push(line),
     warn: (line) => err.push(line),
+    redactor: new SecretRedactor(),
   };
   return { home, repo, out, err, deps };
 }

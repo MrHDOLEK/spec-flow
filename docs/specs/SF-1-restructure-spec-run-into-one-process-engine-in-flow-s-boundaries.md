@@ -129,9 +129,9 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 
 ### Slice 12, one agent
 
-- [ ] 41. `E/planning`, the composer, the plan checks — Done 10 · proved by `plan equals specRun shape`
-- [ ] 42. `E/dsl` and `P/dsl` with the full `specFlow` — Done 10 · proved by `plan equals specRun shape`
-- [ ] 43. `explain`, the Spec Kit source and the archive question, E4 and E5 — Done 10 to 12 · proved by `explain three views`, `critic turn carries no Spec Kit file`, `archive skipped on no`, `E4 scenario`, `E5 scenario`
+- [x] 41. `E/planning`, the composer, the plan checks — Done 10 · proved by `plan equals specRun shape`
+- [x] 42. `E/dsl` and `P/dsl` with the full `specFlow` — Done 10 · proved by `plan equals specRun shape`
+- [x] 43. `explain`, the Spec Kit source and the archive question, E4 and E5 — Done 10 to 12 · proved by `explain three views`, `critic turn carries no Spec Kit file`, `archive skipped on no`, `E4 scenario`, `E5 scenario`
 
 ### Slices 13a to 13d, one agent each
 
@@ -248,3 +248,4 @@ Places: this Mac, with Obsidian open on the vault `Manager` and the plugin on `1
 - 2026-12-08 15:01 — slice 8 done at 758242c, slice 9 next
 - 2026-12-08 18:10 — slice 9 done at 5d38395, slice 10 next
 - 2026-12-08 19:31 — slice 10 done at 1d16a55, slice 11 next
+- 2026-12-08 20:01 — slice 11 done at 50f738a, slice 12 next

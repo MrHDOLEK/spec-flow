@@ -65,6 +65,10 @@ export function fakeFlowRecord(id: string, spec: Record<string, string> = {}): F
     pullRequest: acted('pull request', 'pull request: https://example.invalid/pull/1'),
     postmortemCwd: async () => '',
     closeWorktree: acted('worktree closed'),
+    actionPlace: () => ({
+      ports: { documents: ports.documents, history: ports.history },
+      place: { subjectKey: id, workingFolder: ports.place.repo, branch: id, indexDocument: folder.spec.index },
+    }),
     hookNotice: async () => '',
   };
 }

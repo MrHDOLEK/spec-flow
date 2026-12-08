@@ -1,3 +1,4 @@
 2026-12-03T10:00:00.000Z launch spec=ZZ-1 actor=developer account=default run-pid=4242 pid=4343 session=stub-session-1 args=--output-format stream-json --permission-mode default
+2026-12-03T10:00:00.000Z context spec=ZZ-1 actor=analyst files=.specify/memory/constitution.md .specify/specs/plan.md
 2026-12-03T10:00:00.000Z end spec=ZZ-1 session=stub-session-1 cost=0.0123
 2026-12-03T10:00:00.000Z end spec=ZZ-1 session=stub-session-1 cost=none

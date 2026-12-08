@@ -7,7 +7,7 @@ import { launchCallbacks } from '../adapters/coding-agent/index.ts';
 import type { ActorStep } from '../actor-launch/actor-launch.ts';
 import { ActorProcesses } from '../adapters/coding-agent/index.ts';
 import { LaunchLog } from '../adapters/coding-agent/index.ts';
-import type { ProcessDefinition } from '../core/process-engine/api/index.ts';
+import type { KeyedParts, ProcessDefinition } from '../core/process-engine/api/index.ts';
 import type { PermissionSettings } from '../core/process-engine/values/index.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { ScriptedTerminal, scriptedLaunch } from '../mastra/workflows/actor-script.fixture.ts';
@@ -21,9 +21,9 @@ import type { SpecPlace, SpecTraits } from '../processes/spec-flow/values/index.
 
 export type SpecFlowCopy = ProcessDefinition<SpecPlace, SpecTraits>;
 
-export type LegacyEngine = { control: RunControl; engine: SpecRunEngine; launches: ActorStep[]; cleanUp(): void };
+export type LegacyEngine = { control: RunControl; engine: SpecRunEngine; launches: ActorStep[]; launchLog: string; cleanUp(): void };
 
-export type LegacyOptions = { terminal?: ScriptedTerminal; permissions?: PermissionSettings };
+export type LegacyOptions = { terminal?: ScriptedTerminal; permissions?: PermissionSettings; keyedParts?: KeyedParts };
 
 export function legacyEngine(record: FakeFlowRecord, definition: SpecFlowCopy, snapshot: RunSnapshot, options: LegacyOptions = {}): LegacyEngine {
   const folder = mkdtempSync(join(tmpdir(), 'spec-run-scenario-'));
@@ -44,6 +44,7 @@ export function legacyEngine(record: FakeFlowRecord, definition: SpecFlowCopy, s
       permissions: options.permissions,
       uid: 501,
       definition,
+      keyedParts: options.keyedParts,
     },
     snapshot,
   );
@@ -54,7 +55,7 @@ export function legacyEngine(record: FakeFlowRecord, definition: SpecFlowCopy, s
     worktrees: { ensure: async (slice) => join(folder, slice), removeJoined: (slices) => ({ removed: slices, kept: [] }) },
     launch: scriptedLaunch(record, launches),
   });
-  return { control, engine, launches, cleanUp: () => rmSync(folder, { recursive: true, force: true }) };
+  return { control, engine, launches, launchLog: join(folder, 'launch.log'), cleanUp: () => rmSync(folder, { recursive: true, force: true }) };
 }
 
 export async function finishedNotes(record: FakeFlowRecord, actors: readonly string[]): Promise<void> {

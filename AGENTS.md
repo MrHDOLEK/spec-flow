@@ -79,6 +79,10 @@ The command line has four parts:
 spec flow, which the definition names with `subjectForm`. `agent-tool-server.root.ts` passes the spec flow's
 `AgentOperations` to the bridge `agent-tool-server`.
 
+`src/command-line/start-up/keyed-parts.ts` maps the keys of the spec flow's context sources and post actions to the
+parts of the adapter `spec-kit-files`. It loads the adapter through `import()`. `explain.root.ts` builds the lines of
+the command `explain` and passes each line through the redactor.
+
 `src/command-line/start-up` holds the objects of one process:
 
 - `processObjects()` builds `ProcessObjects`. It holds the one `ExecutionRegistry` of the process and the clock.
@@ -150,6 +154,19 @@ The engine's `io` layer also holds the port `LiveExecutions`. It lists the keys 
 `liveExecutionsOver` of the engine's `api` binds it to `ExecutionStatus.live()` of the engine's `runtime`.
 `src/command-line/start-up/live-executions.ts` calls it over the legacy store. Machine upkeep reads the live executions
 only through this port.
+
+The engine's `io` layer also holds the ports of the keyed parts:
+
+- `StepContextSource` reads the context parts of an agent step. Its traits say whether it carries plan text.
+- `PostAction` runs before an item of a checked sequence and returns an `ActionReport`.
+
+The engine's `planning` layer holds the plan of a definition:
+
+- `plan-nodes.ts` holds a node type for each of the eight step kinds.
+- `planRefusals` runs the plan checks. They refuse an unknown kind or key, a name used twice, an unknown step or item,
+  and an undeclared fact. They also refuse plan text for a second opinion.
+- `checkedPlan` applies the rules `attach-context` and `attach-actions` to a plan that passes the checks.
+- `hostSteps` builds the steps that the host runs. `explainPlan` describes the plan in three views.
 
 The engine's `runtime` layer holds the claim and the open executions:
 

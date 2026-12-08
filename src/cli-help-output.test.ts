@@ -39,9 +39,10 @@ const TOP_HELP = `\
 │ start    Run a spec from its next actor until a suspend or the end.          │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Inspect ────────────────────────────────────────────────────────────────────╮
-│ access  Show what one actor may read, write, reach and load.                 │
-│ status  Show the latest run of each spec, or of one.                         │
-│ watch   Follow the progress log of a spec.                                   │
+│ access   Show what one actor may read, write, reach and load.                │
+│ explain  Print the plan of a spec in three views.                            │
+│ status   Show the latest run of each spec, or of one.                        │
+│ watch    Follow the progress log of a spec.                                  │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Board and notes ────────────────────────────────────────────────────────────╮
 │ align  Pad the tables of Markdown files.                                     │
@@ -79,16 +80,23 @@ const START_HELP = `\
 │ *  <ID>  The spec ID, such as AG-9. [required]                               │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────╮
-│ --auto                  Let the agents settle the questions in this run.     │
-│                         Some kinds of question still wait for you.           │
-│ --noauto                Ask you every question in this run. Without --auto   │
-│                         or --noauto, the run keeps the auto of the spec.     │
-│ --autonomy      <name>  Choose the answer policy by name: auto, noauto or    │
-│                         auto-until-architect. It excludes --auto and         │
-│                         --noauto.                                            │
-│ --server        <url>   Start the spec on a running serve at this URL, then  │
-│                         follow it as attach does.                            │
-│ --help      -h          Show this help and exit.                             │
+│ --auto                     Let the agents settle the questions in this run.  │
+│                            Some kinds of question still wait for you.        │
+│ --noauto                   Ask you every question in this run. Without       │
+│                            --auto or --noauto, the run keeps the auto of the │
+│                            spec.                                             │
+│ --autonomy        <name>   Choose the answer policy by name: auto, noauto or │
+│                            auto-until-architect. It excludes --auto and      │
+│                            --noauto.                                         │
+│ --archive                  At the close, copy the Spec Kit files into the    │
+│                            knowledge place, without asking.                  │
+│ --archive-to      <place>  As --archive, into another folder, named from the │
+│                            top of the notes.                                 │
+│ --noarchive                At the close, skip the Spec Kit archive, without  │
+│                            asking.                                           │
+│ --server          <url>    Start the spec on a running serve at this URL,    │
+│                            then follow it as attach does.                    │
+│ --help        -h           Show this help and exit.                          │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Examples ───────────────────────────────────────────────────────────────────╮
 │ spec-run start AG-9                                                          │

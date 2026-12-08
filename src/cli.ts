@@ -170,6 +170,7 @@ async function processDeps(command: string | undefined): Promise<ProcessDeps> {
     cwd: process.cwd(),
     print: (line) => process.stdout.write(`${line}\n`),
     warn: (line) => process.stderr.write(`${line}\n`),
+    redactor,
     serveSession: async () => {
       const { serveAgentTools } = await import('./command-line/start-up/index.ts');
       return serveAgentTools({ warn: (line) => process.stderr.write(`${line}\n`) });

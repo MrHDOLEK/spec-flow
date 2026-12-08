@@ -8,6 +8,8 @@ export type SequenceItemDone = { readonly kind: 'item-done'; readonly sequence: 
 
 export type SequenceItemUndone = { readonly kind: 'item-undone'; readonly sequence: string; readonly item: string };
 
-export type SequenceEvent = SequenceItemDone | SequenceItemUndone;
+export type SequenceFactsRead = { readonly kind: 'facts-read'; readonly sequence: string; readonly facts: SequenceFacts };
+
+export type SequenceEvent = SequenceItemDone | SequenceItemUndone | SequenceFactsRead;
 
 export const NO_PROGRESS: SequenceProgress = { done: [], facts: {} };

@@ -1224,6 +1224,62 @@ Tasks:
   - Proofs: `E4 scenario`, `E5 scenario`.
 - **Must not.** The archive and `explain` pass the one redactor. A critic's turn carries no Spec Kit file.
 
+What slice 12 built:
+
+- `PlanNode` (`E/planning/plan-nodes.ts:28`) holds one node type for each of the eight step kinds. A node holds
+  structure only: names, briefs, runners and items.
+- `planRefusals` (`E/planning/plan-checks.ts:64`) runs seven checks: closed kinds, unique names, known keys, named
+  steps, known items, declared facts, and no plan text to a second opinion.
+- `checkedPlan` (`E/planning/checked-plan.ts:69`) runs the checks, then the rules `attach-context` (`:24`) and
+  `attach-actions` (`:44`). `hostSteps` (`E/planning/host-steps.ts:17`) builds the host steps, and `explainPlan`
+  (`E/planning/plan-explain.ts:91`) the three views.
+- The ports `StepContextSource` (`E/io/step-context-source.port.ts:4`) and `PostAction` (`E/io/post-action.port.ts:6`)
+  carry the keyed parts. `stepContext` (`E/operators/step-context.ts:6`) and `withActionItems`
+  (`E/operators/action-items.ts:55`) run them.
+- The composer gains `step`, `context` and `after` (`E/api/process-composer.ts:86-94`). `E/dsl/plan-functions.ts`
+  holds the plan functions. `specFlow` (`P/dsl/spec-flow.definition.ts:20-22`) names the full plan.
+- The adapter `spec-kit-files` holds `specKitSource` (`spec-kit-source.ts:24`) and `specKitArchive`
+  (`spec-kit-archive.ts:44`). The archive redacts each file, its index link and its line, and links its page from
+  the ticket's `_index.md`. The source skips a symbolic link and a file over 256 KiB (`spec-kit-source.ts:21-32`).
+- `spec-run explain` (`C/commands/explain.ts`, `C/start-up/explain.root.ts:6`) prints the three views through the
+  redactor. `spec-run start` takes `--archive`, `--archive-to <place>` and `--noarchive` (`C/commands/start.ts:23`).
+- The legacy engine reads the checked plan (`run-control.ts:281`). The work turn of an actor gets the Spec Kit context
+  (`run-engine.ts:615`). The close asks the archive question at its item (`run-engine.ts:907`). `run-session.ts:216`
+  writes each plan refusal as a notice.
+- Q158: `#actionReported` (`run-engine.ts:898`) writes the decision line once, also for an answer of a start flag. A
+  yes whose archive skips writes `archive: nothing archived, <reason>` (`archiveSkippedLine`, `spec-flow-plan.ts:44`).
+- `--archive-to` refuses an absolute place or a `..` segment (`archivePlaceRefusal`, `spec-flow-plan.ts:57`). The
+  served `answers` keep only the two archive facts (`run-session.ts:45`). `start.ts` takes them from `P/api`.
+- `CliDeps.redactor` is required, so `explain` passes the one redactor of the process.
+- The stored names add the input key `answers`, the facts `archiveChosen` and `archivePlace`, the item
+  `spec-kit-archive` and the launch log line `context spec=… actor=… files=…`.
+- The stand-in `filesAt` now names a subfolder once, as git does. The contract case
+  `version-history.contract.ts:115` holds it.
+
+Decisions of slice 12:
+
+- Decision: the nodes hold structure only. Options: nodes with their route and work functions now, or in slices 13a to
+  13d. The operators that run the nodes arrive in those slices, so a function here would have no caller.
+- Decision: the port is `PostAction`, with one anchor `before-item`. Options: the sketch's `PostRunAction` with
+  `at-end`, or this. Check 11 refuses `Run` in an engine name, and the close needs no action after its last item.
+- Decision: the plan function is `processNamed`, not `process`. Check 7 refuses the name `process`.
+- Decision: an unknown key refuses the whole plan. The legacy engine then writes the refusals as notices and attaches
+  nothing. Options: drop the unknown part, or refuse. A refusal shows the wrong key before a turn uses the plan.
+- Decision: the run asks the archive question at the archive item. It asks only when the working folder holds
+  `.specify`. Options: at the final review, at the leaving round, or at the item. At the item, a spec without Spec Kit
+  asks nothing, and an away owner means no.
+- Decision (Q158, replaces Q156): the report of the archive item writes the decision line, so a start flag's answer
+  gets one too. A skip after a yes writes why nothing was archived. A spec without Spec Kit gets no line.
+- Decision: the question still checks `.specify` on disk, and the archive copies from the close commit. Options: read
+  the close commit before the question, or say the skip. The skip line names the gap at no extra read.
+- Decision: a failed archive writes a line, and the close goes on. The archive is a copy, so the close loses nothing.
+- Decision: the archive place is the constant `Knowledge/Spec Kit`, not a setting. `--archive-to` covers another place,
+  and the configuration schema stays the same.
+- Decision: the legacy engine adds the context only to the work turn of an actor. A slice turn and the moment
+  `fresh-session` get none until slice 13b.
+- Left: the context of briefs and earlier notes, `state()` in the composer, a contract suite for `StepContextSource`,
+  and the archive question in the agents repository.
+
 ### Slices 13a to 13d — tasks, files owned, proofs, Must not
 
 One agent each. Each owns its operator group, its replay, and its flag default in `config/defaults.yaml`.

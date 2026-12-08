@@ -3,7 +3,7 @@ import type { OpenPrompt, PromptAnswer, ViewEvent } from './view-events.ts';
 
 export const LINE_TAKEN = 'taken';
 
-export type RunRequestBody = { specId: string; kind: 'start' | 'resume'; auto?: boolean; autonomy?: string };
+export type RunRequestBody = { specId: string; kind: 'start' | 'resume'; auto?: boolean; autonomy?: string; answers?: Readonly<Record<string, string | boolean>> };
 
 export type RunMeter = { owner: string; usedTokens: number; limitTokens: number };
 

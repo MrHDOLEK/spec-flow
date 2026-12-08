@@ -41,7 +41,11 @@ function closedLineOf(facts: SequenceFacts): string {
   return typeof line === 'string' ? line : '';
 }
 
-export function closeSaga(work: CloseWork): CheckedSequence {
+type AttachedItems = (items: readonly CheckedItem[]) => readonly CheckedItem[];
+
+const NOTHING_ATTACHED: AttachedItems = (items) => items;
+
+export function closeSaga(work: CloseWork, attached: AttachedItems = NOTHING_ATTACHED): CheckedSequence {
   const items: CheckedItem[] = [
     {
       name: CLOSE_ITEM.closeTurn,
@@ -65,5 +69,5 @@ export function closeSaga(work: CloseWork): CheckedSequence {
     plainItem(CLOSE_ITEM.pullRequest, () => work.pullRequest(), async () => !work.opensPullRequest),
     plainItem(CLOSE_ITEM.worktreeClosed, () => work.closeWorktree()),
   ];
-  return new CheckedSequence(CLOSE_SEQUENCE, items, CLOSE_ITEM.specCommitted);
+  return new CheckedSequence(CLOSE_SEQUENCE, attached(items), CLOSE_ITEM.specCommitted);
 }

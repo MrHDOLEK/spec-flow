@@ -83,6 +83,7 @@ function printingDeps(out: string[]): CliDeps {
     cwd: '',
     print: (line) => out.push(line),
     warn: unused,
+    redactor: new SecretRedactor(),
   };
 }
 

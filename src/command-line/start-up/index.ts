@@ -11,3 +11,5 @@ export type { AttachPlace } from './run-server-client.root.ts';
 export { attachToServer } from './run-server-client.root.ts';
 export { RUNS_PATH, runRouteTable, startRunServer, WORKFLOW_PATH } from './run-server.root.ts';
 export { transferFiles } from './transfer-files.ts';
+export { specFlowKeyedParts } from './keyed-parts.ts';
+export { explainedSpec } from './explain.root.ts';

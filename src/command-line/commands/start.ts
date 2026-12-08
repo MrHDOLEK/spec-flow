@@ -1,7 +1,7 @@
 import { type ParsedArguments, parsedArguments, type OptionShape } from '../../lib/command-help/index.ts';
 import { type EngineResult, INTERRUPTED } from '../../mastra/workflows/run-engine.ts';
 import type { RunRequest } from '../../mastra/workflows/run-session.ts';
-import { isSpecId } from '../../processes/spec-flow/values/index.ts';
+import { ARCHIVE_FACT, archivePlaceRefusal, isSpecId, SPEC_KIT } from '../../processes/spec-flow/api/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
 import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
@@ -19,6 +19,24 @@ export const AUTO_OPTIONS: readonly OptionShape[] = [
     description: `Choose the answer policy by name: ${POLICY_LIST}. It excludes --auto and --noauto.`,
   },
 ];
+
+const ARCHIVE_OPTIONS: readonly OptionShape[] = [
+  { name: 'archive', type: 'boolean', description: 'At the close, copy the Spec Kit files into the knowledge place, without asking.' },
+  { name: 'archive-to', type: 'string', value: 'place', description: 'As --archive, into another folder, named from the top of the notes.' },
+  { name: 'noarchive', type: 'boolean', description: 'At the close, skip the Spec Kit archive, without asking.' },
+];
+
+function archiveAnswers(parsed: ParsedArguments): Pick<RunRequest, 'answers'> {
+  const archive = parsed.flag('archive');
+  const archiveTo = parsed.text('archive-to');
+  const noarchive = parsed.flag('noarchive');
+  if (noarchive && (archive || archiveTo !== undefined)) throw new UsageError('--noarchive excludes --archive and --archive-to');
+  if (noarchive) return { answers: { [ARCHIVE_FACT.chosen]: false } };
+  if (!archive && archiveTo === undefined) return {};
+  const refusal = archiveTo === undefined ? undefined : archivePlaceRefusal(archiveTo);
+  if (refusal !== undefined) throw new UsageError(refusal);
+  return { answers: { [ARCHIVE_FACT.chosen]: true, [ARCHIVE_FACT.place]: archiveTo ?? SPEC_KIT.archivePlace } };
+}
 
 export const SPEC_ID_ARGUMENT = { name: 'ID', description: 'The spec ID, such as AG-9.', required: true } as const;
 
@@ -85,6 +103,7 @@ const spec: CliCommandSpec = {
   arguments: [SPEC_ID_ARGUMENT],
   options: [
     ...AUTO_OPTIONS,
+    ...ARCHIVE_OPTIONS,
     { name: 'server', type: 'string', value: 'url', description: 'Start the spec on a running serve at this URL, then follow it as attach does.' },
   ],
   examples: [
@@ -97,7 +116,7 @@ const spec: CliCommandSpec = {
 async function start(args: string[], deps: CliDeps): Promise<number> {
   const parsed = parsedArguments(spec, args);
   const specId = oneId(parsed.positionals, 'start');
-  const choice = autoChoice(parsed);
+  const choice = { ...autoChoice(parsed), ...archiveAnswers(parsed) };
   const server = parsed.text('server');
   if (server === undefined) return runSpecCommand({ specId, kind: 'start', ...choice, acceptLines: false }, deps);
   formedId(specId, 'start');

@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { launchActor } from '../actor-launch/runner-choice.ts';
 import { ActorSshAgents } from '../adapters/key-agent/index.ts';
-import { type FlowParts, installHangup, processVaultCommands, vaultFlowParts } from '../command-line/start-up/index.ts';
+import { type FlowParts, installHangup, processVaultCommands, specFlowKeyedParts, vaultFlowParts } from '../command-line/start-up/index.ts';
 import { installedCliPath } from '../adapters/coding-agent/index.ts';
 import { ActorProcesses } from '../adapters/coding-agent/index.ts';
 import { LaunchLog } from '../adapters/coding-agent/index.ts';
@@ -200,6 +200,7 @@ export function processWiring(options: WiringOptions): ProcessWiring {
     sshKey: (name) => secrets.sshKey(name),
     policy,
     redactor,
+    loadKeyedParts: () => specFlowKeyedParts(redactor),
     today: systemTextClock.today,
     now: () => new Date(),
     record: (specId) => parts.record(specId),

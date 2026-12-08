@@ -45,7 +45,9 @@ export class MemoryVersionHistory implements VersionHistory {
   }
 
   async filesAt(_folder: string, branch: string, path: string): Promise<readonly string[]> {
-    return [...(this.#branchFiles.get(branch)?.keys() ?? [])].filter((file) => file.startsWith(`${path}/`) && !file.slice(path.length + 1).includes('/'));
+    const inside = [...(this.#branchFiles.get(branch)?.keys() ?? [])].filter((file) => file.startsWith(`${path}/`));
+    const heads = inside.map((file) => file.slice(path.length + 1).split('/')[0] ?? '');
+    return [...new Set(heads.map((head) => [path, head].join('/')))].sort();
   }
 
   async fileAt(_folder: string, branch: string, path: string): Promise<string | undefined> {

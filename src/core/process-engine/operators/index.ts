@@ -9,3 +9,6 @@ export { turnFollowUp } from './turn-follow-up.ts';
 export { turnSkills } from './turn-skills.ts';
 export type { CheckedItem, SequenceRecord } from './checked-sequence.ts';
 export { CheckedSequence, ItemStopped } from './checked-sequence.ts';
+export { contextText, stepContext } from './step-context.ts';
+export type { ActionItemParts } from './action-items.ts';
+export { actionReportLine, withActionItems } from './action-items.ts';

@@ -14,3 +14,4 @@ export { specNew } from './spec-opening.ts';
 export type { SpecRunRecord } from '../operators/index.ts';
 export { specRunRecord } from '../operators/index.ts';
 export { FLOW_SERVER_NAME, POSTMORTEM_ACTION, plainBody, plainLine, specNewRefusal } from '../values/index.ts';
+export { ARCHIVE_FACT, archivePlaceRefusal, isSpecId, SPEC_KIT } from '../values/index.ts';

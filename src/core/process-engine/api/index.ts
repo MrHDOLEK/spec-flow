@@ -10,3 +10,7 @@ export type { DocumentCommands, ExecutionViewFactory, LiveExecutions } from '../
 export type { Language } from '../values/index.ts';
 export { liveExecutionsOver } from './live-executions.ts';
 export { knowledgeOperations } from './knowledge-operations.ts';
+export type { KeyedParts } from './plan-services.ts';
+export { checkedDefinition, explainedLines, NO_KEYED_PARTS, partKeysOf, physicalPlan } from './plan-services.ts';
+export type { CheckedPlan, HostStep } from '../planning/index.ts';
+export type { PartKeys } from '../values/index.ts';

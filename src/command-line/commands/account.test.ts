@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { EXIT, main, type CliDeps } from '../../cli.ts';
 import { MemoryRunStore } from '../../mastra/workflows/run-store.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
+import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
 
 function scene() {
   const root = mkdtempSync(join(tmpdir(), 'spec-run-accounts-'));
@@ -30,6 +31,7 @@ function scene() {
     cwd: root,
     print: (line) => out.push(line),
     warn: (line) => err.push(line),
+    redactor: new SecretRedactor(),
   };
   return { home, claude, out, err, deps, userFile: join(home, '.config', 'spec-run', 'config.yaml') };
 }

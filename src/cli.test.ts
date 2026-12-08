@@ -10,6 +10,7 @@ import type { EngineResult } from './mastra/workflows/run-engine.ts';
 import type { RunRequest } from './mastra/workflows/run-session.ts';
 import { MemoryRunStore, newSnapshot } from './mastra/workflows/run-store.ts';
 import { PROCESS_TEST_MS } from './process-test-timeout.fixture.ts';
+import { SecretRedactor } from './lib/secret-redaction/index.ts';
 
 const folders: string[] = [];
 const WIDER_THAN_ANY_PATH: Screens = { out: { width: 400, colour: false }, err: { width: 400, colour: false } };
@@ -78,6 +79,7 @@ function cli(result: EngineResult = { status: 'success' }) {
     cwd: folderWithSpec('ZZ-1'),
     print: (line) => out.push(line),
     warn: (line) => err.push(line),
+    redactor: new SecretRedactor(),
   };
   return { deps, out, err, requests, created, boards, sessions, store, record };
 }

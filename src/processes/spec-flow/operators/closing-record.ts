@@ -1,3 +1,4 @@
+import type { ActionPlace } from '../../../core/process-engine/io/index.ts';
 import type { FlowRecord, SpecFlowPorts } from '../io/index.ts';
 import { DEDICATED_LINE, type Spec, dedicatedBranchOf, fieldOf, linesOf, pullRequestBody, pullRequestTitle, repositoryRelative } from '../values/index.ts';
 
@@ -6,6 +7,7 @@ export interface ClosingRecord {
   pullRequest(): Promise<string>;
   postmortemCwd(): Promise<string>;
   closeWorktree(): Promise<string>;
+  actionPlace(): ActionPlace;
 }
 
 export type SpecRunRecord = FlowRecord & ClosingRecord;
@@ -28,6 +30,10 @@ function closingRecord(ports: SpecFlowPorts, spec: Spec, closedText = ''): Closi
     },
     async postmortemCwd() {
       return linesOf(specText()).includes(DEDICATED_LINE) ? ports.closing.mainCheckout(repo) : repo;
+    },
+    actionPlace() {
+      const place = { subjectKey: spec.id, workingFolder: repo, branch: fieldOf(specText(), 'branch') || undefined, indexDocument: spec.index };
+      return { ports: { documents: ports.documents, history: ports.history }, place };
     },
     async closeWorktree() {
       if (!ports.files.has(spec.path)) return '';

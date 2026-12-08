@@ -32,7 +32,7 @@ import {
   type ToldWords,
 } from '../../core/process-engine/values/index.ts';
 import { type AnswerPolicy, nextMode } from '../../core/process-engine/rules/index.ts';
-import { answerPolicyNamed, type ProcessDefinition } from '../../core/process-engine/api/index.ts';
+import { answerPolicyNamed, type CheckedPlan, checkedDefinition, type KeyedParts, NO_KEYED_PARTS, partKeysOf, type ProcessDefinition } from '../../core/process-engine/api/index.ts';
 import { DEFAULT_PERMISSIONS } from '../../processes/spec-flow/rules/index.ts';
 import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
 import { type ActionOutcome, ACTORS, AUTONOMY, logLines, modeSwitchLine, REQUEST_KIND, type SpecPlace, type SpecTraits } from '../../processes/spec-flow/values/index.ts';
@@ -107,6 +107,7 @@ export type RunControlDeps = {
   permissions?: PermissionSettings | undefined;
   uid?: number | undefined;
   definition?: SpecFlowDefinition | undefined;
+  keyedParts?: KeyedParts | undefined;
 };
 
 type SpecFlowDefinition = ProcessDefinition<SpecPlace, SpecTraits>;
@@ -271,6 +272,15 @@ export class RunControl implements LaunchRun, RunPlace {
 
   get definition(): SpecFlowDefinition {
     return this.#deps.definition ?? specFlow;
+  }
+
+  get keyedParts(): KeyedParts {
+    return this.#deps.keyedParts ?? NO_KEYED_PARTS;
+  }
+
+  checkedPlan(): CheckedPlan | undefined {
+    const result = checkedDefinition(this.definition, partKeysOf(this.keyedParts));
+    return result.kind === 'checked' ? result.plan : undefined;
   }
 
   get answerPolicy(): AnswerPolicy<SpecPlace, SpecTraits> {

@@ -43,3 +43,5 @@ export type { SequenceEvent, SequenceFacts, SequenceProgress, Sequences } from '
 export { NO_PROGRESS } from './sequence-progress.ts';
 export type { StateEvent } from './state-events.ts';
 export type { DeepReadonly } from './deep-readonly.ts';
+export type { ActionAttachment, ActionFacts, ActionReport, ContextAttachment, ContextMoment, ContextPart, ContextTraits, PartKeys, PartOptions, PlaceFacts, SequenceEntry } from './plan-parts.ts';
+export { STEP_KINDS } from './plan-parts.ts';

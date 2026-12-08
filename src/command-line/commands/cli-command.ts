@@ -3,6 +3,7 @@ import type { FlowParts } from '../start-up/index.ts';
 import type { EngineResult } from '../../mastra/workflows/run-engine.ts';
 import type { RunRequest } from '../../mastra/workflows/run-session.ts';
 import type { RunStore } from '../../mastra/workflows/run-store.ts';
+import type { Redactor } from '../../lib/secret-redaction/index.ts';
 
 export { UsageError } from '../../lib/command-help/index.ts';
 
@@ -15,6 +16,7 @@ export type CliDeps = {
   cwd: string;
   print(line: string): void;
   warn(line: string): void;
+  redactor: Redactor;
 };
 
 export const TOOL_NAME = 'spec-run';

@@ -275,6 +275,13 @@ without `auto: true` in the front matter goes on as `noauto`. After its leaving 
 `autonomy:` line without `auto: true` until it ends, so a resume from then on reads `noauto`. `--autonomy` excludes
 `--auto` and `--noauto`. An unknown name stops the run before it starts, and the message lists the names.
 
+A repository with a `.specify` folder uses Spec Kit. The work turn of each actor gets the Markdown files of that folder
+as context. A critic turn never gets them. At the close, the run asks whether to copy the folder into the notes, under
+`Knowledge/Spec Kit/<ID>/`. The recommended answer is no. `--archive` answers yes, and `--archive-to <place>` answers
+yes with another folder. That folder starts at the top of the notes, and `--archive-to` refuses an absolute place or a
+`..` segment. `--noarchive` answers no. The copy passes each file through the redactor and links its page from the
+ticket's `_index.md`. A yes whose close commit holds no Spec Kit file writes why the run copied nothing.
+
 ## Commands
 
 `spec-run --help` lists the commands in five groups, the same groups as the tables below. `spec-run <command> --help`
@@ -293,22 +300,23 @@ The help wraps to the width of the terminal. It uses colour in a terminal only. 
 
 ### Group: Run a spec
 
-| Command                                                                               | Does                                                                                                                          |
-| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `spec-run new [<ID>] <title> [--brief <file> \| --work <file>] [--worktree] [--auto]` | Opens a spec with `mode: run`, its ticket folder and its card in Backlog. `--work` puts the file into the analyst's `## Work` |
-| `spec-run start <ID> [--auto \| --noauto \| --autonomy <name>] [--server <url>]`      | Runs from the next actor until a suspend or the end. `--server` starts the spec on a running `serve`                          |
-| `spec-run resume <ID> [--accept-lines] [--auto \| --noauto \| --autonomy <name>]`     | Asks the open questions and permissions again, then goes on. `--accept-lines` accepts log lines the run did not write         |
-| `spec-run abandon <ID>`                                                               | Ends a run that is not live and marks its row `ended`, so that `spec-run start` can claim the spec again                      |
+| Command                                                                                                                             | Does                                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `spec-run new [<ID>] <title> [--brief <file> \| --work <file>] [--worktree] [--auto]`                                               | Opens a spec with `mode: run`, its ticket folder and its card in Backlog. `--work` puts the file into the analyst's `## Work` |
+| `spec-run start <ID> [--auto \| --noauto \| --autonomy <name>] [--archive \| --archive-to <place> \| --noarchive] [--server <url>]` | Runs from the next actor until a suspend or the end. `--server` starts the spec on a running `serve`                          |
+| `spec-run resume <ID> [--accept-lines] [--auto \| --noauto \| --autonomy <name>]`                                                   | Asks the open questions and permissions again, then goes on. `--accept-lines` accepts log lines the run did not write         |
+| `spec-run abandon <ID>`                                                                                                             | Ends a run that is not live and marks its row `ended`, so that `spec-run start` can claim the spec again                      |
 
 The run refuses a spec whose `mode:` is not `run` with `this spec runs in the session flow`.
 
 ### Group: Inspect
 
-| Command                                              | Does                                                                                                 |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `spec-run status [<ID>] [--history]`                 | The latest run of each spec, or of one. `--history` adds every log line of its notes and spec file   |
-| `spec-run watch <ID> [--actor <name>] [--until-end]` | Follows the progress log: its last 20 lines, then each new one. `--until-end` needs `--actor`        |
-| `spec-run access <actor> [--json]`                   | The reads, writes, hosts and loads of one actor, with no process started. Secret names, never values |
+| Command                                              | Does                                                                                                     |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `spec-run status [<ID>] [--history]`                 | The latest run of each spec, or of one. `--history` adds every log line of its notes and spec file       |
+| `spec-run watch <ID> [--actor <name>] [--until-end]` | Follows the progress log: its last 20 lines, then each new one. `--until-end` needs `--actor`            |
+| `spec-run access <actor> [--json]`                   | The reads, writes, hosts and loads of one actor, with no process started. Secret names, never values     |
+| `spec-run explain <ID>`                              | The plan of a spec as written, as checked and as host steps, with no run started. It passes the redactor |
 
 ### Group: Board and notes
 

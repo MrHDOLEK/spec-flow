@@ -20,9 +20,10 @@ import { feedbackFirstLine, feedbackLines } from './note-feedback.ts';
 import { closingActor, QUESTION_ANSWERED, runNote, type ClosingActor } from './run-note.ts';
 import { liveAskRoundOpen, ownerAnswerStop } from './live-ask-round.ts';
 import type { PendingPrompt } from './run-store.ts';
-import { type ContextLimitEnd, type DeepReadonly, NO_PROGRESS } from '../../core/process-engine/values/index.ts';
-import { ItemStopped, type SequenceRecord, turnFollowUp } from '../../core/process-engine/operators/index.ts';
+import { type ActionAttachment, type ActionReport, type ContextLimitEnd, type DeepReadonly, NO_PROGRESS, type SequenceFacts } from '../../core/process-engine/values/index.ts';
+import { type ActionItemParts, actionReportLine, contextText, ItemStopped, type SequenceRecord, stepContext, turnFollowUp, withActionItems } from '../../core/process-engine/operators/index.ts';
 import { CLOSE_STEP_ITEMS, type CloseWork, closeSaga } from '../../processes/spec-flow/operators/index.ts';
+import { ARCHIVE_FACT, ARCHIVE_QUESTION, ARCHIVE_YES, archiveDecisionLine, archiveSkippedLine, chosenArchivePlace, CLOSE_SEQUENCE, LOOP_BRANCH, loopBranchName, SPEC_KIT } from '../../processes/spec-flow/values/index.ts';
 import { type ReachedLimit, reachedLimitOf, turnEndOf } from '../../actor-launch/outcome-turn-ends.ts';
 import { contextLimitLine, handOffQuestion } from '../../processes/spec-flow/values/index.ts';
 import { freshSessionPrompt } from '../../processes/spec-flow/io/index.ts';
@@ -610,7 +611,8 @@ export class SpecRunEngine {
       ...(resume && session ? { resumeSession: session } : {}),
     });
     if (phase === 'work') {
-      return this.#outcome(actor, await this.#launch(own(await this.#actorPrompt(actor, 'Run your step from your note\'s log. End your turn when the run should start your critic, or when your feedback is written.'), false)));
+      const prompt = await this.#actorPrompt(actor, 'Run your step from your note\'s log. End your turn when the run should start your critic, or when your feedback is written.');
+      return this.#outcome(actor, await this.#launch(own(`${prompt}${await this.#turnContext(actor)}`, false)));
     }
     if (phase === 'slices') return this.#slicesOutside ? SLICES_DUE : this.#slices(actor);
     if (phase === 'boundary') return this.#boundaryCritics(actor);
@@ -872,10 +874,53 @@ export class SpecRunEngine {
     return this.#closeItems('postmortem');
   }
 
+  async #turnContext(actor: Actor): Promise<string> {
+    const attachments = this.#control.checkedPlan()?.context[loopBranchName(actor, LOOP_BRANCH.work)] ?? [];
+    if (attachments.length === 0) return '';
+    const { place } = this.#control.record.actionPlace();
+    const parts = await stepContext(attachments, this.#control.keyedParts.contextSources, place, 'turn-start');
+    if (parts.length === 0) return '';
+    this.#control.launchLog.contextRead(place.subjectKey, actor, parts.map((part) => part.origin));
+    return `\n\n${contextText(parts)}`;
+  }
+
+  #actionItemParts(): ActionItemParts {
+    const { ports, place } = this.#control.record.actionPlace();
+    const made = Object.entries(this.#control.keyedParts.postActions).map(([key, make]) => [key, make(ports)] as const);
+    return {
+      actions: Object.fromEntries(made),
+      place: async () => place,
+      answer: (action) => this.#archiveAnswer(action),
+      report: (key, report, facts) => this.#actionReported(key, report, facts),
+    };
+  }
+
+  async #actionReported(key: string, report: ActionReport, facts: SequenceFacts): Promise<void> {
+    const closing = await this.#closingActor();
+    const today = this.#control.today();
+    const chosen = key === SPEC_KIT.archive ? facts[ARCHIVE_FACT.chosen] : undefined;
+    if (typeof chosen === 'boolean') await this.#control.own.noteLog(closing, archiveDecisionLine(chosen, chosenArchivePlace(facts), today));
+    if (report.kind !== 'skipped') await this.#control.own.noteLog(closing, actionReportLine(key, report));
+    else if (chosen === true) await this.#control.own.noteLog(closing, archiveSkippedLine(report.reason, today));
+  }
+
+  async #archiveAnswer(action: ActionAttachment): Promise<SequenceFacts> {
+    if (action.when !== ARCHIVE_FACT.chosen) return action.when === undefined ? {} : { [action.when]: false };
+    const { place } = this.#control.record.actionPlace();
+    const kit = { key: SPEC_KIT.source, options: { folder: SPEC_KIT.folder }, steps: [], moment: 'turn-start' as const };
+    if ((await stepContext([kit], this.#control.keyedParts.contextSources, place, 'turn-start')).length === 0) return {};
+    const asked = await this.#control.promptQueue.askQuestions({ owner: await this.#closingActor(), sessionId: '' }, [ARCHIVE_QUESTION]);
+    const chosen = asked.kind === 'answered' && asked.answers[0]?.key === ARCHIVE_YES;
+    return chosen ? { [ARCHIVE_FACT.chosen]: true, [ARCHIVE_FACT.place]: SPEC_KIT.archivePlace } : { [ARCHIVE_FACT.chosen]: false };
+  }
+
   async #closeItems(step: keyof typeof CLOSE_STEP_ITEMS): Promise<EngineResult | undefined> {
     const stopped: { result?: EngineResult | undefined } = {};
     const [first, last] = CLOSE_STEP_ITEMS[step];
-    const outcome = await closeSaga(this.#closeWork(stopped)).items(first, last, this.#sequenceRecord());
+    const entries = this.#control.checkedPlan()?.sequences[CLOSE_SEQUENCE] ?? [];
+    const attached = entries.some((entry) => entry.kind === 'action');
+    const saga = closeSaga(this.#closeWork(stopped), (items) => (attached ? withActionItems(items, entries, this.#actionItemParts()) : items));
+    const outcome = await saga.items(first, last, this.#sequenceRecord());
     if (outcome.kind === 'stopped') return stopped.result;
     if (outcome.kind === 'refused') return this.#fail('done', `${outcome.item}: ${outcome.reason}`);
     this.#control.apply({ kind: 'fields-set', fields: { postmortem: step === 'close' ? 'none' : 'done' } });

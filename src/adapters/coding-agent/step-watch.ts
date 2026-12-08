@@ -157,6 +157,10 @@ export class LaunchLog {
     );
   }
 
+  contextRead(specId: string, owner: string, origins: readonly string[]): void {
+    this.#write(`context spec=${specId} actor=${owner} files=${origins.join(' ')}`);
+  }
+
   ended(specId: string, sessionId: string, cost: number | undefined): void {
     this.#write(`end spec=${specId} session=${sessionId} cost=${cost ?? 'none'}`);
   }

@@ -12,3 +12,5 @@ export type { MeterSink, RunMeterSink } from './meter-sink.port.ts';
 export type { ProgressSink } from './progress-sink.port.ts';
 export type { HistoryPlace, HistoryRefusal, VersionHistory, WorkingCopy } from './version-history.port.ts';
 export type { SpanParent } from './span-parent.port.ts';
+export type { StepContextSource } from './step-context-source.port.ts';
+export type { ActionPlace, ActionPorts, PostAction, PostActionFactory } from './post-action.port.ts';

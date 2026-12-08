@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { specRun } from '../bridges/workflow-host/index.ts';
+import { type HostStep, physicalPlan } from '../core/process-engine/api/index.ts';
+import { specFlow } from '../processes/spec-flow/dsl/index.ts';
 
 type FlowEntry = {
   type: string;
@@ -20,6 +22,24 @@ function shapeOf(flow: readonly FlowEntry[]): ShapeNode[] {
     return `unknown ${entry.type}`;
   });
 }
+
+function hostShapeOf(steps: readonly HostStep[]): ShapeNode[] {
+  return steps.map((step): ShapeNode => {
+    if (step.kind === 'single') return step.id;
+    if (step.kind === 'per-item') return { forEach: step.id };
+    return { repeat: step.id, until: step.until, steps: hostShapeOf(step.steps) };
+  });
+}
+
+describe('plan equals specRun shape', () => {
+  it('the host steps that the planner cuts from specFlow equal the steps of the legacy workflow specRun', () => {
+    const legacy = shapeOf(specRun.serializedStepGraph as unknown as FlowEntry[]);
+
+    const planned = hostShapeOf(physicalPlan(specFlow));
+
+    expect(planned).toEqual(legacy);
+  });
+});
 
 describe('specRun shape', () => {
   it('runs the claim, three actors, developer rounds until a round ends the developer step, then qa, the close and the post-mortem', () => {

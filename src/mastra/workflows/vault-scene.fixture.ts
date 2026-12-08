@@ -120,6 +120,7 @@ export function vaultScene(script?: ToolScript): VaultScene {
         cwd: options.cwd ?? repo,
         print: (line) => out.push(line),
         warn: (line) => err.push(line),
+        redactor: new SecretRedactor(),
       };
       try {
         return { code: await main(argv, deps), out, err };

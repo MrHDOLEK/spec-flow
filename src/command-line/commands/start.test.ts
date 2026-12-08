@@ -6,11 +6,12 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SERVE_TOKEN_NAME } from '../../adapters/run-server-client/index.ts';
 import { configureFilePath } from '../../adapters/secret-store/index.ts';
+import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
 import type { RunRequest } from '../../mastra/workflows/run-session.ts';
 import { MemoryRunStore, newSnapshot } from '../../mastra/workflows/run-store.ts';
 import { AUTONOMY } from '../../processes/spec-flow/values/index.ts';
 import { WORKFLOW_PATH } from '../start-up/index.ts';
-import { type CliDeps, EXIT } from './cli-command.ts';
+import { type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { command as resume } from './resume.ts';
 import { command as start } from './start.ts';
 
@@ -54,6 +55,7 @@ function startPlace() {
     cwd: folder,
     print: () => undefined,
     warn: (line) => err.push(line),
+    redactor: new SecretRedactor(),
   };
   return { deps, store, requests, err };
 }
@@ -107,6 +109,7 @@ function servedStartDeps(): CliDeps {
     cwd: home,
     print: () => {},
     warn: () => {},
+    redactor: new SecretRedactor(),
   };
 }
 
@@ -153,5 +156,35 @@ describe('start and resume', () => {
     const code = await piped(() => start.run(['ZZ-1', '--server', server.url, '--autonomy', AUTONOMY.untilArchitect], servedStartDeps()));
 
     expect({ code, bodies: server.bodies }).toEqual({ code: EXIT.done, bodies: [{ inputData: { specId: 'ZZ-1', kind: 'start', autonomy: AUTONOMY.untilArchitect } }] });
+  });
+});
+
+describe('start archive flags', () => {
+  it.each([
+    [[], undefined],
+    [['--archive'], { archiveChosen: true, archivePlace: 'Knowledge/Spec Kit' }],
+    [['--archive-to', 'Knowledge/Kits'], { archiveChosen: true, archivePlace: 'Knowledge/Kits' }],
+    [['--archive', '--archive-to', 'Knowledge/Kits'], { archiveChosen: true, archivePlace: 'Knowledge/Kits' }],
+    [['--noarchive'], { archiveChosen: false }],
+  ])('cli: start %j puts %j into the answers of the run request', async (flags, answers) => {
+    const { deps, requests } = startPlace();
+
+    await start.run(['ZZ-1', ...flags], deps);
+
+    expect(requests.map((request) => request.answers)).toEqual([answers]);
+  });
+
+  it.each([
+    [['--noarchive', '--archive'], '--noarchive excludes --archive and --archive-to'],
+    [['--noarchive', '--archive-to', 'Knowledge/Kits'], '--noarchive excludes --archive and --archive-to'],
+    [['--archive-to', '/etc/kits'], 'the archive place /etc/kits is absolute: name a folder from the top of the notes'],
+    [['--archive-to', 'Knowledge/../../kits'], 'the archive place Knowledge/../../kits holds a .. segment: name a folder inside the notes'],
+  ])('cli: start %j is refused before the run starts', async (flags, refusal) => {
+    const { deps, requests } = startPlace();
+
+    const started = start.run(['ZZ-1', ...flags], deps);
+
+    await expect(started).rejects.toThrow(new UsageError(refusal));
+    expect(requests).toEqual([]);
   });
 });

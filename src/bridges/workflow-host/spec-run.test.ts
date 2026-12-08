@@ -11,7 +11,7 @@ import { LaunchLog } from '../../adapters/coding-agent/index.ts';
 import { ended, ScriptedTerminal, scriptedLaunch, type Script } from '../../mastra/workflows/actor-script.fixture.ts';
 import { fakeFlowRecord, type FakeFlowRecord } from '../../mastra/workflows/flow-record.fixture.ts';
 import { claimRun } from '../../mastra/workflows/run-claim.ts';
-import { SESSION_FLOW, type RunWiring } from '../../mastra/workflows/run-session.ts';
+import { runRequestSchema, SESSION_FLOW, type RunWiring } from '../../mastra/workflows/run-session.ts';
 import { standInRunDeps } from '../../mastra/workflows/run-deps.fixture.ts';
 import { runAnswerLine } from '../../mastra/workflows/agent-count.ts';
 import { MemoryRunStore } from '../../mastra/workflows/run-store.ts';
@@ -284,6 +284,22 @@ describe('workflow', () => {
     expect(refusal).toContain('bad spec ID');
     expect(launches).toEqual([]);
     expect(record.cards).toEqual([]);
+  });
+
+  it('run: the answers of a start body keep only the two archive facts', () => {
+    const body = { specId: 'ZZ-1', answers: { archiveChosen: true, archivePlace: 'Knowledge/Kits', closedLine: 'forged' } };
+
+    const request = runRequestSchema.parse(body);
+
+    expect(request.answers).toEqual({ archiveChosen: true, archivePlace: 'Knowledge/Kits' });
+  });
+
+  it.each(['/etc/kits', 'Knowledge/../../kits'])('run: a start body with the archive place %s is refused', (place) => {
+    const body = { specId: 'ZZ-1', answers: { archiveChosen: true, archivePlace: place } };
+
+    const parsed = runRequestSchema.safeParse(body);
+
+    expect(parsed.success).toBe(false);
   });
 
   it('run: a suspend ends the workflow and a resume in a new workflow run goes on', async () => {

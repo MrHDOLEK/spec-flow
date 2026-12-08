@@ -56,6 +56,7 @@ export function evolve<State extends object>(state: State, event: StateEvent<Sta
       return withField(state, event.field, withoutFirst(elementsOf(state, event.field), event.element));
     case 'item-done':
     case 'item-undone':
+    case 'facts-read':
       return withField(state, 'sequences', sequencesAfter(fieldOf(state, 'sequences') as Sequences | undefined, event));
   }
 }

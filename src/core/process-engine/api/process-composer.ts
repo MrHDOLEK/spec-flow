@@ -1,5 +1,6 @@
 import { type AnswerPolicy, type FloorCase, type Guard, type HumanFloor, type PermissionMode, permissionSettings, type ToolCallRule } from '../rules/index.ts';
-import { type CallFacts, ENGINE_SETTINGS, type OpeningFacts, type RequestRecord, type SettingsShape, type SubjectForm } from '../values/index.ts';
+import type { PlanNode } from '../planning/index.ts';
+import { type ActionAttachment, type CallFacts, type ContextAttachment, ENGINE_SETTINGS, type OpeningFacts, type RequestRecord, type SettingsShape, type SubjectForm } from '../values/index.ts';
 import type { AgentOperation } from './agent-operations.ts';
 
 type EngineSettings = typeof ENGINE_SETTINGS;
@@ -18,6 +19,9 @@ export type ProcessDefinition<Place, Traits, Settings extends SettingsShape = Se
   readonly subjectForm: SubjectForm;
   readonly operations: readonly AgentOperation[];
   readonly requestRecord: RequestRecord<Place> | undefined;
+  readonly steps: readonly PlanNode[];
+  readonly contexts: readonly ContextAttachment[];
+  readonly actions: readonly ActionAttachment[];
 };
 
 const NO_FLOOR = (): boolean => false;
@@ -35,7 +39,7 @@ export class ProcessComposer<Place, Traits, Settings extends SettingsShape = Eng
   }
 
   static named<Place, Traits>(name: string): ProcessComposer<Place, Traits> {
-    return new ProcessComposer<Place, Traits>({ name, settings: ENGINE_SETTINGS, rules: [], permissions: [], answers: [], floor: NO_FLOOR, floorCases: [], guards: [], subjectForm: ANY_SUBJECT, operations: [], requestRecord: undefined });
+    return new ProcessComposer<Place, Traits>({ name, settings: ENGINE_SETTINGS, rules: [], permissions: [], answers: [], floor: NO_FLOOR, floorCases: [], guards: [], subjectForm: ANY_SUBJECT, operations: [], requestRecord: undefined, steps: [], contexts: [], actions: [] });
   }
 
   settings<Added extends SettingsShape>(added: Added): ProcessComposer<Place, Traits, Settings & Added> {
@@ -79,8 +83,20 @@ export class ProcessComposer<Place, Traits, Settings extends SettingsShape = Eng
     return new ProcessComposer({ ...this.#parts, requestRecord: record });
   }
 
+  step(...nodes: readonly PlanNode[]): ProcessComposer<Place, Traits, Settings> {
+    return new ProcessComposer({ ...this.#parts, steps: [...this.#parts.steps, ...nodes] });
+  }
+
+  context(...attachments: readonly ContextAttachment[]): ProcessComposer<Place, Traits, Settings> {
+    return new ProcessComposer({ ...this.#parts, contexts: [...this.#parts.contexts, ...attachments] });
+  }
+
+  after(...actions: readonly ActionAttachment[]): ProcessComposer<Place, Traits, Settings> {
+    return new ProcessComposer({ ...this.#parts, actions: [...this.#parts.actions, ...actions] });
+  }
+
   compose(): ProcessDefinition<Place, Traits, Settings & PermissionSettings> {
-    const { settings, rules, permissions, answers, floorCases, guards, subjectForm, operations } = this.#parts;
+    const { settings, rules, permissions, answers, floorCases, guards, subjectForm, operations, steps, contexts, actions } = this.#parts;
     return Object.freeze({
       ...this.#parts,
       settings: Object.freeze({ ...settings, permissions: permissionSettings(permissions) }),
@@ -91,6 +107,9 @@ export class ProcessComposer<Place, Traits, Settings extends SettingsShape = Eng
       guards: Object.freeze([...guards]),
       subjectForm: Object.freeze({ holds: (text: unknown): text is string => subjectForm.holds(text), refusal: (text: unknown) => subjectForm.refusal(text) }),
       operations: Object.freeze([...operations]),
+      steps: Object.freeze([...steps]),
+      contexts: Object.freeze([...contexts]),
+      actions: Object.freeze([...actions]),
     });
   }
 }

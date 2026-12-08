@@ -7,6 +7,7 @@ import { BOUNDARY_AS_ROOT } from '../../processes/spec-flow/values/index.ts';
 import { MemoryRunStore, newSnapshot } from '../../mastra/workflows/run-store.ts';
 import { actorProfile, loadConfiguration, SCHEMA_FILE, schemaText } from '../../adapters/settings-files/index.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
+import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
 
 type Scene = { home: string; repo: string; userFile: string; repoFile: string; out: string[]; err: string[]; store: MemoryRunStore; deps: CliDeps };
 
@@ -32,6 +33,7 @@ function scene(env: Record<string, string> = {}): Scene {
     cwd: join(repo, 'src'),
     print: (line) => out.push(line),
     warn: (line) => err.push(line),
+    redactor: new SecretRedactor(),
   };
   return { home, repo, userFile: join(home, '.config', 'spec-run', 'config.yaml'), repoFile: join(repo, '.spec-run.yaml'), out, err, store, deps };
 }

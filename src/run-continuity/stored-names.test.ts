@@ -12,7 +12,7 @@ import { ActorProcesses } from '../adapters/coding-agent/index.ts';
 import { LaunchLog } from '../adapters/coding-agent/index.ts';
 import { actorOperations } from '../processes/spec-flow/api/index.ts';
 import { sessionLine, sessionTools } from '../processes/spec-flow/api/index.ts';
-import { ACTORS, CLOSE_FACT, CLOSE_ITEM, CLOSE_SEQUENCE, fieldOf, handOffMissingLine, handOffWrittenLine, lineText, LOG_LINE, logLines, withFlags } from '../processes/spec-flow/values/index.ts';
+import { ACTORS, ARCHIVE_FACT, CLOSE_FACT, CLOSE_ITEM, CLOSE_SEQUENCE, fieldOf, SPEC_KIT, handOffMissingLine, handOffWrittenLine, lineText, LOG_LINE, logLines, withFlags } from '../processes/spec-flow/values/index.ts';
 import { OWNER_TOLD_DELIVERED, FLOW_SERVER_NAME, SESSION_SERVER_NAME, SPEC_TRACE_KEY } from '../processes/spec-flow/values/index.ts';
 import { RUNNERS, type RunStatus, type Sequences, subjectTraceMetadata } from '../core/process-engine/values/index.ts';
 import { sequencesAfter } from '../core/process-engine/reducers/index.ts';
@@ -346,6 +346,18 @@ describe('stored names', () => {
     });
   });
 
+  it('the archive answers and the archive item that slice 12 adds to the close sequence', () => {
+    const read = sequencesAfter(undefined, { kind: 'facts-read', sequence: CLOSE_SEQUENCE, facts: { [ARCHIVE_FACT.chosen]: true, [ARCHIVE_FACT.place]: SPEC_KIT.archivePlace } });
+    const sequences = sequencesAfter(read, { kind: 'item-done', sequence: CLOSE_SEQUENCE, item: SPEC_KIT.archive, facts: {} });
+
+    const stored = JSON.parse(JSON.stringify({ sequences })) as unknown;
+
+    expect({ keys: sortedUnique(keyPaths(stored)), items: sequences[CLOSE_SEQUENCE]?.done }).toEqual({
+      keys: ['sequences', 'sequences.close', 'sequences.close.done', 'sequences.close.facts', 'sequences.close.facts.archiveChosen', 'sequences.close.facts.archivePlace'],
+      items: ['spec-kit-archive'],
+    });
+  });
+
   it('the run statuses: five of 4b9efb0 and ended, which slice 0 adds', () => {
     expectTypeOf<RunStatus>().toEqualTypeOf<'running' | 'suspended' | 'success' | 'failed' | 'interrupted' | 'ended'>();
   });
@@ -390,7 +402,7 @@ describe('stored names', () => {
 
     expect(names).toEqual({
       id: 'specRun',
-      input: ['specId', 'kind', 'auto', 'autonomy', 'acceptLines'],
+      input: ['specId', 'kind', 'auto', 'autonomy', 'acceptLines', 'answers'],
       steps: ['claim', 'analyst', 'researcher', 'architect', 'developer', 'qa', 'close', 'postmortem'],
       developerSteps: ['developer-lead', 'developer-slice', 'developer-join'],
       roundKeys: ['status', 'stop', 'detail', 'message', 'reason', 'specId', 'runKey', 'developerBehind'],
@@ -634,6 +646,7 @@ describe('stored names', () => {
     const log = new LaunchLog(path, new SecretRedactor(), () => new Date(Date.UTC(2026, 11, 3, 10, 0, 0)));
 
     log.launched({ specId: 'ZZ-1', owner: 'developer account=default', runPid: 4242, pid: 4343, args: ['--output-format', 'stream-json', '--permission-mode', 'default'] }, 'stub-session-1');
+    log.contextRead('ZZ-1', 'analyst', ['.specify/memory/constitution.md', '.specify/specs/plan.md']);
     log.ended('ZZ-1', 'stub-session-1', 0.0123);
     log.ended('ZZ-1', 'stub-session-1', undefined);
 

@@ -161,3 +161,21 @@ export {
 export { CRITIC_LEVELS, closedSpecRefusal, criticLevelRefusal, pullRequestBody, pullRequestTitle, repositoryRelative } from './spec-record-texts.ts';
 export type { CloseItem } from './close-items.ts';
 export { CLOSE_FACT, CLOSE_ITEM, CLOSE_SEQUENCE, SPEC_NOT_CLOSED } from './close-items.ts';
+export {
+  ARCHIVE_FACT,
+  ARCHIVE_QUESTION,
+  ARCHIVE_YES,
+  archiveDecisionLine,
+  archivePlaceRefusal,
+  archiveSkippedLine,
+  CARD_MOVE,
+  chosenArchivePlace,
+  CLOSE_HOST_STEPS,
+  DEVELOPER_ROUND,
+  LOOP_BRANCH,
+  loopBranchName,
+  OWNER_QUESTIONS,
+  SPEC_KIT,
+  SPEC_STEPS,
+  STEP_RUNNER,
+} from './spec-flow-plan.ts';

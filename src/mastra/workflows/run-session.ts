@@ -5,9 +5,11 @@ import type { Redactor } from '../../lib/secret-redaction/index.ts';
 import type { RunStep } from '../../flow-order/actor-order.ts';
 import type { SliceWorktrees } from './developer-slices.ts';
 import type { SpecRunRecord } from '../../processes/spec-flow/operators/index.ts';
-import { AUTONOMY, type SpecFacts, type SpecPlace, type SpecTraits, specIdSchema } from '../../processes/spec-flow/values/index.ts';
+import { ARCHIVE_FACT, archivePlaceRefusal, AUTONOMY, CLOSE_SEQUENCE, type SpecFacts, type SpecPlace, type SpecTraits, specIdSchema } from '../../processes/spec-flow/values/index.ts';
 import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
-import { answerPolicyNamed } from '../../core/process-engine/api/index.ts';
+import { answerPolicyNamed, checkedDefinition, type KeyedParts, partKeysOf } from '../../core/process-engine/api/index.ts';
+import { sequencesAfter } from '../../core/process-engine/reducers/index.ts';
+import type { SequenceFacts } from '../../core/process-engine/values/index.ts';
 import type { AnswerPolicy } from '../../core/process-engine/rules/index.ts';
 import { claimRun, type Claim, refusalText, RUN_OPENING } from './run-claim.ts';
 import { ExecutionScope } from '../../core/process-engine/runtime/index.ts';
@@ -31,6 +33,7 @@ export type RunWiring = Omit<RunControlDeps, 'record' | 'store' | 'progress'> & 
   onOpen?(run: OpenedRun): OpenHooks | undefined;
   specParts?(specId: string): SpecParts;
   hostReserved?(hostKey: string): boolean;
+  loadKeyedParts?(): Promise<KeyedParts>;
 };
 
 export const runRequestSchema = z.object({
@@ -39,6 +42,12 @@ export const runRequestSchema = z.object({
   auto: z.boolean().optional(),
   autonomy: z.string().optional(),
   acceptLines: z.boolean().optional(),
+  answers: z
+    .object({
+      [ARCHIVE_FACT.chosen]: z.boolean().optional(),
+      [ARCHIVE_FACT.place]: z.string().refine((place) => archivePlaceRefusal(place) === undefined, { message: 'the archive place leaves the notes' }).optional(),
+    })
+    .optional(),
 });
 
 export type RunRequest = {
@@ -47,6 +56,7 @@ export type RunRequest = {
   auto?: boolean | undefined;
   autonomy?: string | undefined;
   acceptLines?: boolean | undefined;
+  answers?: SequenceFacts | undefined;
 };
 
 type ClaimedRun = Extract<Claim, { kind: 'claimed' }>;
@@ -154,14 +164,17 @@ async function openClaimed(wiring: RunWiring, asked: RunRequest, claim: ClaimedR
   await wiring.sshAgents.stopStale();
   const base: RunSnapshot =
     request.kind === 'start' || !claim.previous ? newSnapshot(request.specId, facts.auto, claim.runId) : { ...claim.previous, pid: process.pid };
+  const answered = request.answers === undefined ? {} : { sequences: sequencesAfter(base.sequences, { kind: 'facts-read', sequence: CLOSE_SEQUENCE, facts: request.answers }) };
   const snapshot: RunSnapshot = {
     ...base,
+    ...answered,
     autonomy: namedAutonomy(autonomy),
     notesBackend: wiring.notesBackend,
     notesFolder: wiring.notesFolder,
     vaultName: wiring.vaultName,
   };
   const scope = await ExecutionScope.claimed(claim, snapshot, (state) => wiring.store.put(state));
+  const keyedParts = await wiring.loadKeyedParts?.();
   const parts: SpecParts = wiring.specParts?.(request.specId) ?? wiring;
   const control = new RunControl(
     {
@@ -195,9 +208,12 @@ async function openClaimed(wiring: RunWiring, asked: RunRequest, claim: ClaimedR
       permissions: wiring.permissions,
       uid: wiring.uid,
       definition: wiring.definition,
+      keyedParts,
     },
     scope,
   );
+  const planned = checkedDefinition(definition, partKeysOf(control.keyedParts));
+  if (planned.kind === 'refused') for (const refusal of planned.refusals) control.notice(`plan check ${refusal.rule}: ${refusal.reason}`);
   const engine = new SpecRunEngine({
     control,
     launch: (run, step) => (control.hangingUp() ? Promise.resolve(HUNG_UP_LAUNCH) : wiring.launch(run, step)),

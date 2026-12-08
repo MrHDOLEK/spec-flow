@@ -10,6 +10,7 @@ import { claimRun, madeRunLockFolder } from '../../mastra/workflows/run-claim.ts
 import { holdsSpec, LibsqlRunStore, newSnapshot, type RunStatus } from '../../mastra/workflows/run-store.ts';
 import { command as abandon } from './abandon.ts';
 import { type CliDeps, EXIT } from './cli-command.ts';
+import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
 
 const ZZ_1_FIXTURE = installPath('src', 'run-continuity', 'open-row-copies', 'ZZ-1.fixture.sql');
 const ZZ_1_COPY = installPath('src', 'run-continuity', 'open-row-copies', 'ZZ-1.json');
@@ -87,6 +88,7 @@ function cliDeps(place: TemporaryHome, out: string[], err: string[]): CliDeps {
     cwd: place.home,
     print: (line) => out.push(line),
     warn: (line) => err.push(line),
+    redactor: new SecretRedactor(),
   };
 }
 

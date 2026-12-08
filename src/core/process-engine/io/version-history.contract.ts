@@ -112,6 +112,18 @@ export function versionHistoryContract(name: string, setUp: () => Promise<Histor
       expect(files).toEqual([CHANGED_FILE]);
     });
 
+    it('the files at a branch name a subfolder once, by its path, beside the files of the folder', async () => {
+      const { history, repository, change } = await setUp();
+      const nested = `${CHANGED_FOLDER}/deeper/beta.md`;
+      await change(CHANGED_FILE, CHANGED_TEXT);
+      await change(nested, CHANGED_TEXT);
+      await history.commitPaths(repository, [CHANGED_FILE, nested], 'docs: add alpha and beta');
+
+      const files = await history.filesAt(repository, FIRST_BRANCH, CHANGED_FOLDER);
+
+      expect(files).toEqual([CHANGED_FILE, `${CHANGED_FOLDER}/deeper`]);
+    });
+
     it('a committed file reads back at its branch without its trailing line breaks', async () => {
       const { history, repository, change } = await setUp();
       await change(CHANGED_FILE, CHANGED_TEXT);

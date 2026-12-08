@@ -1,1 +1,1 @@
-export type { Describable } from './description.ts';
+export type { Describable, Description } from './description.ts';
