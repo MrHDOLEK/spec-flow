@@ -1,15 +1,11 @@
-import { type Component, matchesKey, ProcessTerminal, Spacer, type Terminal, Text, TuiMainScreen } from '@earendil-works/pi-tui';
-import type { RunView, RunViewFactory, ViewPrompts } from '../core/process-engine/io/index.ts';
+import { type Component, ProcessTerminal, Spacer, type Terminal, Text, TuiMainScreen } from '@earendil-works/pi-tui';
+import type { ExecutionView, ExecutionViewFactory, ViewPrompts } from '../core/process-engine/io/index.ts';
 import type { ViewEvent, ViewRow, ModeName } from '../core/process-engine/values/index.ts';
 import type { Redactor } from '../lib/secret-redaction/index.ts';
+import { bold, FixedLine, LiveTranscript, RequestDialog, Scrollback, terminalKeys } from '../bridges/terminal-view/index.ts';
 import { readProgressLine } from '../run-progress/progress-line.ts';
-import { FixedLine } from './fixed-line.ts';
-import { LiveTranscript } from './live-transcript.ts';
-import { OwnerDialog } from './owner-dialog.ts';
 import { rowWho } from './progress-rows.ts';
-import { Scrollback } from './scrollback.ts';
 import { StatusLine, statusText } from './status-line.ts';
-import { bold } from './view-styles.ts';
 
 export type TerminalViewOptions = {
   terminal?: Terminal;
@@ -44,7 +40,7 @@ class LiveRegion implements Component {
   }
 }
 
-class TerminalView implements RunView {
+class TerminalView implements ExecutionView {
   readonly #options: TerminalViewOptions;
   readonly #prompts: ViewPrompts;
   readonly #redactor: Redactor;
@@ -52,7 +48,7 @@ class TerminalView implements RunView {
   readonly #rows = new Map<string, ViewRow>();
   readonly #scrollback = new Scrollback();
   readonly #transcript: LiveTranscript;
-  readonly #dialog: OwnerDialog;
+  readonly #dialog: RequestDialog;
   readonly #live: LiveRegion;
   readonly #transcribed = new Set<string>();
   readonly #startedAt: number;
@@ -73,7 +69,7 @@ class TerminalView implements RunView {
       commit: (owner, entries) => this.#commit(owner, entries),
       label: (owner) => this.#label(owner),
     });
-    this.#dialog = new OwnerDialog({
+    this.#dialog = new RequestDialog({
       tui: this.#tui,
       prompts,
       redactor: options.redactor,
@@ -85,7 +81,19 @@ class TerminalView implements RunView {
     this.#live = new LiveRegion([this.#transcript, status, this.#dialog], () => this.#tui.terminal.rows - 1);
     this.#tui.addChild(this.#scrollback);
     this.#tui.addChild(this.#live);
-    this.#tui.addInputListener((data) => this.#controlKey(data));
+    this.#tui.addInputListener(
+      terminalKeys({
+        hangUp: () => (this.#options.interrupt ?? (() => process.kill(process.pid, 'SIGINT')))(),
+        switchMode: () => this.#prompts.switchMode?.(),
+        escapeDialog: () => this.#dialog.escape(),
+        dialogIdle: () => this.#dialog.idle(),
+        working: () => [...this.#rows.keys()],
+        interrupt: (working) => {
+          this.#dialog.interrupt(working);
+          this.#tui.requestRender();
+        },
+      }),
+    );
     this.#tui.start();
     this.#tick = setInterval(() => this.#tui.requestRender(), TICK_MS);
     this.#tick.unref();
@@ -115,23 +123,6 @@ class TerminalView implements RunView {
     this.#tui.removeChild(this.#live);
     this.#tui.renderNow();
     this.#tui.stop();
-  }
-
-  #controlKey(data: string): { consume: true } | undefined {
-    if (matchesKey(data, 'ctrl+c')) {
-      (this.#options.interrupt ?? (() => process.kill(process.pid, 'SIGINT')))();
-      return { consume: true };
-    }
-    if (matchesKey(data, 'shift+tab')) {
-      this.#prompts.switchMode?.();
-      return { consume: true };
-    }
-    if (!matchesKey(data, 'escape')) return undefined;
-    if (this.#dialog.escape()) return { consume: true };
-    if (!this.#dialog.idle() || this.#rows.size === 0) return undefined;
-    this.#dialog.interrupt([...this.#rows.keys()]);
-    this.#tui.requestRender();
-    return { consume: true };
   }
 
   #now(): number {
@@ -183,6 +174,6 @@ class TerminalView implements RunView {
   }
 }
 
-export function terminalView(options: TerminalViewOptions): RunViewFactory {
+export function terminalView(options: TerminalViewOptions): ExecutionViewFactory {
   return (prompts) => new TerminalView(prompts, options);
 }

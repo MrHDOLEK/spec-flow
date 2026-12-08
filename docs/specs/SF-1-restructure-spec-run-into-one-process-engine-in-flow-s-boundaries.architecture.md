@@ -602,6 +602,61 @@ One agent. It owns `E/operators/human-requests`, `B/terminal-view`, `owner-promp
   - Proof: `terminal view keys`.
 - **Must not.** Requests keep working under `serve`.
 
+What slice 7 built:
+
+- `E/values/human-requests.ts:19-36` holds `AskedRequest` with the kinds `question`, `permission` and `words`, and the
+  outcome of each kind.
+- `E/values/typed-words.ts:10` holds `checkWords`, out of `owner-prompts/owner-words.ts`. Its refusal now says "the
+  saved text", because check 12 refuses `vault` in the engine.
+- `E/io/human-channel.port.ts:7` holds the port `HumanChannel` and `HumanControls`. `E/io/execution-view.port.ts` holds
+  `ExecutionView`, `ExecutionViewFactory` and `ViewPrompts`.
+- `ViewPrompts.ownerLine` is now `idleLine`: a line that the human types while no request shows.
+- `E/operators/human-requests/human-requests.ts:40` holds `HumanRequests`. It shows one request at a time on a
+  `HumanChannel`.
+- Each request waits through `deadline-waits` on the port `Clock`. Its deadline starts at the moment it shows.
+- A `words` request that passes its deadline or is withdrawn goes on with no words. Any other request past its deadline
+  ends every request away.
+- The process passes the stop of each kind, so the engine holds no stop name.
+- `E/operators/words-inbox.ts` holds `WordsInbox`, the old `ActorInbox`. So `src-core-process-engine-operators.json` is
+  gone.
+- `owner-prompts/prompt-queue.ts:35` wraps `HumanRequests` as `PromptQueue` for the legacy engine. It passes the stops
+  `clarify`, `permission-prompt` and `owner-words`.
+- `OwnerTerminal` and `OwnerControls` stay there as other names of `HumanChannel` and `HumanControls` until slice 13.
+- `B/terminal-view` holds these parts:
+  - `LineChannel` for a piped terminal and `ViewChannel` for the full view, out of `owner-prompts/owner-terminal.ts`
+  - `terminalKeys`: Esc, Shift+Tab and Ctrl+C
+  - `RequestDialog`, the old `OwnerDialog`
+  - `LiveTranscript`, `Scrollback`, `FixedLine`, `GuardedMarkdown`, the view styles and `lineView`
+- `run-view/` keeps `terminal-view.ts`, `status-line.ts` and `progress-rows.ts`. They read the progress line of
+  `run-progress/`, which a bridge cannot import (check 2). They move with `run-progress/`.
+- `run-view/terminal-view.ts` composes the bridge parts and gives its keys to `terminalKeys`.
+- Eight production files of today import `B/terminal-view`. Each item names the edges and the slice that ends them:
+  - `cli/watch.ts:10`, `cli/attach.ts:15`, `cli/serve.ts:10` and `run-server/run-routes.ts:9`. List C allows a bridge
+    only from `C/start-up` through `import()`. So slice 9 routes these four edges through `C/start-up`.
+  - `mastra/run-wiring.ts:11` and `mastra/studio-wiring.ts:2`. Slice 13 removes the legacy engine, and with it these two
+    edges. The exclusion files `src-mastra.json` and `src-mastra-run-wiring.ts.json` end in slice 13 too.
+  - `run-view/terminal-view.ts:5` and `run-view/status-line.ts:6`. These two files move with `run-progress/`, as the
+    item on `run-view/` above says. No slice moves `run-progress/` by name. Slice 14 ends these edges at the latest,
+    because its join proves `no place exclusions`.
+- Slice 7 changes no `it(...)` body of `src/mastra/workflows/run-engine.test.ts`.
+
+Decisions of slice 7:
+
+- O3 is the human's controls of a running turn. Esc interrupts, Shift+Tab walks the permission modes, and a `words`
+  request takes the human's words.
+- The legacy engine keeps `interrupt` and `switchMode` in `run-control.ts`. The bridge reaches them through
+  `ViewPrompts` and `HumanControls`.
+- The two terminal views are the full view on a TTY and the line terminal on a pipe. `serve` keeps
+  `RemoteOwnerTerminal`, which is a `HumanChannel` under `PromptQueue`.
+- `HumanRequests` asks no answer policy yet. `ask-owner.ts` still filters the agents' answers. The slice that builds
+  `AgentTurn` gives it the floored answerer.
+- The real ports differ from the layer sketches:
+  - `HumanChannel` asks and returns the answer. The sketch `io/human-channel.ts` has `show` and `withdraw`.
+  - `HumanRequest.kind` stays a string, because the process names its kinds.
+  - `PolicyFacts.channel` and `Answerer.human.deadlineMinutes` are not built. The deadline comes from `questionMinutes`
+    of the channel and `permissionMinutes`.
+- The sketch `values/human-requests.ts` gains `subkind`, as ADR_0003 says. No other sketch changed.
+
 ### Slice 8 — tasks, files owned, proofs, Must not
 
 One agent. It owns these files:

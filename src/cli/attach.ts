@@ -1,18 +1,18 @@
 import { homedir } from 'node:os';
 import { parsedArguments } from '../lib/command-help/index.ts';
 import type { RunRequestBody } from '../core/process-engine/values/index.ts';
-import type { RunViewFactory } from '../core/process-engine/io/index.ts';
+import type { ExecutionViewFactory } from '../core/process-engine/io/index.ts';
 import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
 
 const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 
-type ViewChoice = (deps: CliDeps, redactor: Redactor) => Promise<RunViewFactory>;
+type ViewChoice = (deps: CliDeps, redactor: Redactor) => Promise<ExecutionViewFactory>;
 
-async function shownView(deps: CliDeps, redactor: Redactor): Promise<RunViewFactory> {
+async function shownView(deps: CliDeps, redactor: Redactor): Promise<ExecutionViewFactory> {
   if (!process.stdout.isTTY) {
-    const { lineView } = await import('../run-view/line-view.ts');
+    const { lineView } = await import('../bridges/terminal-view/index.ts');
     return lineView(deps.print);
   }
   const { terminalView } = await import('../run-view/terminal-view.ts');

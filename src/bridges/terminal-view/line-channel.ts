@@ -1,10 +1,8 @@
 import { createInterface } from 'node:readline/promises';
 import type { Readable, Writable } from 'node:stream';
-import type { RunView, RunViewFactory } from '../core/process-engine/io/index.ts';
-import { type OpenPrompt, type PromptAnswer, type TranscriptEvent, type ViewEvent, answerLine, shownDescription, shownLabel, shownQuestionText, type ModeName } from '../core/process-engine/values/index.ts';
-import type { Redactor } from '../lib/secret-redaction/index.ts';
-import { checkWords } from './owner-words.ts';
-import type { ChosenAnswer, OwnerControls, OwnerTerminal, PermissionAnswer, ShownPermission, ShownQuestion } from './prompt-queue.ts';
+import type { HumanChannel, IdleLine } from '../../core/process-engine/io/index.ts';
+import { answerLine, type ChosenAnswer, checkWords, type PermissionAnswer, type ShownPermission, type ShownQuestion, shownDescription, shownLabel, shownQuestionText } from '../../core/process-engine/values/index.ts';
+import type { Redactor } from '../../lib/secret-redaction/index.ts';
 
 const OTHER = 'other';
 const LINE_BREAKS = /\s*[\r\n]+\s*/g;
@@ -20,9 +18,7 @@ function isListPick(question: ShownQuestion, words: string): boolean {
 
 type LineWaiter = { resolve(line: string): void; reject(error: Error): void };
 
-export type IdleLine = (line: string) => void;
-
-export class LineTerminal implements OwnerTerminal {
+export class LineChannel implements HumanChannel {
   readonly present: boolean;
   readonly #input: Readable;
   readonly #output: Writable;
@@ -152,10 +148,10 @@ export class LineTerminal implements OwnerTerminal {
     return this.#prompt(() => this.#allowOrDeny(permission, minutes, signal));
   }
 
-  words(owner: string, signal: AbortSignal): Promise<string> {
+  words(asker: string, signal: AbortSignal): Promise<string> {
     return this.#prompt(async () => {
-      this.#write(`\nYou interrupted ${owner}. Type your words for ${owner}, or press Enter to let it go on.\n`);
-      return this.#ask(`${owner}> `, signal);
+      this.#write(`\nYou interrupted ${asker}. Type your words for ${asker}, or press Enter to let it go on.\n`);
+      return this.#ask(`${asker}> `, signal);
     });
   }
 
@@ -203,134 +199,10 @@ export class LineTerminal implements OwnerTerminal {
   }
 }
 
-export function processTerminal(redactor: Redactor): LineTerminal {
-  return new LineTerminal(process.stdin, process.stdout, redactor, process.stdin.isTTY === true);
+export function terminalLineChannel(redactor: Redactor): LineChannel {
+  return new LineChannel(process.stdin, process.stdout, redactor, process.stdin.isTTY === true);
 }
 
-export function absentTerminal(redactor: Redactor): LineTerminal {
-  return new LineTerminal(process.stdin, process.stdout, redactor, false);
-}
-
-export type ViewTerminalOptions = { specId?: string; view: RunViewFactory };
-
-type OpenAnswer = { resolve(answer: PromptAnswer): void; reject(error: Error): void };
-
-export class ViewTerminal implements OwnerTerminal {
-  readonly present = true;
-  readonly #factory: RunViewFactory;
-  #view: RunView | undefined;
-  readonly #specId: string;
-  readonly #open = new Map<string, OpenAnswer>();
-  #idle: IdleLine | undefined;
-  #controls: OwnerControls | undefined;
-  #count = 0;
-  #closed = false;
-
-  constructor(options: ViewTerminalOptions) {
-    this.#specId = options.specId ?? '';
-    this.#factory = options.view;
-  }
-
-  listen(idle: IdleLine): void {
-    this.#idle = idle;
-    if (!this.#closed) this.#opened();
-  }
-
-  print(line: string): void {
-    this.show({ kind: 'line', line });
-  }
-
-  show(event: ViewEvent): void {
-    if (!this.#closed) this.#opened().show(event);
-  }
-
-  transcript(event: TranscriptEvent): void {
-    this.show(event);
-  }
-
-  control(controls: OwnerControls): void {
-    this.#controls = controls;
-  }
-
-  showMode(mode: ModeName): void {
-    this.show({ kind: 'mode', mode });
-  }
-
-  async words(owner: string, signal: AbortSignal): Promise<string> {
-    const answer = await this.#ask((id) => ({ id, specId: this.#specId, owner, kind: 'words' }), signal);
-    if (answer.kind !== 'words') throw new Error(`no words for ${owner}`);
-    return answer.words;
-  }
-
-  async choose(question: ShownQuestion, signal: AbortSignal, owner = ''): Promise<ChosenAnswer> {
-    const answer = await this.#ask((id) => ({ id, specId: this.#specId, owner, kind: 'question', questions: [question] }), signal);
-    const chosen = answer.kind === 'question' ? answer.answers[0] : undefined;
-    if (!chosen) throw new Error(`no answer to ${question.id}`);
-    return chosen;
-  }
-
-  async allowOrDeny(permission: ShownPermission, minutes: number, signal: AbortSignal, owner = ''): Promise<PermissionAnswer> {
-    const answer = await this.#ask((id) => ({ id, specId: this.#specId, owner, kind: 'permission', permission, minutes }), signal);
-    if (answer.kind !== 'permission') throw new Error(`no answer to the permission for ${permission.tool}`);
-    return answer.answer;
-  }
-
-  close(): void {
-    if (this.#closed) return;
-    this.#closed = true;
-    const open = [...this.#open.values()];
-    this.#open.clear();
-    for (const waiting of open) waiting.reject(new Error('the terminal closed'));
-    this.#view?.close();
-  }
-
-  #opened(): RunView {
-    this.#view ??= this.#factory({
-      answer: (id, answer) => this.#answered(id, answer),
-      ownerLine: (line) => this.#idle?.(line),
-      interrupt: (owner) => {
-        const reply = this.#controls?.interrupt(owner);
-        if (reply !== undefined) this.print(reply);
-      },
-      switchMode: () => this.#controls?.switchMode(),
-    });
-    return this.#view;
-  }
-
-  #ask(prompt: (id: string) => OpenPrompt, signal: AbortSignal): Promise<PromptAnswer> {
-    if (this.#closed) return Promise.reject(new Error('the terminal is closed'));
-    if (signal.aborted) return Promise.reject(new Error('aborted'));
-    this.#count += 1;
-    const id = `p${this.#count}`;
-    return new Promise((resolve, reject) => {
-      const onAbort = () => {
-        this.#settle(id);
-        reject(new Error('aborted'));
-      };
-      signal.addEventListener('abort', onAbort, { once: true });
-      this.#open.set(id, {
-        resolve: (answer) => {
-          signal.removeEventListener('abort', onAbort);
-          resolve(answer);
-        },
-        reject: (error) => {
-          signal.removeEventListener('abort', onAbort);
-          reject(error);
-        },
-      });
-      this.show({ kind: 'prompt', prompt: prompt(id) });
-    });
-  }
-
-  #answered(id: string, answer: PromptAnswer): void {
-    const open = this.#open.get(id);
-    if (!open) return;
-    this.#settle(id);
-    open.resolve(answer);
-  }
-
-  #settle(id: string): void {
-    this.#open.delete(id);
-    this.show({ kind: 'prompt-closed', id });
-  }
+export function absentLineChannel(redactor: Redactor): LineChannel {
+  return new LineChannel(process.stdin, process.stdout, redactor, false);
 }

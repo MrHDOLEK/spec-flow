@@ -3,6 +3,7 @@ export type HumanRequestKind = 'question' | 'permission' | 'decision' | 'words' 
 export type HumanRequest = {
   readonly id: string;
   readonly kind: HumanRequestKind;
+  readonly subkind?: string | undefined;
   readonly text: string;
   readonly tags: readonly string[];
 };

@@ -7,7 +7,7 @@ export { CALL_NOT_ALLOWED, callQuestion, humanAllows, shownInput } from './call-
 export type { ContextLimitEnd, SessionStart } from './context-limits.ts';
 export { WRITE_HAND_OFF } from './context-limits.ts';
 export type { DecisionKind } from './decision-kinds.ts';
-export type { Answerer, HumanRequest, PolicyFacts } from './human-requests.ts';
+export type { Answerer, AskedKind, AskedRequest, AwayReason, HumanRequest, PermissionOutcome, PolicyFacts, QuestionsOutcome, RequestOutcome, WordsOutcome } from './human-requests.ts';
 export type { LaunchLevel, MachineFacts } from './launch-levels.ts';
 export { ALWAYS_WAITING_KINDS, DECISION_KINDS, DEFAULT_WAIT_FOR } from './decision-kinds.ts';
 export type { LogLine } from './log-line-codec.ts';
@@ -27,6 +27,7 @@ export { SANDBOX_KINDS } from './runner-sandbox.ts';
 export type { CallFacts, CallMoment, CallVerdict, ToolCall, ToolCallKind } from './tool-calls.ts';
 export type { ToldWords } from './told-words.ts';
 export type { TurnEnd, TurnStop } from './turn-ends.ts';
+export { checkWords } from './typed-words.ts';
 export { turnStopOf } from './turn-ends.ts';
 export type { OpenPrompt, PromptAnswer, TranscriptEvent, ViewEvent, ViewRow } from './view-events.ts';
 export type { SettingsShape } from './settings-parts.ts';

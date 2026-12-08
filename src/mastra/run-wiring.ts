@@ -8,7 +8,7 @@ import { type FlowParts, processVaultCommands, vaultFlowParts } from '../command
 import { installedCliPath } from '../adapters/coding-agent/index.ts';
 import { ActorProcesses } from '../adapters/coding-agent/index.ts';
 import { LaunchLog } from '../adapters/coding-agent/index.ts';
-import { processTerminal, ViewTerminal } from '../owner-prompts/owner-terminal.ts';
+import { terminalLineChannel, ViewChannel } from '../bridges/terminal-view/index.ts';
 import type { OwnerTerminal } from '../owner-prompts/prompt-queue.ts';
 import { loadConfiguration, type RunConfiguration } from '../adapters/settings-files/index.ts';
 import { ProgressPrinter } from '../run-progress/progress-printer.ts';
@@ -122,11 +122,11 @@ function contextLimitPlace(configuration: RunConfiguration, stateFolder: string)
 }
 
 export function runTerminal(redactor: SecretRedactor): OwnerTerminal {
-  return process.stdin.isTTY && process.stdout.isTTY ? new ViewTerminal({ view: terminalView({ promptLine: true, redactor }) }) : processTerminal(redactor);
+  return process.stdin.isTTY && process.stdout.isTTY ? new ViewChannel({ view: terminalView({ promptLine: true, redactor }) }) : terminalLineChannel(redactor);
 }
 
 function shownProgress(terminal: OwnerTerminal, rows: ProgressRows, print: ((line: string) => void) | undefined): (line: string, specId: string) => void {
-  if (!print && terminal instanceof ViewTerminal) return showProgress(terminal, rows);
+  if (!print && terminal instanceof ViewChannel) return showProgress(terminal, rows);
   const shown = print ?? ((line: string) => process.stdout.write(`${line}\n`));
   return (line, specId) => {
     rows.take(line, specId);
@@ -150,10 +150,10 @@ export function processWiring(options: WiringOptions): ProcessWiring {
   const repository = repositoryPath(env);
   const secrets = rememberedSecrets(lazySecretSource({ env, home, cwd }), redactor);
   const exit = options.hangupExit;
-  const terminal = options.terminal ?? processTerminal(redactor);
+  const terminal = options.terminal ?? terminalLineChannel(redactor);
   const rows = new ProgressRows();
   const print = shownProgress(terminal, rows, options.print);
-  const viewShown = terminal instanceof ViewTerminal;
+  const viewShown = terminal instanceof ViewChannel;
   const processes = new ActorProcesses();
   const policy = runLaunchPolicy({ configuration, env, home, repository });
   return {

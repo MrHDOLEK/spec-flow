@@ -1,26 +1,10 @@
 import { LOG_LINE } from '../flow-record/note-format.ts';
 
-export type WordsCheck = { kind: 'line'; line: string } | { kind: 'refused'; message: string };
-
 export type QuestionBlock = { id: string; start: number; answerLine: number; text: string };
 
-const ESCAPE_PAIR = /\\[nt]/;
-const LINE_BREAKS = /[\r\n]+/g;
 const OPEN_ANSWER = /^\*\*Answer:\*\* —\s*$/;
 const ANY_ANSWER = /^\*\*Answer:\*\*/;
 const LEADING_MARKS = /^(?:#{1,6}\s+|-\s+|\*\*)*/;
-
-export function checkWords(words: string): WordsCheck {
-  if (ESCAPE_PAIR.test(words)) {
-    return {
-      kind: 'refused',
-      message: 'A backslash before n or t becomes a line break or a tab in the vault. Type it again without that pair.',
-    };
-  }
-  const line = words.replace(LINE_BREAKS, ' ').replace(/\s+/g, ' ').trim();
-  if (line === '') return { kind: 'refused', message: 'An answer needs words. Type it again.' };
-  return { kind: 'line', line };
-}
 
 export function answerLine(key: string, words: string, date: string): string {
   return `**Answer:** ${key}. "${words.replaceAll('"', "'")}" (owner, ${date})`;

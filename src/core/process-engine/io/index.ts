@@ -3,7 +3,8 @@ export type { ActorServerContext, ActorServerFactory, AgentToolServer } from './
 export type { ContextHit, ContextSource } from './context-source.port.ts';
 export type { DocumentCommand, DocumentCommands, DocumentParams, Documents, NotesBackend, NotesBackendKind } from './documents.port.ts';
 export { NOTES_BACKENDS } from './documents.port.ts';
-export type { RunView, RunViewFactory, ViewPrompts } from './execution-view.port.ts';
+export type { ExecutionView, ExecutionViewFactory, ViewPrompts } from './execution-view.port.ts';
+export type { HumanChannel, HumanControls, IdleLine } from './human-channel.port.ts';
 export type { HandOffNotes } from './hand-off-notes.port.ts';
 export type { MeterSink, RunMeterSink } from './meter-sink.port.ts';
 export type { ProgressSink } from './progress-sink.port.ts';

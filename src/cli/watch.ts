@@ -1,13 +1,13 @@
 import { homedir } from 'node:os';
 import { parsedArguments } from '../lib/command-help/index.ts';
-import type { RunViewFactory } from '../core/process-engine/io/index.ts';
+import type { ExecutionViewFactory } from '../core/process-engine/io/index.ts';
 import { readStatus } from '../mastra/workflows/run-store.ts';
 import { followProgress } from '../run-progress/progress-follow.ts';
 import { readProgressLine } from '../run-progress/progress-line.ts';
 import { progressLogPath } from '../run-progress/progress-log.ts';
-import { lineView } from '../run-view/line-view.ts';
 import { ProgressRows } from '../run-view/progress-rows.ts';
 import { terminalView } from '../run-view/terminal-view.ts';
+import { lineView } from '../bridges/terminal-view/index.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
@@ -16,7 +16,7 @@ export const WATCH_LINES = 20;
 export const WATCH_POLL_MS = 250;
 export const RUN_CHECK_MS = 2000;
 const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
-const NO_PROMPTS = { answer: () => {}, ownerLine: () => {} };
+const NO_PROMPTS = { answer: () => {}, idleLine: () => {} };
 
 const spec: CliCommandSpec = {
   name: 'watch',
@@ -60,7 +60,7 @@ export async function watchProgress(
   args: string[],
   signal: AbortSignal,
   pollMs: number,
-  view: RunViewFactory = lineView(deps.print),
+  view: ExecutionViewFactory = lineView(deps.print),
   runCheckMs = pollMs,
 ): Promise<number> {
   const parsed = parsedArguments(spec, args);

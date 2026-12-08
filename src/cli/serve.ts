@@ -7,7 +7,7 @@ async function serve(deps: CliDeps): Promise<number> {
   const { configuredSecretSource } = await import('../adapters/secret-store/index.ts');
   const { checkInstalledCli } = await import('../adapters/coding-agent/index.ts');
   const { ActorSshAgents } = await import('../adapters/key-agent/index.ts');
-  const { absentTerminal } = await import('../owner-prompts/owner-terminal.ts');
+  const { absentLineChannel } = await import('../bridges/terminal-view/index.ts');
   const { installHangup, serveHangup } = await import('../owner-prompts/hangup.ts');
   const { processWiring } = await import('../mastra/run-wiring.ts');
   const { SERVE_TOKEN_NAME, ServeRefused, startRunServer } = await import('../run-server/run-server.ts');
@@ -15,7 +15,7 @@ async function serve(deps: CliDeps): Promise<number> {
   const { configuration } = loadConfiguration({ home, cwd: deps.cwd, env: deps.env });
   const { SecretRedactor } = await import('../lib/secret-redaction/index.ts');
   const redactor = new SecretRedactor();
-  const wiring = processWiring({ redactor, terminal: absentTerminal(redactor), home, cwd: deps.cwd, env: deps.env, print: () => {} });
+  const wiring = processWiring({ redactor, terminal: absentLineChannel(redactor), home, cwd: deps.cwd, env: deps.env, print: () => {} });
   const verdict = await checkInstalledCli(wiring.claudePath);
   if (verdict.kind === 'refused') {
     deps.warn(verdict.message);

@@ -92,8 +92,8 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 
 ### Slice 7, one agent
 
-- [ ] 29. `HumanChannel`, `ExecutionView`, the `words` kind — design slice 7 · proved by `human requests`
-- [ ] 30. The terminal view bridge, Esc and Shift+Tab, O3 — design slice 7 · proved by `terminal view keys`
+- [x] 29. `HumanChannel`, `ExecutionView`, the `words` kind — design slice 7 · proved by `human requests`
+- [x] 30. The terminal view bridge, Esc and Shift+Tab, O3 — design slice 7 · proved by `terminal view keys`
 
 ### Slice 8, one agent
 
@@ -238,3 +238,4 @@ Places: this Mac, with Obsidian open on the vault `Manager` and the plugin on `1
 - 2026-12-08 04:06 — slice 5 frame: check 8 folder cycles ignore place exclusions; the check change waits on the owner
 - 2026-12-08 08:19 — answered: check 8 folder cycles honour place exclusions (owner)
 - 2026-12-08 10:35 — slice 5 done at ae5b06b; slice 6 frame next
+- 2026-12-08 13:02 — slice 6 done at 933ccf6; slice 7 next

@@ -2,14 +2,14 @@ import type { PromptAnswer, ViewEvent } from '../values/index.ts';
 
 export interface ViewPrompts {
   answer(promptId: string, answer: PromptAnswer): void;
-  ownerLine(line: string): void;
-  interrupt?(owner: string): void;
+  idleLine(line: string): void;
+  interrupt?(asker: string): void;
   switchMode?(): void;
 }
 
-export interface RunView {
+export interface ExecutionView {
   show(event: ViewEvent): void;
   close(): void;
 }
 
-export type RunViewFactory = (prompts: ViewPrompts) => RunView;
+export type ExecutionViewFactory = (prompts: ViewPrompts) => ExecutionView;

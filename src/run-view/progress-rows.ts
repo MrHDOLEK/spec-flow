@@ -1,4 +1,4 @@
-import type { RunView } from '../core/process-engine/io/index.ts';
+import type { ExecutionView } from '../core/process-engine/io/index.ts';
 import type { ViewEvent, ViewRow } from '../core/process-engine/values/index.ts';
 import { contextOf, costOf, costText, ENDED, readProgressLine, STARTED } from '../run-progress/progress-line.ts';
 import { ageText } from '../run-progress/run-activity.ts';
@@ -62,7 +62,7 @@ export class ProgressRows {
   }
 }
 
-export function showProgress(view: Pick<RunView, 'show'>, rows = new ProgressRows()): (line: string, specId?: string) => void {
+export function showProgress(view: Pick<ExecutionView, 'show'>, rows = new ProgressRows()): (line: string, specId?: string) => void {
   return (line, specId) => {
     for (const event of rows.take(line, specId)) view.show(event);
   };

@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { ProgressEvent, AnswerResult, RemoteOwnerChannel, RunMeter, ModeName, OpenPrompt, PromptAnswer, TranscriptEvent, ViewEvent, ViewRow } from '../core/process-engine/values/index.ts';
+import { checkWords, type ProgressEvent, type AnswerResult, type RemoteOwnerChannel, type RunMeter, type ModeName, type OpenPrompt, type PromptAnswer, type TranscriptEvent, type ViewEvent, type ViewRow } from '../core/process-engine/values/index.ts';
 import { contextOf } from '../run-progress/progress-line.ts';
-import { checkWords } from './owner-words.ts';
 import type { ChosenAnswer, OwnerControls, OwnerTerminal, PermissionAnswer, ShownPermission, ShownQuestion } from './prompt-queue.ts';
 
 const OTHER = 'other';

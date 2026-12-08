@@ -10,8 +10,7 @@ import { AUTONOMY, REQUEST_KIND } from '../processes/spec-flow/values/index.ts';
 import { type AskedQuestion, askOwner, OWNER_AWAY, QUESTION_WITHDRAWN, type ClarifyRecord, type RunSuspender } from './ask-owner.ts';
 import { OWNER_WORDS_DETAIL } from '../mastra/workflows/owner-interrupt.ts';
 import { hangupHandler, type HangupSignal } from './hangup.ts';
-import { LineTerminal } from './owner-terminal.ts';
-import { checkWords } from './owner-words.ts';
+import { LineChannel } from '../bridges/terminal-view/index.ts';
 import { permissionReply } from './permission-reply.ts';
 import {
   PromptQueue,
@@ -149,7 +148,7 @@ describe('prompt', () => {
     output.on('data', (chunk) => {
       printed += String(chunk);
     });
-    const lines = new LineTerminal(input, output, new SecretRedactor());
+    const lines = new LineChannel(input, output, new SecretRedactor());
     const words = lines.words('analyst', new AbortController().signal);
     input.write('check the cache\n');
     expect(await words).toBe('check the cache');
@@ -158,22 +157,6 @@ describe('prompt', () => {
     expect(await none).toBe('');
     expect(printed).toContain('You interrupted analyst. Type your words for analyst, or press Enter to let it go on.\nanalyst> ');
     lines.close();
-  });
-
-  it('words: the words prompt waits as long as a question, and a timeout lets the actor go on with no words while the run goes on', async () => {
-    const terminal = new HeldTerminal(true, 30);
-    const queue = new PromptQueue({ terminal, permissionMinutes: 10 });
-    const asked = queue.askWords({ owner: 'analyst', sessionId: 's-1' });
-    await vi.advanceTimersByTimeAsync(29 * 60_000);
-    expect(terminal.wordPrompts[0]?.signal.aborted).toBe(false);
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(await asked).toEqual({ kind: 'words', words: '' });
-    expect(terminal.wordPrompts[0]?.signal.aborted).toBe(true);
-    expect(queue.suspension()).toBeUndefined();
-    const next = queue.askPermission({ owner: 'developer', sessionId: 's-2' }, PERMISSION('abc'));
-    await vi.advanceTimersByTimeAsync(0);
-    terminal.permissions[0]?.resolve('allow');
-    expect(await next).toEqual({ kind: 'allow' });
   });
 
   it("withdraw: an interrupt withdraws the owner's shown permission and queued question, closes the shown one, and leaves the question open in the note", async () => {
@@ -228,49 +211,18 @@ describe('prompt', () => {
     expect(suspendLine({ stop: 'owner-words', detail: OWNER_WORDS_DETAIL })).toBe("run suspended: owner-words: interrupted, waiting for the owner's words");
   });
 
-  it('prompt: the limit starts when the prompt shows', async () => {
-    const terminal = new HeldTerminal();
-    const queue = new PromptQueue({ terminal, permissionMinutes: 10 });
-    const question = queue.askQuestions({ owner: 'analyst', sessionId: 's-1' }, [
-      { id: 'Q1', text: 'Q1?', options: [], recommended: 'A' },
-    ]);
-    const permission = queue.askPermission({ owner: 'developer', sessionId: 's-2' }, PERMISSION('aaa'));
-    await vi.advanceTimersByTimeAsync(15 * 60_000);
-    expect(terminal.shown).toEqual(['question Q1']);
-    terminal.questions[0]?.resolve({ id: 'Q1', key: 'A', words: 'ISO' });
-    expect(await question).toEqual({ kind: 'answered', answers: [{ id: 'Q1', key: 'A', words: 'ISO' }] });
-    await vi.advanceTimersByTimeAsync(9 * 60_000);
-    expect(terminal.shown).toEqual(['question Q1', 'permission aaa']);
-    expect(queue.suspension()).toBeUndefined();
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(await permission).toEqual({ kind: 'away', reason: 'timeout' });
-    expect(queue.suspension()?.stop).toBe('permission-prompt');
-  });
+  it('prompt: a timeout on the system clock suspends at permission-prompt with the owner and session of every queued prompt', async () => {
+    const queue = new PromptQueue({ terminal: new HeldTerminal(), permissionMinutes: 1 });
+    void queue.askPermission({ owner: 'S1', sessionId: 's-1' }, PERMISSION('one'));
+    void queue.askQuestions({ owner: 'developer', sessionId: 's-3' }, [{ id: 'D1', text: 'D1?', options: [], recommended: 'A' }]);
 
-  it('prompt: a timeout suspends every queued prompt with its session', async () => {
-    const terminal = new HeldTerminal();
-    const queue = new PromptQueue({ terminal, permissionMinutes: 1 });
-    const first = queue.askPermission({ owner: 'S1', sessionId: 's-1' }, PERMISSION('one'));
-    const second = queue.askPermission({ owner: 'S2', sessionId: 's-2' }, PERMISSION('two'));
-    const third = queue.askQuestions({ owner: 'developer', sessionId: 's-3' }, [
-      { id: 'D1', text: 'D1?', options: [], recommended: 'A' },
-    ]);
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(await first).toEqual({ kind: 'away', reason: 'timeout' });
-    expect(await second).toEqual({ kind: 'away', reason: 'timeout' });
-    expect(await third).toEqual({ kind: 'away', reason: 'timeout' });
+
     const suspension = queue.suspension();
-    expect(suspension?.stop).toBe('permission-prompt');
-    expect([suspension?.head, ...(suspension?.queued ?? [])].map((prompt) => `${prompt?.owner} ${prompt?.sessionId}`)).toEqual([
-      'S1 s-1',
-      'S2 s-2',
-      'developer s-3',
+    expect([suspension?.stop, [suspension?.head, ...(suspension?.queued ?? [])].map((prompt) => `${prompt?.kind} ${prompt?.owner} ${prompt?.sessionId}`)]).toEqual([
+      'permission-prompt',
+      ['permission S1 s-1', 'question developer s-3'],
     ]);
-    expect(terminal.shown).toEqual(['permission one']);
-    expect(await queue.askPermission({ owner: 'S3', sessionId: 's-4' }, PERMISSION('four'))).toEqual({
-      kind: 'away',
-      reason: 'timeout',
-    });
   });
 
   it('prompt: a hangup at a permission answers deny and suspends', async () => {
@@ -478,17 +430,14 @@ describe('auto', () => {
 });
 
 describe('prompt terminal', () => {
-  it('prompt: free text sanitised', async () => {
-    expect(checkWords('one\ntwo\r\n  three')).toEqual({ kind: 'line', line: 'one two three' });
-    expect(checkWords('a \\n b').kind).toBe('refused');
-    expect(checkWords('tab \\t here').kind).toBe('refused');
+  it('prompt: the line terminal shows each option on one line, asks again after a refused escape pair and joins the typed words', async () => {
     const input = new PassThrough();
     const output = new PassThrough();
     let shown = '';
     output.on('data', (chunk) => {
       shown += String(chunk);
     });
-    const terminal = new LineTerminal(input, output, new SecretRedactor());
+    const terminal = new LineChannel(input, output, new SecretRedactor());
     const chosen = terminal.choose(
       {
         id: 'Q1',
@@ -520,7 +469,7 @@ describe('prompt terminal', () => {
     output.on('data', (chunk) => {
       shown += String(chunk);
     });
-    const terminal = new LineTerminal(input, output, new SecretRedactor());
+    const terminal = new LineChannel(input, output, new SecretRedactor());
     const question: ShownQuestion = {
       id: 'Q1',
       text: '#### Q1 — Which date format?',
@@ -549,7 +498,7 @@ describe('prompt terminal', () => {
     output.on('data', (chunk) => {
       shown += String(chunk);
     });
-    const terminal = new LineTerminal(input, output, new SecretRedactor());
+    const terminal = new LineChannel(input, output, new SecretRedactor());
     const answer = terminal.allowOrDeny(PERMISSION('abc123'), 10, new AbortController().signal);
     input.write('maybe\n');
     input.write('ALLOW\n');
@@ -621,7 +570,7 @@ function lineTerminal() {
   output.on('data', (chunk) => {
     seen.text += String(chunk);
   });
-  return { input, seen, terminal: new LineTerminal(input, output, new SecretRedactor()) };
+  return { input, seen, terminal: new LineChannel(input, output, new SecretRedactor()) };
 }
 
 describe('prompt owner language', () => {

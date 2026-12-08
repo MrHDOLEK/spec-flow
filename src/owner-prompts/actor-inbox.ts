@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
-import type { ActorInbox } from '../core/process-engine/operators/index.ts';
+import type { WordsInbox } from '../core/process-engine/operators/index.ts';
 import { OWNER_TOLD, OWNER_TOLD_DELIVERED } from '../processes/spec-flow/values/index.ts';
-import type { ToldWords } from '../core/process-engine/values/index.ts';
+import { checkWords, type ToldWords } from '../core/process-engine/values/index.ts';
 import { lineText, logLines } from '../flow-record/note-format.ts';
-import { checkWords } from './owner-words.ts';
 
 export type InboxNotes = {
   noteLog(note: string, line: string): Promise<void>;
@@ -68,7 +67,7 @@ function listOf(lists: Map<string, ToldWords[]>, owner: string): ToldWords[] {
   return list;
 }
 
-export class NoteInbox implements ActorInbox {
+export class NoteInbox implements WordsInbox {
   readonly #options: InboxOptions;
   readonly #waiting = new Map<string, ToldWords[]>();
   readonly #taken = new Map<string, ToldWords[]>();

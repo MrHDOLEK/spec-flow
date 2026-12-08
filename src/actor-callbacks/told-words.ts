@@ -1,8 +1,8 @@
-import type { ActorInbox } from '../core/process-engine/operators/index.ts';
+import type { WordsInbox } from '../core/process-engine/operators/index.ts';
 
 export const TOLD_INTRO = 'Words from the owner during your work. They steer the work and answer no question; answers come only through ask_owner:';
 
-export type TakingInbox = Pick<ActorInbox, 'take' | 'delivered'>;
+export type TakingInbox = Pick<WordsInbox, 'take' | 'delivered'>;
 
 export type ToldWordsTaker = () => Promise<string | undefined>;
 

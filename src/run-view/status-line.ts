@@ -3,7 +3,7 @@ import type { ModeName, ViewRow } from '../core/process-engine/values/index.ts';
 import { costText } from '../run-progress/progress-line.ts';
 import { ageText } from '../run-progress/run-activity.ts';
 import { rowWho, tokensText } from './progress-rows.ts';
-import { dim } from './view-styles.ts';
+import { dim } from '../bridges/terminal-view/index.ts';
 
 const SEPARATOR = ' · ';
 

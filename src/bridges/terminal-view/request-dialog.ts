@@ -1,8 +1,7 @@
 import { type Component, Container, Editor, Input, type SelectItem, SelectList, Text, type TUI, truncateToWidth } from '@earendil-works/pi-tui';
-import { answerLine, type ChosenAnswer, type QuestionOption, type ShownQuestion, shownDescription, shownLabel, shownQuestionText, type OpenPrompt } from '../core/process-engine/values/index.ts';
-import type { ViewPrompts } from '../core/process-engine/io/index.ts';
-import type { Redactor } from '../lib/secret-redaction/index.ts';
-import { checkWords } from '../owner-prompts/owner-words.ts';
+import { answerLine, checkWords, type ChosenAnswer, type QuestionOption, type ShownQuestion, shownDescription, shownLabel, shownQuestionText, type OpenPrompt } from '../../core/process-engine/values/index.ts';
+import type { ViewPrompts } from '../../core/process-engine/io/index.ts';
+import type { Redactor } from '../../lib/secret-redaction/index.ts';
 import { FixedLine } from './fixed-line.ts';
 import { dim, EDITOR_THEME, LIST_THEME } from './view-styles.ts';
 
@@ -11,10 +10,10 @@ const DESCRIPTION_INDENT = '    ';
 const WHITESPACE_RUN = /\s+/g;
 const RECOMMENDED = ' (recommended)';
 const ANSWERED = '→';
-const OWNER_LINE_HINT = 'status, help or tell [<actor>] <words>';
+const IDLE_LINE_HINT = 'status, help or tell [<actor>] <words>';
 const EDITOR_KEYS = 'Enter sends, Shift+Enter starts a new line';
 const CONTROL_KEYS = 'Esc interrupts, Shift+Tab mode';
-const ALL_OWNERS = 'all';
+const ALL_ASKERS = 'all';
 const GO_ON = 'go on';
 const PERMISSION_ITEMS: SelectItem[] = [
   { value: 'allow', label: 'allow' },
@@ -85,11 +84,11 @@ class OptionList implements Component {
   }
 }
 
-export class OwnerDialog implements Component {
+export class RequestDialog implements Component {
   readonly #place: DialogPlace;
   readonly #box = new Container();
   readonly #editor: Editor;
-  readonly #hint = new FixedLine(dim(`${OWNER_LINE_HINT} · ${EDITOR_KEYS} · ${CONTROL_KEYS}`));
+  readonly #hint = new FixedLine(dim(`${IDLE_LINE_HINT} · ${EDITOR_KEYS} · ${CONTROL_KEYS}`));
   readonly #open: OpenPrompt[] = [];
   readonly #answerLines = new Map<string, string[]>();
   #shown: string | undefined;
@@ -100,7 +99,7 @@ export class OwnerDialog implements Component {
   constructor(place: DialogPlace) {
     this.#place = place;
     this.#editor = new Editor(place.tui, EDITOR_THEME);
-    this.#editor.onSubmit = (text) => this.#ownerLine(text);
+    this.#editor.onSubmit = (text) => this.#idleLine(text);
     this.#showIdle();
   }
 
@@ -141,18 +140,18 @@ export class OwnerDialog implements Component {
     return true;
   }
 
-  interrupt(owners: readonly string[]): void {
-    const [only] = owners;
+  interrupt(askers: readonly string[]): void {
+    const [only] = askers;
     if (only === undefined) return;
-    if (owners.length === 1) {
+    if (askers.length === 1) {
       this.#place.prompts.interrupt?.(only);
       return;
     }
-    const items: SelectItem[] = [...owners, ALL_OWNERS].map((owner) => ({ value: owner, label: owner }));
+    const items: SelectItem[] = [...askers, ALL_ASKERS].map((asker) => ({ value: asker, label: asker }));
     const list = new SelectList(items, items.length, LIST_THEME);
     list.onSelect = (item) => {
       this.#showIdle();
-      for (const owner of item.value === ALL_OWNERS ? owners : [item.value]) this.#place.prompts.interrupt?.(owner);
+      for (const asker of item.value === ALL_ASKERS ? askers : [item.value]) this.#place.prompts.interrupt?.(asker);
     };
     list.onCancel = () => this.#showIdle();
     this.#show([this.#shownText('Interrupt which actor? Esc closes this list.'), list], list);
@@ -168,12 +167,12 @@ export class OwnerDialog implements Component {
     return new Text(this.#place.redactor.redact(text), 0, 0);
   }
 
-  #ownerLine(text: string): void {
+  #idleLine(text: string): void {
     const words = text.trim();
     if (words === '') return;
     this.#editor.addToHistory(words);
     this.#place.record(`> ${words}`);
-    this.#place.prompts.ownerLine(words);
+    this.#place.prompts.idleLine(words);
   }
 
   #showNext(): void {

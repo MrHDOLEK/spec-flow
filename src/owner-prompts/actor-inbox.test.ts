@@ -3,12 +3,12 @@ import { rmSync } from 'node:fs';
 import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
 import { OWNER_TOLD, OWNER_TOLD_DELIVERED } from '../processes/spec-flow/values/index.ts';
-import type { ToldWords } from '../core/process-engine/values/index.ts';
+import { checkWords, type ToldWords } from '../core/process-engine/values/index.ts';
 import { fakeFlowRecord, type FakeFlowRecord } from '../mastra/workflows/flow-record.fixture.ts';
 import { NoteInbox, toldHash } from './actor-inbox.ts';
 import { askOwner } from './ask-owner.ts';
 import { HELP_LINES, ownerCommand, type RunPlace } from './owner-commands.ts';
-import { LineTerminal } from './owner-terminal.ts';
+import { LineChannel } from '../bridges/terminal-view/index.ts';
 import { PromptQueue, type ShownQuestion } from './prompt-queue.ts';
 
 const records: FakeFlowRecord[] = [];
@@ -236,13 +236,13 @@ describe('words reader', () => {
     expect(await ownerCommand('tell S8 go on', two.run)).toEqual(['told S8, waiting for its next tool call']);
     const none = place([]);
     expect(await ownerCommand('tell go on', none.run)).toEqual(['name the actor: tell <actor> <words>, one of analyst, researcher, developer, S7, S8']);
+    const refusal = checkWords('a \\n b');
+    const message = refusal.kind === 'refused' ? refusal.message : 'checkWords passed the escape pair';
     const refusing = place(['researcher']);
     refusing.run.tell = async () => {
-      throw new Error('A backslash before n or t becomes a line break or a tab in the vault. Type it again without that pair.');
+      throw new Error(message);
     };
-    expect(await ownerCommand('tell a \\n b', refusing.run)).toEqual([
-      'A backslash before n or t becomes a line break or a tab in the vault. Type it again without that pair.',
-    ]);
+    expect(await ownerCommand('tell a \\n b', refusing.run)).toEqual([message]);
   });
 
   it('words: the reader hands a line between prompts to the words, and a line during a prompt to the prompt', async () => {
@@ -252,7 +252,7 @@ describe('words reader', () => {
     output.on('data', (chunk) => {
       shown += String(chunk);
     });
-    const terminal = new LineTerminal(input, output, new SecretRedactor());
+    const terminal = new LineChannel(input, output, new SecretRedactor());
     const idle: string[] = [];
     terminal.listen((line) => idle.push(line));
     input.write('status\n');
@@ -273,7 +273,7 @@ describe('words reader', () => {
 
   it('words: answers typed ahead for a batch of questions all go to the batch', async () => {
     const input = new PassThrough();
-    const terminal = new LineTerminal(input, new PassThrough(), new SecretRedactor());
+    const terminal = new LineChannel(input, new PassThrough(), new SecretRedactor());
     const idle: string[] = [];
     terminal.listen((line) => idle.push(line));
     const queue = new PromptQueue({ terminal, permissionMinutes: 10 });
@@ -296,7 +296,7 @@ describe('words reader', () => {
 
   it('words: a line typed after a timed-out prompt goes to the words', async () => {
     const input = new PassThrough();
-    const terminal = new LineTerminal(input, new PassThrough(), new SecretRedactor());
+    const terminal = new LineChannel(input, new PassThrough(), new SecretRedactor());
     const idle: string[] = [];
     terminal.listen((line) => idle.push(line));
     const queue = new PromptQueue({ terminal, permissionMinutes: 0.001 });

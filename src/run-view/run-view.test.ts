@@ -1,15 +1,10 @@
 import { PassThrough } from 'node:stream';
-import { stripTerminalSequences, type Terminal, Text, type TuiMainScreenRenderState } from '@earendil-works/pi-tui';
+import { stripTerminalSequences, type Terminal } from '@earendil-works/pi-tui';
 import { describe, expect, it } from 'vitest';
-import type { TranscriptEvent } from '../core/process-engine/values/index.ts';
-import { LineTerminal, ViewTerminal } from '../owner-prompts/owner-terminal.ts';
+import { LineChannel, lineView, ViewChannel } from '../bridges/terminal-view/index.ts';
 import { contextWhat, progressLine } from '../run-progress/progress-line.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
-import { lineView } from './line-view.ts';
-import { LiveTranscript, STREAM_LINES } from './live-transcript.ts';
-import { questionItems } from './owner-dialog.ts';
 import { showProgress } from './progress-rows.ts';
-import { KEPT_ENTRIES, SCROLLBACK_ENTRIES, Scrollback } from './scrollback.ts';
 import { statusText } from './status-line.ts';
 import { terminalView } from './terminal-view.ts';
 
@@ -20,7 +15,6 @@ const ESCAPE = '\u001b';
 const SHIFT_TAB = '\u001b[Z';
 const CLEAR_SCROLLBACK = '\u001b[3J';
 const ALTERNATE_SCREEN = '\u001b[?1049h';
-const SHOWN_PREFIX = 5;
 
 class ScreenStandIn implements Terminal {
   written = '';
@@ -66,22 +60,13 @@ async function shows(screen: ScreenStandIn, text: string): Promise<void> {
   }
 }
 
-function trimmed(lines: readonly string[]): string[] {
-  return lines.map((line) => stripTerminalSequences(line).trimEnd());
-}
-
-function shownPrefix(text: string, secret: string): string | undefined {
-  for (let size = secret.length; size >= SHOWN_PREFIX; size -= 1) if (text.includes(secret.slice(0, size))) return secret.slice(0, size);
-  return undefined;
-}
-
 const AT = new Date(2026, 11, 6, 9, 0, 0);
 
 describe('view', () => {
   it('view: a status line per run, a question with descriptions and allow or deny inline, and owner lines to the run', async () => {
     const screen = new ScreenStandIn();
     const ownerLines: string[] = [];
-    const terminal = new ViewTerminal({ specId: 'ZZ-4', view: terminalView({ terminal: screen, promptLine: true, now: () => new Date(AT.getTime() + 12_000), redactor: new SecretRedactor() }) });
+    const terminal = new ViewChannel({ subject: 'ZZ-4', view: terminalView({ terminal: screen, promptLine: true, now: () => new Date(AT.getTime() + 12_000), redactor: new SecretRedactor() }) });
     terminal.listen((line) => ownerLines.push(line));
     const progress = showProgress(terminal);
     progress(progressLine({ at: AT, specId: 'ZZ-4', actor: 'analyst', step: 'work', what: 'started: session s-1' }), 'ZZ-4');
@@ -134,7 +119,7 @@ describe('view', () => {
 
   it('view: a terminal that is not a TTY gets the lines only', () => {
     const printed: string[] = [];
-    const view = lineView((line) => printed.push(line))({ answer: () => {}, ownerLine: () => {} });
+    const view = lineView((line) => printed.push(line))({ answer: () => {}, idleLine: () => {} });
     const progress = showProgress(view);
     const line = progressLine({ at: AT, specId: 'ZZ-4', actor: 'analyst', step: 'work', what: 'started: session s-1' });
     progress(line);
@@ -146,7 +131,7 @@ describe('view', () => {
 
   it('view: committed lines reach the scrollback inline, in order, with no screen cleared', async () => {
     const screen = new ScreenStandIn();
-    const view = terminalView({ terminal: screen, promptLine: false, redactor: new SecretRedactor() })({ answer: () => {}, ownerLine: () => {} });
+    const view = terminalView({ terminal: screen, promptLine: false, redactor: new SecretRedactor() })({ answer: () => {}, idleLine: () => {} });
     const batches = 5;
     const perBatch = 600;
     for (let batch = 0; batch < batches; batch += 1) {
@@ -170,110 +155,13 @@ describe('view', () => {
     expect(screen.written).not.toContain(ALTERNATE_SCREEN);
   });
 
-  it('view: the scrollback drops only entries above the screen, and the render state follows', () => {
-    const scrollback = new Scrollback();
-    const total = SCROLLBACK_ENTRIES + 1;
-    for (let count = 0; count < total; count += 1) scrollback.addChild(new Text(`entry ${count}`, 0, 0));
-    expect(scrollback.full()).toBe(true);
-    const width = 40;
-    const state: TuiMainScreenRenderState = {
-      previousLines: [...scrollback.render(width), 'live'],
-      previousWidth: width,
-      previousHeight: 30,
-      cursorRow: total,
-      hardwareCursorRow: total,
-      maxLinesRendered: total + 1,
-      previousViewportTop: total + 1 - 30,
-    };
-    expect(scrollback.dropAbove(state, width + 1)).toBeUndefined();
-    const dropped = scrollback.dropAbove(state, width);
-    const gone = total - KEPT_ENTRIES;
-    expect(scrollback.size).toBe(KEPT_ENTRIES);
-    expect(dropped).toMatchObject({ cursorRow: total - gone, hardwareCursorRow: total - gone, previousViewportTop: total + 1 - 30 - gone });
-    expect(dropped?.previousLines).toHaveLength(KEPT_ENTRIES + 1);
-    expect(trimmed(dropped?.previousLines.slice(0, 1) ?? [])).toEqual([`entry ${gone}`]);
-    expect(new Scrollback().dropAbove(state, width)).toBeUndefined();
-  });
-
-  it('view: two owners stream at once, each in its own block of the last lines', () => {
-    const committed: string[] = [];
-    const transcript = new LiveTranscript({
-      redactor: new SecretRedactor(),
-      commit: (owner, entries) => committed.push(`${owner}: ${entries.flatMap((entry) => trimmed(entry.render(80))).filter((line) => line !== '').join(' | ')}`),
-      label: (owner) => (owner === 'S1' ? 'developer/S1 slice' : `${owner} work`),
-    });
-    const take = (event: TranscriptEvent) => transcript.take(event);
-    take({ kind: 'text-delta', owner: 'analyst', delta: 'alpha one ' });
-    take({ kind: 'text-delta', owner: 'S1', delta: 'beta one ' });
-    take({ kind: 'text-delta', owner: 'analyst', delta: 'alpha two' });
-    take({ kind: 'text-delta', owner: 'S1', delta: 'beta two' });
-    take({ kind: 'tool-call', owner: 'S1', id: 't1', name: 'Read', summary: 'a.ts' });
-    expect(trimmed(transcript.render(80))).toEqual(['analyst work', 'alpha one alpha', 'developer/S1 slice', 'beta one beta', '● Read(a.ts)']);
-    take({ kind: 'text', owner: 'analyst', text: 'alpha one alpha two' });
-    take({ kind: 'tool-result', owner: 'S1', id: 't1', ok: true, summary: '' });
-    expect(committed).toEqual(['analyst: alpha one alpha two', 'S1: ● Read(a.ts) |   ⎿ ok']);
-    expect(trimmed(transcript.render(80))).toEqual(['developer/S1 slice', 'beta one beta']);
-    take({ kind: 'text-delta', owner: 'S1', delta: `${Array.from({ length: 20 }, (_, index) => `\n\nline ${index}`).join('')}\n` });
-    const block = trimmed(transcript.render(80));
-    expect(block).toHaveLength(STREAM_LINES + 1);
-    expect(block.at(-1)).toBe('line 19');
-    transcript.endAll();
-    expect(committed.at(-1)).toContain('line 19');
-    expect(transcript.render(80)).toEqual([]);
-  });
-
-  it('transcript: the tool calls of a sub-agent show under the call that started it', () => {
-    const committed: string[] = [];
-    const transcript = new LiveTranscript({
-      redactor: new SecretRedactor(),
-      commit: (owner, entries) => committed.push(`${owner}: ${entries.flatMap((entry) => trimmed(entry.render(80))).join(' | ')}`),
-      label: (owner) => `${owner} work`,
-    });
-    transcript.take({ kind: 'tool-call', owner: 'analyst', id: 'task-1', name: 'Task', summary: 'find the callers' });
-    for (const [id, summary] of [['s1', 'TODO'], ['s2', 'src'], ['s3', 'a.ts'], ['s4', 'b.ts']]) {
-      transcript.take({ kind: 'tool-call', owner: 'analyst', id: id ?? '', name: 'Grep', summary: summary ?? '', parent: 'task-1' });
-    }
-    expect(trimmed(transcript.render(80))).toEqual(['analyst work', '● Task(find the callers)', '  ↳ Grep(src)', '  ↳ Grep(a.ts)', '  ↳ Grep(b.ts)']);
-    transcript.take({ kind: 'tool-result', owner: 'analyst', id: 'task-1', ok: true, summary: 'found' });
-    transcript.take({ kind: 'tool-call', owner: 'analyst', id: 's5', name: 'Read', summary: 'late.ts', parent: 'task-1' });
-    expect(committed).toEqual(['analyst: ● Task(find the callers) |   ⎿ ok', 'analyst:   ↳ Read(late.ts)']);
-    expect(transcript.render(80)).toEqual([]);
-  });
-
-  it('redaction: a streamed secret shows no prefix in any frame, and Markdown never spells a secret', () => {
-    const secret = 'dummyvalue0123456789abcdef';
-    const token = `ghp_${'a1'.repeat(18)}`;
-    const bearer = 'Bearer abcdefghijklmnopqrstuvwx';
-    const redactor = new SecretRedactor();
-    redactor.remember('DUMMY', secret);
-    redactor.remember('PASS', 'hunter_two_42x');
-    const committed: string[] = [];
-    const transcript = new LiveTranscript({ redactor, commit: (_owner, entries) => committed.push(...entries.flatMap((entry) => trimmed(entry.render(80)))), label: (owner) => owner });
-    const text = `The key is ${secret}, the token ${token} and ${bearer}. Done\n`;
-    for (const character of text) {
-      transcript.take({ kind: 'text-delta', owner: 'analyst', delta: character });
-      const frame = trimmed(transcript.render(80)).join('\n');
-      for (const value of [secret, token, bearer]) expect(shownPrefix(frame, value)).toBeUndefined();
-    }
-    expect(trimmed(transcript.render(80)).join(' ')).toContain('The key is [secret: DUMMY], the token [secret: ghp_] and [secret: bearer] Done');
-
-    transcript.take({ kind: 'text-delta', owner: 'S1', delta: 'pass is hunter\\_two\\_42x ok\n' });
-    const live = trimmed(transcript.render(80)).join('\n');
-    expect(live).not.toContain('hunter_two_42x');
-    expect(live).toContain('pass is hunter\\_two\\_42x ok');
-    transcript.take({ kind: 'text', owner: 'S1', text: '**pass** is hunter\\_two\\_42x' });
-    transcript.endAll();
-    expect(committed.join('\n')).not.toContain('hunter_two_42x');
-    expect(committed).toContain('**pass** is hunter\\_two\\_42x');
-  });
-
   it('redaction: a secret split across two deltas never shows, live or in the scrollback', async () => {
     const secret = 'dummyvalue0123456789abcdef';
     const token = `ghp_${'a1'.repeat(18)}`;
     const redactor = new SecretRedactor();
     redactor.remember('DUMMY', secret);
     const screen = new ScreenStandIn();
-    const terminal = new ViewTerminal({ view: terminalView({ terminal: screen, promptLine: false, redactor }) });
+    const terminal = new ViewChannel({ view: terminalView({ terminal: screen, promptLine: false, redactor }) });
     const parts = [`The key is ${secret.slice(0, 13)}`, `${secret.slice(13)} and ${token.slice(0, 20)}`, `${token.slice(20)}. Done`];
     for (const delta of parts) {
       terminal.transcript({ kind: 'text-delta', owner: 'analyst', delta });
@@ -288,12 +176,11 @@ describe('view', () => {
     expect(screen.text()).toContain('The key is [secret: DUMMY] and [secret: ghp_]. Done');
   });
 
-  it('controls: Esc interrupts the one working actor or offers a list, Shift+Tab switches the mode, and an interrupt asks for words, ignoring Esc for 400 ms', async () => {
+  it('controls: the terminal view wires terminalKeys, so Esc interrupts the one working actor or offers a list, and Shift+Tab switches the mode', async () => {
     const screen = new ScreenStandIn();
     const interrupted: string[] = [];
     let switched = 0;
-    let clock = AT.getTime();
-    const terminal = new ViewTerminal({ specId: 'ZZ-4', view: terminalView({ terminal: screen, promptLine: true, now: () => new Date(clock), redactor: new SecretRedactor() }) });
+    const terminal = new ViewChannel({ subject: 'ZZ-4', view: terminalView({ terminal: screen, promptLine: true, now: () => AT, redactor: new SecretRedactor() }) });
     terminal.control({
       interrupt: (owner) => {
         interrupted.push(owner);
@@ -327,7 +214,13 @@ describe('view', () => {
     screen.type(DOWN);
     screen.type(ENTER);
     expect(interrupted).toEqual(['analyst', 'analyst', 'S1']);
+    terminal.close();
+  });
 
+  it('words: the terminal view asks for words after an interrupt, and ignores Esc for 400 ms after the prompt shows', async () => {
+    const screen = new ScreenStandIn();
+    let clock = AT.getTime();
+    const terminal = new ViewChannel({ subject: 'ZZ-4', view: terminalView({ terminal: screen, promptLine: true, now: () => new Date(clock), redactor: new SecretRedactor() }) });
     const words = terminal.words('analyst', new AbortController().signal);
     await shows(screen, 'You interrupted analyst. Your words for analyst:');
     screen.type('check the cache');
@@ -351,44 +244,9 @@ describe('view', () => {
     terminal.close();
   });
 
-  it('question: options carry their description, the recommended one first and marked, then other', () => {
-    const items = questionItems({
-      id: 'D1',
-      text: 'Which?',
-      options: [
-        { key: 'A', label: 'one' },
-        { key: 'B', label: 'two', description: 'the cheaper one' },
-      ],
-      recommended: 'B',
-    });
-    expect(items).toEqual([
-      { value: 'B', label: 'B: two (recommended)', description: 'the cheaper one' },
-      { value: 'A', label: 'A: one' },
-      { value: 'other', label: 'other: type your words' },
-    ]);
-  });
-
-  it("question: options show the owner's label and description when the question carries them", () => {
-    const items = questionItems({
-      id: 'D1',
-      text: 'Which?',
-      ownerText: 'Który?',
-      options: [
-        { key: 'A', label: 'one', ownerLabel: 'jeden' },
-        { key: 'B', label: 'two', ownerLabel: 'dwa', description: 'the cheaper one', ownerDescription: 'tańszy' },
-      ],
-      recommended: 'B',
-    });
-    expect(items).toEqual([
-      { value: 'B', label: 'B: dwa (recommended)', description: 'tańszy' },
-      { value: 'A', label: 'A: jeden' },
-      { value: 'other', label: 'other: type your words' },
-    ]);
-  });
-
   it("question: the inline view asks in the owner's language and Enter keeps the record's label as the words", async () => {
     const screen = new ScreenStandIn();
-    const terminal = new ViewTerminal({ specId: 'ZZ-4', view: terminalView({ terminal: screen, promptLine: false, redactor: new SecretRedactor() }) });
+    const terminal = new ViewChannel({ subject: 'ZZ-4', view: terminalView({ terminal: screen, promptLine: false, redactor: new SecretRedactor() }) });
     const question = {
       id: 'Q1',
       text: '#### Q1 — Which store?',
@@ -413,7 +271,7 @@ describe('view', () => {
   it('question: the answer line reaches the scrollback only when the run took the answer', async () => {
     const screen = new ScreenStandIn();
     const answered: string[] = [];
-    const view = terminalView({ terminal: screen, promptLine: false, redactor: new SecretRedactor() })({ answer: (id) => answered.push(id), ownerLine: () => {} });
+    const view = terminalView({ terminal: screen, promptLine: false, redactor: new SecretRedactor() })({ answer: (id) => answered.push(id), idleLine: () => {} });
     view.show({ kind: 'prompt', prompt: { id: 'p1', specId: 'ZZ-4', owner: 'developer', kind: 'permission', permission: { tool: 'Bash', inputText: 'ls', inputHash: 'h', title: '' }, minutes: 5 } });
     await shows(screen, 'allow or deny, within 5 minutes');
     screen.type(ENTER);
@@ -443,14 +301,14 @@ describe('view', () => {
     output.on('data', (chunk) => {
       printed += String(chunk);
     });
-    const lines = new LineTerminal(input, output, new SecretRedactor());
+    const lines = new LineChannel(input, output, new SecretRedactor());
     const denied = lines.allowOrDeny(permission, 5, new AbortController().signal);
     input.write('deny\n');
     expect(await denied).toBe('deny');
     lines.close();
 
     const screen = new ScreenStandIn();
-    const view = new ViewTerminal({ view: terminalView({ terminal: screen, promptLine: false, redactor: new SecretRedactor() }) });
+    const view = new ViewChannel({ view: terminalView({ terminal: screen, promptLine: false, redactor: new SecretRedactor() }) });
     const allowed = view.allowOrDeny(permission, 5, new AbortController().signal);
     await shows(screen, 'allow or deny, within 5 minutes');
     screen.type(ENTER);

@@ -1,6 +1,6 @@
 import { type Component, Spacer, truncateToWidth } from '@earendil-works/pi-tui';
-import type { TranscriptEvent } from '../core/process-engine/values/index.ts';
-import type { Redactor } from '../lib/secret-redaction/index.ts';
+import type { TranscriptEvent } from '../../core/process-engine/values/index.ts';
+import type { Redactor } from '../../lib/secret-redaction/index.ts';
 import { FixedLine } from './fixed-line.ts';
 import { GuardedMarkdown } from './guarded-markdown.ts';
 import { dim, red } from './view-styles.ts';
@@ -16,7 +16,7 @@ const TRAILING_WORD = /\S+$/;
 
 type ShownCall = { name: string; summary: string; subagentCalls: string[] };
 
-type OwnerLive = { text: string; calls: Map<string, ShownCall>; markdown: GuardedMarkdown };
+type AskerLive = { text: string; calls: Map<string, ShownCall>; markdown: GuardedMarkdown };
 
 type ToolCall = Extract<TranscriptEvent, { kind: 'tool-call' }>;
 
@@ -56,7 +56,7 @@ function settledText(text: string, redactor: Redactor): string {
 
 export class LiveTranscript implements Component {
   readonly #place: TranscriptPlace;
-  readonly #owners = new Map<string, OwnerLive>();
+  readonly #askers = new Map<string, AskerLive>();
   #unnamed = 0;
 
   constructor(place: TranscriptPlace) {
@@ -71,23 +71,23 @@ export class LiveTranscript implements Component {
   }
 
   end(owner: string): void {
-    const live = this.#owners.get(owner);
+    const live = this.#askers.get(owner);
     if (!live) return;
     this.#flushCalls(owner, live);
     if (live.text.trim() !== '') this.#place.commit(owner, this.#textEntries(live.text, false));
-    this.#owners.delete(owner);
+    this.#askers.delete(owner);
   }
 
   endAll(): void {
-    for (const owner of [...this.#owners.keys()]) this.end(owner);
+    for (const owner of [...this.#askers.keys()]) this.end(owner);
   }
 
   render(width: number): string[] {
-    return [...this.#owners].flatMap(([owner, live]) => this.#block(owner, live, width));
+    return [...this.#askers].flatMap(([owner, live]) => this.#block(owner, live, width));
   }
 
   invalidate(): void {
-    for (const live of this.#owners.values()) live.markdown.invalidate();
+    for (const live of this.#askers.values()) live.markdown.invalidate();
   }
 
   #unnamedId(): string {
@@ -95,17 +95,17 @@ export class LiveTranscript implements Component {
     return `${UNNAMED_CALL}${this.#unnamed}`;
   }
 
-  #live(owner: string): OwnerLive {
-    const known = this.#owners.get(owner);
+  #live(owner: string): AskerLive {
+    const known = this.#askers.get(owner);
     if (known) return known;
-    const made: OwnerLive = { text: '', calls: new Map(), markdown: new GuardedMarkdown(this.#place.redactor) };
-    this.#owners.set(owner, made);
+    const made: AskerLive = { text: '', calls: new Map(), markdown: new GuardedMarkdown(this.#place.redactor) };
+    this.#askers.set(owner, made);
     return made;
   }
 
   #prune(owner: string): void {
-    const live = this.#owners.get(owner);
-    if (live && live.text === '' && live.calls.size === 0) this.#owners.delete(owner);
+    const live = this.#askers.get(owner);
+    if (live && live.text === '' && live.calls.size === 0) this.#askers.delete(owner);
   }
 
   #delta(owner: string, delta: string): void {
@@ -115,7 +115,7 @@ export class LiveTranscript implements Component {
   }
 
   #text(owner: string, text: string, plainOnly: boolean): void {
-    const live = this.#owners.get(owner);
+    const live = this.#askers.get(owner);
     if (live) {
       this.#flushCalls(owner, live);
       live.text = '';
@@ -129,7 +129,7 @@ export class LiveTranscript implements Component {
       this.#live(call.owner).calls.set(call.id || this.#unnamedId(), { name: call.name, summary: call.summary, subagentCalls: [] });
       return;
     }
-    const started = this.#owners.get(call.owner)?.calls.get(call.parent);
+    const started = this.#askers.get(call.owner)?.calls.get(call.parent);
     if (started) {
       started.subagentCalls = [...started.subagentCalls, callText(call)].slice(-SUBAGENT_LINES);
       return;
@@ -138,14 +138,14 @@ export class LiveTranscript implements Component {
   }
 
   #result(result: ToolResult): void {
-    const live = this.#owners.get(result.owner);
+    const live = this.#askers.get(result.owner);
     const call = live?.calls.get(result.id);
     live?.calls.delete(result.id);
     this.#place.commit(result.owner, [...(call ? [this.#callEntry(call)] : []), this.#resultEntry(result)]);
     this.#prune(result.owner);
   }
 
-  #flushCalls(owner: string, live: OwnerLive): void {
+  #flushCalls(owner: string, live: AskerLive): void {
     if (live.calls.size === 0) return;
     const entries = [...live.calls.values()].map((call) => this.#callEntry(call));
     live.calls.clear();
@@ -174,7 +174,7 @@ export class LiveTranscript implements Component {
     return lines.map((line) => truncateToWidth(dim(this.#shown(line)), width));
   }
 
-  #block(owner: string, live: OwnerLive, width: number): string[] {
+  #block(owner: string, live: AskerLive, width: number): string[] {
     const settled = settledText(live.text, this.#place.redactor);
     live.markdown.setText(settled);
     const text = settled.trim() === '' ? [] : live.markdown.render(width);

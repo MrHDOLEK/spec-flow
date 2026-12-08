@@ -1,5 +1,5 @@
 import type { AnswerResult, RunRequestBody, PromptAnswer, ViewEvent } from '../core/process-engine/values/index.ts';
-import type { RunView, RunViewFactory } from '../core/process-engine/io/index.ts';
+import type { ExecutionView, ExecutionViewFactory } from '../core/process-engine/io/index.ts';
 import { isModeSwitchLine } from '../processes/spec-flow/values/index.ts';
 import { LINE_TAKEN } from '../owner-prompts/remote-owner.ts';
 import { isLocalHost, notLocal, urlHost } from './local-hosts.ts';
@@ -136,7 +136,7 @@ export class RunClient {
   }
 }
 
-export type AttachOptions = { client: RunClient; view: RunViewFactory; signal: AbortSignal; start?: RunRequestBody };
+export type AttachOptions = { client: RunClient; view: ExecutionViewFactory; signal: AbortSignal; start?: RunRequestBody };
 
 export async function attachRun(options: AttachOptions): Promise<void> {
   const { client } = options;
@@ -144,7 +144,7 @@ export async function attachRun(options: AttachOptions): Promise<void> {
   const stopFollowing = () => following.abort();
   options.signal.addEventListener('abort', stopFollowing, { once: true });
   let refusal: string | undefined;
-  let view: RunView | undefined;
+  let view: ExecutionView | undefined;
   const say = (line: string) => view?.show({ kind: 'line', line });
   view = options.view({
     answer: (promptId, answer) => {
@@ -156,7 +156,7 @@ export async function attachRun(options: AttachOptions): Promise<void> {
         })
         .catch((error: unknown) => say(String(error)));
     },
-    ownerLine: (line) => {
+    idleLine: (line) => {
       client
         .line(line)
         .then((reply) => {

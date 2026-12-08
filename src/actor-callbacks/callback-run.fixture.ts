@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ActorInbox } from '../core/process-engine/operators/index.ts';
+import type { WordsInbox } from '../core/process-engine/operators/index.ts';
 import type { ToldWords } from '../core/process-engine/values/index.ts';
 import { type OwnerTerminal, PromptQueue } from '../owner-prompts/prompt-queue.ts';
 import { suspendLine, type Suspension } from '../run-stops/named-stops.ts';
@@ -89,7 +89,7 @@ export function callPolicy(place: PolicyPlace, extra: Partial<CallPolicy> = {}):
   };
 }
 
-export function inboxOf(words: Record<string, string[]>): ActorInbox & TakingInbox & { deliveredHashes: string[] } {
+export function inboxOf(words: Record<string, string[]>): WordsInbox & TakingInbox & { deliveredHashes: string[] } {
   const waiting = new Map<string, ToldWords[]>(
     Object.entries(words).map(([actor, list]) => [actor, list.map((text, index) => ({ actor, words: text, hash: `h${index + 1}` }))]),
   );

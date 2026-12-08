@@ -7,7 +7,7 @@ import { configureFilePath } from '../adapters/secret-store/index.ts';
 import { VAULT_KEY_NAME } from '../core/process-engine/values/index.ts';
 import { STAND_IN_KEY, type PluginStandIn, startPluginStandIn } from '../adapters/notes-vault-plugin/plugin-stand-in.fixture.ts';
 import { processFlowParts, processWiring, runTerminal } from './run-wiring.ts';
-import { LineTerminal, ViewTerminal } from '../owner-prompts/owner-terminal.ts';
+import { LineChannel, ViewChannel } from '../bridges/terminal-view/index.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 
@@ -122,8 +122,8 @@ describe('run wiring', { timeout: PROCESS_TEST_MS }, () => {
     };
     try {
       const piped = terminalOf(true, false);
-      expect([piped instanceof LineTerminal, piped.present]).toEqual([true, true]);
-      expect(terminalOf(true, true)).toBeInstanceOf(ViewTerminal);
+      expect([piped instanceof LineChannel, piped.present]).toEqual([true, true]);
+      expect(terminalOf(true, true)).toBeInstanceOf(ViewChannel);
       expect(terminalOf(false, false).present).toBe(false);
     } finally {
       for (const [stream, descriptor] of [[process.stdin, input], [process.stdout, output]] as const) {

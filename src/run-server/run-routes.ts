@@ -6,7 +6,7 @@ import type { Redactor } from '../lib/secret-redaction/index.ts';
 import type { RunStore } from '../mastra/workflows/run-store.ts';
 import { followProgress } from '../run-progress/progress-follow.ts';
 import { progressLogPath } from '../run-progress/progress-log.ts';
-import { markdownHoldsSecret } from '../run-view/guarded-markdown.ts';
+import { markdownHoldsSecret } from '../bridges/terminal-view/index.ts';
 import type { ServedRuns } from './served-runs.ts';
 
 export const HEALTH_PATH = '/health';
