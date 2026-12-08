@@ -100,7 +100,7 @@ serve:
 engine:
   operators:
     routedSteps: engine
-    agentTurn: legacy
+    agentTurn: engine
 actors:
   analyst:
     runner: claude-code
