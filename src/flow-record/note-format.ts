@@ -1,3 +1,4 @@
+import { sectionOf } from '../lib/markdown-sections/index.ts';
 import { ACTORS, type Actor } from '../processes/spec-flow/values/index.ts';
 
 export { ACTORS, type Actor };
@@ -18,12 +19,7 @@ export function lineText(line: string): string {
 }
 
 export function sectionLines(noteText: string | undefined, section: string): string[] {
-  const lines = (noteText ?? '').split('\n');
-  const start = lines.indexOf(`## ${section}`);
-  if (start < 0) return [];
-  const rest = lines.slice(start + 1);
-  const end = rest.findIndex((line) => line.startsWith('## '));
-  return end < 0 ? rest : rest.slice(0, end);
+  return sectionOf(noteText ?? '', section);
 }
 
 export function sectionBody(noteText: string | undefined, section: string): string {

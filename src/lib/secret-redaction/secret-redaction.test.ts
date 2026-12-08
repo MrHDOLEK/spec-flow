@@ -42,6 +42,27 @@ describe('secret-redaction isolation', () => {
     expect(redacted).toEqual(['key=[secret: VAULT_KEY];', 'pin [secret: SHORT_PIN], but not ak3y9b']);
   });
 
+  it.each([
+    ['once', (text: string) => JSON.stringify({ key: text })],
+    ['twice', (text: string) => JSON.stringify({ wrapped: JSON.stringify({ key: text }) })],
+  ])('puts the name of a remembered value in place of the value JSON-encoded %s inside other text', (_times, encoded) => {
+    const redactor = new SecretRedactor();
+    redactor.remember('QUOTED_KEY', 'pa"ss\\word-of-the-owner');
+
+    const redacted = redactor.redact(`log: ${encoded('pa"ss\\word-of-the-owner')} end`);
+
+    expect(redacted).toBe(`log: ${encoded('[secret: QUOTED_KEY]')} end`);
+  });
+
+  it('matches the JSON-escaped forms of a short value only as a whole word', () => {
+    const redactor = new SecretRedactor();
+    redactor.remember('SHORT_QUOTED', 'ab"cd"');
+
+    const redacted = [redactor.redact('xab\\"cd\\"y'), redactor.redact('x ab\\"cd\\" y')];
+
+    expect(redacted).toEqual(['xab\\"cd\\"y', 'x [secret: SHORT_QUOTED] y']);
+  });
+
   it('leaves a token lead without its body as it is', () => {
     const prose = 'a ghp_ prefix in prose, a Bearer token, sk-ant- alone';
 

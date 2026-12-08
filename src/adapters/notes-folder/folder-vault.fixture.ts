@@ -12,6 +12,7 @@ export const FOLDER_VAULT_SWITCHES = {
   searchError: '.search-error',
   controlFindsNothing: '.control-finds-nothing',
   filesSilent: '.files-silent',
+  filesError: '.files-error',
 } as const;
 
 export function folderVault(root: string): DocumentCommands {
@@ -38,7 +39,10 @@ export function folderVault(root: string): DocumentCommands {
       if (on(FOLDER_VAULT_SWITCHES.searchError)) return 'Error: Missing required parameter: query';
       return params.query === 'file:md' && on(FOLDER_VAULT_SWITCHES.controlFindsNothing) ? 'No matches found.' : undefined;
     },
-    files: () => (on(FOLDER_VAULT_SWITCHES.filesSilent) ? '' : undefined),
+    files: () => {
+      if (on(FOLDER_VAULT_SWITCHES.filesSilent)) return '';
+      return on(FOLDER_VAULT_SWITCHES.filesError) ? 'Error: the vault is busy' : undefined;
+    },
   };
   const obsidianRename = async (params: DocumentParams, answer: string): Promise<string> => {
     if (!answer.endsWith('already exists.')) return answer;

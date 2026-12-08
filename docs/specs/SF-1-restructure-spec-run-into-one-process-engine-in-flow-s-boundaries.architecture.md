@@ -400,7 +400,7 @@ Tasks:
 
 ### Slice 5 — tasks, files owned, proofs, Must not
 
-Frame commit: not written yet.
+Frame commit: 121840a.
 
 - **Task 21, frame.** The frame does nine things:
   - the `E/io` ports, with their contract suites and stand-ins

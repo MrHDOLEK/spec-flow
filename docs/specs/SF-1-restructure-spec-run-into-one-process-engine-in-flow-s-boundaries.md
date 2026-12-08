@@ -69,15 +69,17 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 
 ### Slice 5, a frame step and three lanes
 
-- [ ] 21. Frame: the `E/io` ports, `FlowContext` out, the adapters' moves, the wiring in `C/start-up`, `studio:smoke`, the libraries `layered-settings`, `git-commands` and `text-files` with their callers on them — design slice 5, D31 · proved by the verification command whole, `<port> contract`, `layered-settings isolation`, `git-commands contract`, `text-files contract`, `studio:smoke`
+- [x] 21. Frame: the `E/io` ports, `FlowContext` out, the adapters' moves, the wiring in `C/start-up`, `studio:smoke`, the libraries `layered-settings`, `git-commands` and `text-files` with their callers on them — design slice 5, D31 · proved by the verification command whole, `<port> contract`, `layered-settings isolation`, `git-commands contract`, `text-files contract`, `studio:smoke`
   - From the slice 3 review: check 3 covers the ranks inside an adapter, as architecture part 2 says · proved by `an adapter layer imports a higher layer of its own adapter`
   - From the slice 3 review: check 4 accepts a `.port.ts` file at the top of a machine upkeep service · proved by `an adapter imports an upkeep port`
   - From the slice 4 review: the composer gains its `settings` list, which the adapter schema parts read (D37) · proved by the two `process composer` tests in `src/core/process-engine/api/process-composer.test.ts:28-42`
-- [ ] 22. Lane: `A/spec-files` and `P/io`, `sectionOf` and `setSection` in `markdown-sections` — design slice 5, D31 · proved by `spec records contract`, `sectionOf and setSection isolation`
-- [ ] 23. Lane: `A/execution-store-database` — design slice 5 · proved by `execution store contract`
+- [x] 22. Lane: `A/spec-files` and `P/io`, `sectionOf` and `setSection` in `markdown-sections` — design slice 5, D31 · proved by `spec records contract`, `sectionOf and setSection isolation`
+- [x] 23. Lane: `A/execution-store-database` — design slice 5 · proved by `execution store contract`
   - From the slice 3 review: the database store keeps a save sequence, so `latest` and `every` follow save order even within one millisecond · proved by `execution store contract`
   - From the slice 3 review: the database store redacts the whole encoded data with `secret-redaction`, its JSON-escaped forms included. This is wider than the legacy store on purpose · proved by `stored data holds no secret`, `resumes the owner copies`
-- [ ] 24. Lane: the other slice 5 adapters and `A/vault-knowledge` — design slice 5 · proved by `<port> contract`
+  - From the slice 5 review: `SecretRedactor.remember` also remembers the one- and two-level JSON-escaped forms of a value, so every caller of the redactor catches them (Q54) · proved by `secret-redaction isolation`
+- [x] 24. Lane: the other slice 5 adapters and `A/vault-knowledge` — design slice 5 · proved by `<port> contract`
+  - From the slice 5 review: `KnowledgeSource.topics` throws on an empty listing, so an empty `Knowledge` folder fails where the stand-in gives `[]`. The slice that wires `ContextSource` decides the rule and adds a contract case (final review list)
 
 ### Slice 6, a frame step and three lanes
 

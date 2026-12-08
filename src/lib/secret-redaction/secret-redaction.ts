@@ -66,10 +66,14 @@ function openTokenStart(text: string, token: RegExp): number {
 
 type RememberedValue = { name: string; value: string; pattern: RegExp };
 
-function valuePattern(value: string): RegExp {
-  const literal = escapeRegex(value);
-  if (value.length >= SHORT_VALUE_LENGTH) return new RegExp(literal, 'g');
+function valuePattern(form: string, wholeWordOnly: boolean): RegExp {
+  const literal = escapeRegex(form);
+  if (!wholeWordOnly) return new RegExp(literal, 'g');
   return new RegExp(`(?<![${WORD_CHARACTER}])${literal}(?![${WORD_CHARACTER}])`, 'g');
+}
+
+function jsonEscaped(value: string): string {
+  return JSON.stringify(value).slice(1, -1);
 }
 
 export class SecretRedactor implements Redactor {
@@ -77,9 +81,16 @@ export class SecretRedactor implements Redactor {
 
   remember(name: string, value: string): void {
     const trimmed = value.trim();
-    if (trimmed === '' || this.#values.some((known) => known.value === trimmed)) return;
-    this.#values.push({ name, value: trimmed, pattern: valuePattern(trimmed) });
+    if (trimmed === '') return;
+    const escapedOnce = jsonEscaped(trimmed);
+    const wholeWordOnly = trimmed.length < SHORT_VALUE_LENGTH;
+    for (const form of new Set([trimmed, escapedOnce, jsonEscaped(escapedOnce)])) this.#rememberForm(name, form, wholeWordOnly);
     this.#values.sort((left, right) => right.value.length - left.value.length);
+  }
+
+  #rememberForm(name: string, form: string, wholeWordOnly: boolean): void {
+    if (this.#values.some((known) => known.value === form)) return;
+    this.#values.push({ name, value: form, pattern: valuePattern(form, wholeWordOnly) });
   }
 
   redact(text: string): string {

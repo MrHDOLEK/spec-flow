@@ -32,6 +32,14 @@ export function contextSourceContract(name: string, setUp: (pages: ContextPages)
       expect(hits).toEqual([]);
     });
 
+    it.each(['', ' \t\n'])('a search with blank words %j finds nothing', async (blank) => {
+      const source = await setUp(PAGES);
+
+      const hits = await source.search(blank);
+
+      expect(hits).toEqual([]);
+    });
+
     it('a read gives the text of a page by its name', async () => {
       const source = await setUp(PAGES);
 

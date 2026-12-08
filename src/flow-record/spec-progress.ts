@@ -7,7 +7,9 @@ import { setSection } from './notes.ts';
 import { onDefaultBranch } from '../adapters/version-history/index.ts';
 import { INDEX_MARKER, type Spec, mapFrontmatter, readSpecLines, withFlags, writeSpecLines } from '../adapters/spec-files/index.ts';
 import { escapeRegex } from '../lib/regex-literal/index.ts';
+import { setSection as textWithSection } from '../lib/markdown-sections/index.ts';
 
+const WHERE_IT_STANDS = 'Where it stands';
 export const SUMMARY_MARKER = /^## Where it stands$/m;
 export const FINAL_REVIEW_MARKER = /^## Final review$/m;
 
@@ -57,18 +59,8 @@ export async function bump(
   ].join('\n');
   await ports.documents.write(spec.index, newIndex, INDEX_MARKER);
   if (summaryText) {
-    const out: string[] = [];
-    let skip = false;
-    for (const existing of summaryText.split('\n')) {
-      if (existing === '## Where it stands') {
-        out.push(existing, '', `${step} · ${status} — ${line} (${now})`, '');
-        skip = true;
-        continue;
-      }
-      if (existing.startsWith('## ')) skip = false;
-      if (!skip) out.push(existing);
-    }
-    await ports.documents.write(summary, out.join('\n'), SUMMARY_MARKER);
+    const { text } = textWithSection(summaryText, WHERE_IT_STANDS, [`${step} · ${status} — ${line} (${now})`]);
+    await ports.documents.write(summary, text, SUMMARY_MARKER);
   }
 }
 

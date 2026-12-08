@@ -6,6 +6,7 @@ import { FlowFailure } from '../processes/spec-flow/values/index.ts';
 import { fixedSection, keptLines, refuseFaultySection } from './note-lint.ts';
 import { ACTORS, type Actor, datedLine, finished as finishedNote, isActor } from './note-format.ts';
 import { escapeRegex } from '../lib/regex-literal/index.ts';
+import { setSection as textWithSection } from '../lib/markdown-sections/index.ts';
 
 const NOTE_FILES: Record<Actor, string> = {
   analyst: '01-analyst',
@@ -64,23 +65,9 @@ export async function setSection(ports: SpecFlowPorts, note: string, section: st
   const fixed = fixedSection(section, body);
   const marker = headingMarker(section);
   await lockedNote(ports, note, async () => {
-    const current = await ports.documents.read(note, marker);
-    const heading = `## ${section}`;
-    const out: string[] = [];
-    const old: string[] = [];
-    let skip = false;
-    for (const line of current.split('\n')) {
-      if (line === heading) {
-        out.push(line, '', ...fixed, '');
-        skip = true;
-        continue;
-      }
-      if (line.startsWith('## ')) skip = false;
-      if (skip) old.push(line);
-      else out.push(line);
-    }
-    refuseFaultySection(section, fixed, keptLines(section, old.join('\n')));
-    await ports.documents.write(note, out.join('\n'), marker);
+    const edit = textWithSection(await ports.documents.read(note, marker), section, fixed);
+    refuseFaultySection(section, fixed, keptLines(section, edit.replaced.join('\n')));
+    await ports.documents.write(note, edit.text, marker);
   });
 }
 

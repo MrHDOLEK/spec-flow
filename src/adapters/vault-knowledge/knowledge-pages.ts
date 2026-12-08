@@ -12,20 +12,27 @@ import {
 } from './knowledge-names.ts';
 import { escapeRegex } from '../../lib/regex-literal/index.ts';
 import { isSpecId } from '../../processes/spec-flow/values/index.ts';
+import type { Documents } from '../../core/process-engine/io/index.ts';
 
 export type KnowledgeAnswer = { code: number; text: string };
 
 export type KnowledgeTicket = { id: string; ticketFolder: string } | undefined;
 
+export const VAULT_SILENT = 'the vault did not answer';
+
 export async function knowledge(ports: SpecFlowPorts, words: string): Promise<KnowledgeAnswer> {
-  const found = await ports.documents.run('search', { query: words, path: KNOWLEDGE_PAGES });
-  if (found === '') return { code: 2, text: 'the vault did not answer' };
+  return knowledgeSearch(ports.documents, words);
+}
+
+export async function knowledgeSearch(documents: Documents, words: string): Promise<KnowledgeAnswer> {
+  const found = await documents.run('search', { query: words, path: KNOWLEDGE_PAGES });
+  if (found === '') return { code: 2, text: VAULT_SILENT };
   if (found !== 'No matches found.') {
     return { code: found.startsWith(`${KNOWLEDGE_PAGES}/`) ? 0 : 2, text: found };
   }
-  const control = await ports.documents.run('search', { query: 'file:md', path: KNOWLEDGE_PAGES });
+  const control = await documents.run('search', { query: 'file:md', path: KNOWLEDGE_PAGES });
   if (control.startsWith(`${KNOWLEDGE_PAGES}/`)) return { code: 1, text: `no page for ${words}` };
-  return { code: 2, text: 'the vault did not answer' };
+  return { code: 2, text: VAULT_SILENT };
 }
 
 export type Fact = { key: string; value: string };
@@ -61,12 +68,12 @@ export function knowledgeValues(facts: Fact[], key: string): string[] {
   return facts.filter((fact) => fact.key === key).map((fact) => fact.value);
 }
 
-const NOTE_MISSING = 'missing';
+export const NOTE_MISSING = 'missing';
 
-async function knowledgeRead(ports: SpecFlowPorts, path: string): Promise<string | typeof NOTE_MISSING | undefined> {
+export async function knowledgeRead(documents: Documents, path: string): Promise<string | typeof NOTE_MISSING | undefined> {
   let content: string;
   try {
-    content = await ports.documents.read(path, /\S/);
+    content = await documents.read(path, /\S/);
   } catch {
     return undefined;
   }
@@ -137,7 +144,7 @@ async function knowledgeCreatePage(
 
 async function knowledgeNotePresent(ports: SpecFlowPorts, folder: string, name: string, tag: string): Promise<boolean> {
   const notePath = `${folder}/${name}.md`;
-  const content = await knowledgeRead(ports, notePath);
+  const content = await knowledgeRead(ports.documents, notePath);
   if (content !== NOTE_MISSING) return content !== undefined;
   if (!(await knowledgeCreate(ports, notePath, tag))) return false;
   try {
@@ -155,7 +162,7 @@ async function knowledgeAddNotes(
   names: string[],
   said: string[],
 ): Promise<boolean> {
-  const known = await knowledgeNames(ports, folder);
+  const known = await knowledgeNames(ports.documents, folder);
   for (const name of names) {
     if (!name || known.includes(name) || !knowledgeLegalName(name)) continue;
     const fault = knowledgeNameFault(name, known);
@@ -172,7 +179,7 @@ async function knowledgeAddNotes(
 }
 
 export async function knowledgeWrite(ports: SpecFlowPorts, source: string, ticket: KnowledgeTicket): Promise<KnowledgeAnswer> {
-  const repoName = knowledgeRepoName(ports.place.repo);
+  const repoName = await knowledgeRepoName(ports.history, ports.place.repo);
   if (repoName === undefined) {
     return { code: 1, text: `page not written: ${ports.place.repo} is no git repository. To clear it, run git init there` };
   }
@@ -184,7 +191,7 @@ export async function knowledgeWrite(ports: SpecFlowPorts, source: string, ticke
   if (refusal) return { code: 1, text: `page refused: ${refusal}` };
   const id = knowledgeValues(facts, 'id').join('\n');
   const page = `${KNOWLEDGE_PAGES}/${id}.md`;
-  let content = await knowledgeRead(ports, page);
+  let content = await knowledgeRead(ports.documents, page);
   if (content === NOTE_MISSING) {
     content = await knowledgeCreatePage(ports, sourceText, page, id, repoName);
     if (content === undefined) return { code: 1, text: `page not written: ${page} did not read back` };

@@ -1,12 +1,15 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { SpecFlowPorts } from '../../processes/spec-flow/io/index.ts';
 import { type ScratchFlow, scratchFlow } from '../../flow-record/scratch-flow.fixture.ts';
 import { FOLDER_VAULT_SWITCHES, setEmptyReads } from '../notes-folder/folder-vault.fixture.ts';
 import { knowledgeNameFault, knowledgeOpenRefusal, knowledgeTopics } from './knowledge-names.ts';
 import { type KnowledgeTicket, knowledge, knowledgeWrite } from './knowledge-pages.ts';
+import { SpawnedGit } from '../../lib/git-commands/index.ts';
+import { programGroups } from '../../lib/spawned-programs/index.ts';
+import { GitVersionHistory, GuardedGit } from '../version-history/index.ts';
 
 function testGit(dir: string, ...args: string[]): void {
   spawnSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.hooksPath=/dev/null', ...args]);
@@ -62,10 +65,12 @@ describe('flow: the knowledge pages', () => {
     );
   };
   const write = () => knowledgeWrite(ports, page, ticket);
+  const programs = programGroups();
 
   beforeAll(() => {
     flow = scratchFlow();
     ports = flow.ports;
+    ports.history = new GitVersionHistory(new GuardedGit(new SpawnedGit(programs, process.env), process.env));
     fake = flow.vaultFolder;
     pages = join(fake, 'Knowledge', 'Tickets');
     main = join(flow.folder, 'wt', 'app');
@@ -78,6 +83,8 @@ describe('flow: the knowledge pages', () => {
     topicNote('Needle');
     writeFileSync(join(fake, 'Knowledge', 'Topics', 'Needle.md'), 'needle in a topic, not on a page\n');
   });
+
+  afterAll(() => programs.endAll(0));
 
   it('flow: knowledge finds a page', async () => {
     expect(await knowledge(ports, 'needle')).toEqual({ code: 0, text: 'Knowledge/Tickets/ZZ-5.md' });
