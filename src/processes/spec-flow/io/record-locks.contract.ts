@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RecordLocks } from './spec-flow-ports.ts';
 
-const NOTE = 'Tickets/ZZ-1/01-analyst.md';
+const NOTE = 'Tickets/ZZ-1/01-first.md';
 const TURNS_INSIDE_WORK = 5;
 
 type Lock = (work: () => Promise<void>) => Promise<void>;
@@ -23,7 +23,7 @@ async function stepsOfTwoWorks(lock: Lock): Promise<string[]> {
 
 async function nextAfterThrow(lock: <T>(work: () => Promise<T>) => Promise<T>): Promise<{ failure: string; next: string }> {
   const failure = await lock(async () => {
-    throw new Error('the work failed');
+    throw new Error('the job failed');
   }).catch((error: unknown) => String(error));
   const next = await lock(async () => 'taken');
   return { failure, next };
@@ -31,7 +31,7 @@ async function nextAfterThrow(lock: <T>(work: () => Promise<T>) => Promise<T>): 
 
 export function recordLocksContract(name: string, setUp: () => RecordLocks): void {
   describe(`record locks contract: ${name}`, () => {
-    it('two works on one note do not overlap', async () => {
+    it('two jobs on one page path do not overlap', async () => {
       const locks = setUp();
 
       const steps = await stepsOfTwoWorks((work) => locks.note(NOTE, work));
@@ -39,7 +39,7 @@ export function recordLocksContract(name: string, setUp: () => RecordLocks): voi
       expect(steps).toEqual(['starts', 'ends', 'starts', 'ends']);
     });
 
-    it('a note lock taken again inside its own work runs at once', async () => {
+    it('a page lock taken again inside its own job runs at once', async () => {
       const locks = setUp();
 
       const inner = await locks.note(NOTE, () => locks.note(NOTE, async () => 'inner'));
@@ -47,15 +47,15 @@ export function recordLocksContract(name: string, setUp: () => RecordLocks): voi
       expect(inner).toBe('inner');
     });
 
-    it('a note whose work throws passes the throw on and is free for the next work', async () => {
+    it('a page whose job throws passes the throw on and is free for the next job', async () => {
       const locks = setUp();
 
       const seen = await nextAfterThrow((work) => locks.note(NOTE, work));
 
-      expect(seen).toEqual({ failure: 'Error: the work failed', next: 'taken' });
+      expect(seen).toEqual({ failure: 'Error: the job failed', next: 'taken' });
     });
 
-    it('two works on the board do not overlap', async () => {
+    it('two jobs under the shared lock do not overlap', async () => {
       const locks = setUp();
 
       const steps = await stepsOfTwoWorks((work) => locks.board(work));
@@ -63,12 +63,12 @@ export function recordLocksContract(name: string, setUp: () => RecordLocks): voi
       expect(steps).toEqual(['starts', 'ends', 'starts', 'ends']);
     });
 
-    it('a board whose work throws passes the throw on and is free for the next work', async () => {
+    it('the shared lock passes a throwing job on and is free for the next job', async () => {
       const locks = setUp();
 
       const seen = await nextAfterThrow((work) => locks.board(work));
 
-      expect(seen).toEqual({ failure: 'Error: the work failed', next: 'taken' });
+      expect(seen).toEqual({ failure: 'Error: the job failed', next: 'taken' });
     });
   });
 }

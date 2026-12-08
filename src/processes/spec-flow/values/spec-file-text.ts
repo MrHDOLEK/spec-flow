@@ -31,6 +31,10 @@ export function fieldOf(text: string, name: string): string {
   return line === undefined ? '' : line.slice(prefix.length).replace(/^ */, '');
 }
 
+export function dedicatedBranchOf(text: string): string | undefined {
+  return linesOf(text).includes(DEDICATED_LINE) ? fieldOf(text, 'branch') : undefined;
+}
+
 export function mapFrontmatter(lines: string[], change: (line: string) => string[]): string[] {
   let fences = 0;
   return lines.flatMap((line) => {

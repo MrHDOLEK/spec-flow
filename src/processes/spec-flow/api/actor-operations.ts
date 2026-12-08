@@ -6,7 +6,7 @@ import type { ActorRole } from '../../../core/process-engine/values/index.ts';
 import type { Redactor } from '../../../lib/secret-redaction/index.ts';
 import { NodeTextFiles } from '../../../lib/text-files/index.ts';
 import type { SpecFlowPorts } from '../io/index.ts';
-import { lockedNote, writeFinalReview } from '../io/index.ts';
+import { alignFileTables, lockedNote, writeFinalReview } from '../io/index.ts';
 import {
   ACTOR_OPERATION_DESCRIPTIONS,
   ACTOR_REFUSALS,
@@ -26,7 +26,6 @@ import {
   type Spec,
   actorScopeLines,
   actorShapes,
-  alignFileTables,
   alignedText,
   escapeRefusal,
   isActor,

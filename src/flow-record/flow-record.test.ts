@@ -10,9 +10,9 @@ import { guardedVault } from '../adapters/note-write-lock/index.ts';
 import { type GhStandIn, ghStandIn, repoViewJson } from '../adapters/version-history/gh-stand-in.fixture.ts';
 import { autoAnswers, finished, noteLog, openNote, sectionLine, setSection } from '../processes/spec-flow/io/index.ts';
 import { autoPrCheck, openPullRequest, git, repoPlace } from '../adapters/version-history/index.ts';
-import { notePath, pausedRows, type RepoPlace, withRowResults } from '../processes/spec-flow/values/index.ts';
+import { notePath, pausedRows, type RepoPlace, type Spec, withRowResults } from '../processes/spec-flow/values/index.ts';
 import { type ScratchFlow, scratchFlow } from './scratch-flow.fixture.ts';
-import { type Spec, resolveSpec } from '../adapters/spec-files/index.ts';
+import { resolveSpec } from '../adapters/spec-files/index.ts';
 import {
   appendPostmortem,
   bump,

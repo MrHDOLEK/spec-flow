@@ -4,6 +4,7 @@ import { type Client, createClient, type InStatement } from '@libsql/client';
 import type { Language } from '../../core/process-engine/values/index.ts';
 import { noteFacts, noteLinks } from './note-facts.ts';
 import { errorText } from '../../lib/error-text/index.ts';
+import { Pipeline } from '../../lib/pipeline/index.ts';
 
 export const NOTES_INDEX_FILE = 'notes-index.db';
 export const BUSY_TIMEOUT_MS = 5000;
@@ -79,6 +80,10 @@ export type RankedNote = { path: string; snippet: string };
 export type ConnectionSettings = { journalMode: string; busyTimeout: number };
 
 type FileStamp = { mtime: string; size: number };
+
+type IndexedRows = { readonly client: Client; readonly indexed: Map<string, string> };
+
+type IndexChanges = { readonly client: Client; readonly statements: InStatement[]; readonly count: number };
 
 export function notesIndexFile(home: string): string {
   return join(home, '.local', 'state', 'spec-run', NOTES_INDEX_FILE);
@@ -290,10 +295,13 @@ export class NotesIndex {
     }
   }
 
-  async refresh(): Promise<number> {
+  async #indexedRows(): Promise<IndexedRows> {
     const client = await this.#connection();
     const rows = await client.execute('SELECT path, mtime, size FROM note');
-    const indexed = new Map(rows.rows.map((row) => [String(row.path), `${String(row.mtime)} ${String(row.size)}`]));
+    return { client, indexed: new Map(rows.rows.map((row) => [String(row.path), `${String(row.mtime)} ${String(row.size)}`])) };
+  }
+
+  #changes({ client, indexed }: IndexedRows): IndexChanges {
     const statements: InStatement[] = [];
     let count = 0;
     for (const path of markdownFiles(this.#options.root)) {
@@ -308,13 +316,27 @@ export class NotesIndex {
       statements.push(...this.#removalStatements(gone));
       count += 1;
     }
+    return { client, statements, count };
+  }
+
+  async #written({ client, statements, count }: IndexChanges): Promise<number> {
     if (statements.length > 0) await client.batch(statements, 'write');
     return count;
   }
 
+  async refresh(): Promise<number> {
+    return this.#written(this.#changes(await this.#indexedRows()));
+  }
+
+  #reindexPipeline(): Pipeline<void, number> {
+    return Pipeline.of({ name: 'index dropped', apply: (): void => this.drop() })
+      .pipe({ name: 'rows read', apply: () => this.#indexedRows() })
+      .pipe({ name: 'changes listed', apply: (rows: IndexedRows) => this.#changes(rows) })
+      .pipe({ name: 'changes written', apply: (changes: IndexChanges) => this.#written(changes) });
+  }
+
   async rebuild(): Promise<number> {
-    this.drop();
-    return this.refresh();
+    return this.#reindexPipeline().run();
   }
 
   async matching(words: string[], folder: string): Promise<string[]> {

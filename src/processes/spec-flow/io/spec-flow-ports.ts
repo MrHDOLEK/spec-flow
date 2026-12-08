@@ -40,6 +40,17 @@ export interface Branches {
   worktreeOpened(place: RepoPlace, branch: string): RepoPlace;
 }
 
+export type WorktreeClosing = { readonly closed: boolean; readonly text: string; readonly main?: string };
+
+export type PullRequestText = { readonly title: string; readonly body: string };
+
+export interface SpecClosing {
+  commitSpec(repo: string, specPath: string, id: string): Promise<string | undefined>;
+  pullRequest(place: RepoPlace, text: PullRequestText): Promise<string>;
+  mainCheckout(repo: string): Promise<string>;
+  closeWorktree(repo: string, branch: string | undefined): Promise<WorktreeClosing>;
+}
+
 export type KnowledgeAnswer = { code: number; text: string };
 
 export type KnowledgeTicket = { id: string; ticketFolder: string };
@@ -60,6 +71,7 @@ export type SpecFlowPorts = {
   noteRules: NoteRules;
   specFiles: SpecFiles;
   branches: Branches;
+  closing: SpecClosing;
   knowledge: ContextSource;
   knowledgeRecord: KnowledgeRecord;
 };

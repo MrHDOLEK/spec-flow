@@ -1,11 +1,8 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { SpecFlowPorts } from '../../processes/spec-flow/io/index.ts';
-import { BOARD, FlowFailure, INDEX_MARKER, SPEC_CARD, type Spec } from '../../processes/spec-flow/values/index.ts';
-import { fieldOf, frontmatterHas, linesOf, mapFrontmatter, readSpecLines, writeSpecLines } from './spec-file.ts';
-
-export { INDEX_MARKER, SPEC_CARD } from '../../processes/spec-flow/values/index.ts';
-export type { Spec } from '../../processes/spec-flow/values/index.ts';
+import { BOARD, FlowFailure, INDEX_MARKER, SPEC_CARD, type Spec, fieldOf, frontmatterHas, linesOf, mapFrontmatter, repositoryRelative } from '../../processes/spec-flow/values/index.ts';
+import { readSpecLines, writeSpecLines } from './spec-file.ts';
 
 export async function specCheck(ports: SpecFlowPorts): Promise<void> {
   if (/^## Backlog/m.test(await ports.documents.run('read', { path: BOARD }))) return;
@@ -73,10 +70,6 @@ function specFileFor(ports: SpecFlowPorts, id: string | undefined): string[] {
     .slice(0, 2);
 }
 
-export function specRelativePath(ports: SpecFlowPorts, path: string): string {
-  return path.startsWith(`${ports.place.repo}/`) ? path.slice(ports.place.repo.length + 1) : path;
-}
-
 export function specOf(ports: SpecFlowPorts, path: string, text: string): Spec {
   const name = basename(path, '.md');
   const ticketFolder = `Tickets/${name}`;
@@ -121,7 +114,7 @@ export async function vaultOpen(ports: SpecFlowPorts, spec: Spec): Promise<void>
   const step = fieldOf(text, 'step');
   const status = fieldOf(text, 'status');
   const { branch, branchTag, repoName } = ports.place;
-  const relative = specRelativePath(ports, spec.path);
+  const relative = repositoryRelative(ports.place.repo, spec.path);
   const folder = spec.ticketFolder;
   const now = ports.clock.now();
   const today = ports.clock.today();

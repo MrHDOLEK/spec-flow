@@ -46,8 +46,7 @@
       "includes": [
         "src/core/process-engine/**",
         "src/processes/**",
-        "!src/processes/*/values/**",
-        "!src/processes/spec-flow/io/**"
+        "!src/processes/*/values/**"
       ]
     },
     {

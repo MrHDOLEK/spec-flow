@@ -5,19 +5,17 @@ import {
   ACTORS,
   AUTO_ANSWER_MARK,
   type CriticLevel,
-  FlowFailure,
   LEFT_AUTO_TEXT,
   LOG_MARKER,
   NOTE_ACTOR_LINE,
   autoAnswerLine,
-  blankBodyRefusal,
   datedLine,
   finished as finishedNote,
   headingMarker,
   notePath,
   openedNoteText,
 } from '../values/index.ts';
-import { setSection as textWithSection } from '../../../lib/markdown-sections/index.ts';
+import { sectionWritePipeline } from './section-write.pipeline.ts';
 
 const OPENED_LINE = 'opened';
 
@@ -41,14 +39,7 @@ export async function openNote(
 }
 
 export async function setSection(ports: SpecFlowPorts, note: string, section: string, body: string | undefined): Promise<void> {
-  if (body === undefined || !/\S/.test(body)) throw new FlowFailure(blankBodyRefusal(note, section));
-  const fixed = ports.noteRules.fixedSection(section, body);
-  const marker = headingMarker(section);
-  await lockedNote(ports, note, async () => {
-    const edit = textWithSection(await ports.documents.read(note, marker), section, fixed);
-    ports.noteRules.refuseFaultySection(section, fixed, ports.noteRules.keptLines(section, edit.replaced.join('\n')));
-    await ports.documents.write(note, edit.text, marker);
-  });
+  await sectionWritePipeline(ports).run({ path: note, section, body });
 }
 
 export async function sectionLine(ports: SpecFlowPorts, note: string, section: string, text: string): Promise<string> {

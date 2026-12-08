@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { sectionOf } from '../../../lib/markdown-sections/index.ts';
 import { ACTORS } from '../values/index.ts';
+import { LINE_SECTION, SPEC_RECORDS_CONTRACT } from '../values/record-samples.fixture.ts';
 import type { FlowRecord } from './spec-records.port.ts';
 
-const [ACTOR = 'analyst', OTHER_ACTOR = 'researcher'] = ACTORS;
+const [ACTOR = '', OTHER_ACTOR = ''] = ACTORS;
 const FIRST_BODY = '### Q1 — Which?\n\n**Answer:** —';
 const SECOND_BODY = '### Q1 — Which?\n\n**Answer:** the first';
 const DATED_LINE = /^- .+ — /;
@@ -19,8 +20,8 @@ async function sectionText(record: FlowRecord, section: string): Promise<string[
 }
 
 export function specRecordsContract(name: string, setUp: () => FlowRecord): void {
-  describe(`spec records contract: ${name}`, () => {
-    it('clarify reads back the body that setClarify wrote', async () => {
+  describe(`${SPEC_RECORDS_CONTRACT}: ${name}`, () => {
+    it('the body that setClarify wrote reads back', async () => {
       const record = await openedRecord(setUp);
 
       await record.setClarify(ACTOR, FIRST_BODY);
@@ -38,7 +39,7 @@ export function specRecordsContract(name: string, setUp: () => FlowRecord): void
       expect({ clarify: await record.clarify(ACTOR), log: await sectionText(record, 'Log') }).toEqual({ clarify: SECOND_BODY, log: logBefore });
     });
 
-    it('setClarify refuses a blank body and leaves the note as it was', async () => {
+    it('setClarify refuses a blank body and leaves the text as it was', async () => {
       const record = await openedRecord(setUp);
       const before = await record.noteText(ACTOR);
 
@@ -51,22 +52,22 @@ export function specRecordsContract(name: string, setUp: () => FlowRecord): void
     it('noteLog adds a dated line as the last line of the log', async () => {
       const record = await openedRecord(setUp);
 
-      await record.noteLog(ACTOR, 'work started');
+      await record.noteLog(ACTOR, 'step started');
 
       const last = (await sectionText(record, 'Log')).filter((line) => line !== '').at(-1) ?? '';
-      expect([DATED_LINE.test(last), last.replace(DATED_LINE, '')]).toEqual([true, 'work started']);
+      expect([DATED_LINE.test(last), last.replace(DATED_LINE, '')]).toEqual([true, 'step started']);
     });
 
     it('sectionLine adds a dated line to its section', async () => {
       const record = await openedRecord(setUp);
 
-      await record.sectionLine(ACTOR, 'Feedback', 'looks right');
+      await record.sectionLine(ACTOR, LINE_SECTION, 'looks right');
 
-      const lines = (await sectionText(record, 'Feedback')).filter((line) => line !== '');
+      const lines = (await sectionText(record, LINE_SECTION)).filter((line) => line !== '');
       expect(lines.map((line) => [DATED_LINE.test(line), line.replace(DATED_LINE, '')])).toEqual([[true, 'looks right']]);
     });
 
-    it('openNote of an open note keeps it as it is', async () => {
+    it('openNote of an opened page keeps it as it is', async () => {
       const record = await openedRecord(setUp);
       await record.setClarify(ACTOR, FIRST_BODY);
       const before = await record.noteText(ACTOR);
@@ -76,7 +77,7 @@ export function specRecordsContract(name: string, setUp: () => FlowRecord): void
       await expect(record.noteText(ACTOR)).resolves.toBe(before);
     });
 
-    it('noteText of a note that nobody opened is undefined', async () => {
+    it('noteText of a page that nobody opened is undefined', async () => {
       const record = await openedRecord(setUp);
 
       const text = await record.noteText(OTHER_ACTOR);

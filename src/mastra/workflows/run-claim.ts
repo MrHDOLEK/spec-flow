@@ -12,7 +12,6 @@ export type Claim = (ClaimedOpening<RunSnapshot> & { runId: string }) | { kind: 
 
 const claimPolicy: LockPolicy = {
   holderFile: 'inside',
-  halfMadeMs: 10_000,
   liveHolderMs: Number.POSITIVE_INFINITY,
   strayOwnPid: 'dead',
   tries: 1,

@@ -11,6 +11,7 @@ import {
   knowledgeTopics,
 } from './knowledge-names.ts';
 import { escapeRegex } from '../../lib/regex-literal/index.ts';
+import { Pipeline, StageRefused } from '../../lib/pipeline/index.ts';
 import { isSpecId } from '../../processes/spec-flow/values/index.ts';
 import type { Documents } from '../../core/process-engine/io/index.ts';
 
@@ -174,30 +175,82 @@ async function knowledgeAddNotes(
   return true;
 }
 
+type NamedRepository = { readonly source: string; readonly ticket: KnowledgeTicket | undefined; readonly repoName: string };
+
+type CheckedPage = NamedRepository & { readonly sourceText: string; readonly id: string };
+
+const WRITE_STAGE = {
+  repositoryNamed: 'repository named',
+  stopChecked: 'stop checked',
+  pageChecked: 'page checked',
+  pageWritten: 'page written',
+  namesAdded: 'names added',
+} as const;
+
+function pageNotWritten(stage: (typeof WRITE_STAGE)[keyof typeof WRITE_STAGE], text: string): StageRefused {
+  return new StageRefused(stage, text);
+}
+
+function knowledgeWritePipeline(ports: SpecFlowPorts): Pipeline<{ source: string; ticket: KnowledgeTicket | undefined }, KnowledgeAnswer> {
+  return Pipeline.of({
+    name: WRITE_STAGE.repositoryNamed,
+    apply: async (input: { source: string; ticket: KnowledgeTicket | undefined }): Promise<NamedRepository> => {
+      const repoName = await knowledgeRepoName(ports.history, ports.place.repo);
+      if (repoName === undefined) {
+        throw pageNotWritten(WRITE_STAGE.repositoryNamed, `page not written: ${ports.place.repo} is no git repository. To clear it, run git init there`);
+      }
+      return { ...input, repoName };
+    },
+  })
+    .pipe({
+      name: WRITE_STAGE.stopChecked,
+      apply: async (named: NamedRepository): Promise<NamedRepository> => {
+        const stopReason = await knowledgeStopReason(ports, named.repoName, named.ticket?.id);
+        if (stopReason) throw pageNotWritten(WRITE_STAGE.stopChecked, `page not written: ${stopReason}`);
+        return named;
+      },
+    })
+    .pipe({
+      name: WRITE_STAGE.pageChecked,
+      apply: async (named: NamedRepository): Promise<CheckedPage> => {
+        const sourceText = named.source.replace(/\n+$/, '');
+        const facts = knowledgeFacts(sourceText);
+        const refusal = await knowledgeRefusal(ports, sourceText, facts, named.ticket);
+        if (refusal) throw pageNotWritten(WRITE_STAGE.pageChecked, `page refused: ${refusal}`);
+        return { ...named, sourceText, id: knowledgeValues(facts, 'id').join('\n') };
+      },
+    })
+    .pipe({
+      name: WRITE_STAGE.pageWritten,
+      apply: async (checked: CheckedPage): Promise<Fact[]> => {
+        const page = `${KNOWLEDGE_PAGES}/${checked.id}.md`;
+        let content = await knowledgeRead(ports.documents, page);
+        if (content === NOTE_MISSING) {
+          content = await knowledgeCreatePage(ports, checked.sourceText, page, checked.id, checked.repoName);
+          if (content === undefined) throw pageNotWritten(WRITE_STAGE.pageWritten, `page not written: ${page} did not read back`);
+        } else if (content === undefined) {
+          throw pageNotWritten(WRITE_STAGE.pageWritten, `page not written: no content from ${page}: the vault is silent, or the page is empty`);
+        }
+        return knowledgeFacts(content);
+      },
+    })
+    .pipe({
+      name: WRITE_STAGE.namesAdded,
+      apply: async (facts: Fact[]): Promise<KnowledgeAnswer> => {
+        const said: string[] = [];
+        const written =
+          (await knowledgeAddNotes(ports, KNOWLEDGE_TOPICS, '#topic', knowledgeValues(facts, 'topics'), said)) &&
+          (await knowledgeAddNotes(ports, KNOWLEDGE_REPOS, '#repo', knowledgeValues(facts, 'repo'), said));
+        return { code: written ? 0 : 1, text: said.join('\n') };
+      },
+    });
+}
+
 export async function knowledgeWrite(ports: SpecFlowPorts, source: string, ticket: KnowledgeTicket | undefined): Promise<KnowledgeAnswer> {
-  const repoName = await knowledgeRepoName(ports.history, ports.place.repo);
-  if (repoName === undefined) {
-    return { code: 1, text: `page not written: ${ports.place.repo} is no git repository. To clear it, run git init there` };
+  try {
+    return await knowledgeWritePipeline(ports).run({ source, ticket });
+  } catch (error) {
+    if (error instanceof StageRefused) return { code: 1, text: error.reason };
+    throw error;
   }
-  const stopReason = await knowledgeStopReason(ports, repoName, ticket?.id);
-  if (stopReason) return { code: 1, text: `page not written: ${stopReason}` };
-  const sourceText = source.replace(/\n+$/, '');
-  let facts = knowledgeFacts(sourceText);
-  const refusal = await knowledgeRefusal(ports, sourceText, facts, ticket);
-  if (refusal) return { code: 1, text: `page refused: ${refusal}` };
-  const id = knowledgeValues(facts, 'id').join('\n');
-  const page = `${KNOWLEDGE_PAGES}/${id}.md`;
-  let content = await knowledgeRead(ports.documents, page);
-  if (content === NOTE_MISSING) {
-    content = await knowledgeCreatePage(ports, sourceText, page, id, repoName);
-    if (content === undefined) return { code: 1, text: `page not written: ${page} did not read back` };
-  } else if (content === undefined) {
-    return { code: 1, text: `page not written: no content from ${page}: the vault is silent, or the page is empty` };
-  }
-  facts = knowledgeFacts(content);
-  const said: string[] = [];
-  const written =
-    (await knowledgeAddNotes(ports, KNOWLEDGE_TOPICS, '#topic', knowledgeValues(facts, 'topics'), said)) &&
-    (await knowledgeAddNotes(ports, KNOWLEDGE_REPOS, '#repo', knowledgeValues(facts, 'repo'), said));
-  return { code: written ? 0 : 1, text: said.join('\n') };
 }

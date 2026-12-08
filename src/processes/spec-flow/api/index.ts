@@ -1,8 +1,8 @@
 export type { BoardAction, NewSpecOptions } from './flow-requests.ts';
 export { actorContextFor } from './actor-context.ts';
 export { SESSION_SERVER_INSTRUCTIONS, SESSION_SERVER_NAME, SPEC_TRACE_KEY } from '../values/index.ts';
-export type { FlowRecord, SpecFlowPorts } from '../io/index.ts';
-export { boardInit, boardShow, boardSync, vaultSpecRecord } from '../io/index.ts';
+export type { SpecFlowPorts } from '../io/index.ts';
+export { alignFileTables, boardInit, boardShow, boardSync, vaultSpecRecord } from '../io/index.ts';
 export { boardLockPath } from '../values/index.ts';
 export type { ActorServerFactory, NotesBackend, NotesBackendKind } from '../../../core/process-engine/io/index.ts';
 export { ACTOR_MARKER_NAME } from '../../../core/process-engine/values/index.ts';
@@ -11,4 +11,6 @@ export { actorOperations, actorOperationsFor, actorTools } from './actor-operati
 export type { SessionContext } from './session-operations.ts';
 export { sessionLine, sessionOperations, sessionTools } from './session-operations.ts';
 export { specNew } from './spec-opening.ts';
+export type { SpecRunRecord } from '../operators/index.ts';
+export { specRunRecord } from '../operators/index.ts';
 export { FLOW_SERVER_NAME, POSTMORTEM_ACTION, plainBody, plainLine, specNewRefusal } from '../values/index.ts';

@@ -43,7 +43,7 @@ import { ownerCommand, type RunPlace } from '../../owner-prompts/owner-commands.
 import { RunActivity } from '../../run-progress/run-activity.ts';
 import { decideStop, suspendLine, type Suspension } from '../../run-stops/named-stops.ts';
 import type { TerminalHosts } from '../../adapters/terminal-panels/index.ts';
-import type { FlowRecord } from '../../processes/spec-flow/io/index.ts';
+import type { SpecRunRecord } from '../../processes/spec-flow/operators/index.ts';
 import type { LineRecorder } from '../../core/process-engine/storage/index.ts';
 import { ExecutionScope, RecordedAppend } from '../../core/process-engine/runtime/index.ts';
 import { SPEC_LOG } from './flow-record-port.ts';
@@ -76,7 +76,7 @@ export type RunSshAgents = {
 export type RunHosts = (warn: (line: string) => void) => TerminalHosts;
 
 export type RunControlDeps = {
-  record: FlowRecord;
+  record: SpecRunRecord;
   store: RunStore;
   terminal: OwnerTerminal;
   processes: ActorProcesses;
@@ -134,7 +134,7 @@ export class RunControl implements LaunchRun, RunPlace {
   readonly interrupts = new Map<string, () => void>();
   readonly promptQueue: PromptQueue;
   readonly queue: PermissionAsker;
-  readonly own: FlowRecord;
+  readonly own: SpecRunRecord;
   readonly snapshot: RunSnapshot;
   readonly inbox: NoteInbox;
   observation: RunObservation | undefined;
@@ -301,7 +301,7 @@ export class RunControl implements LaunchRun, RunPlace {
     return { step, stepIndex: actors.indexOf(step), place: { waitFor: this.#deps.waitFor ?? DEFAULT_WAIT_FOR }, humanRound };
   }
 
-  get record(): FlowRecord {
+  get record(): SpecRunRecord {
     return this.#deps.record;
   }
 
@@ -321,10 +321,10 @@ export class RunControl implements LaunchRun, RunPlace {
     return this.redactor.redact(plainLine(text));
   }
 
-  #ownRecord(record: FlowRecord): FlowRecord {
+  #ownRecord(record: SpecRunRecord): SpecRunRecord {
     const shownLine = (text: string): string => this.#shownLine(text);
     const shownBody = (text: string): string => this.redactor.redact(plainBody(text));
-    const own: Partial<FlowRecord> = {
+    const own: Partial<SpecRunRecord> = {
       setClarify: (actor, body) => record.setClarify(actor, shownBody(body)),
       addDecision: (line) => record.addDecision(shownLine(line)),
       sectionLine: (actor, section, text) => record.sectionLine(actor, section, shownLine(text)),
@@ -348,7 +348,7 @@ export class RunControl implements LaunchRun, RunPlace {
     };
     return new Proxy(record, {
       get: (target, name) => {
-        const value = Object.hasOwn(own, name) ? own[name as keyof FlowRecord] : Reflect.get(target, name);
+        const value = Object.hasOwn(own, name) ? own[name as keyof SpecRunRecord] : Reflect.get(target, name);
         return typeof value === 'function' ? value.bind(target) : value;
       },
     });

@@ -2,9 +2,9 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, utimesSync, writeFil
 import { basename, join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
-import { BOARD } from '../processes/spec-flow/values/index.ts';
+import { BOARD, type Spec } from '../processes/spec-flow/values/index.ts';
 import { type ScratchFlow, scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
-import { type Spec, resolveSpec } from '../adapters/spec-files/index.ts';
+import { resolveSpec } from '../adapters/spec-files/index.ts';
 import { specNew } from '../processes/spec-flow/api/index.ts';
 import { boardInit, boardRebuild, moveCard } from '../processes/spec-flow/io/index.ts';
 

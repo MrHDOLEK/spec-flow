@@ -38,12 +38,11 @@ export { ACTOR_NAMES, SPEC_FLOW_SETTINGS, actorSettingsSchema } from './spec-flo
 export { FlowFailure } from './flow-failure.ts';
 export { badSpecId, isSpecId, SPEC_ID_FORM, specIdSchema } from './spec-id-form.ts';
 export { SESSION_SERVER_INSTRUCTIONS, SESSION_SERVER_NAME } from './session-server-name.ts';
-export { alignFileTables } from './markdown-table-file.ts';
 export { pausedRows, withRowResults } from './gate-rows.ts';
 export { LOG_LINE, datedLine, filledLines, finished, isActor, lineText, logLines, sectionBody, sectionLines } from './note-format.ts';
 export { CONSTRAINTS_LINE, SUMMARY_PART_LINES } from './summary-parts.ts';
 export type { Spec, WorktreeWord } from './spec-file-text.ts';
-export { DEDICATED_LINE, INDEX_MARKER, SPEC_CARD, fieldOf, fileText, frontmatterHas, linesOf, mapFrontmatter, withFlags } from './spec-file-text.ts';
+export { DEDICATED_LINE, INDEX_MARKER, SPEC_CARD, dedicatedBranchOf, fieldOf, fileText, frontmatterHas, linesOf, mapFrontmatter, withFlags } from './spec-file-text.ts';
 export { DEFAULT_VAULT_NAME } from './vault-name.ts';
 export type { CriticLevel } from './note-texts.ts';
 export {
@@ -159,3 +158,6 @@ export {
   writesFinalReviewAt,
   writesHandOffAs,
 } from './actor-operation-texts.ts';
+export { CRITIC_LEVELS, closedSpecRefusal, criticLevelRefusal, pullRequestBody, pullRequestTitle, repositoryRelative } from './spec-record-texts.ts';
+export type { CloseItem } from './close-items.ts';
+export { CLOSE_FACT, CLOSE_ITEM, CLOSE_SEQUENCE, SPEC_NOT_CLOSED } from './close-items.ts';

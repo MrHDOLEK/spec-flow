@@ -65,3 +65,38 @@ export class Pipeline<In, Out> {
     return value as Out;
   }
 }
+
+export type ImmediateStage<In, Out> = { readonly name: string; readonly apply: Transformer<In, Out> };
+
+type AnyImmediateStage = ImmediateStage<unknown, unknown>;
+
+export class ImmediatePipeline<In, Out> {
+  readonly #stages: readonly AnyImmediateStage[];
+
+  private constructor(stages: readonly AnyImmediateStage[]) {
+    this.#stages = stages;
+  }
+
+  static of<In, Out>(first: ImmediateStage<In, Out>): ImmediatePipeline<In, Out> {
+    return new ImmediatePipeline<In, Out>([first as AnyImmediateStage]);
+  }
+
+  pipe<Next>(stage: ImmediateStage<Out, Next>): ImmediatePipeline<In, Next> {
+    return new ImmediatePipeline<In, Next>([...this.#stages, stage as AnyImmediateStage]);
+  }
+
+  run(input: In, observer: StageObserver = SILENT): Out {
+    let value: unknown = input;
+    for (const stage of this.#stages) {
+      observer.started(stage.name);
+      try {
+        value = stage.apply(value);
+      } catch (error) {
+        observer.failed(stage.name, error);
+        throw error;
+      }
+      observer.ended(stage.name);
+    }
+    return value as Out;
+  }
+}

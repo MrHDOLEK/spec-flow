@@ -5,7 +5,7 @@ import { EXIT } from '../../cli.ts';
 import { alignTables } from '../../lib/markdown-sections/index.ts';
 import { ScriptedTerminal } from './actor-script.fixture.ts';
 import { QA_UNFINISHED } from './run-engine.ts';
-import { pullRequestTitle } from '../../processes/spec-flow/io/index.ts';
+import { pullRequestTitle } from '../../processes/spec-flow/values/index.ts';
 import { type ToolAct, writeFeedback } from './tool-launch.fixture.ts';
 import { quietGit } from './vault-scene.fixture.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';

@@ -2,10 +2,10 @@ import { writeFileSync } from 'node:fs';
 import { noteLog, setSection } from '../../processes/spec-flow/io/index.ts';
 import { notePath } from '../../processes/spec-flow/values/index.ts';
 import { folderRecord, type FolderRecord } from '../../loop-limits/folder-record.fixture.ts';
-import type { FlowRecord } from '../../processes/spec-flow/io/index.ts';
+import type { SpecRunRecord } from '../../processes/spec-flow/operators/index.ts';
 import type { BoardColumn } from '../../processes/spec-flow/values/index.ts';
 
-export type FakeFlowRecord = FlowRecord & {
+export type FakeFlowRecord = SpecRunRecord & {
   folder: FolderRecord;
   cards: BoardColumn[];
   decisions: string[];

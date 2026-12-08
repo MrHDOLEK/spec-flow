@@ -22,7 +22,7 @@ export function repositoryFilesContract(name: string, setUp: () => RepositoryFil
 
     it('a written text reads back whole, and its file is there', () => {
       const { files, folder } = setUp();
-      const path = `${folder}/note.md`;
+      const path = `${folder}/page.md`;
 
       files.write(path, 'first\n\n');
 
@@ -38,13 +38,13 @@ export function repositoryFilesContract(name: string, setUp: () => RepositoryFil
       expect(files.has(path)).toBe(true);
     });
 
-    it('the spec cards are the markdown files under the root that hold the card line, at any depth, in path order', () => {
+    it('specCards lists the markdown files under the root that hold the SPEC_CARD line, at any depth, in path order', () => {
       const { files, folder } = setUp();
       const root = `${folder}/specs`;
       files.makeFolder(`${root}/deep`);
       files.write(`${root}/ZZ-2-second.md`, CARD_TEXT);
       files.write(`${root}/deep/ZZ-1-first.md`, CARD_TEXT);
-      files.write(`${root}/README.md`, 'no card\n');
+      files.write(`${root}/README.md`, 'no marker\n');
       files.write(`${root}/ZZ-3-text.txt`, CARD_TEXT);
       files.write(`${folder}/ZZ-4-outside.md`, CARD_TEXT);
 

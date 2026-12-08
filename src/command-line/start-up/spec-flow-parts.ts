@@ -1,10 +1,10 @@
 import { type TextClock, systemTextClock } from '../../lib/clock/index.ts';
 import {
   type BoardAction,
-  type FlowRecord,
   type NewSpecOptions,
   type NotesBackend,
   type SpecFlowPorts,
+  type SpecRunRecord,
   type ActorServerFactory,
   FLOW_SERVER_NAME,
   actorContextFor,
@@ -14,6 +14,7 @@ import {
   boardShow,
   boardSync,
   specNew,
+  specRunRecord,
   vaultSpecRecord,
 } from '../../processes/spec-flow/api/index.ts';
 import type { DocumentCommands } from '../../core/process-engine/api/index.ts';
@@ -38,7 +39,7 @@ type OpenedRecord = { located: LocatedSpec; servers: ActorServers };
 type FlowToolServer = ReturnType<ActorServers['sdkToolServer']>;
 
 export type FlowParts = {
-  record(specId: string): Promise<FlowRecord>;
+  record(specId: string): Promise<SpecRunRecord>;
   actorServer: ActorServerFactory<FlowToolServer>;
   newSpec(options: NewSpecOptions): Promise<string>;
   board(action: BoardAction): Promise<string>;
@@ -60,7 +61,7 @@ export async function specFlowPorts(options: SpecFlowPortsOptions): Promise<Spec
   const env = options.env ?? process.env;
   const { vaultNameOf } = await import('../../adapters/notes-vault-plugin/index.ts');
   const { guardedVault, lockFolderOf, recordLocks } = await import('../../adapters/note-write-lock/index.ts');
-  const { GitVersionHistory, GuardedGit, gitBranches, repoPlace } = await import('../../adapters/version-history/index.ts');
+  const { GitVersionHistory, GuardedGit, gitBranches, gitSpecClosing, repoPlace } = await import('../../adapters/version-history/index.ts');
   const { DiskRepositoryFiles, diskSpecFiles } = await import('../../adapters/spec-files/index.ts');
   const { KnowledgeSource, vaultKnowledgeRecord } = await import('../../adapters/vault-knowledge/index.ts');
   const { MarkdownNoteRules, NOTES_LINT_FILE } = await import('../../adapters/note-lint/index.ts');
@@ -88,6 +89,7 @@ export async function specFlowPorts(options: SpecFlowPortsOptions): Promise<Spec
     noteRules: new MarkdownNoteRules(notesLintSettings(NOTES_LINT_FILE)),
     specFiles: diskSpecFiles,
     branches: gitBranches,
+    closing: gitSpecClosing,
     knowledge: new KnowledgeSource(documents),
     knowledgeRecord: vaultKnowledgeRecord,
   };
@@ -139,7 +141,7 @@ export function vaultFlowParts(options: SpecFlowPortsOptions): FlowParts {
       const { locateSpec } = await specFiles();
       const located = await locateSpec(await context(), specId);
       opened.set(specId, { located, servers: await actorServers() });
-      return vaultSpecRecord(located.ports, located.spec, located.closedText);
+      return specRunRecord(vaultSpecRecord(located.ports, located.spec, located.closedText), located.ports, located.spec, located.closedText);
     },
     actorServer(server) {
       const record = opened.get(server.specId);

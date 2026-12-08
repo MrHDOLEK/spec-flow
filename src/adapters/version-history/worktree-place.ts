@@ -2,7 +2,8 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { NodeTextFiles } from '../../lib/text-files/index.ts';
-import { FlowFailure, type RepoPlace, alignFileTables } from '../../processes/spec-flow/values/index.ts';
+import { alignFileTables } from '../../processes/spec-flow/io/index.ts';
+import { FlowFailure, type RepoPlace } from '../../processes/spec-flow/values/index.ts';
 import { branchTagOf, git } from './repo-place.ts';
 
 export function inLinkedWorktree(repo: string): boolean {

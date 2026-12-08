@@ -1,9 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEDICATED_LINE, type WorktreeWord } from '../../processes/spec-flow/values/index.ts';
-import { fieldOf, linesOf, mapFrontmatter, readSpecLines, writeSpecLines } from './spec-file.ts';
-
-export { DEDICATED_LINE };
+import { DEDICATED_LINE, type WorktreeWord, linesOf, mapFrontmatter } from '../../processes/spec-flow/values/index.ts';
+import { readSpecLines, writeSpecLines } from './spec-file.ts';
 
 export function worktreeWanted(specRoot: string, word: WorktreeWord): boolean {
   if (word === 'worktree') return true;
@@ -19,9 +17,4 @@ export function markDedicated(specPath: string): void {
     specPath,
     mapFrontmatter(lines, (line) => (line.startsWith('mode: ') ? [line, DEDICATED_LINE] : [line])),
   );
-}
-
-export function dedicatedBranchOf(specPath: string): string | undefined {
-  const text = readFileSync(specPath, 'utf8');
-  return linesOf(text).includes(DEDICATED_LINE) ? fieldOf(text, 'branch') : undefined;
 }

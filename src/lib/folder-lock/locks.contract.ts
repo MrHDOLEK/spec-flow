@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ManualClock } from '../clock/index.ts';
-import type { LockPolicy, Locks, StrayOwnPid } from './index.ts';
+import { HALF_MADE_GRACE_MS, type LockPolicy, type Locks, type StrayOwnPid } from './index.ts';
 
 const FIRST_PID = 101;
 const SECOND_PID = 202;
@@ -12,11 +12,17 @@ export type LocksUnderTest = {
   readonly living: Set<number>;
   readonly name: string;
   readonly policy: LockPolicy;
+  readonly halfMade: (name: string) => void;
+  readonly madeAt: (name: string) => number;
   readonly locksOf: (pid: number) => Locks;
 };
 
 function policyOf(site: LocksUnderTest, tries = 1, strayOwnPid: StrayOwnPid = 'dead'): LockPolicy {
   return { ...site.policy, liveHolderMs: LIVE_HOLDER_MS, strayOwnPid, tries, waitMs: WAIT_MS, busy: (name) => new Error(`busy ${name}`) };
+}
+
+async function clockAtMadeTime(site: LocksUnderTest): Promise<void> {
+  await site.clock.advance(Math.max(0, site.madeAt(site.name) - site.clock.now()));
 }
 
 function twoHolders(site: LocksUnderTest): { readonly first: Locks; readonly second: Locks } {
@@ -40,10 +46,24 @@ export function locksContract(label: string, setUp: () => LocksUnderTest): void 
       const site = setUp();
       const { first, second } = twoHolders(site);
       first.tryTake(site.name, policyOf(site), 'a');
+      await clockAtMadeTime(site);
 
       const young = second.tryTake(site.name, policyOf(site), 'b');
       await site.clock.advance(LIVE_HOLDER_MS + WAIT_MS);
       const old = second.tryTake(site.name, policyOf(site), 'b');
+
+      expect([young, old]).toEqual([false, true]);
+    });
+
+    it('a lock that its maker left with no holder is taken over only once it is older than the half-made grace', async () => {
+      const site = setUp();
+      const { first } = twoHolders(site);
+      site.halfMade(site.name);
+      await clockAtMadeTime(site);
+
+      const young = first.tryTake(site.name, policyOf(site), 'a');
+      await site.clock.advance(HALF_MADE_GRACE_MS + WAIT_MS);
+      const old = first.tryTake(site.name, policyOf(site), 'a');
 
       expect([young, old]).toEqual([false, true]);
     });

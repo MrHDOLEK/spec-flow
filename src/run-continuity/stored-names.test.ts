@@ -12,12 +12,13 @@ import { ActorProcesses } from '../adapters/coding-agent/index.ts';
 import { LaunchLog } from '../adapters/coding-agent/index.ts';
 import { actorOperations } from '../processes/spec-flow/api/index.ts';
 import { sessionLine, sessionTools } from '../processes/spec-flow/api/index.ts';
-import { ACTORS, handOffMissingLine, handOffWrittenLine, lineText, LOG_LINE, logLines } from '../processes/spec-flow/values/index.ts';
+import { ACTORS, CLOSE_FACT, CLOSE_ITEM, CLOSE_SEQUENCE, fieldOf, handOffMissingLine, handOffWrittenLine, lineText, LOG_LINE, logLines, withFlags } from '../processes/spec-flow/values/index.ts';
 import { OWNER_TOLD_DELIVERED, FLOW_SERVER_NAME, SESSION_SERVER_NAME, SPEC_TRACE_KEY } from '../processes/spec-flow/values/index.ts';
-import { RUNNERS, type RunStatus, subjectTraceMetadata } from '../core/process-engine/values/index.ts';
+import { RUNNERS, type RunStatus, type Sequences, subjectTraceMetadata } from '../core/process-engine/values/index.ts';
+import { sequencesAfter } from '../core/process-engine/reducers/index.ts';
 import { specFlowPorts } from '../command-line/start-up/index.ts';
 import { scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
-import { fieldOf, withFlags, specOf } from '../adapters/spec-files/index.ts';
+import { specOf } from '../adapters/spec-files/index.ts';
 import { extensionLine, limitReason, type LimitKind } from '../loop-limits/loop-limits.ts';
 import { ACCEPTED_RISK_LINE } from '../adapters/model-agent/index.ts';
 import { observabilityPath, storePath, storeUrl } from '../mastra/store-path.ts';
@@ -329,6 +330,20 @@ describe('stored names', () => {
       'writtenLines[].note',
     ]);
     expect(statusLine(row)).toBe('ZZ-2 suspended, actor architect, step work, stop blocks: the plan needs a decision, open questions Q1 (run ZZ-2-mxdg8r64-4242, pid 4242)');
+  });
+
+  it('the sequences record that slice 10 adds: its keys and the close item names', () => {
+    const sequences = Object.values(CLOSE_ITEM).reduce<Sequences | undefined>(
+      (record, item) => sequencesAfter(record, { kind: 'item-done', sequence: CLOSE_SEQUENCE, item, facts: { [CLOSE_FACT.closedLine]: 'closed' } }),
+      undefined,
+    );
+
+    const stored = JSON.parse(JSON.stringify({ sequences })) as unknown;
+
+    expect({ keys: sortedUnique(keyPaths(stored)), items: sequences?.[CLOSE_SEQUENCE]?.done }).toEqual({
+      keys: ['sequences', 'sequences.close', 'sequences.close.done', 'sequences.close.facts', 'sequences.close.facts.closedLine'],
+      items: ['close-turn', 'spec-closed', 'card-done', 'summary-deleted', 'postmortem-turn', 'spec-committed', 'pull-request', 'worktree-closed'],
+    });
   });
 
   it('the run statuses: five of 4b9efb0 and ended, which slice 0 adds', () => {

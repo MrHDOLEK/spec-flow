@@ -3,7 +3,7 @@ import type { AskedQuestion } from '../../owner-prompts/ask-owner.ts';
 import type { NotesBackendKind } from '../../core/process-engine/io/index.ts';
 import type { NamedStop } from '../../run-stops/named-stops.ts';
 import { alive } from '../../lib/spawned-programs/index.ts';
-import type { RunStatus } from '../../core/process-engine/values/index.ts';
+import type { RunStatus, Sequences } from '../../core/process-engine/values/index.ts';
 import { ExecutionRegistry } from '../../core/process-engine/runtime/index.ts';
 import type { Redactor } from '../../lib/secret-redaction/index.ts';
 import type { OpenedRun } from './run-session.ts';
@@ -48,6 +48,7 @@ export type RunSnapshot = {
   findings: Record<string, string>;
   postmortem: 'none' | 'entry' | 'ended' | 'done';
   postmortemEntry?: string;
+  sequences?: Sequences;
   slicesJoined?: boolean;
   mastraRunId?: string;
   notesBackend?: NotesBackendKind;

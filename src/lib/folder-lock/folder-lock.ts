@@ -7,13 +7,15 @@ const PID_FILE = 'pid';
 const TOKEN_FILE = 'owner';
 const HOLDER_SUFFIX = '.holder';
 
+export const HALF_MADE_GRACE_MS = 5_000;
+
 type HolderFile = 'inside' | 'beside';
 
 export type StrayOwnPid = 'dead' | 'live';
 
 export type LockPolicy = {
   readonly holderFile: HolderFile;
-  readonly halfMadeMs: number;
+  readonly halfMadeMs?: number;
   readonly liveHolderMs: number;
   readonly strayOwnPid: StrayOwnPid;
   readonly tries: number;
@@ -191,7 +193,7 @@ export class FolderLocks implements Locks {
   #due(name: string, found: FoundLock, policy: LockPolicy): boolean {
     const age = this.#clock.now() - found.madeAt;
     const { pid, token } = found.holder;
-    if (pid === undefined) return age > policy.halfMadeMs;
+    if (pid === undefined) return age > (policy.halfMadeMs ?? HALF_MADE_GRACE_MS);
     const live = pid === this.#ownPid ? this.#held.get(name) === token || policy.strayOwnPid === 'live' : this.#alive(pid);
     return !live || age > policy.liveHolderMs;
   }

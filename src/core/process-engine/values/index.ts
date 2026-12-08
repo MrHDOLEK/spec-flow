@@ -39,3 +39,5 @@ export type { OpenPrompt, PromptAnswer, TranscriptEvent, ViewEvent, ViewRow } fr
 export type { SettingsShape } from './settings-parts.ts';
 export { ENGINE_SETTINGS, placedPaths, positiveWhole, settingNames } from './settings-parts.ts';
 export type { ContextHit, FoundText, KnowledgeTexts } from './knowledge-texts.ts';
+export type { SequenceEvent, SequenceFacts, SequenceProgress, Sequences } from './sequence-progress.ts';
+export { NO_PROGRESS } from './sequence-progress.ts';

@@ -19,24 +19,19 @@ import {
   SESSION_MODE,
   SUMMARY_MARKER,
   type Spec,
-  WHERE_IT_STANDS,
   autoRefusal,
-  cardPrefix,
-  cardTags,
   fileText,
   isDefaultBranch,
   linesOf,
-  mapFrontmatter,
   noOpenAction,
   noPostmortemEntry,
   noSpecFile,
   postmortemPath,
   postmortemTitle,
-  specTags,
   summaryPath,
   withFlags,
 } from '../values/index.ts';
-import { setSection as textWithSection } from '../../../lib/markdown-sections/index.ts';
+import { stepProgressPipeline } from './step-progress.pipeline.ts';
 
 const SETTLED_MARKS = [REFUSED_MARK, LEFT_MARK];
 
@@ -63,43 +58,7 @@ export async function bump(
   line: string,
   recorder: LineRecorder = async () => {},
 ): Promise<void> {
-  const index = await ports.documents.read(spec.index, INDEX_MARKER);
-  const summary = summaryPath(spec);
-  const summaryText = notFound(await ports.documents.run('read', { path: summary }))
-    ? ''
-    : await ports.documents.read(summary, SUMMARY_MARKER);
-  const { id } = spec;
-  const today = ports.clock.today();
-  const now = ports.clock.now();
-  const tags = specTags(id, step, ports.place.branchTag, status);
-  const logLine = `- ${now} — ${line}`;
-  await recorder(logLine);
-  writeSpecLines(ports, spec.path, [
-    ...mapFrontmatter(specLines(ports, spec.path), (existing) => {
-      if (existing.startsWith('step: ')) return [`step: ${step}`];
-      if (existing.startsWith('status: ')) return [`status: ${status}`];
-      if (existing.startsWith('updated: ')) return [`updated: ${today}`];
-      if (existing.startsWith('tags: ')) return [`tags: ${tags}`];
-      return [existing];
-    }),
-    logLine,
-  ]);
-  const prefix = cardPrefix(id);
-  const newIndex = [
-    ...index.split('\n').map((existing) => {
-      if (existing.startsWith('step: ')) return `step: ${step}`;
-      if (existing.startsWith('status: ')) return `status: ${status}`;
-      if (existing.startsWith('updated: ')) return `updated: ${today}`;
-      if (existing.startsWith('tags: ')) return `tags: ${tags}`;
-      return existing.replace(prefix, cardTags(id, step));
-    }),
-    logLine,
-  ].join('\n');
-  await ports.documents.write(spec.index, newIndex, INDEX_MARKER);
-  if (summaryText) {
-    const { text } = textWithSection(summaryText, WHERE_IT_STANDS, [`${step} · ${status} — ${line} (${now})`]);
-    await ports.documents.write(summary, text, SUMMARY_MARKER);
-  }
+  await stepProgressPipeline(ports).run({ spec, step, status, line, recorder });
 }
 
 async function writeFlags(ports: SpecFlowPorts, spec: Spec, mode: string, auto: boolean, autonomy: string): Promise<void> {

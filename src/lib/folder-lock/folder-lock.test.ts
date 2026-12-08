@@ -3,10 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ManualClock } from '../clock/index.ts';
-import { FolderLocks, type LockPolicy } from './index.ts';
+import { FolderLocks, HALF_MADE_GRACE_MS, type LockPolicy } from './index.ts';
 import { locksContract } from './locks.contract.ts';
 
-const HALF_MADE_MS = 10_000;
 const DEAD_PID = 999_999;
 const OWN_PID = 101;
 const UNREADABLE = 0o000;
@@ -27,7 +26,6 @@ function scratch(): string {
 function policy(holderFile: LockPolicy['holderFile']): LockPolicy {
   return {
     holderFile,
-    halfMadeMs: HALF_MADE_MS,
     liveHolderMs: Number.POSITIVE_INFINITY,
     strayOwnPid: 'dead',
     tries: 1,
@@ -45,6 +43,8 @@ for (const holderFile of ['inside', 'beside'] as const) {
       living,
       name: join(scratch(), 'thing.lock'),
       policy: policy(holderFile),
+      halfMade: (name) => mkdirSync(name),
+      madeAt: (name) => statSync(name).mtimeMs,
       locksOf: (pid) => new FolderLocks({ clock, alive: (holder) => living.has(holder), ownPid: pid }),
     };
   });
@@ -55,7 +55,7 @@ describe('folder locks', () => {
     const name = join(scratch(), 'thing.lock');
     mkdirSync(name);
     writeFileSync(join(name, 'pid'), pid);
-    const clock = new ManualClock(statSync(name).mtimeMs + HALF_MADE_MS - 1);
+    const clock = new ManualClock(statSync(name).mtimeMs + HALF_MADE_GRACE_MS - 1);
     const locks = new FolderLocks({ clock, alive: () => true, ownPid: OWN_PID });
 
     const young = locks.tryTake(name, policy('inside'), 'a');

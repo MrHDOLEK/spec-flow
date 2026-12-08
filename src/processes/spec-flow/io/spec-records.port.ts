@@ -26,10 +26,6 @@ export interface FlowRecord extends LimitRecord, ClarifyRecord {
   deleteSummary(): Promise<void>;
   appendPostmortem(text: string): Promise<void>;
   tickPostmortemAction(action: string, outcome: ActionOutcome): Promise<void>;
-  commitClosedSpec(): Promise<string>;
-  pullRequest(): Promise<string>;
-  postmortemCwd(): Promise<string>;
-  closeWorktree(): Promise<string>;
   writeRowResults(results: RowResult[]): Promise<void>;
   hookNotice(): Promise<string>;
   branchFacts(): Promise<BranchFacts>;

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { type DocumentCommands, notFound, withoutTrailingNewlines } from '../../core/process-engine/io/index.ts';
+import { Pipeline } from '../../lib/pipeline/index.ts';
 import type { TransferFiles } from './transfer-files.port.ts';
 
 export const TRANSFER_FOLDERS = ['Tickets', 'Knowledge', 'Boards'] as const;
@@ -28,20 +29,42 @@ async function contentOf(vault: DocumentCommands, path: string): Promise<string 
   return answer;
 }
 
+type ExportedNote = { readonly path: string; readonly content: string };
+
+function exportPipeline(vault: DocumentCommands, files: TransferFiles): Pipeline<string, string[]> {
+  return Pipeline.of({
+    name: 'target checked',
+    apply: (target: string): string => {
+      const taken = TRANSFER_FOLDERS.filter((folder) => files.filesUnder(join(target, folder)).length > 0);
+      if (taken.length > 0) throw new TransferRefused(`${target} already holds ${taken.join(', ')}: export into an empty folder`);
+      return target;
+    },
+  })
+    .pipe({
+      name: 'notes read',
+      apply: async (target: string): Promise<{ readonly target: string; readonly notes: readonly ExportedNote[] }> => {
+        const notes: ExportedNote[] = [];
+        for (const folder of TRANSFER_FOLDERS) {
+          for (const path of await filesIn(vault, folder)) {
+            const content = await contentOf(vault, path);
+            if (content !== undefined) notes.push({ path, content: withoutTrailingNewlines(content) });
+          }
+        }
+        return { target, notes };
+      },
+    })
+    .pipe({
+      name: 'files written',
+      apply: ({ target, notes }): string[] =>
+        notes.map(({ path, content }) => {
+          files.replaceFile(join(target, path), content ? `${content}\n` : '');
+          return path;
+        }),
+    });
+}
+
 export async function exportNotes(vault: DocumentCommands, files: TransferFiles, target: string): Promise<string[]> {
-  const taken = TRANSFER_FOLDERS.filter((folder) => files.filesUnder(join(target, folder)).length > 0);
-  if (taken.length > 0) throw new TransferRefused(`${target} already holds ${taken.join(', ')}: export into an empty folder`);
-  const written: string[] = [];
-  for (const folder of TRANSFER_FOLDERS) {
-    for (const path of await filesIn(vault, folder)) {
-      const content = await contentOf(vault, path);
-      if (content === undefined) continue;
-      const kept = withoutTrailingNewlines(content);
-      files.replaceFile(join(target, path), kept ? `${kept}\n` : '');
-      written.push(path);
-    }
-  }
-  return written;
+  return exportPipeline(vault, files).run(target);
 }
 
 function sourceNotes(files: TransferFiles, source: string): Map<string, string> {
@@ -114,25 +137,59 @@ async function staged(vault: DocumentCommands, notes: Map<string, string>): Prom
   return written;
 }
 
+type ImportRequest = { readonly source: string; readonly force: boolean };
+
+type CheckedPlan = ImportPlan & { readonly conflicts: readonly string[] };
+
+function importPipeline(vault: DocumentCommands, files: TransferFiles): Pipeline<ImportRequest, ImportResult> {
+  return Pipeline.of({
+    name: 'plan read',
+    apply: async (request: ImportRequest): Promise<ImportRequest & { readonly plan: ImportPlan }> => ({
+      ...request,
+      plan: await importPlan(vault, files, request.source),
+    }),
+  })
+    .pipe({
+      name: 'conflicts checked',
+      apply: ({ plan, force }): CheckedPlan => {
+        const conflicts = [...plan.tickets.keys(), ...plan.changedPages];
+        if (conflicts.length > 0 && !force) {
+          throw new TransferRefused(`${conflicts.map((path) => `${path} exists`).join(', ')}: nothing imported. --force replaces them`);
+        }
+        return { ...plan, conflicts };
+      },
+    })
+    .pipe({
+      name: 'notes staged',
+      apply: async (plan: CheckedPlan) => ({ plan, ready: plan.conflicts.length > 0 ? await staged(vault, plan.notes) : [] }),
+    })
+    .pipe({
+      name: 'tickets cleared',
+      apply: async ({ plan, ready }) => {
+        const removed: string[] = [];
+        for (const paths of plan.tickets.values()) {
+          for (const path of paths.filter((file) => !plan.notes.has(file))) {
+            await vault.run('delete', { path });
+            removed.push(path);
+          }
+        }
+        return { plan, ready, removed };
+      },
+    })
+    .pipe({
+      name: 'notes written',
+      apply: async ({ plan, ready, removed }): Promise<ImportResult> => {
+        const written: string[] = [];
+        for (const [path, content] of plan.notes) {
+          await writeNote(vault, path, content, `the import stopped after ${written.length} notes`);
+          written.push(path);
+        }
+        await deleteNotes(vault, ready);
+        return { written, replacedTickets: [...plan.tickets.keys()], replacedPages: plan.changedPages, removed };
+      },
+    });
+}
+
 export async function importNotes(vault: DocumentCommands, files: TransferFiles, source: string, force: boolean): Promise<ImportResult> {
-  const plan = await importPlan(vault, files, source);
-  const conflicts = [...plan.tickets.keys(), ...plan.changedPages];
-  if (conflicts.length > 0 && !force) {
-    throw new TransferRefused(`${conflicts.map((path) => `${path} exists`).join(', ')}: nothing imported. --force replaces them`);
-  }
-  const ready = conflicts.length > 0 ? await staged(vault, plan.notes) : [];
-  const removed: string[] = [];
-  for (const paths of plan.tickets.values()) {
-    for (const path of paths.filter((file) => !plan.notes.has(file))) {
-      await vault.run('delete', { path });
-      removed.push(path);
-    }
-  }
-  const written: string[] = [];
-  for (const [path, content] of plan.notes) {
-    await writeNote(vault, path, content, `the import stopped after ${written.length} notes`);
-    written.push(path);
-  }
-  await deleteNotes(vault, ready);
-  return { written, replacedTickets: [...plan.tickets.keys()], replacedPages: plan.changedPages, removed };
+  return importPipeline(vault, files).run({ source, force });
 }

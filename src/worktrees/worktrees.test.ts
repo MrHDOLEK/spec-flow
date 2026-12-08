@@ -5,14 +5,14 @@ import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { finished, type SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
-import { BOARD } from '../processes/spec-flow/values/index.ts';
+import { BOARD, dedicatedBranchOf } from '../processes/spec-flow/values/index.ts';
 import { type ScratchFlow, scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
 import { markdownTable } from '../lib/markdown-sections/index.ts';
 import { git, repoPlace, commitClosedSpec, inLinkedWorktree, specWorktree, worktreeClose, worktreeOpen } from '../adapters/version-history/index.ts';
 import { GitSliceWorktrees } from '../mastra/workflows/developer-slices.ts';
 import { sessionOperations } from '../processes/spec-flow/api/index.ts';
 import { specNew } from '../processes/spec-flow/api/index.ts';
-import { dedicatedBranchOf, markDedicated, worktreeWanted } from '../adapters/spec-files/index.ts';
+import { markDedicated, worktreeWanted } from '../adapters/spec-files/index.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { installPath } from '../lib/install-root/index.ts';
 
@@ -130,7 +130,7 @@ describe('flow: the worktrees', { timeout: PROCESS_TEST_MS }, () => {
   });
 
   it('flow: a worktree the flow did not make stays', () => {
-    expect(worktreeClose(main, dedicatedBranchOf(specPath)).closed).toBe(true);
+    expect(worktreeClose(main, dedicatedBranchOf(readFileSync(specPath, 'utf8'))).closed).toBe(true);
     expect(existsSync(worktree)).toBe(true);
   });
 
@@ -146,7 +146,7 @@ describe('flow: the worktrees', { timeout: PROCESS_TEST_MS }, () => {
 
   it('flow: uncommitted files keep the worktree', () => {
     writeFileSync(join(worktree, 'stray'), '');
-    expect(worktreeClose(worktree, dedicatedBranchOf(specPath)).closed).toBe(false);
+    expect(worktreeClose(worktree, dedicatedBranchOf(readFileSync(specPath, 'utf8'))).closed).toBe(false);
     expect(existsSync(worktree)).toBe(true);
     rmSync(join(worktree, 'stray'));
     writeFileSync(join(main, '.git', 'info', 'exclude'), 'docs/specs/\n');
@@ -155,7 +155,7 @@ describe('flow: the worktrees', { timeout: PROCESS_TEST_MS }, () => {
   it('flow: a process running there keeps the worktree', async () => {
     busy = spawn('sleep', ['60'], { cwd: worktree, stdio: 'ignore' });
     await sleep(1000);
-    const answer = worktreeClose(worktree, dedicatedBranchOf(specPath));
+    const answer = worktreeClose(worktree, dedicatedBranchOf(readFileSync(specPath, 'utf8')));
     busy.kill();
     await new Promise((resolve) => busy?.once('exit', resolve));
     busy = undefined;
@@ -165,7 +165,7 @@ describe('flow: the worktrees', { timeout: PROCESS_TEST_MS }, () => {
   });
 
   it('flow: an idle dedicated worktree is removed and the branch stays', () => {
-    const answer = worktreeClose(worktree, dedicatedBranchOf(specPath));
+    const answer = worktreeClose(worktree, dedicatedBranchOf(readFileSync(specPath, 'utf8')));
     expect(answer.closed).toBe(true);
     expect(existsSync(worktree)).toBe(false);
     expect(git(main, ['rev-parse', '-q', '--verify', 'refs/heads/HL-1']).code).toBe(0);

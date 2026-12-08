@@ -208,7 +208,7 @@ snapshot.
 | ------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The close ends                              | `success`                             | The row stops holding the spec. The claim is the last thing released, after the final save.                                                           |
 | A step fails                                | `failed`                              | The row holds the spec. `spec-run resume` goes on from the place it stopped.                                                                          |
-| The process dies (`kill -9`, a crash)       | read as `interrupted` from a dead pid | The row holds the spec. A resume asks the open questions again. A close goes on at the next item, and `sequences` keeps each item from running twice. |
+| The process dies (`kill -9`, a crash)       | read as `interrupted` from a dead pid | The row holds the spec. A resume asks the open questions again. A close goes on at the next item. No item runs again once `sequences` holds its mark. |
 | A stop or a human request with nobody there | `suspended`                           | The row and its reason are saved, and no process is left. A resume asks again.                                                                        |
 | `spec-run abandon <ID>` (slice 0)           | ended                                 | The row stops holding the spec. Its stored form joins the stored names test.                                                                          |
 | The store file is deleted                   | none                                  | A new start begins from the spec and the notes. The close checks every item again and skips the done ones.                                            |
@@ -1041,11 +1041,6 @@ Decisions of slice 9, part 2, review round 1:
   - a missing spec file answers `refused: no spec file at …`
 - `src/flow-record/operations.test.ts:352` proves that a remembered secret in a `note_log` argument is written redacted.
 
-Left of task 35 for the next agent:
-
-- Slice 10: `A/spec-files` passes names of `P/values` on, at `spec-file.ts:4` and `spec-resolution.ts:7-8`. Its
-  callers take them from `P/values` or `P/api`, and the re-exports go.
-
 ### Slice 10 — tasks, files owned, proofs, Must not
 
 One agent. It owns these files:
@@ -1064,7 +1059,96 @@ Tasks:
 - **Task 38.** The stand-in runner behind `SPEC_RUN_CLAUDE_PATH`, and the sweep. At each kill the sweep stops the
   process and reads the last finished item from `sequences`. A gap fails it.
   - Proofs: `scripted runner writes the notes`, `sweep fails on a gap`.
-- **Must not.** No close item runs twice after a resume.
+- **Must not.** No close item runs twice after the record saves its mark.
+
+What slice 10 built (L2):
+
+- Ten pipelines run on the library `pipeline`. Each keeps its old entry, so no caller changed.
+- `P/io/board-sync.pipeline.ts:47` holds the board sync, `:57` the card move and `:69` the board scaffold.
+  `boardRebuild`, `moveCard` and `boardInit` of `P/io/board-cards.ts:16`, `:6` and `:10` run them.
+- `P/io/step-progress.pipeline.ts:89` holds the step progress. `bump` of `P/io/spec-progress.ts:53` runs it.
+- `P/io/section-write.pipeline.ts:40` holds the section write. `setSection` of `P/io/notes.ts:41` runs it.
+- `A/vault-knowledge/knowledge-pages.ts:194` holds the knowledge pages. `WRITE_STAGE` at `:182` names each stage
+  once. `knowledgeWrite` at `:249` turns a `StageRefused` into the answer with code 1.
+- `P/io/markdown-table-file.ts:13` holds the table alignment. `alignFileTables` at `:32` runs it.
+- `A/notes-search-index/notes-index.ts:331` holds the notes reindex. `NotesIndex.rebuild` at `:338` runs it.
+- `ImmediatePipeline` of the library (`src/lib/pipeline/pipeline.ts:73`) runs stages that return at once.
+- `M/notes-maintenance/vault-transfer.ts:34` holds the notes export, and `:144` the notes import.
+- `src/flow-record/pipeline-corpus.test.ts:122` holds the proof `pipeline corpus`. It runs each pipeline on one corpus
+  and compares the output with the output before the change.
+
+Decisions of slice 10 (L2):
+
+- Decision: the pipelines of the spec flow sit in `P/io`, not `P/api`. `vaultSpecRecord` in `P/io` calls them, and
+  check 3 refuses `P/io` an import of `P/api` (Q107).
+- Decision: the pure stages stay private in each pipeline file. A new `P/reducers` folder needs the map and the
+  plugin scopes, which are frozen.
+- Decision: the knowledge pages stay in `A/vault-knowledge`. A move into `P/api` also moves `knowledge-names.ts` and
+  its tests, which is not part of task 37.
+- Decision: the stage names hold no process word. Check 12 sees a stage name as a string literal.
+- Decision: the notes export reads every note before it writes a file. A failed read now writes nothing, where it
+  wrote the earlier files before (Q109).
+- Decision: the corpus is the recorded output of `bc17eac`. The whole test passed on the files of `bc17eac` in a
+  scratch copy before the change. The cases of the table alignment, the board scaffold and the notes reindex hold
+  the output of the tree before their move.
+- Decision: the table alignment runs on `ImmediatePipeline`, because `commitClosedSpec` and `align` call it
+  synchronously. An async `alignFileTables` changes those callers.
+- Left: the launch request waits for `AgentTurn` of slice 13b.
+
+What slice 10 built (L1):
+
+- `CheckedSequence` runs a range of named items over `write-sequence` (`E/operators/checked-sequence.ts:26`). An item
+  that throws `ItemStopped` (`:22`) stops the range with no undo and no mark. An item that its check skips gets a done
+  mark (`:63`), so a correct run leaves no gap in `sequences.close.done`.
+- `sequencesAfter` (`E/reducers/sequence-progress.ts:9`) is the one writer of the `sequences` record
+  (`E/values/sequence-progress.ts:5`). The legacy row holds it at `src/mastra/workflows/run-store.ts:51`.
+- `closeSaga` (`P/operators/close-saga.ts:44`) lists the eight close items of `P/values/close-items.ts:3`, with the
+  commit as pivot. `CLOSE_STEP_ITEMS` (`close-saga.ts:19`) gives the range of each host step.
+- The legacy close and post-mortem run through the saga at `src/mastra/workflows/run-engine.ts:881`. They keep writing
+  `postmortem` as before.
+- The close members of the record leave `P/io`. `specRunRecord` (`P/operators/closing-record.ts:41`) adds them through
+  the port `SpecClosing` (`P/io/spec-flow-ports.ts:47`). `gitSpecClosing` fills it (`A/version-history/spec-closing.ts:5`).
+- `P/io/spec-record.ts` reads and writes the spec file through `ports.files` and imports no adapter. Its texts and
+  `pullRequestTitle` sit in `P/values/spec-record-texts.ts`.
+- `alignFileTables` moved to `P/io/markdown-table-file.ts:32`. `C/commands/align.ts:1` reaches it through `P/api`.
+- `A/spec-files` passes no name of `P/values` on. Its callers import those names from `P/values`.
+- `dedicatedBranchOf` (`P/values/spec-file-text.ts:34`) reads the branch of a dedicated worktree from the spec text.
+  `closing-record.ts` and `src/worktrees/worktrees.test.ts` call it.
+- `src-processes-spec-flow-io.json` and `src-adapters-spec-files.json` are gone, and `biome.json` drops the `P/io`
+  line of check 12.
+- A range marks done each item before its start that has no mark (`E/operators/checked-sequence.ts:65`) (Q141).
+- A lock folder with no holder is stale after the policy's `halfMadeMs`, or after `HALF_MADE_GRACE_MS`, 5 s, when
+  the policy names none (`src/lib/folder-lock/folder-lock.ts:10`, `:196`) (Q144). The board lock passes its stale time
+  (`A/note-write-lock/board-lock.ts:13`). The note lock and the run claim take 5 s.
+- `sweepRefusal` (`src/run-continuity/sweep-refusal.ts:36`) refuses a home whose store is the live store, by real path
+  and case blind. It also refuses a notes backend other than `folder` and a notes folder that overlaps the owner's
+  vault. The child gets no `SPEC_VAULT_KEY`, `SPEC_VAULT`, `SPEC_VAULT_DIR` or `OP_*` name. A kill that sees no mark
+  within `KILL_DEADLINE_MS`, 120 s, kills the run and fails the sweep (`scripts/close-kill-sweep.ts:20`) (Q145).
+
+Decisions of slice 10 (L1):
+
+- Decision: what O5 and O6 mean, since the process page is not on this machine. O5 is the close progress in
+  `sequences.close`. O6 is the checked sequence that skips a recorded item on a resume.
+- Decision: the close items. The design names C0 to C14, but the legacy close has eight steps. The saga lists those
+  eight in today's order, so the legacy tests keep their order.
+- Decision: the close calls of `A/version-history` go through a new port `SpecClosing` of `P/io`, not through
+  `VersionHistory`. The engine port stays as it is until slice 13 moves the callers.
+- Decision: an item with no `undo` keeps its mark after a refusal before the pivot, so it never runs again.
+- Decision: the post-mortem host step starts at `card-done`. A kill after the status write then still moves the card.
+- Decision: `close resumes after kill` drives the saga with stand-in work. It kills after every item and counts each
+  act. Under Q109 no legacy run test repeats it.
+- Decision: no close item runs twice after the record saves its mark (Q135). A kill between an act and its mark
+  reruns an item whose check cannot see its act, such as the close turn. The test kills between the act and the mark
+  of the spec status and the post-mortem turn, whose checks see their acts.
+- Decision: the event `facts-read`, the field `retry` of an item and the getter `name` are gone, because nothing used
+  them. No stored name pinned them.
+- Decision: the contract tests of `P/io` take their process words from `P/values/record-samples.fixture.ts`, or name
+  no process word. `fresh-session.test.ts` moved to `src/flow-record`.
+- Decision: a half-made lock waits 5 s by default, because the holder write follows the `mkdirSync` at once. The
+  board lock keeps its stale time in `halfMadeMs`, because `board_lock` of `flow.sh` makes a bare folder with no
+  holder (Q144).
+- Decision: the sweep builds the child's environment from the owner's, minus the vault names and `OP_*`. An allow list
+  can drop a name that the CLI or git needs (Q145).
 
 ### Slice 11 — tasks, files owned, proofs, Must not
 

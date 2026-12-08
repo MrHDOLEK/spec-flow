@@ -37,7 +37,6 @@ function notePolicy(place: NoteLockPlace): LockPolicy {
   const staleMs = place.staleMs ?? NOTE_LOCK_STALE_MS;
   return {
     holderFile: 'inside',
-    halfMadeMs: staleMs,
     liveHolderMs: staleMs,
     strayOwnPid: 'live',
     tries,

@@ -1,9 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import type { SpecFlowPorts } from '../../processes/spec-flow/io/index.ts';
-import { type RepoPlace, repoPlaceAt } from '../../processes/spec-flow/values/index.ts';
-import { fieldOf, linesOf } from './spec-file.ts';
-import { isSpecFileOf, resolveSpec, specCheck, specFileIn, specOf, type Spec } from './spec-resolution.ts';
+import { type RepoPlace, type Spec, fieldOf, linesOf, repoPlaceAt } from '../../processes/spec-flow/values/index.ts';
+import { isSpecFileOf, resolveSpec, specCheck, specFileIn, specOf } from './spec-resolution.ts';
 
 const NO_BRANCH = '-';
 

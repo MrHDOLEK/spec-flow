@@ -4,7 +4,7 @@ import type { NotesBackendKind, ProgressSink } from '../../core/process-engine/i
 import type { Redactor } from '../../lib/secret-redaction/index.ts';
 import type { RunStep } from '../../flow-order/actor-order.ts';
 import type { SliceWorktrees } from './developer-slices.ts';
-import type { FlowRecord } from '../../processes/spec-flow/io/index.ts';
+import type { SpecRunRecord } from '../../processes/spec-flow/operators/index.ts';
 import { AUTONOMY, type SpecFacts, type SpecPlace, type SpecTraits, specIdSchema } from '../../processes/spec-flow/values/index.ts';
 import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
 import { answerPolicyNamed } from '../../core/process-engine/api/index.ts';
@@ -24,7 +24,7 @@ export type RunWiring = Omit<RunControlDeps, 'record' | 'store' | 'progress'> & 
   vaultName: string;
   progress(specId: string): ProgressSink;
   stateFolder: string;
-  record(specId: string): Promise<FlowRecord>;
+  record(specId: string): Promise<SpecRunRecord>;
   launch(run: LaunchRun, step: ActorStep): Promise<ActorOutcome>;
   worktrees(facts: SpecFacts): SliceWorktrees;
   specText(facts: SpecFacts): Promise<string>;

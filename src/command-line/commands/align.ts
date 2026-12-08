@@ -1,4 +1,4 @@
-import { alignFileTables } from '../../processes/spec-flow/values/index.ts';
+import { alignFileTables } from '../../processes/spec-flow/api/index.ts';
 import { NodeTextFiles } from '../../lib/text-files/index.ts';
 import { type CliCommand, type CliCommandSpec, EXIT, UsageError } from './cli-command.ts';
 

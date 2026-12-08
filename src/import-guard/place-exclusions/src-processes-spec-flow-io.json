@@ -1,6 +1,0 @@
-{
-  "place": "src/processes/spec-flow/io",
-  "checks": [2, 6, 8, 12],
-  "endsInSlice": "10",
-  "reason": "check 2: spec-record.ts:2 and :3 import A/spec-files and A/version-history, until slice 10 ends them with the close saga and SpecRecords. Check 8: spec-record.ts:2 opens a direct cycle with A/spec-files, until slice 10. Check 6: spec-record.ts:1 reads node:fs, until slice 10 moves the spec file reads and writes behind SpecRecords. Check 12: spec-record.ts:37-116 holds process words in literals, until slice 10"
-}

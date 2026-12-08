@@ -20,8 +20,10 @@ import { feedbackFirstLine, feedbackLines } from './note-feedback.ts';
 import { closingActor, QUESTION_ANSWERED, runNote, type ClosingActor } from './run-note.ts';
 import { liveAskRoundOpen, ownerAnswerStop } from './live-ask-round.ts';
 import type { PendingPrompt } from './run-store.ts';
-import type { ContextLimitEnd } from '../../core/process-engine/values/index.ts';
-import { turnFollowUp } from '../../core/process-engine/operators/index.ts';
+import { type ContextLimitEnd, NO_PROGRESS } from '../../core/process-engine/values/index.ts';
+import { ItemStopped, type SequenceRecord, turnFollowUp } from '../../core/process-engine/operators/index.ts';
+import { sequencesAfter } from '../../core/process-engine/reducers/index.ts';
+import { CLOSE_STEP_ITEMS, type CloseWork, closeSaga } from '../../processes/spec-flow/operators/index.ts';
 import { type ReachedLimit, reachedLimitOf, turnEndOf } from '../../actor-launch/outcome-turn-ends.ts';
 import { contextLimitLine, handOffQuestion } from '../../processes/spec-flow/values/index.ts';
 import { freshSessionPrompt } from '../../processes/spec-flow/io/index.ts';
@@ -869,29 +871,81 @@ export class SpecRunEngine {
   }
 
   async #close(): Promise<EngineResult | undefined> {
-    const closing = await this.#closingActor();
-    const outcome = await this.#launch({
-      owner: 'close',
-      noteActor: closing,
-      role: 'close',
-      step: 'close',
-      cwd: '',
-      prompt: await this.#prompt('Close the spec from step 1.'),
-    });
-    if (outcome.kind !== 'ended' || this.#control.suspended()) return this.#outcome(closing, outcome);
-    const own = this.#control.own;
-    await own.bump('done', 'done', `closed: ${firstLine(this.#control.redactor.redact(outcome.text))}`);
-    await own.moveCard('Done');
-    await own.deleteSummary();
-    this.#control.snapshot.postmortem = 'none';
+    return this.#closeItems('close');
+  }
+
+  async #postmortem(): Promise<EngineResult | undefined> {
+    return this.#closeItems('postmortem');
+  }
+
+  async #closeItems(step: keyof typeof CLOSE_STEP_ITEMS): Promise<EngineResult | undefined> {
+    const stopped: { result?: EngineResult | undefined } = {};
+    const [first, last] = CLOSE_STEP_ITEMS[step];
+    const outcome = await closeSaga(this.#closeWork(stopped)).items(first, last, this.#sequenceRecord());
+    if (outcome.kind === 'stopped') return stopped.result;
+    if (outcome.kind === 'refused') return this.#fail('done', `${outcome.item}: ${outcome.reason}`);
+    this.#control.snapshot.postmortem = step === 'close' ? 'none' : 'done';
     await this.#control.save();
     return undefined;
   }
 
-  async #postmortem(): Promise<EngineResult | undefined> {
+  #sequenceRecord(): SequenceRecord {
+    return {
+      progress: (sequence) => this.#control.snapshot.sequences?.[sequence] ?? NO_PROGRESS,
+      apply: async (event) => {
+        this.#control.snapshot.sequences = sequencesAfter(this.#control.snapshot.sequences, event);
+        await this.#control.save();
+      },
+    };
+  }
+
+  #closeWork(stopped: { result?: EngineResult | undefined }): CloseWork {
+    const own = this.#control.own;
+    const stop = (result: EngineResult | undefined): never => {
+      stopped.result = result;
+      throw new ItemStopped();
+    };
+    return {
+      opensPullRequest: this.#control.answerPolicy.traits.opensPullRequest,
+      closeTurn: async () => {
+        const closing = await this.#closingActor();
+        const outcome = await this.#launch({
+          owner: 'close',
+          noteActor: closing,
+          role: 'close',
+          step: 'close',
+          cwd: '',
+          prompt: await this.#prompt('Close the spec from step 1.'),
+        });
+        if (outcome.kind !== 'ended' || this.#control.suspended()) return stop(await this.#outcome(closing, outcome));
+        return firstLine(this.#control.redactor.redact(outcome.text));
+      },
+      closeSpec: (closedLine) => own.bump('done', 'done', `closed: ${closedLine}`),
+      specClosed: async () => (await this.#control.record.spec()).status === 'done',
+      moveCardDone: () => own.moveCard('Done'),
+      deleteSummary: () => own.deleteSummary(),
+      postmortem: async () => {
+        const result = await this.#postmortemTurn();
+        if (result !== 'ended') stop(result);
+      },
+      postmortemEnded: async () => this.#control.snapshot.postmortem === 'ended' || this.#control.snapshot.postmortem === 'done',
+      commitSpec: async () => {
+        const refused = await own.commitClosedSpec();
+        if (!refused) return;
+        await this.#control.suspend(await this.#closingActor(), { stop: 'close-stopped', detail: `close commit failed: ${refused}` });
+        stop(await this.#finishSuspend());
+      },
+      pullRequest: async () => own.noteLog(await this.#closingActor(), await own.pullRequest()),
+      closeWorktree: async () => {
+        const worktree = await own.closeWorktree();
+        if (worktree) await own.noteLog(await this.#closingActor(), worktree);
+      },
+    };
+  }
+
+  async #postmortemTurn(): Promise<'ended' | EngineResult | undefined> {
     const snapshot = this.#control.snapshot;
     const own = this.#control.own;
-    if (snapshot.postmortem === 'ended') return this.#postmortemDone();
     if (snapshot.postmortem === 'entry') return this.#postmortemActions();
     const outcome = await this.#launch({
       owner: 'postmortem',
@@ -912,10 +966,10 @@ export class SpecRunEngine {
       return this.#finishSuspend();
     }
     if (outcome.text.trim() !== '') await own.appendPostmortem(outcome.text);
-    return this.#postmortemDone();
+    return this.#postmortemEnded();
   }
 
-  async #postmortemActions(): Promise<EngineResult | undefined> {
+  async #postmortemActions(): Promise<'ended' | EngineResult | undefined> {
     const snapshot = this.#control.snapshot;
     const actions = (snapshot.postmortemEntry ?? '')
       .split('\n')
@@ -952,25 +1006,13 @@ export class SpecRunEngine {
     for (const tick of actionTicks(asked.answers, outcome.text)) {
       await this.#control.own.tickPostmortemAction(tick.action, tick.outcome);
     }
-    return this.#postmortemDone();
+    return this.#postmortemEnded();
   }
 
-  async #postmortemDone(): Promise<EngineResult | undefined> {
-    const snapshot = this.#control.snapshot;
-    const own = this.#control.own;
-    snapshot.postmortem = 'ended';
+  async #postmortemEnded(): Promise<'ended'> {
+    this.#control.snapshot.postmortem = 'ended';
     await this.#control.save();
-    const refused = await own.commitClosedSpec();
-    if (refused) {
-      await this.#control.suspend(await this.#closingActor(), { stop: 'close-stopped', detail: `close commit failed: ${refused}` });
-      return this.#finishSuspend();
-    }
-    if (this.#control.answerPolicy.traits.opensPullRequest) await own.noteLog(await this.#closingActor(), await own.pullRequest());
-    const worktree = await own.closeWorktree();
-    if (worktree) await own.noteLog(await this.#closingActor(), worktree);
-    snapshot.postmortem = 'done';
-    await this.#control.save();
-    return undefined;
+    return 'ended';
   }
 
   async resume(acceptLines: boolean, options: { leavingAuto?: boolean } = {}): Promise<EngineResult | undefined> {

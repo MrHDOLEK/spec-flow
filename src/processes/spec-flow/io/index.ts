@@ -1,11 +1,11 @@
 export type { ClarifyRecord, FlowRecord, LimitRecord } from './spec-records.port.ts';
 export { vaultSpecRecord } from './spec-record.ts';
 export type { SpecFlowPorts } from './spec-flow-ports.ts';
-export { pullRequestTitle } from './spec-record.ts';
 export { freshSessionPrompt } from './fresh-session.ts';
-export type { KnowledgeAnswer, KnowledgeRecord, KnowledgeTicket, NoteRules, RecordLocks, RepositoryFiles, SpecFiles } from './spec-flow-ports.ts';
+export type { KnowledgeAnswer, KnowledgeRecord, KnowledgeTicket, NoteRules, RecordLocks, RepositoryFiles, SpecClosing, SpecFiles } from './spec-flow-ports.ts';
 export { autoAnswers, finished, lockedNote, noteExists, noteLog, openNote, sectionLine, setSection } from './notes.ts';
 export { appendPostmortem, bump, deleteSummary, finalReview, onDefaultBranch, setAuto, tickPostmortemAction, writeFinalReview } from './spec-progress.ts';
 export { boardInit, boardRebuild, boardShow, boardSync, moveCard } from './board-cards.ts';
 export { placeholderNotice } from './project-hook.ts';
 export { PERMISSION_MODES } from './permission-modes.ts';
+export { alignFileTables } from './markdown-table-file.ts';

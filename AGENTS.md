@@ -136,6 +136,16 @@ Every runner joins the test `agent runner contract`, which holds it to these por
 `agent-runner.fixture.ts` runs it. Check 11 refuses a runner word such as `claude`, `mastra` or `mcp` in an engine
 name. Until slice 13, check 11 skips the engine's `io`, `values` and `operators` through their place exclusions.
 
+The engine's `operators` layer holds `CheckedSequence`. It runs named items over `write-sequence` and records each
+finished item in `sequences`. It also records an item that its check skips, and an item before the start of its range
+that has no mark. The spec flow's close saga is such a list.
+The test `close resumes after kill` holds two rules:
+
+- No close item runs twice after the record saves its mark.
+- An item whose check sees its own act runs once, even after a kill between the act and the mark.
+
+An item with no such check, such as the close turn, runs again after a kill between its act and its mark.
+
 The engine's `io` layer also holds the port `LiveExecutions`. It lists the keys of the executions that are not over.
 `liveExecutionsOver` of the engine's `api` binds it to `ExecutionStatus.live()` of the engine's `runtime`.
 `src/command-line/start-up/live-executions.ts` calls it over the legacy store. Machine upkeep reads the live executions

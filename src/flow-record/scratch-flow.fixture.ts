@@ -6,7 +6,7 @@ import { folderVault } from '../adapters/notes-folder/folder-vault.fixture.ts';
 import { guardedVault, recordLocks } from '../adapters/note-write-lock/index.ts';
 import { MarkdownNoteRules, NOTES_LINT_FILE } from '../adapters/note-lint/index.ts';
 import { DiskRepositoryFiles, diskSpecFiles } from '../adapters/spec-files/index.ts';
-import { gitBranches } from '../adapters/version-history/index.ts';
+import { gitBranches, gitSpecClosing } from '../adapters/version-history/index.ts';
 import { KnowledgeSource, vaultKnowledgeRecord } from '../adapters/vault-knowledge/index.ts';
 import { MemoryVersionHistory } from '../core/process-engine/io/version-history.fixture.ts';
 import type { TextClock } from '../lib/clock/index.ts';
@@ -55,6 +55,7 @@ export function scratchFlow(options: { clock?: TextClock; board?: string } = {})
     noteRules: new MarkdownNoteRules(parse(readFileSync(NOTES_LINT_FILE, 'utf8'))),
     specFiles: diskSpecFiles,
     branches: gitBranches,
+    closing: gitSpecClosing,
     knowledge: new KnowledgeSource(documents),
     knowledgeRecord: vaultKnowledgeRecord,
   };

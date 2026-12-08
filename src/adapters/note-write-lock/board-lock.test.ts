@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -16,6 +16,8 @@ await underBoardLock(JSON.parse(process.argv[2]), async () => {
   await new Promise(() => {});
 });
 `;
+
+const BARE_LOCK_AGE_MS = 60_000;
 
 const folders: string[] = [];
 
@@ -63,5 +65,16 @@ describe('board lock', () => {
     const taken = underBoardLock(settings, async () => holderLines(settings)[0]);
 
     await expect(taken).resolves.toBe(String(process.pid));
+  });
+
+  it('board lock made by a bare mkdir and younger than the stale time is not taken', async () => {
+    const settings = boardLockIn(1);
+    mkdirSync(settings.path);
+    const madeAt = new Date(statSync(settings.path).mtimeMs - BARE_LOCK_AGE_MS);
+    utimesSync(settings.path, madeAt, madeAt);
+
+    const taken = underBoardLock(settings, async () => 'taken');
+
+    await expect(taken).rejects.toThrow(`the board is locked: ${settings.path}`);
   });
 });

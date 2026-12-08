@@ -7,3 +7,5 @@ export { writeHandOff } from './hand-off-writing.ts';
 export { handedOff, handOffMarkingHost } from './hand-off-host.ts';
 export { turnFollowUp } from './turn-follow-up.ts';
 export { turnSkills } from './turn-skills.ts';
+export type { CheckedItem, SequenceRecord } from './checked-sequence.ts';
+export { CheckedSequence, ItemStopped } from './checked-sequence.ts';

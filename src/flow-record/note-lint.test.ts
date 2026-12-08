@@ -6,7 +6,7 @@ import { parse } from 'yaml';
 import { NOTES_LINT_FILE } from '../adapters/note-lint/index.ts';
 import { openNote, sectionLine, setSection, writeFinalReview } from '../processes/spec-flow/io/index.ts';
 import { type ScratchFlow, scratchFlow } from './scratch-flow.fixture.ts';
-import type { Spec } from '../adapters/spec-files/index.ts';
+import type { Spec } from '../processes/spec-flow/values/index.ts';
 import { installPath } from '../lib/install-root/index.ts';
 
 const REPOSITORY_RULES = installPath('.markdownlint-cli2.yaml');

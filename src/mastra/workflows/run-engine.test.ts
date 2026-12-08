@@ -240,7 +240,7 @@ async function noteLogTexts(record: FakeFlowRecord, actor: string): Promise<stri
 }
 
 describe('run engine', () => {
-  it('run: a resume after a failed worktree removal runs the close commit and the removal again, and not the post-mortem agent', async () => {
+  it('run: a resume after a failed worktree removal runs the removal again, and not the close commit or the post-mortem agent', async () => {
     const record = fakeFlowRecord('ZZ-1');
     const closeWorktree = record.closeWorktree.bind(record);
     let refusals = 1;
@@ -256,7 +256,7 @@ describe('run engine', () => {
     const acts = record.acts.length;
     const again = resumed(h, snapshot);
     expect(await again.engine.runUntil('postmortem')).toEqual({ status: 'success' });
-    expect(record.acts.slice(acts)).toEqual(['spec committed', 'worktree closed']);
+    expect(record.acts.slice(acts)).toEqual(['worktree closed']);
     expect(again.launches).toEqual([]);
     expect(((await h.store.latest('ZZ-1')) as RunSnapshot).postmortem).toBe('done');
   });
