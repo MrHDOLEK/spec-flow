@@ -183,6 +183,7 @@ The developer writes one line per slice here, `- slice <n> ends at <hash>`, afte
 - slice 10 ends at 1d16a55
 - slice 11 ends at 50f738a
 - slice 12 ends at f6d138f
+- slice 13a ends at b52494e
 
 ### Gate
 
