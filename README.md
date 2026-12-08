@@ -583,7 +583,7 @@ actors:
 | `serve.host`, `serve.port`, `serve.answerWaitMinutes`                      | `127.0.0.1`, 4112, 30                                                                    |
 | `engine.operators.routedSteps`                                             | `engine`. The other value, `legacy`, runs the old step order                             |
 | `engine.operators.agentTurn`                                               | `engine`. The other value, `legacy`, runs the old turns                                  |
-| `engine.operators.parallelSteps`                                           | `legacy`. The other value, `engine`, runs the slices on the operator                     |
+| `engine.operators.parallelSteps`                                           | `engine`. The other value, `legacy`, runs the old slices at once                         |
 | `actors.<name>`                                                            | one profile per actor in `defaults.yaml`                                                 |
 
 The context limit of an actor is the lower of `context.limitTokens` and 80 % of its context window. At that limit, the

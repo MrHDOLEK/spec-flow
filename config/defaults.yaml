@@ -101,7 +101,7 @@ engine:
   operators:
     routedSteps: engine
     agentTurn: engine
-    parallelSteps: legacy
+    parallelSteps: engine
 actors:
   analyst:
     runner: claude-code
