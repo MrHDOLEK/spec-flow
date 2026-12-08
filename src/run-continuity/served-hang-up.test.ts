@@ -11,7 +11,10 @@ import { type FakeFlowRecord, fakeFlowRecord } from '../mastra/workflows/flow-re
 import { QUIET_SSH_AGENTS, standInRunDeps } from '../mastra/workflows/run-deps.fixture.ts';
 import type { RunWiring } from '../mastra/workflows/run-session.ts';
 import { MemoryRunStore } from '../mastra/workflows/run-store.ts';
-import { EXIT_WITHIN_MS, serveHangup } from '../owner-prompts/hangup.ts';
+import { observabilityFileBeside } from '../mastra/store-path.ts';
+import { EXIT_WITHIN_MS, ExecutionRegistry, serveHangup } from '../core/process-engine/runtime/index.ts';
+import { SystemClock } from '../lib/clock/index.ts';
+import { RemoteOwnerTerminal } from '../owner-prompts/remote-owner.ts';
 import { startRunServer } from '../run-server/run-server.ts';
 import { ServedRuns } from '../run-server/served-runs.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
@@ -105,12 +108,13 @@ async function servedSpecs(): Promise<ServedSpecs> {
     worktrees: () => ({ ensure: async (slice) => join(folder, slice), removeJoined: (slices) => ({ removed: slices, kept: [] }) }),
     specText: async (facts) => records.get(facts.id)?.specText() ?? '',
   };
-  const served = new ServedRuns({ questionMinutes: 10, sshAgents: () => QUIET_SSH_AGENTS });
+  const served = new ServedRuns({ registry: new ExecutionRegistry(), humanChannels: (specId) => new RemoteOwnerTerminal({ specId, questionMinutes: 10 }), sshAgents: () => QUIET_SSH_AGENTS });
   const server = await startRunServer({
     token: TOKEN,
     host: '127.0.0.1',
     port: 0,
     storeUrl: `file:${join(folder, 'mastra.db')}`,
+    observabilityFile: observabilityFileBeside(`file:${join(folder, 'mastra.db')}`),
     store,
     secretNames: [],
     wiring,
@@ -146,6 +150,7 @@ describe('served hang-up', () => {
     await serveHangup(
       () => h.served.hangups(),
       (code) => void exits.push(code),
+      new SystemClock(),
     )('SIGTERM');
     const tookMs = Date.now() - began;
     const runEnds = await Promise.all(started.map((run) => endedWithin(run.ended, RUN_END_WAIT_MS)));

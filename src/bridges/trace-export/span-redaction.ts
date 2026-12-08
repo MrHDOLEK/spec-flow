@@ -1,5 +1,5 @@
 import type { AnySpan, SpanOutputProcessor } from '@mastra/core/observability';
-import type { Redactor } from '../lib/secret-redaction/index.ts';
+import type { Redactor } from '../../lib/secret-redaction/index.ts';
 
 function redactedValue(value: unknown, redactor: Redactor, copies: WeakMap<object, unknown>): unknown {
   if (typeof value === 'string') return redactor.redact(value);

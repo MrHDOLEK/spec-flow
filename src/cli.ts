@@ -22,8 +22,7 @@ import { type CliCommand, type CliDeps, COMMAND_GROUPS, EXIT, TOOL_NAME, UsageEr
 import { allCommands, commandNamed } from './cli/command-catalog.ts';
 import type { Mastra } from '@mastra/core';
 import type { ProcessWiring } from './mastra/run-wiring.ts';
-import type { CollectorExporter } from './run-telemetry/collector-export.ts';
-import type { SpanMeter } from './run-telemetry/span-meter.ts';
+import type { CollectorExporter, SpanMeter } from './bridges/trace-export/index.ts';
 import { errorText } from './lib/error-text/index.ts';
 import { installPath } from './lib/install-root/index.ts';
 
@@ -150,10 +149,11 @@ const RUN_VIEW_COMMANDS: ReadonlySet<string | undefined> = new Set(['start', 're
 async function processDeps(command: string | undefined): Promise<ProcessDeps> {
   const { processFlowParts, processHangupWiring, repositoryPath, runTerminal, StaleLines } = await import('./mastra/run-wiring.ts');
   const { SecretRedactor } = await import('./lib/secret-redaction/index.ts');
-  const { SpanMeter } = await import('./run-telemetry/span-meter.ts');
+  const { SpanMeter } = await import('./bridges/trace-export/index.ts');
+  const { SPEC_TRACE_KEY } = await import('./processes/spec-flow/values/index.ts');
   const stale = new StaleLines();
   const redactor = new SecretRedactor();
-  const meter = new SpanMeter();
+  const meter = new SpanMeter(SPEC_TRACE_KEY);
   const flow = processFlowParts(process.env, { stale, redactor });
   const viewed = RUN_VIEW_COMMANDS.has(command);
   let mastra: Mastra | undefined;
@@ -179,7 +179,7 @@ async function processDeps(command: string | undefined): Promise<ProcessDeps> {
       const verdict = await checkInstalledCli(wiring().claudePath);
       if (verdict.kind === 'refused') return { status: 'refused', message: verdict.message };
       if (verdict.kind === 'warning') process.stderr.write(`${verdict.message}\n`);
-      const { runSpecWorkflow, useRunWiring } = await import('./mastra/workflows/spec-run.ts');
+      const { runSpecWorkflow, useRunWiring } = await import('./bridges/workflow-host/index.ts');
       useRunWiring(async () => wiring());
       if (!mastra) ({ mastra, collector } = await runMastra(wiring(), meter));
       try {
@@ -200,11 +200,13 @@ async function processDeps(command: string | undefined): Promise<ProcessDeps> {
 }
 
 async function runMastra(wiring: ProcessWiring, meter: SpanMeter): Promise<{ mastra: Mastra; collector: CollectorExporter | undefined }> {
-  const { observabilityFileBeside, specRunMastra } = await import('./mastra/spec-run-mastra.ts');
-  const { runCollector } = await import('./mastra/run-collector.ts');
+  const { specRunMastra } = await import('./mastra/spec-run-mastra.ts');
+  const { observabilityFileBeside } = await import('./mastra/store-path.ts');
+  const { runCollector } = await import('./bridges/trace-export/index.ts');
+  const { collectedWorkflow } = await import('./bridges/workflow-host/index.ts');
   const { configuredSecretSource } = await import('./adapters/secret-store/index.ts');
   const secrets = configuredSecretSource({ env: process.env, cwd: process.cwd() });
-  const collector = await runCollector(wiring.configuration.telemetry, wiring.redactor, secrets);
+  const collector = await runCollector(wiring.configuration.telemetry, wiring.redactor, secrets, collectedWorkflow);
   const mastra = specRunMastra(wiring.storeUrl, undefined, {
     secretNames: wiring.secretNames,
     redactor: wiring.redactor,

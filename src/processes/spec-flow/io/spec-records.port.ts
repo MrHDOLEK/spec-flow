@@ -1,5 +1,6 @@
 import type { BoardColumn, ActionOutcome, RowResult, BumpStatus, SpecFacts } from '../values/index.ts';
 import type { LineRecorder } from '../../../core/process-engine/storage/index.ts';
+import type { BranchFacts } from '../../../core/process-engine/values/index.ts';
 
 export interface LimitRecord {
   noteText(actor: string): Promise<string | undefined>;
@@ -31,4 +32,5 @@ export interface FlowRecord extends LimitRecord, ClarifyRecord {
   closeWorktree(): Promise<string>;
   writeRowResults(results: RowResult[]): Promise<void>;
   hookNotice(): Promise<string>;
+  branchFacts(): Promise<BranchFacts>;
 }

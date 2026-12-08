@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { SystemClock } from '../../lib/clock/index.ts';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,20 +8,22 @@ import { type AnyExportedSpan, type AnySpan, SpanType, type TracingContext, Trac
 import { createStep, createWorkflow } from '@mastra/core/workflows';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { exitAfterShutdown, type MastraPlace, shutdownWithin, specRunMastra } from '../mastra/spec-run-mastra.ts';
-import { processHangupWiring } from '../mastra/run-wiring.ts';
-import { endProcess } from '../cli.ts';
-import type { OpenedRun } from '../mastra/workflows/run-session.ts';
-import { EXIT_WITHIN_MS, type HangupDecided, type HangupExit, hangupHandler } from '../owner-prompts/hangup.ts';
-import { type OwnerTerminal, PromptQueue } from '../owner-prompts/prompt-queue.ts';
-import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
-import { SecretRedactor } from '../lib/secret-redaction/index.ts';
+import { exitAfterShutdown, type MastraPlace, shutdownWithin, specRunMastra } from '../../mastra/spec-run-mastra.ts';
+import { processHangupWiring } from '../../mastra/run-wiring.ts';
+import { endProcess } from '../../cli.ts';
+import type { OpenedRun } from '../../mastra/workflows/run-session.ts';
+import { EXIT_WITHIN_MS, type HangupDecided, type HangupExit, hangupHandler } from '../../core/process-engine/runtime/index.ts';
+import { type OwnerTerminal, PromptQueue } from '../../owner-prompts/prompt-queue.ts';
+import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
+import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
 import { collectorExporter, metadataOnly } from './collector-export.ts';
 import { lastEvents, type OtlpReceiver, otlpReceiver } from './otlp-receiver.fixture.ts';
-import { agentTracingOptions, SpanMeter } from './span-meter.ts';
+import { SpanMeter } from './span-meter.ts';
+import { subjectTraceMetadata } from '../../core/process-engine/values/index.ts';
+import { SPEC_TRACE_KEY } from '../../processes/spec-flow/values/index.ts';
 import { SpanRedaction } from './span-redaction.ts';
 import { specTraceId, startInSpecTrace } from './spec-trace.ts';
-import { installPath } from '../lib/install-root/index.ts';
+import { installPath } from '../../lib/install-root/index.ts';
 
 const cleanups: Array<() => Promise<void> | void> = [];
 
@@ -103,11 +106,11 @@ describe('run telemetry', { timeout: PROCESS_TEST_MS }, () => {
   });
 
   it('telemetry: meter on model spans', async () => {
-    const meter = new SpanMeter();
+    const meter = new SpanMeter(SPEC_TRACE_KEY);
     const workflow = standInRun(async (tracing) => {
       const parent = tracing?.currentSpan;
       if (!parent) throw new Error('no workflow span');
-      const agent = parent.createChildSpan({ type: SpanType.AGENT_RUN, name: "agent run: 'spec-run-developer'", entityId: 'spec-run-developer', metadata: agentTracingOptions('ZZ-1').metadata });
+      const agent = parent.createChildSpan({ type: SpanType.AGENT_RUN, name: "agent run: 'spec-run-developer'", entityId: 'spec-run-developer', metadata: subjectTraceMetadata(SPEC_TRACE_KEY, 'ZZ-1') });
       const model = agent.createChildSpan({ type: SpanType.MODEL_GENERATION, name: "llm: 'opus'", attributes: { model: 'opus' } });
       await new Promise((resolve) => setTimeout(resolve, MODEL_TURN_MS));
       meter.record({ at: new Date(), specId: 'ZZ-1', owner: 'developer', actor: 'developer', usedTokens: 123_456, limitTokens: 500_000, windowTokens: 200_000, atLimit: false });
@@ -160,7 +163,7 @@ describe('run telemetry', { timeout: PROCESS_TEST_MS }, () => {
         name: "agent run: 'spec-run-researcher'",
         entityId: 'spec-run-researcher',
         input: SPAN_INPUT_MARK,
-        metadata: agentTracingOptions('ZZ-1').metadata,
+        metadata: subjectTraceMetadata(SPEC_TRACE_KEY, 'ZZ-1'),
         attributes: { conversationId: 'thread-ZZ-1', maxSteps: 7, instructions: SYSTEM_TEXT_MARK, ...{ [UNKNOWN_ATTRIBUTE]: UNKNOWN_TEXT_MARK } },
       });
       agent
@@ -222,7 +225,7 @@ describe('run telemetry', { timeout: PROCESS_TEST_MS }, () => {
       isEvent: false,
       input: SPAN_INPUT_MARK,
       output: SPAN_OUTPUT_MARK,
-      metadata: { ...agentTracingOptions('ZZ-1').metadata, note: UNKNOWN_TEXT_MARK },
+      metadata: { ...subjectTraceMetadata(SPEC_TRACE_KEY, 'ZZ-1'), note: UNKNOWN_TEXT_MARK },
       attributes: {
         conversationId: 'thread-ZZ-1',
         maxSteps: 7,
@@ -291,6 +294,7 @@ describe('run telemetry', { timeout: PROCESS_TEST_MS }, () => {
     void queue.askPermission({ owner: 'analyst', sessionId: 's-1' }, { tool: 'Bash', inputText: 'git tag zz', inputHash: 'abc', title: 'git tag zz' });
     const exitCode = new Promise<number>((resolve) => {
       void hangupHandler({
+        clock: new SystemClock(),
         queue,
         endChildren: async () => {},
         writeSuspend: async () => {},
@@ -335,6 +339,7 @@ describe('run telemetry', { timeout: PROCESS_TEST_MS }, () => {
     if (pending) void queue.askPermission({ owner: 'analyst', sessionId: 's-1' }, { tool: 'Bash', inputText: 'git tag zz', inputHash: 'abc', title: 'git tag zz' });
     const exitCode = new Promise<number>((resolve) => {
       void hangupHandler({
+        clock: new SystemClock(),
         queue,
         endChildren: async () => {
           release();
@@ -387,6 +392,7 @@ describe('run telemetry', { timeout: PROCESS_TEST_MS }, () => {
           writeSuspend: async () => {},
           writeInterrupted: async () => {},
           exit,
+          clock: new SystemClock(),
         }),
       },
     } as unknown as OpenedRun;
@@ -443,6 +449,7 @@ describe('run telemetry', { timeout: PROCESS_TEST_MS }, () => {
     const exitedAt: number[] = [];
     const started = Date.now();
     void hangupHandler({
+      clock: new SystemClock(),
       queue: new PromptQueue({ terminal: waitingOwner, permissionMinutes: 10 }),
       endChildren: () => new Promise<void>(() => {}),
       writeSuspend: async () => {},
@@ -567,7 +574,7 @@ function processScript(folder: string, role: 'run' | 'studio'): string {
     "import { setTimeout as sleep } from 'node:timers/promises';",
     `import { specRunMastra } from ${JSON.stringify(installPath('src', 'mastra', 'spec-run-mastra.ts'))};`,
     `import { SpanMeter } from ${JSON.stringify(join(import.meta.dirname, 'span-meter.ts'))};`,
-    'const meter = new SpanMeter();',
+    `const meter = new SpanMeter(${JSON.stringify(SPEC_TRACE_KEY)});`,
     `const mastra = specRunMastra(${JSON.stringify(`file:${join(folder, `${role}.db`)}`)}, {}, { observabilityFile: ${JSON.stringify(join(folder, 'observability.duckdb'))}, meter });`,
   ];
   const runBody = [

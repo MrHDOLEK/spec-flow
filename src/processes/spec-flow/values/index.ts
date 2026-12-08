@@ -5,6 +5,7 @@ export { isSpecTraits } from './place-and-traits.ts';
 export { AGENTS_ANSWER_UNTIL, AUTONOMY, LISTED_STOP, OWNER_ONLY_KINDS, REQUEST_KIND } from './answer-names.ts';
 export type { BoardColumn } from './board-columns.ts';
 export { FLOW_SERVER_NAME } from './flow-server-name.ts';
+export { SPEC_TRACE_KEY } from './spec-trace-key.ts';
 export { CRITIC_RESTARTED, HAND_OFF_MISSING, HAND_OFF_WRITTEN, handOffHeading } from './hand-off-lines.ts';
 export {
   answeredQuestionsPart,

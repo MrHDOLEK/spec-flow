@@ -3,6 +3,8 @@ export { policyFloor, wrapWithFloor } from './answer-policies.ts';
 export { callDecision } from './call-decision.ts';
 export type { CountedLimit, LimitVerdict } from './counted-limit.ts';
 export { countedVerdict } from './counted-limit.ts';
+export type { Guard } from './guards.ts';
+export { agentAnswersOffDefaultBranch, firstRefusal } from './guards.ts';
 export type { PermissionMode } from './permission-modes.ts';
 export { modeNamed, nextMode, unknownMode } from './permission-modes.ts';
 export { permissionSettings } from './permission-settings.ts';

@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { sdkExpectedCliVersion } from './adapters/coding-agent/index.ts';
-import { observabilityFileBeside, specRunMastra } from './mastra/spec-run-mastra.ts';
-import { storeUrl } from './mastra/store-path.ts';
+import { specRunMastra } from './mastra/spec-run-mastra.ts';
+import { observabilityFileBeside, storeUrl } from './mastra/store-path.ts';
 
 const CLI = join(import.meta.dirname, 'cli.ts');
 const folders: string[] = [];

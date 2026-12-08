@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Mastra } from '@mastra/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
-import { otlpReceiver } from '../run-telemetry/otlp-receiver.fixture.ts';
+import { otlpReceiver } from '../bridges/trace-export/otlp-receiver.fixture.ts';
 
 const NAMES = ['HOME', 'PATH', 'SPEC_FLOW_ROOT', 'SPEC_VAULT_KEY'] as const;
 const saved = Object.fromEntries(NAMES.map((name) => [name, process.env[name]]));
@@ -68,11 +68,11 @@ describe('studio entry', { timeout: PROCESS_TEST_MS }, () => {
   it("telemetry: Studio's run wiring gets the record of Studio's span meter", async () => {
     const meters: unknown[] = [];
     const built: Array<{ record: unknown }> = [];
-    vi.doMock('../run-telemetry/span-meter.ts', async (importOriginal) => {
-      const real = await importOriginal<typeof import('../run-telemetry/span-meter.ts')>();
+    vi.doMock('../bridges/trace-export/index.ts', async (importOriginal) => {
+      const real = await importOriginal<typeof import('../bridges/trace-export/index.ts')>();
       class BuiltMeter extends real.SpanMeter {
-        constructor() {
-          super();
+        constructor(subjectKey: string) {
+          super(subjectKey);
           built.push(this);
         }
       }
@@ -89,7 +89,7 @@ describe('studio entry', { timeout: PROCESS_TEST_MS }, () => {
     });
     cleanups.push(() => {
       vi.doUnmock('./studio-wiring.ts');
-      vi.doUnmock('../run-telemetry/span-meter.ts');
+      vi.doUnmock('../bridges/trace-export/index.ts');
     });
     await studioEntry();
     expect(built).toHaveLength(1);

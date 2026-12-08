@@ -12,27 +12,30 @@ import type { ActorOutcome, ActorStep, LaunchRun } from '../actor-launch/actor-l
 import { ActorProcesses } from '../adapters/coding-agent/index.ts';
 import { LaunchLog, StallTimer } from '../adapters/coding-agent/index.ts';
 import { logLines } from '../flow-record/note-format.ts';
-import { observabilityFileBeside, specRunMastra } from '../mastra/spec-run-mastra.ts';
+import { specRunMastra } from '../mastra/spec-run-mastra.ts';
+import { observabilityFileBeside } from '../mastra/store-path.ts';
+import { RemoteOwnerTerminal } from '../owner-prompts/remote-owner.ts';
 import { type Act, ended, scriptedLaunch } from '../mastra/workflows/actor-script.fixture.ts';
 import { type FakeFlowRecord, fakeFlowRecord } from '../mastra/workflows/flow-record.fixture.ts';
 import type { RunSshAgents } from '../mastra/workflows/run-control.ts';
 import { QUIET_SSH_AGENTS, standInRunDeps } from '../mastra/workflows/run-deps.fixture.ts';
 import type { RunWiring } from '../mastra/workflows/run-session.ts';
 import { LibsqlRunStore } from '../mastra/workflows/run-store.ts';
-import { serveHangup } from '../owner-prompts/hangup.ts';
-import type { PermissionSettings, ViewEvent } from '../core/process-engine/values/index.ts';
+import { ExecutionRegistry, serveHangup } from '../core/process-engine/runtime/index.ts';
+import { SystemClock } from '../lib/clock/index.ts';
+import { type PermissionSettings, subjectTraceMetadata, type ViewEvent } from '../core/process-engine/values/index.ts';
 import type { RunConfiguration } from '../adapters/settings-files/index.ts';
 import { configureFilePath } from '../adapters/secret-store/index.ts';
-import { AUTONOMY } from '../processes/spec-flow/values/index.ts';
+import { AUTONOMY, SPEC_TRACE_KEY } from '../processes/spec-flow/values/index.ts';
 import { ProgressPrinter } from '../run-progress/progress-printer.ts';
 import { progressLogPath } from '../run-progress/progress-log.ts';
-import { lastEvents, otlpReceiver } from '../run-telemetry/otlp-receiver.fixture.ts';
-import { agentTracingOptions, CONTEXT_METRIC } from '../run-telemetry/span-meter.ts';
+import { lastEvents, otlpReceiver } from '../bridges/trace-export/otlp-receiver.fixture.ts';
+import { CONTEXT_METRIC } from '../bridges/trace-export/index.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import type { ViewPrompts } from '../core/process-engine/io/index.ts';
 import { attachRun, RunClient } from './run-client.ts';
 import { SERVE_TOKEN_NAME, startRunServer } from './run-server.ts';
-import { ServedRuns } from './served-runs.ts';
+import { NO_RUN, ServedRuns } from './served-runs.ts';
 
 const TOKEN = 'dummy-serve-token-5f2c81';
 const SECRET = 'dummy-secret-value-9a1f44';
@@ -132,13 +135,15 @@ async function harness(options: Options = {}): Promise<Harness> {
     worktrees: () => ({ ensure: async (slice) => join(folder, slice), removeJoined: (slices) => ({ removed: slices, kept: [] }) }),
     specText: async (facts) => records.get(facts.id)?.specText() ?? '',
   };
-  const served = new ServedRuns({ questionMinutes: options.questionMinutes ?? 10, sshAgents: (specId) => recordingAgents(specId, agentCalls) });
+  const questionMinutes = options.questionMinutes ?? 10;
+  const served = new ServedRuns({ registry: new ExecutionRegistry(), humanChannels: (specId) => new RemoteOwnerTerminal({ specId, questionMinutes }), sshAgents: (specId) => recordingAgents(specId, agentCalls) });
   const storeUrl = `file:${join(folder, 'mastra.db')}`;
   const server = await startRunServer({
     token: TOKEN,
     host: '127.0.0.1',
     port: 0,
     storeUrl,
+    observabilityFile: observabilityFileBeside(storeUrl),
     store,
     secretNames: [],
     wiring,
@@ -269,7 +274,7 @@ function meteredAnalyst(): Actor {
       name: "agent run: 'spec-run-analyst'",
       entityId: 'spec-run-analyst',
       ...(observation ? { tracingContext: observation.tracingContext, mastra: observation.mastra } : {}),
-      tracingOptions: agentTracingOptions(run.specId),
+      tracingOptions: { metadata: subjectTraceMetadata(SPEC_TRACE_KEY, run.specId) },
     });
     agent?.createChildSpan({ type: SpanType.MODEL_GENERATION, name: `llm: ${run.specId}`, attributes: { model: 'opus' } }).end();
     agent?.end();
@@ -418,6 +423,19 @@ describe('run server', () => {
     expect((await noteLog(h, 'ZZ-1')).filter((line) => line === 'work started')).toEqual(['work started']);
   });
 
+  it('serve: two concurrent start-async calls for one spec open one run, and the refused one does not detach it', async () => {
+    const h = await harness({ actor: holdsTheStep, specs: ['ZZ-1'] });
+    const starts = await Promise.all([startSpec(h, 'ZZ-1'), startSpec(h, 'ZZ-1')]);
+    const refused = await Promise.race(starts.map(async (start) => ({ start, result: await start.result })));
+    await until(() => alive(sleepers.get('ZZ-1') ?? 0));
+
+    await h.call(`${WORKFLOW}/runs/${refused.start.runId}/cancel`, { method: 'POST', body: {} });
+
+    const told = (await (await h.call('/spec-run/runs/ZZ-1/lines', { method: 'POST', body: { line: 'still there' } })).json()) as { reply: string };
+    const health = await (await h.call('/health', { token: '' })).json();
+    expect([refused.result.error?.message, health, told.reply === NO_RUN, alive(sleepers.get('ZZ-1') ?? 0)]).toEqual(['a run for ZZ-1 exists', { status: 'ok', runs: 1 }, false, true]);
+  });
+
   it('serve: cancel of one spec leaves the other running', async () => {
     const h = await harness({ actor: holdsTheStep });
     const first = await startSpec(h, 'ZZ-1');
@@ -524,6 +542,7 @@ describe('run server', () => {
     await serveHangup(
       () => h.served.hangups(),
       (code) => void exits.push(code),
+      new SystemClock(),
     )('SIGTERM');
     expect((await lines()).filter((line) => line.startsWith('run suspended:'))).toEqual(['run suspended: clarify: Q1', 'run suspended: clarify: Q1']);
     expect(exits).toEqual([0]);
@@ -603,6 +622,7 @@ describe('run server', () => {
     await serveHangup(
       () => h.served.hangups(),
       () => {},
+      new SystemClock(),
     )('SIGTERM');
     await Promise.all([asking.result, holding.result]);
     await h.close();

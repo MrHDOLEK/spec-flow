@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { specRun } from '../mastra/workflows/spec-run.ts';
+import { specRun } from '../bridges/workflow-host/index.ts';
 
 type FlowEntry = {
   type: string;

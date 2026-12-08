@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { DuckDBConnection } from '@mastra/duckdb';
-import { errorText } from '../lib/error-text/index.ts';
+import { errorText } from '../../lib/error-text/index.ts';
 
 const LOCK_CONFLICT = /Could not set lock on file/;
 

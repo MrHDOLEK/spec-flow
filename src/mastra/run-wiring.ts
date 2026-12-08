@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { launchActor } from '../actor-launch/runner-choice.ts';
 import { ActorSshAgents } from '../adapters/key-agent/index.ts';
-import { type FlowParts, processVaultCommands, vaultFlowParts } from '../command-line/start-up/index.ts';
+import { type FlowParts, installHangup, processVaultCommands, vaultFlowParts } from '../command-line/start-up/index.ts';
 import { installedCliPath } from '../adapters/coding-agent/index.ts';
 import { ActorProcesses } from '../adapters/coding-agent/index.ts';
 import { LaunchLog } from '../adapters/coding-agent/index.ts';
@@ -21,7 +21,7 @@ import { prepareStateFolder, storeUrl } from './store-path.ts';
 import { GitSliceWorktrees } from './workflows/developer-slices.ts';
 import { LibsqlRunStore } from './workflows/run-store.ts';
 import type { OpenedRun, RunWiring } from './workflows/run-session.ts';
-import { type HangupDecided, type HangupExit, hangupHandler, installHangup } from '../owner-prompts/hangup.ts';
+import { type HangupDecided, type HangupExit, hangupHandler } from '../core/process-engine/runtime/index.ts';
 import { systemTextClock } from '../lib/clock/index.ts';
 import type { ProgressSink, RunMeterSink } from '../core/process-engine/io/index.ts';
 import { ProgressRows, showProgress } from '../run-view/progress-rows.ts';
@@ -30,7 +30,7 @@ import { accountWindows, contextWindowsPath, FileModelWindows } from '../context
 import { claudeAccounts } from '../adapters/agent-accounts/index.ts';
 import { browserProfilesRoot } from '../adapters/agent-browser/index.ts';
 import type { ContextLimitPlace } from '../actor-launch/launch-context-limit.ts';
-import type { CollectorExporter } from '../run-telemetry/collector-export.ts';
+import type { CollectorExporter } from '../bridges/trace-export/index.ts';
 import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 
 export type { BoardAction, NewSpecOptions } from '../processes/spec-flow/api/index.ts';

@@ -13,8 +13,8 @@ import { LaunchLog } from '../adapters/coding-agent/index.ts';
 import { actorOperations } from '../actor-operations/actor-scope.ts';
 import { sessionLine, sessionOperations } from '../actor-operations/session-scope.ts';
 import { handOffMissingLine, handOffWrittenLine } from '../processes/spec-flow/values/index.ts';
-import { OWNER_TOLD_DELIVERED, FLOW_SERVER_NAME } from '../processes/spec-flow/values/index.ts';
-import { RUNNERS, type RunStatus } from '../core/process-engine/values/index.ts';
+import { OWNER_TOLD_DELIVERED, FLOW_SERVER_NAME, SPEC_TRACE_KEY } from '../processes/spec-flow/values/index.ts';
+import { RUNNERS, type RunStatus, subjectTraceMetadata } from '../core/process-engine/values/index.ts';
 import { underBoardLock } from '../board/board-lock.ts';
 import { specFlowPorts } from '../command-line/start-up/index.ts';
 import { ACTORS, LOG_LINE, lineText, logLines } from '../flow-record/note-format.ts';
@@ -31,15 +31,13 @@ import { claimRun } from '../mastra/workflows/run-claim.ts';
 import { standInRunDeps } from '../mastra/workflows/run-deps.fixture.ts';
 import type { RunWiring } from '../mastra/workflows/run-session.ts';
 import { LibsqlRunStore, MemoryRunStore, newSnapshot, type RunSnapshot, statusLine } from '../mastra/workflows/run-store.ts';
-import { specRun, useRunWiring } from '../mastra/workflows/spec-run.ts';
+import { specRun, useRunWiring } from '../bridges/workflow-host/index.ts';
 import { toldHash, toldLine } from '../owner-prompts/actor-inbox.ts';
 import { progressLine, readProgressLine } from '../run-progress/progress-line.ts';
 import { progressLogPath } from '../run-progress/progress-log.ts';
 import { actorSettingsSchema, configurationSchema, environmentValues, REPOSITORY_FILE_NAME, userFile } from '../adapters/settings-files/index.ts';
 import { decideStop, suspendLine } from '../run-stops/named-stops.ts';
-import { HEARTBEAT, lastEventName, RUN_EVENT_METADATA } from '../run-telemetry/collector-export.ts';
-import { AGENT_ID_PREFIX, agentTracingOptions, CONTEXT_ATTRIBUTES, CONTEXT_METRIC } from '../run-telemetry/span-meter.ts';
-import { specTraceId } from '../run-telemetry/spec-trace.ts';
+import { AGENT_ID_PREFIX, CONTEXT_ATTRIBUTES, CONTEXT_METRIC, HEARTBEAT, lastEventName, RUN_EVENT_METADATA, specTraceId } from '../bridges/trace-export/index.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { SESSION_SERVER_NAME } from '../session-server/session-server.ts';
 import { noteLockPath } from '../adapters/note-write-lock/index.ts';
@@ -392,7 +390,7 @@ describe('stored names', () => {
       heartbeat: HEARTBEAT,
       ended: lastEventName({ status: 'success' }),
       suspended: lastEventName({ status: 'suspended', stop: 'blocks' }),
-      specId: agentTracingOptions('ZZ-1').metadata,
+      specId: subjectTraceMetadata(SPEC_TRACE_KEY, 'ZZ-1'),
       context: CONTEXT_ATTRIBUTES,
       metric: CONTEXT_METRIC,
       agentIdPrefix: AGENT_ID_PREFIX,

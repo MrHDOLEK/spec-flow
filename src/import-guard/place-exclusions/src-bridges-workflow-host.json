@@ -1,0 +1,6 @@
+{
+  "place": "src/bridges/workflow-host",
+  "checks": [8, 11],
+  "endsInSlice": "13",
+  "reason": "check 8: spec-run.ts imports the legacy engine, whose vault-scene.fixture.ts imports this place back, and spec-run.test.ts and the folders of today close more folder cycles, until slice 13 removes the legacy engine. Check 11: spec-run.ts keeps the names specRun, runSpecWorkflow and useRunWiring and its file name until slice 13 builds the step graphs from the physical plans. spec-run.test.ts keeps its file name. index.ts exports them"
+}

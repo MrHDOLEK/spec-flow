@@ -673,6 +673,83 @@ Tasks:
   - Proof: `two concurrent start-async calls`.
 - **Must not.** The claim stays the scope's first resource, and its release stays the last close.
 
+What slice 8 built:
+
+- `E/runtime/execution-opening.ts:47` holds `ExecutionOpening`. `claim` runs claim steps 1 to 5 and 7. `admit` runs
+  the definition's `guard` list at step 10, and a refusal releases the claim.
+- `E/runtime/execution-registry.ts:3` holds `ExecutionRegistry` over `scope-registry`. It keeps each claim by lock path
+  and token, a reservation by host run, and each open execution by its key and its host run.
+- `src/lib/scope-registry/scope-registry.ts:11` gains `reserved(key)`. `ExecutionRegistry.reserved` reads it, so a
+  served claim binds only a host key that a `start-async` reserved.
+- `E/runtime/execution-scope.ts:5` holds `ExecutionScope`. `claimed` opens the claim as the first resource of
+  `resource-scope`, and `close` releases it last.
+- `E/runtime/recorded-append.ts:13` holds `RecordedAppend`: claim the line, save, then let the document write it.
+- `E/runtime/engine-config.ts:6` holds `EngineConfig` with `locks` and `humanChannels`.
+- `E/rules/guards.ts:11` holds the guard `agentAnswersOffDefaultBranch`. `E/api/process-composer.ts:54` adds the
+  `guard` list, and `P/dsl/spec-flow.definition.ts:17` lists the guard.
+- `E/values` gains `StatePlaces` and the guard facts `BranchFacts` and `OpeningFacts`.
+- The legacy engine runs on the runtime. `run-claim.ts:23` claims through `ExecutionOpening`, and `LIVE_RUNS` in
+  `run-store.ts:88` is an `ExecutionRegistry`. `run-session.ts:152` runs the guards, and `run-session.ts:161` opens the
+  scope around the legacy `snapshot`. `RunControl.save` and `RunControl.writing` go through the scope and
+  `RecordedAppend`.
+- Root edges 3 and 4: `session-server.ts` takes `StatePlaces`, which `session-process.ts` builds with `statePlaces` of
+  `store-path.ts:24`.
+- Root edge 6: `observabilityFileBeside` moves to `store-path.ts:30`. `serve.ts` passes the file to `startRunServer`.
+- Root edge 11: `ServedRuns` takes `humanChannels`, and `serve.ts:34` binds `RemoteOwnerTerminal`.
+- `ServedRuns.starting` at `served-runs.ts:121` reserves each `start-async` by its workflow run id. A `finally` gives
+  the reservation up. A start that throws gives it up too.
+- The served wiring adds `hostReserved` at `served-runs.ts:55`. `openRun` at `run-session.ts:96` refuses a workflow run
+  id that no `start-async` reserved. The claim step then binds the run by `runId`. The `AsyncLocalStorage` is gone.
+- `B/workflow-host/spec-run.ts` holds the legacy workflow `specRun`. It takes `runRequestSchema` from
+  `run-session.ts:36` and the step type from `driveRun`, so it imports no process and no folder of today.
+- `B/trace-export` holds `run-telemetry/` and `run-collector.ts`. `runCollector` at `run-collector.ts:7` takes the
+  workflow id and its liveness source as `CollectedWorkflow`. `spec-run.ts:203` gives `collectedWorkflow`.
+- `E/io/liveness.port.ts` holds `LivenessRow` and `LivenessSource`. `E/values/trace-metadata.ts:1` holds
+  `subjectTraceMetadata(subjectKey, subjectId)`. The adapters `coding-agent` and `model-agent` call it in place of
+  `trace-export`.
+- `P/values/spec-trace-key.ts:1` holds `SPEC_TRACE_KEY`, the stored key `specRunSpecId`. The adapters pass it to
+  `subjectTraceMetadata`. `cli.ts`, `mastra/index.ts` and `run-server.ts` pass it to `SpanMeter`.
+- `E/runtime/hang-up.ts:42` holds `hangupHandler`, and `hang-up.ts:61` holds `serveHangup`. Both take the deadline from
+  a `Clock`. `RunControl.hangupSteps` passes a `SystemClock`.
+- `C/start-up/process-signals.ts:5` holds `installHangup`. `C/start-up/process-objects.ts:9` holds `ProcessObjects`
+  with the process registry, the clock, `load` and `close`.
+- `serve.ts:31` builds `ProcessObjects`. `ServedRuns` takes its registry at `served-runs.ts:19`, so `LIVE_RUNS` holds
+  the claims and the served runs of the process.
+- Slice 8 changes no `it(...)` body of `src/mastra/workflows/run-engine.test.ts`.
+
+Decisions of slice 8:
+
+- The guard is `Guard<Facts>` with a synchronous `check`. The claim step collects `OpeningFacts` first. The sketch's
+  `FactKey` reads are not built, and no layer sketch changed.
+- The legacy engine reads the branch facts through `FlowRecord.branchFacts`, until `EngineConfig` holds the guard
+  facts providers.
+- `setAuto` keeps its refusal on the default branch as a second check in the middle of a run.
+- `RunControl` takes a claimed scope or a bare `snapshot`. A test passes a bare `snapshot`, and `RunControl` wraps it
+  in a scope with no claim.
+- `RecordedAppend` keeps the legacy rule that a failed save of a claim writes a notice and goes on.
+- `ExecutionOpening` returns a refusal kind. `run-claim.ts` keeps the refusal texts, because check 12 refuses them in
+  the engine.
+- The one registry of a process is the legacy `LIVE_RUNS`, typed by `OpenedRun`. `ProcessObjects` hands it out.
+  `ServedRuns` keeps its own data per run in a `WeakMap`. A test still passes a fresh `ExecutionRegistry`, because a
+  shared one keeps the scopes of earlier tests.
+- `openRuns` and `leadResults` stay module state of `B/workflow-host` until slice 13 builds the step graphs.
+- The two new bridges keep their names, so their place exclusions skip check 11 until slice 13. The stored names test
+  imports these names. They also skip check 8, because the legacy engine and its tests close folder cycles.
+- The hang-up steps carry the clock, so `run-engine.test.ts` keeps its calls of `hangupHandler`.
+- `serveHangup` stays in `E/runtime` next to `hangupHandler`, because the command line imports only runtime types.
+- `ProcessObjects.load` keeps no promise by name yet. `serve` loads only the run server through it.
+- The claim step learns that it runs under `serve` from the wiring. `ServedRuns.wired` adds `hostReserved`, and the
+  terminal wiring has none. So the terminal path opens a run with no reservation, as before.
+- A served claim step refuses a workflow run id that no `start-async` reserved. It refuses before it takes the lock,
+  so a refused open leaves no stored row and no lock.
+- A second `start-async` of a workflow run id gets 409 while the first holds the reservation or its open run.
+  `ExecutionRegistry.reserve` refuses that id. The 409 keeps the end of the second start from withdrawing the first run.
+- The proof `two concurrent start-async calls` passed before slice 8 too. It stays as a proof that slice 8 keeps the
+  behaviour. The tests `a workflow run id is reserved for the claim step only while its start-async runs` and `the claim
+  step refuses a workflow run id that no start-async reserved` prove the new binding.
+- `serveHangup` drops the old `unref` of its deadline. After a normal hang-up, `finally` aborts the deadline, and
+  `SystemClock.after` clears its timer on abort. So the process ends at once and does not wait 25 s.
+
 ### Slice 9 — tasks, files owned, proofs, Must not
 
 One agent. It owns these files:

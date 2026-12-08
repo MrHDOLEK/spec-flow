@@ -5,19 +5,18 @@ import { SimpleAuth } from '@mastra/core/server';
 import { MastraServer } from '@mastra/hono';
 import { Hono } from 'hono';
 import type { Redactor } from '../lib/secret-redaction/index.ts';
-import { runCollector } from '../mastra/run-collector.ts';
-import { observabilityFileBeside, shutdownWithin, specRunMastra } from '../mastra/spec-run-mastra.ts';
+import { type CollectorSecrets, type RunOutcome, runCollector, SpanMeter } from '../bridges/trace-export/index.ts';
+import { shutdownWithin, specRunMastra } from '../mastra/spec-run-mastra.ts';
 import type { RunWiring } from '../mastra/workflows/run-session.ts';
 import type { RunStore } from '../mastra/workflows/run-store.ts';
-import { specRun, useRunWiring } from '../mastra/workflows/spec-run.ts';
+import { collectedWorkflow, specRun, useRunWiring } from '../bridges/workflow-host/index.ts';
 import type { RunConfiguration } from '../adapters/settings-files/index.ts';
-import type { CollectorSecrets, RunOutcome } from '../run-telemetry/collector-export.ts';
-import { SpanMeter } from '../run-telemetry/span-meter.ts';
 import { isLocalHost, notLocal, serverUrl } from './local-hosts.ts';
 import { routeAllowList, runRequests, WORKFLOW_PATH } from './route-allow-list.ts';
 import { redactedBodies, runRoutes } from './run-routes.ts';
 import type { ServedRuns } from './served-runs.ts';
 import { tokenGuard } from './token-guard.ts';
+import { SPEC_TRACE_KEY } from '../processes/spec-flow/values/index.ts';
 
 export const SERVE_TOKEN_NAME = 'SPEC_RUN_SERVE_TOKEN';
 
@@ -30,6 +29,7 @@ export type RunServerOptions = {
   host: string;
   port: number;
   storeUrl: string;
+  observabilityFile?: string | undefined;
   store: RunStore;
   secretNames: string[];
   wiring: RunWiring;
@@ -62,8 +62,8 @@ function listen(app: Hono, host: string, port: number): Promise<{ port: number; 
 export async function startRunServer(options: RunServerOptions): Promise<RunServer> {
   if (!isLocalHost(options.host)) throw new ServeRefused(notLocal(options.host));
   options.redactor.remember(SERVE_TOKEN_NAME, options.token);
-  const meter = new SpanMeter();
-  const collector = await runCollector(options.telemetry, options.redactor, options.secrets);
+  const meter = new SpanMeter(SPEC_TRACE_KEY);
+  const collector = await runCollector(options.telemetry, options.redactor, options.secrets, collectedWorkflow);
   const wired = options.served.wired({ ...options.wiring, meter: meter.record }, collector && ((workflowRunId, outcome) => collector.hungUp(outcome, workflowRunId)));
   useRunWiring(async () => wired);
   const routes = runRoutes({ served: options.served, store: options.store, redactor: options.redactor, home: options.home, pollMs: options.pollMs });
@@ -82,7 +82,7 @@ export async function startRunServer(options: RunServerOptions): Promise<RunServ
       secretNames: [...options.secretNames, SERVE_TOKEN_NAME],
       redactor: options.redactor,
       meter,
-      observabilityFile: observabilityFileBeside(options.storeUrl),
+      observabilityFile: options.observabilityFile,
       ...(collector ? { collector } : {}),
     },
   );

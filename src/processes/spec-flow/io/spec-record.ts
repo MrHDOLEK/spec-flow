@@ -15,7 +15,7 @@ import {
   setSection,
 } from '../../../flow-record/notes.ts';
 import { DEDICATED_LINE, dedicatedBranchOf, fieldOf, frontmatterHas, linesOf, type Spec, specRelativePath } from '../../../adapters/spec-files/index.ts';
-import { openPullRequest, commitClosedSpec, mainCheckoutOf, worktreeClose } from '../../../adapters/version-history/index.ts';
+import { openPullRequest, commitClosedSpec, mainCheckoutOf, onDefaultBranch, worktreeClose } from '../../../adapters/version-history/index.ts';
 import {
   appendPostmortem,
   bump,
@@ -134,5 +134,6 @@ export function vaultSpecRecord(ports: SpecFlowPorts, spec: Spec, closedText = '
       writeFileSync(spec.path, withRowResults(readFileSync(spec.path, 'utf8'), results));
     },
     hookNotice: async () => placeholderNotice(ports.place.specRoot) ?? '',
+    branchFacts: async () => ({ branch: ports.place.branch, onDefault: onDefaultBranch(ports.place) }),
   };
 }

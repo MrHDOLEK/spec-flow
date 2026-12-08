@@ -4,9 +4,9 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { type SessionContext, sessionOperations } from '../actor-operations/session-scope.ts';
 import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
 import { specFlowPorts } from '../command-line/start-up/index.ts';
-import { storePath, storeUrl } from '../mastra/store-path.ts';
 import { holdsSpec, LibsqlRunStore, statusLine } from '../mastra/workflows/run-store.ts';
 import type { NotesBackend, DocumentCommands } from '../core/process-engine/io/index.ts';
+import type { StatePlaces } from '../core/process-engine/values/index.ts';
 import { configuredNotes, lazyNotesBackend } from '../adapters/notes-vault-plugin/index.ts';
 import { flowOnBackend } from '../command-line/start-up/index.ts';
 import type { KeyReader } from '../adapters/secret-store/index.ts';
@@ -16,7 +16,7 @@ export const INSIDE_A_RUN = "inside a run, use the run's tools";
 
 export type SessionPlace = {
   env: NodeJS.ProcessEnv;
-  home: string;
+  places: StatePlaces;
   cwd: string;
   commands: DocumentCommands;
 };
@@ -30,8 +30,8 @@ export function sessionVaultCommands(env: NodeJS.ProcessEnv, key: KeyReader, url
 export function sessionContext(place: SessionPlace): SessionContext {
   let store: LibsqlRunStore | undefined;
   const latest = async (specId: string) => {
-    if (!existsSync(storePath(place.home))) return undefined;
-    store ??= new LibsqlRunStore(storeUrl(place.home));
+    if (!existsSync(place.places.store)) return undefined;
+    store ??= new LibsqlRunStore(place.places.storeUrl);
     return store.latest(specId);
   };
   const flow: SpecFlowPorts = flowOnBackend(specFlowPorts({ commands: place.commands, cwd: place.cwd, env: place.env }), place.commands, undefined);

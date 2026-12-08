@@ -97,9 +97,9 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 
 ### Slice 8, one agent
 
-- [ ] 31. The runtime beside the legacy `snapshot`, `RecordedAppend` — design slice 8 · proved by `kill between record and append`
+- [x] 31. The runtime beside the legacy `snapshot`, `RecordedAppend` — design slice 8 · proved by `kill between record and append`
   - From the slice 4 review: the composer gains its `guard` list, and the guard `agentAnswersOffDefaultBranch` runs at claim step 10 in `ExecutionOpening`. Until then, `#turnAnswering` refuses the default branch in the middle of a run (D37) · proved by `default branch guard`
-- [ ] 32. `C/start-up`, the two bridges, root edges 3, 4, 6 and 11 — design slice 8 · proved by `two concurrent start-async calls`
+- [x] 32. `C/start-up`, the two bridges, root edges 3, 4, 6 and 11 — design slice 8 · proved by `two concurrent start-async calls`
 
 ### Slice 9, one agent
 
@@ -240,3 +240,4 @@ Places: this Mac, with Obsidian open on the vault `Manager` and the plugin on `1
 - 2026-12-08 08:19 — answered: check 8 folder cycles honour place exclusions (owner)
 - 2026-12-08 10:35 — slice 5 done at ae5b06b; slice 6 frame next
 - 2026-12-08 13:02 — slice 6 done at 933ccf6; slice 7 next
+- 2026-12-08 13:50 — slice 7 done at eec32c3, slice 8 next

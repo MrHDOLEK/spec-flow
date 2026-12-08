@@ -1,4 +1,3 @@
-import { basename, dirname, join } from 'node:path';
 import { Mastra } from '@mastra/core';
 import type { ObservabilityExporter, SpanOutputProcessor } from '@mastra/core/observability';
 import { SimpleAuth } from '@mastra/core/server';
@@ -7,14 +6,10 @@ import { ObservabilityStorageDuckDB } from '@mastra/duckdb';
 import { LibSQLStore } from '@mastra/libsql';
 import { Observability } from '@mastra/observability';
 import type { Redactor } from '../lib/secret-redaction/index.ts';
-import { type HangupExit, SHUTDOWN_LIMIT_MS } from '../owner-prompts/hangup.ts';
-import { BriefDuckDBAccess } from '../run-telemetry/brief-duckdb-access.ts';
-import { LogRedactingStorageExporter } from '../run-telemetry/log-redaction.ts';
-import type { SpanMeter } from '../run-telemetry/span-meter.ts';
-import { SpanRedaction } from '../run-telemetry/span-redaction.ts';
+import { type HangupExit, SHUTDOWN_LIMIT_MS } from '../core/process-engine/runtime/index.ts';
+import { BriefDuckDBAccess, LogRedactingStorageExporter, type SpanMeter, SpanRedaction } from '../bridges/trace-export/index.ts';
 import { FIXED_SECRET_NAMES } from '../adapters/secret-store/index.ts';
-import { observabilityPath } from './store-path.ts';
-import { specRun } from './workflows/spec-run.ts';
+import { specRun } from '../bridges/workflow-host/index.ts';
 
 type MastraConfig = NonNullable<ConstructorParameters<typeof Mastra>[0]>;
 type SpecRunWorkflows = MastraConfig['workflows'];
@@ -31,7 +26,6 @@ export type MastraPlace = {
 
 export const STUDIO_HOST = '127.0.0.1';
 
-const OBSERVABILITY_FILE = basename(observabilityPath());
 
 const KEPT_DAYS = '30d';
 
@@ -60,15 +54,8 @@ export const MASTRA_SENSITIVE_FIELDS = [
 
 const NO_MCP_ENDPOINT = { mcp: { enabled: false } } satisfies SpecRunServer;
 
-const FILE_URL_PREFIX = 'file:';
-
 export function studioServer(token: string): SpecRunServer {
   return { ...NO_MCP_ENDPOINT, host: STUDIO_HOST, auth: new SimpleAuth({ tokens: { [token]: { id: 'owner' } } }) };
-}
-
-export function observabilityFileBeside(storeUrl: string): string | undefined {
-  if (!storeUrl.startsWith(FILE_URL_PREFIX)) return undefined;
-  return join(dirname(storeUrl.slice(FILE_URL_PREFIX.length)), OBSERVABILITY_FILE);
 }
 
 function runStore(url: string, observabilityFile: string | undefined): MastraCompositeStore {

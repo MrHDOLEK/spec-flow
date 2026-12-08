@@ -1,21 +1,13 @@
 import type { Mastra } from '@mastra/core';
 import { createStep, createWorkflow, type DefaultEngineType, type Step } from '@mastra/core/workflows';
 import { z } from 'zod';
-import type { RunStep } from '../../flow-order/actor-order.ts';
-import type { EngineResult, SliceRun } from './run-engine.ts';
-import { beginRun, driveRun, endRun, openRun, type OpenedRun, type RunRequest, type RunWiring } from './run-session.ts';
+import type { EngineResult, SliceRun } from '../../mastra/workflows/run-engine.ts';
+import { beginRun, driveRun, endRun, openRun, type OpenedRun, type RunRequest, runRequestSchema, type RunWiring } from '../../mastra/workflows/run-session.ts';
 import { errorText } from '../../lib/error-text/index.ts';
-import type { LivenessRow } from '../../run-telemetry/collector-export.ts';
-import { startInSpecTrace } from '../../run-telemetry/spec-trace.ts';
-import { specIdSchema } from '../../processes/spec-flow/values/index.ts';
+import type { LivenessRow } from '../../core/process-engine/io/index.ts';
+import { type CollectedWorkflow, startInSpecTrace } from '../trace-export/index.ts';
 
-const requestSchema = z.object({
-  specId: specIdSchema,
-  kind: z.enum(['start', 'resume']).default('start'),
-  auto: z.boolean().optional(),
-  autonomy: z.string().optional(),
-  acceptLines: z.boolean().optional(),
-});
+type RunStep = Parameters<typeof driveRun>[1];
 
 const resultSchema = z.object({
   status: z.enum(['success', 'continue', 'suspended', 'failed', 'refused']),
@@ -50,7 +42,7 @@ export function useRunWiring(source: () => Promise<RunWiring>): void {
   wiringSource = source;
 }
 
-export function openRunLiveness(): LivenessRow[] {
+function openRunLiveness(): LivenessRow[] {
   return [...openRuns.values()].flatMap((run) => run.control.liveness());
 }
 
@@ -88,12 +80,12 @@ async function guarded<T>(runKey: string, run: OpenedRun, work: () => Promise<T>
 const openStep = createStep({
   id: 'claim',
   description: 'Takes the lock for the spec, checks that no other run holds it, and resumes a suspended run',
-  inputSchema: requestSchema,
+  inputSchema: runRequestSchema,
   outputSchema: roundSchema,
   execute: async ({ inputData, bail, runId }) => {
     if (!wiringSource) throw new Error('spec-run is not wired in this process');
     const request: RunRequest = inputData;
-    const opened = await openRun(await wiringSource(), request);
+    const opened = await openRun(await wiringSource(), request, runId);
     if (opened.kind === 'refused') throw new Error(opened.message);
     openRuns.set(runId, opened.run);
     try {
@@ -194,7 +186,7 @@ async function roundEnded({ inputData }: { inputData: Round }): Promise<boolean>
 export const specRun = createWorkflow({
   id: 'specRun',
   description: 'Runs one spec from its current actor to close and the post-mortem',
-  inputSchema: requestSchema,
+  inputSchema: runRequestSchema,
   outputSchema: resultSchema,
   options: { autoRestartActiveRuns: false },
 })
@@ -207,6 +199,8 @@ export const specRun = createWorkflow({
   .then(actorStep('close'))
   .then(actorStep('postmortem'))
   .commit();
+
+export const collectedWorkflow: CollectedWorkflow = { id: specRun.id, liveness: openRunLiveness };
 
 export async function runSpecWorkflow(mastra: Mastra, request: RunRequest, repository: string): Promise<EngineResult> {
   const run = await mastra.getWorkflow('specRun').createRun();

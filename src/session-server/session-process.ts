@@ -4,6 +4,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { ACTOR_MARKER_NAME } from '../core/process-engine/values/index.ts';
 import type { NotesBackend } from '../core/process-engine/io/index.ts';
 import { lazySecretSource, vaultKeyReader } from '../adapters/secret-store/index.ts';
+import { statePlaces } from '../mastra/store-path.ts';
 import { INSIDE_A_RUN, sessionContext, sessionServer, sessionVaultCommands } from './session-server.ts';
 
 export type SessionProcessOptions = {
@@ -24,7 +25,7 @@ export async function serveSessionOverStdio(options: SessionProcessOptions): Pro
   }
   const context = sessionContext({
     env,
-    home: env.HOME || homedir(),
+    places: statePlaces(env.HOME || homedir()),
     cwd: process.cwd(),
     commands: sessionProcessCommands(env, process.cwd()),
   });

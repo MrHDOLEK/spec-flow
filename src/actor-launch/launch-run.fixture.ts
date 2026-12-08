@@ -9,10 +9,10 @@ import { policyPlace } from '../actor-callbacks/callback-run.fixture.ts';
 import { developerProfile, launchPolicy } from '../actor-profiles/launch-policy.fixture.ts';
 import { PromptQueue, type OwnerTerminal } from '../owner-prompts/prompt-queue.ts';
 import { suspendLine, type Suspension } from '../run-stops/named-stops.ts';
-import { FLOW_SERVER_NAME } from '../processes/spec-flow/values/index.ts';
+import { FLOW_SERVER_NAME, SPEC_TRACE_KEY } from '../processes/spec-flow/values/index.ts';
 import { ActorProcesses, LaunchLog, type StallTimer } from '../adapters/coding-agent/index.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
-import { CONTEXT_ATTRIBUTES, SpanMeter } from '../run-telemetry/span-meter.ts';
+import { CONTEXT_ATTRIBUTES, SpanMeter } from '../bridges/trace-export/index.ts';
 import type { ActorStep, LaunchRun, RunObservation } from './actor-launch.ts';
 
 export function answering(answer: 'allow' | 'deny' | 'never', present = true): OwnerTerminal {
@@ -98,7 +98,7 @@ export function step(cwd: string, resumeSession?: string): ActorStep {
 type MeteredObservation = { observation: RunObservation; modelContext(): Promise<unknown[]>; close(): Promise<void> };
 
 export function meteredObservation(owner: string): MeteredObservation {
-  const meter = new SpanMeter();
+  const meter = new SpanMeter(SPEC_TRACE_KEY);
   const ended: AnyExportedSpan[] = [];
   const capture = {
     name: 'span-capture',

@@ -66,6 +66,26 @@ No check refuses an import from a package into these outside places, so the revi
 - the test files at the top of `src/`
 - `scripts/` and `bin/`
 
+`src/command-line/start-up` holds the objects of one process:
+
+- `processObjects()` builds `ProcessObjects`. It holds the one `ExecutionRegistry` of the process and the clock.
+- `ServedRuns` takes that registry, so the claims and the served runs share it.
+- `ProcessObjects.load` registers a closer for each loaded part, and `close()` runs the closers in reverse.
+- `process-signals.ts` holds `installHangup`, which hangs up the runs of the process on a hang-up signal.
+  `src/cli/watch.ts` and `src/cli/attach.ts` listen to the same signals, but only to stop their own view.
+
+The engine value `StatePlaces` names the state folder, the run store and the trace file. Only
+`src/session-server/session-process.ts` builds it, with `statePlaces` of `src/mastra/store-path.ts`. The other readers
+of the state folder call `stateFolder` or `storeUrl` of `store-path.ts` themselves. They are `src/mastra/run-wiring.ts`,
+`src/mastra/index.ts` and `src/cli/abandon.ts`.
+
+The bridge `trace-export` sends `LivenessRow` of the engine's `io`, the heartbeat row. Each caller of `runCollector`
+passes `collectedWorkflow` of the bridge `workflow-host` as the source of the rows.
+
+The agent trace key is the process value `SPEC_TRACE_KEY`. An adapter passes it to the engine value
+`subjectTraceMetadata`. A bridge imports no process, so `src/cli.ts`, `src/mastra/index.ts` and
+`src/run-server/run-server.ts` pass the key to `SpanMeter`.
+
 ## Layers
 
 The table lists the layers of the engine, a process and an adapter, with the rank of each. It also lists the
@@ -101,6 +121,26 @@ The engine's `io` layer holds the ports of an agent runner:
 Every runner joins the test `agent runner contract`, which holds it to these ports. Today only `ScriptedRunner` in
 `agent-runner.fixture.ts` runs it. Check 11 refuses a runner word such as `claude`, `mastra` or `mcp` in an engine
 name. Until slice 13, check 11 skips the engine's `io`, `values` and `operators` through their place exclusions.
+
+The engine's `runtime` layer holds the claim and the open executions:
+
+- `ExecutionOpening.claim` takes the claim in the steps below. `ExecutionOpening.admit` then runs the definition's
+  `guard` list, and a refusal releases the claim.
+- `ExecutionRegistry` holds each claim by its lock path and token. It also holds each open execution by its key and
+  host run.
+- `ExecutionScope` holds the state and its one save path. The claim is its first resource, so its release is the last
+  close.
+- `RecordedAppend` saves an own line as claimed before the document gets the line.
+- `EngineConfig` names the parts that the start-up passes in, such as `humanChannels`.
+- `hangupHandler` and `serveHangup` run the hang-up steps. They take their deadline from a `Clock`.
+
+`ExecutionOpening.claim` takes these steps:
+
+1. It reads the latest row of the key and the status of that row.
+2. It takes the lock, under the row's id for a resume or under a new id for a start. A held lock refuses the claim.
+3. It reads the latest row again while it holds the lock.
+4. It refuses a running row, a start over a resumable row, a resume with nothing to resume and a resume that another
+   run overtook. A refusal releases the lock.
 
 ## Libraries
 

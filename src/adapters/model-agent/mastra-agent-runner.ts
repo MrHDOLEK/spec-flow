@@ -10,8 +10,9 @@ import type { PermissionGateRun } from '../../actor-callbacks/owner-permission.t
 import { type TakingInbox, toldWordsTaker } from '../../actor-callbacks/told-words.ts';
 import { errorText } from '../../lib/error-text/index.ts';
 import type { Environment } from '../../lib/child-environment/index.ts';
-import { type ActorProfile, type PathPlaces, type RunnerEvent, type TokenUsage, type TurnStop, turnStopOf } from '../../core/process-engine/values/index.ts';
+import { type ActorProfile, type PathPlaces, type RunnerEvent, subjectTraceMetadata, type TokenUsage, type TurnStop, turnStopOf } from '../../core/process-engine/values/index.ts';
 import type { ActorRunner, RunnerOutcome, RunnerStep } from '../../core/process-engine/io/index.ts';
+import { SPEC_TRACE_KEY } from '../../processes/spec-flow/values/index.ts';
 import type { Redactor } from '../../lib/secret-redaction/index.ts';
 import { type AgentApproval, agentApproval, type SandboxRules } from './agent-approval.ts';
 import type { HandOffGuard } from '../../core/process-engine/operators/index.ts';
@@ -21,7 +22,6 @@ import { containerProbe, dockerAgentSandbox, dockerConnection, dockerProbeRefusa
 import { type ListedServer, listedServerTools } from './listed-servers.ts';
 import { ACCEPTED_RISK_LINE, type AgentPlaces, localAgentSandbox, localWriteDenies } from './local-agent-sandbox.ts';
 import { configuredRemotes, globalHooksPath, type RunSideGit, recordedGitDir, runSideRefusal, runSideTools } from './run-side-git.ts';
-import { agentTracingOptions } from '../../run-telemetry/span-meter.ts';
 
 export const STATE_FOLDER = ['.local', 'state', 'spec-run'];
 export const BROWSER_PROFILES_FOLDER = 'browser-profiles';
@@ -219,7 +219,7 @@ async function streamed(launch: MastraAgentLaunch, step: TurnStep, ready: Exclud
     const stream = await agent.stream(step.prompt, {
       maxSteps: MAX_STEPS,
       abortSignal: stop.signal,
-      tracingOptions: agentTracingOptions(launch.run.specId),
+      tracingOptions: { metadata: subjectTraceMetadata(SPEC_TRACE_KEY, launch.run.specId) },
       ...(launch.tracingContext ? { tracingContext: launch.tracingContext } : {}),
     });
     const broken: unknown[] = [];

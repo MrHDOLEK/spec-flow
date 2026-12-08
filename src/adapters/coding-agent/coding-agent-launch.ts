@@ -6,8 +6,8 @@ import { launchCallbacks } from './launch-callbacks.ts';
 import { type LaunchPlan, stepProfile } from '../../actor-profiles/launch-plan.ts';
 import { modeOptions } from '../../actor-profiles/profile-options.ts';
 import type { ActorServerContext } from '../../core/process-engine/io/index.ts';
-import type { ActorProfile } from '../../core/process-engine/values/index.ts';
-import { FLOW_SERVER_NAME } from '../../processes/spec-flow/values/index.ts';
+import { type ActorProfile, subjectTraceMetadata } from '../../core/process-engine/values/index.ts';
+import { FLOW_SERVER_NAME, SPEC_TRACE_KEY } from '../../processes/spec-flow/values/index.ts';
 import type { Suspension } from '../../run-stops/named-stops.ts';
 import { type ClaudeAccount, DEFAULT_ACCOUNT } from '../../machine-upkeep/agent-accounts/index.ts';
 import { CLAUDE_FOLDER, accountSecretFiles, type AccountChoice } from '../agent-accounts/index.ts';
@@ -19,7 +19,6 @@ import { permissionGate } from './permission-gate.ts';
 import { StallTimer, stalledSuspension, toolCallOf, usageLimitSuspension } from './step-watch.ts';
 import type { StreamEvent } from './actor-stream.ts';
 import { errorText } from '../../lib/error-text/index.ts';
-import { agentTracingOptions } from '../../run-telemetry/span-meter.ts';
 
 const REVIEWER_MODEL: Pick<Options, 'model' | 'effort'> = { model: 'opus', effort: 'high' };
 
@@ -225,7 +224,7 @@ export async function launchCodingAgent(run: LaunchRun, step: ActorStep): Promis
   try {
     const output = await agent.generate(step.prompt, {
       abortSignal: abort.signal,
-      tracingOptions: agentTracingOptions(run.specId),
+      tracingOptions: { metadata: subjectTraceMetadata(SPEC_TRACE_KEY, run.specId) },
       ...(tracingContext ? { tracingContext } : {}),
     });
     text = output.text;

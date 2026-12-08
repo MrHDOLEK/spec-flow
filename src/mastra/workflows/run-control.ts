@@ -8,7 +8,8 @@ import type { LaunchPolicy } from '../../actor-profiles/launch-plan.ts';
 import { type LaunchLog, type StallTimer, compactedLine } from '../../adapters/coding-agent/index.ts';
 import type { ActionOutcome } from '../../flow-record/spec-progress.ts';
 import { askOwner, type AskedQuestion, type AskOwnerResult } from '../../owner-prompts/ask-owner.ts';
-import type { HangupDecided, HangupExit, HangupSignal, HangupSteps } from '../../owner-prompts/hangup.ts';
+import type { HangupDecided, HangupExit, HangupSignal, HangupSteps } from '../../core/process-engine/runtime/index.ts';
+import { SystemClock } from '../../lib/clock/index.ts';
 import {
   PromptQueue,
   type OwnerTerminal,
@@ -45,6 +46,7 @@ import { decideStop, suspendLine, type Suspension } from '../../run-stops/named-
 import type { TerminalHosts } from '../../adapters/terminal-panels/index.ts';
 import type { FlowRecord } from '../../processes/spec-flow/io/index.ts';
 import type { LineRecorder } from '../../core/process-engine/storage/index.ts';
+import { ExecutionScope, RecordedAppend } from '../../core/process-engine/runtime/index.ts';
 import { logLines } from '../../flow-record/note-format.ts';
 import { SPEC_LOG } from './flow-record-port.ts';
 import { liveAskRoundOpen } from './live-ask-round.ts';
@@ -57,7 +59,7 @@ import type { ClaudeAccounts } from '../../adapters/agent-accounts/index.ts';
 import type { MastraAgentHost } from '../../adapters/model-agent/index.ts';
 import { contextWhat, costText, ENDED } from '../../run-progress/progress-line.ts';
 import { type ProgressRows, rowText } from '../../run-view/progress-rows.ts';
-import type { LivenessRow } from '../../run-telemetry/collector-export.ts';
+import type { LivenessRow } from '../../core/process-engine/io/index.ts';
 import { transcriptEvents } from '../../adapters/coding-agent/index.ts';
 
 function plainOutcome(outcome: ActionOutcome, line: (text: string) => string): ActionOutcome {
@@ -139,12 +141,15 @@ export class RunControl implements LaunchRun, RunPlace {
   readonly inbox: NoteInbox;
   observation: RunObservation | undefined;
   readonly #deps: RunControlDeps;
+  readonly #scope: ExecutionScope<RunSnapshot>;
+  readonly #recorded: RecordedAppend<WrittenLine>;
   readonly #grants = new Set<string>();
   readonly #pending: PendingPrompt[] = [];
   readonly #writes: Promise<void>[] = [];
   #first: Suspension | undefined;
   #suspending: Promise<void> | undefined;
   #hangingUp = false;
+  readonly #hangupClock = new SystemClock();
   #hostsOpened = false;
   #hostCalls: Promise<void> = Promise.resolve();
   readonly #activity: RunActivity;
@@ -153,10 +158,25 @@ export class RunControl implements LaunchRun, RunPlace {
   readonly #highestMode: ModeName;
   #mode: ModeName;
 
-  constructor(deps: RunControlDeps, snapshot: RunSnapshot) {
+  constructor(deps: RunControlDeps, opened: RunSnapshot | ExecutionScope<RunSnapshot>) {
     this.#deps = deps;
+    this.#scope = opened instanceof ExecutionScope ? opened : new ExecutionScope(opened, (snapshot) => deps.store.put(snapshot));
+    const snapshot = this.#scope.state;
     this.snapshot = snapshot;
     this.specId = snapshot.specId;
+    this.#recorded = new RecordedAppend<WrittenLine>({
+      lines: {
+        claim: (note, line) => {
+          const written = { note, line };
+          this.snapshot.writtenLines.push(written);
+          return written;
+        },
+        withdraw: (written) => {
+          this.snapshot.writtenLines = this.snapshot.writtenLines.filter((entry) => entry !== written);
+        },
+      },
+      save: (line) => this.#saveRecord(line),
+    });
     this.processes = deps.processes;
     this.launchLog = deps.launchLog;
     this.env = deps.env;
@@ -296,7 +316,7 @@ export class RunControl implements LaunchRun, RunPlace {
   }
 
   async save(): Promise<void> {
-    await this.#deps.store.put(this.snapshot);
+    await this.#scope.save();
   }
 
   #shownLine(text: string): string {
@@ -374,21 +394,8 @@ export class RunControl implements LaunchRun, RunPlace {
     await this.own.noteLog(noteActor, suspendLine(suspension));
   }
 
-  async writing<T>(note: string, write: (recorder: LineRecorder) => Promise<T>): Promise<T> {
-    let recorded: WrittenLine | undefined;
-    try {
-      return await write(async (line) => {
-        recorded = { note, line };
-        this.snapshot.writtenLines.push(recorded);
-        await this.#saveRecord(line);
-      });
-    } catch (error) {
-      if (recorded) {
-        this.snapshot.writtenLines = this.snapshot.writtenLines.filter((entry) => entry !== recorded);
-        await this.#saveRecord(recorded.line);
-      }
-      throw error;
-    }
+  writing<T>(note: string, write: (recorder: LineRecorder) => Promise<T>): Promise<T> {
+    return this.#recorded.append(note, write);
   }
 
   async #saveRecord(line: string): Promise<void> {
@@ -613,7 +620,7 @@ export class RunControl implements LaunchRun, RunPlace {
     return outcome;
   }
 
-  hangupSteps(exit: HangupExit, decided?: HangupDecided): HangupSteps {
+  hangupSteps(exit: HangupExit, decided?: HangupDecided): HangupSteps<QueueSuspension> {
     return {
       queue: this.promptQueue,
       ...(decided ? { decided } : {}),
@@ -643,6 +650,7 @@ export class RunControl implements LaunchRun, RunPlace {
         await this.save();
       },
       exit,
+      clock: this.#hangupClock,
     };
   }
 }

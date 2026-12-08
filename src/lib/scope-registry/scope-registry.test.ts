@@ -38,6 +38,16 @@ describe('scope-registry isolation', () => {
     expect(refusals).toEqual([false, false]);
   });
 
+  it('reserved holds a key from its reservation until a scope opens under it', () => {
+    const registry = new ScopeRegistry<string, string, Scope>();
+    registry.reserve('host-7', 'remote channel');
+    const before = registry.reserved('host-7');
+
+    registry.open('key-1', scopeOf('key-1'), 'host-7');
+
+    expect([before, registry.reserved('host-7'), registry.reserved('key-1')]).toEqual([true, false, false]);
+  });
+
   it('open refuses a key that is already open', () => {
     const registry = new ScopeRegistry<string, string, Scope>();
     registry.open('key-1', scopeOf('key-1'));

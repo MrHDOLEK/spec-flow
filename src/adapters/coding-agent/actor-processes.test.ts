@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { hangupHandler } from '../../owner-prompts/hangup.ts';
+import { SystemClock } from '../../lib/clock/index.ts';
+import { hangupHandler } from '../../core/process-engine/runtime/index.ts';
 import { PromptQueue, type OwnerTerminal } from '../../owner-prompts/prompt-queue.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { actorEnvironment } from './actor-environment.ts';
@@ -79,6 +80,7 @@ describe('launch', { timeout: PROCESS_TEST_MS }, () => {
     const grandchildren = [...box.text().matchAll(/grandchild=(\d+)/g)].map((match) => Number(match[1]));
     const exits: number[] = [];
     await hangupHandler({
+      clock: new SystemClock(),
       queue: new PromptQueue({ terminal: neverAnswering(), permissionMinutes: 10 }),
       endChildren: async () => {
         await processes.endAll(3000);

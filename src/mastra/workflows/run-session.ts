@@ -1,13 +1,16 @@
+import { z } from 'zod';
 import type { ActorOutcome, ActorStep, LaunchRun } from '../../actor-launch/actor-launch.ts';
 import type { NotesBackendKind, ProgressSink } from '../../core/process-engine/io/index.ts';
 import type { Redactor } from '../../lib/secret-redaction/index.ts';
 import type { RunStep } from '../../flow-order/actor-order.ts';
 import type { SliceWorktrees } from './developer-slices.ts';
 import type { FlowRecord } from '../../processes/spec-flow/io/index.ts';
-import { AUTONOMY, type SpecFacts } from '../../processes/spec-flow/values/index.ts';
+import { AUTONOMY, type SpecFacts, type SpecPlace, type SpecTraits, specIdSchema } from '../../processes/spec-flow/values/index.ts';
 import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
 import { answerPolicyNamed } from '../../core/process-engine/api/index.ts';
-import { claimRun, type Claim } from './run-claim.ts';
+import type { AnswerPolicy } from '../../core/process-engine/rules/index.ts';
+import { claimRun, type Claim, refusalText, RUN_OPENING } from './run-claim.ts';
+import { ExecutionScope } from '../../core/process-engine/runtime/index.ts';
 import { RunControl, type RunControlDeps } from './run-control.ts';
 import { SpecRunEngine, type EngineResult } from './run-engine.ts';
 import { newSnapshot, type RunSnapshot, type RunStatus, type RunStore } from './run-store.ts';
@@ -27,7 +30,16 @@ export type RunWiring = Omit<RunControlDeps, 'record' | 'store' | 'progress'> & 
   specText(facts: SpecFacts): Promise<string>;
   onOpen?(run: OpenedRun): OpenHooks | undefined;
   specParts?(specId: string): SpecParts;
+  hostReserved?(hostKey: string): boolean;
 };
+
+export const runRequestSchema = z.object({
+  specId: specIdSchema,
+  kind: z.enum(['start', 'resume']).default('start'),
+  auto: z.boolean().optional(),
+  autonomy: z.string().optional(),
+  acceptLines: z.boolean().optional(),
+});
 
 export type RunRequest = {
   specId: string;
@@ -41,9 +53,10 @@ type ClaimedRun = Extract<Claim, { kind: 'claimed' }>;
 
 export type OpenedRun = {
   request: RunRequest;
+  hostKey: string | undefined;
   control: RunControl;
   engine: SpecRunEngine;
-  release(): void;
+  release(): Promise<void>;
   hungUp(): Promise<void>;
   ended(result: EngineResult): void;
 };
@@ -75,11 +88,16 @@ export function notesPlaceChange(specId: string, suspended: RunSnapshot, now: Ru
   return undefined;
 }
 
-export async function openRun(wiring: RunWiring, request: RunRequest): Promise<OpenResult> {
+export function unreservedHost(specId: string, hostKey: string | undefined): string {
+  return `${specId}: the workflow run ${hostKey ?? 'without an id'} did not start through start-async`;
+}
+
+export async function openRun(wiring: RunWiring, request: RunRequest, hostKey?: string): Promise<OpenResult> {
+  if (wiring.hostReserved && (hostKey === undefined || !wiring.hostReserved(hostKey))) return { kind: 'refused', message: unreservedHost(request.specId, hostKey) };
   const claim = await claimRun(wiring.store, wiring.stateFolder, request.specId, request.kind);
   if (claim.kind === 'refused') return claim;
   try {
-    return await openClaimed(wiring, request, claim);
+    return await openClaimed(wiring, request, claim, hostKey);
   } catch (error) {
     claim.release();
     throw error;
@@ -107,7 +125,12 @@ function namedAutonomy(name: string | undefined): string | undefined {
   return name === AUTONOMY.auto || name === AUTONOMY.noauto ? undefined : name;
 }
 
-async function openClaimed(wiring: RunWiring, asked: RunRequest, claim: ClaimedRun): Promise<OpenResult> {
+function agentsAnswer(request: RunRequest, facts: SpecFacts, previous: RunSnapshot | undefined, chosen: AnswerPolicy<SpecPlace, SpecTraits> | undefined): boolean {
+  if (chosen !== undefined) return chosen.agentAnswersSomewhere;
+  return requestedAuto(request) ?? (request.kind === 'resume' && previous ? previous.auto : facts.auto);
+}
+
+async function openClaimed(wiring: RunWiring, asked: RunRequest, claim: ClaimedRun, hostKey: string | undefined): Promise<OpenResult> {
   const refuse = (message: string): OpenResult => {
     claim.release();
     return { kind: 'refused', message };
@@ -122,8 +145,12 @@ async function openClaimed(wiring: RunWiring, asked: RunRequest, claim: ClaimedR
   const notice = request.kind === 'start' ? await record.hookNotice() : '';
   if (notice) return refuse(`${request.specId}: not started: ${notice}`);
   const autonomy = chosenAutonomy(request, facts);
-  const chosen = autonomy === undefined ? undefined : answerPolicyNamed(wiring.definition ?? specFlow, autonomy);
+  const definition = wiring.definition ?? specFlow;
+  const chosen = autonomy === undefined ? undefined : answerPolicyNamed(definition, autonomy);
   if (chosen?.kind === 'refused') return refuse(`${request.specId}: ${chosen.reason}`);
+  const opening = { agentsAnswer: agentsAnswer(request, facts, claim.previous, chosen?.policy), branch: await record.branchFacts() };
+  const guarded = RUN_OPENING.admit(claim, definition.guards, opening);
+  if (guarded !== undefined) return refuse(refusalText(request.specId, guarded));
   await wiring.sshAgents.stopStale();
   const snapshot =
     request.kind === 'start' || !claim.previous ? newSnapshot(request.specId, facts.auto, claim.runId) : { ...claim.previous, pid: process.pid };
@@ -131,6 +158,7 @@ async function openClaimed(wiring: RunWiring, asked: RunRequest, claim: ClaimedR
   snapshot.notesBackend = wiring.notesBackend;
   snapshot.notesFolder = wiring.notesFolder;
   snapshot.vaultName = wiring.vaultName;
+  const scope = await ExecutionScope.claimed(claim, snapshot, (state) => wiring.store.put(state));
   const parts: SpecParts = wiring.specParts?.(request.specId) ?? wiring;
   const control = new RunControl(
     {
@@ -165,7 +193,7 @@ async function openClaimed(wiring: RunWiring, asked: RunRequest, claim: ClaimedR
       uid: wiring.uid,
       definition: wiring.definition,
     },
-    snapshot,
+    scope,
   );
   const engine = new SpecRunEngine({
     control,
@@ -178,12 +206,14 @@ async function openClaimed(wiring: RunWiring, asked: RunRequest, claim: ClaimedR
   } else {
     await control.save();
   }
-  const run: OpenedRun = { request, control, engine, release: claim.release, hungUp: () => Promise.resolve(), ended: () => {} };
+  const run: OpenedRun = { request, hostKey, control, engine, release: () => scope.close(), hungUp: () => Promise.resolve(), ended: () => {} };
   const hooks = wiring.onOpen?.(run);
-  run.release = () => {
-    hooks?.detach();
-    claim.release();
-  };
+  if (hooks) {
+    await scope.open(
+      () => hooks,
+      (opened) => opened.detach(),
+    );
+  }
   run.hungUp = () => hooks?.hungUp?.() ?? Promise.resolve();
   run.ended = (result) => hooks?.ended?.(result);
   return { kind: 'opened', run };
@@ -257,7 +287,7 @@ export async function endRun(run: OpenedRun, ended: EngineResult): Promise<Engin
   } finally {
     await run.hungUp();
     run.ended(result);
-    run.release();
+    await run.release();
   }
   return result;
 }

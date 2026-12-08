@@ -4,7 +4,9 @@ import type { NotesBackendKind } from '../../core/process-engine/io/index.ts';
 import type { NamedStop } from '../../run-stops/named-stops.ts';
 import { alive } from '../../lib/spawned-programs/index.ts';
 import type { RunStatus } from '../../core/process-engine/values/index.ts';
+import { ExecutionRegistry } from '../../core/process-engine/runtime/index.ts';
 import type { Redactor } from '../../lib/secret-redaction/index.ts';
+import type { OpenedRun } from './run-session.ts';
 
 export type { RunStatus } from '../../core/process-engine/values/index.ts';
 
@@ -83,31 +85,11 @@ export interface RunStore {
   bySpec(): Promise<RunSnapshot[]>;
 }
 
-class LiveRuns {
-  readonly #byLock = new Map<string, string>();
-
-  holds(lock: string): boolean {
-    return this.#byLock.has(lock);
-  }
-
-  has(runId: string): boolean {
-    return [...this.#byLock.values()].includes(runId);
-  }
-
-  add(lock: string, runId: string): void {
-    this.#byLock.set(lock, runId);
-  }
-
-  remove(lock: string, runId: string): void {
-    if (this.#byLock.get(lock) === runId) this.#byLock.delete(lock);
-  }
-}
-
-export const LIVE_RUNS = new LiveRuns();
+export const LIVE_RUNS = new ExecutionRegistry<undefined, OpenedRun>();
 
 export function readStatus(snapshot: RunSnapshot): RunStatus {
   if (snapshot.status !== 'running') return snapshot.status;
-  if (snapshot.pid === process.pid) return LIVE_RUNS.has(snapshot.runId) ? 'running' : 'interrupted';
+  if (snapshot.pid === process.pid) return LIVE_RUNS.claimed(snapshot.runId) ? 'running' : 'interrupted';
   return alive(snapshot.pid) ? 'running' : 'interrupted';
 }
 

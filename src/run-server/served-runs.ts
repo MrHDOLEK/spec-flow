@@ -1,20 +1,28 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { ActorProcesses } from '../adapters/coding-agent/index.ts';
-import type { ProgressEvent, AnswerResult, RunRow, OpenPrompt, PromptAnswer, ViewEvent } from '../core/process-engine/values/index.ts';
-import type { ProgressSink } from '../core/process-engine/io/index.ts';
+import type { ProgressEvent, AnswerResult, RemoteOwnerChannel, RunMeter, RunRow, OpenPrompt, PromptAnswer, ViewEvent } from '../core/process-engine/values/index.ts';
+import type { HumanChannel, ProgressSink } from '../core/process-engine/io/index.ts';
+import type { EngineConfig, ExecutionRegistry } from '../core/process-engine/runtime/index.ts';
 import type { RunSshAgents } from '../mastra/workflows/run-control.ts';
 import type { EngineResult } from '../mastra/workflows/run-engine.ts';
 import { endRun, type OpenHooks, type OpenedRun, type RunWiring, type SpecParts } from '../mastra/workflows/run-session.ts';
 import { readStatus, type RunSnapshot, type RunStore } from '../mastra/workflows/run-store.ts';
-import { type HangupCause, type HangupDecided, type HangupOutcome, hangupHandler, type RunHangup } from '../owner-prompts/hangup.ts';
-import { RemoteOwnerTerminal } from '../owner-prompts/remote-owner.ts';
+import { type ExecutionHangup, type HangupCause, type HangupDecided, type HangupOutcome, hangupHandler } from '../core/process-engine/runtime/index.ts';
 
-export type ServedRunsOptions = {
-  questionMinutes: number;
+export type ServedChannel = HumanChannel &
+  RemoteOwnerChannel & {
+    progress(event: ProgressEvent): void;
+    meters(): RunMeter[];
+    lastEventAt(): Date | undefined;
+  };
+
+export type ServedRunsOptions = Pick<EngineConfig<ServedChannel>, 'humanChannels'> & {
+  registry: ExecutionRegistry<undefined, OpenedRun>;
   sshAgents(specId: string): RunSshAgents;
 };
 
-type ServedRun = { run: OpenedRun; hangup: RunHangup; hungUp: Promise<void> | undefined };
+type ServedRun = { run: OpenedRun; hangup: ExecutionHangup; hungUp: Promise<void> | undefined };
+
+type HostedStart = { kind: 'busy' } | { kind: 'ended'; ownEnd: EngineResult | undefined };
 
 export type ServedHangupDecided = (workflowRunId: string, outcome: HangupOutcome) => void;
 
@@ -25,16 +33,16 @@ const STAYS_IN_PROCESS = () => {};
 
 export class ServedRuns {
   readonly #options: ServedRunsOptions;
-  readonly #channels = new Map<string, RemoteOwnerTerminal>();
-  readonly #runs = new Map<string, ServedRun>();
-  readonly #byWorkflowRun = new Map<string, ServedRun>();
+  readonly #channels = new Map<string, ServedChannel>();
+  readonly #runs: ExecutionRegistry<undefined, OpenedRun>;
+  readonly #served = new WeakMap<OpenedRun, ServedRun>();
   readonly #ownEnds = new Map<string, EngineResult>();
-  readonly #workflowRun = new AsyncLocalStorage<string>();
   readonly #followers = new Map<string, Set<(event: ViewEvent) => void>>();
   #hangupDecided: ServedHangupDecided | undefined;
 
   constructor(options: ServedRunsOptions) {
     this.#options = options;
+    this.#runs = options.registry;
   }
 
   wired(base: RunWiring, hangupDecided?: ServedHangupDecided): RunWiring {
@@ -44,11 +52,12 @@ export class ServedRuns {
       specParts: (specId) => this.#specParts(specId),
       progress: (specId) => this.#progress(specId, base.progress(specId)),
       onOpen: (run) => this.#opened(run),
+      hostReserved: (workflowRunId) => this.#runs.reserved(workflowRunId),
     };
   }
 
   #specParts(specId: string): SpecParts {
-    const channel = new RemoteOwnerTerminal({ specId, questionMinutes: this.#options.questionMinutes });
+    const channel = this.#options.humanChannels(specId);
     channel.follow((event) => {
       for (const follower of this.#followers.get(specId) ?? []) follower(event);
     });
@@ -69,7 +78,7 @@ export class ServedRuns {
 
   #opened(run: OpenedRun): OpenHooks {
     const specId = run.request.specId;
-    const workflowRunId = this.#workflowRun.getStore();
+    const workflowRunId = run.hostKey;
     const hangup = hangupHandler(run.control.hangupSteps(STAYS_IN_PROCESS, this.#decided(workflowRunId)));
     const served: ServedRun = {
       run,
@@ -79,13 +88,10 @@ export class ServedRuns {
         return served.hungUp;
       },
     };
-    this.#runs.set(specId, served);
-    if (workflowRunId !== undefined) this.#byWorkflowRun.set(workflowRunId, served);
+    this.#served.set(run, served);
+    this.#runs.open(specId, workflowRunId, () => run);
     return {
-      detach: () => {
-        if (this.#runs.get(specId) === served) this.#runs.delete(specId);
-        if (workflowRunId !== undefined && this.#byWorkflowRun.get(workflowRunId) === served) this.#byWorkflowRun.delete(workflowRunId);
-      },
+      detach: () => this.#runs.close(specId, run),
       hungUp: () => served.hungUp ?? Promise.resolve(),
       ended: (result) => {
         if (workflowRunId !== undefined) this.#ownEnds.set(workflowRunId, result);
@@ -99,35 +105,56 @@ export class ServedRuns {
     return (outcome) => mark(workflowRunId, outcome);
   }
 
-  count(): number {
-    return this.#runs.size;
+  #servedRuns(): ServedRun[] {
+    return this.#runs.scopes().flatMap((run) => this.#served.get(run) ?? []);
   }
 
-  starting<T>(workflowRunId: string, start: () => Promise<T>): Promise<T> {
-    return this.#workflowRun.run(workflowRunId, start);
+  #hosted(workflowRunId: string): ServedRun | undefined {
+    const run = this.#runs.hosted(workflowRunId);
+    return run === undefined ? undefined : this.#served.get(run);
+  }
+
+  count(): number {
+    return this.#servedRuns().length;
+  }
+
+  async starting(workflowRunId: string, start: () => Promise<void>): Promise<HostedStart> {
+    if (!this.#runs.reserve(workflowRunId)) return { kind: 'busy' };
+    let ownEnd: EngineResult | undefined;
+    try {
+      await start();
+    } finally {
+      ownEnd = await this.#workflowEnded(workflowRunId);
+    }
+    return { kind: 'ended', ownEnd };
   }
 
   async cancel(workflowRunId: string): Promise<void> {
-    await this.#byWorkflowRun.get(workflowRunId)?.hangup('cancel');
+    await this.#hosted(workflowRunId)?.hangup('cancel');
   }
 
-  async workflowEnded(workflowRunId: string): Promise<EngineResult | undefined> {
-    const served = this.#byWorkflowRun.get(workflowRunId);
+  async #workflowEnded(workflowRunId: string): Promise<EngineResult | undefined> {
+    const served = this.#hosted(workflowRunId);
     if (served) {
       await served.hangup('cancel');
       await endRun(served.run, { status: 'failed', reason: WORKFLOW_ENDED });
     }
+    this.#runs.withdraw(workflowRunId);
     const ownEnd = this.#ownEnds.get(workflowRunId);
     this.#ownEnds.delete(workflowRunId);
     return ownEnd;
   }
 
-  hangups(): RunHangup[] {
-    return [...this.#runs.values()].map((served) => served.hangup);
+  hangups(): ExecutionHangup[] {
+    return this.#servedRuns().map((served) => served.hangup);
+  }
+
+  #open(specId: string): ServedChannel | undefined {
+    return this.#runs.scope(specId) === undefined ? undefined : this.#channels.get(specId);
   }
 
   prompts(specId: string): OpenPrompt[] {
-    return this.#runs.has(specId) ? (this.#channels.get(specId)?.openPrompts() ?? []) : [];
+    return this.#open(specId)?.openPrompts() ?? [];
   }
 
   answer(specId: string, promptId: string, answer: PromptAnswer): AnswerResult {
@@ -137,22 +164,22 @@ export class ServedRuns {
   }
 
   tell(specId: string, line: string): string {
-    const channel = this.#runs.has(specId) ? this.#channels.get(specId) : undefined;
+    const channel = this.#open(specId);
     return channel ? channel.tell(line) : NO_RUN;
   }
 
   interrupt(specId: string, owner: string): string {
-    const channel = this.#runs.has(specId) ? this.#channels.get(specId) : undefined;
+    const channel = this.#open(specId);
     return channel ? channel.interrupt(owner) : NO_RUN;
   }
 
   switchMode(specId: string): string {
-    const channel = this.#runs.has(specId) ? this.#channels.get(specId) : undefined;
+    const channel = this.#open(specId);
     return channel ? channel.switchMode() : NO_RUN;
   }
 
   follow(specId: string, listener: (event: ViewEvent) => void): () => void {
-    const channel = this.#runs.has(specId) ? this.#channels.get(specId) : undefined;
+    const channel = this.#open(specId);
     channel?.follow(listener)();
     const followers = this.#followers.get(specId) ?? new Set();
     followers.add(listener);
@@ -169,7 +196,7 @@ export class ServedRuns {
   }
 
   #row(snapshot: RunSnapshot): RunRow {
-    const open = this.#runs.has(snapshot.specId) ? this.#channels.get(snapshot.specId) : undefined;
+    const open = this.#open(snapshot.specId);
     const row: RunRow = { specId: snapshot.specId, runId: snapshot.runId, status: readStatus(snapshot), meters: open?.meters() ?? [], openPrompts: open?.openPrompts().length ?? 0 };
     if (snapshot.step) row.step = snapshot.step;
     if (snapshot.stop) row.stop = snapshot.stop;

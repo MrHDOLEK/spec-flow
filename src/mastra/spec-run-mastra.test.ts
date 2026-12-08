@@ -6,8 +6,9 @@ import { createHonoServer } from '@mastra/deployer/server';
 import { createStep, createWorkflow } from '@mastra/core/workflows';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { observabilityFileBeside, pruneStore, specRunMastra, studioServer } from './spec-run-mastra.ts';
-import { useRunWiring } from './workflows/spec-run.ts';
+import { pruneStore, specRunMastra, studioServer } from './spec-run-mastra.ts';
+import { observabilityFileBeside } from './store-path.ts';
+import { useRunWiring } from '../bridges/workflow-host/index.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 
 const LONG_AGO = new Date(Date.now() - 60 * 60_000);

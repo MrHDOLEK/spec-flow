@@ -8,13 +8,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { ActorStep } from '../../actor-launch/actor-launch.ts';
 import { ActorProcesses } from '../../adapters/coding-agent/index.ts';
 import { LaunchLog } from '../../adapters/coding-agent/index.ts';
-import { ended, ScriptedTerminal, scriptedLaunch, type Script } from './actor-script.fixture.ts';
-import { fakeFlowRecord, type FakeFlowRecord } from './flow-record.fixture.ts';
-import { claimRun } from './run-claim.ts';
-import { SESSION_FLOW, type RunWiring } from './run-session.ts';
-import { standInRunDeps } from './run-deps.fixture.ts';
-import { runAnswerLine } from './agent-count.ts';
-import { MemoryRunStore } from './run-store.ts';
+import { ended, ScriptedTerminal, scriptedLaunch, type Script } from '../../mastra/workflows/actor-script.fixture.ts';
+import { fakeFlowRecord, type FakeFlowRecord } from '../../mastra/workflows/flow-record.fixture.ts';
+import { claimRun } from '../../mastra/workflows/run-claim.ts';
+import { SESSION_FLOW, type RunWiring } from '../../mastra/workflows/run-session.ts';
+import { standInRunDeps } from '../../mastra/workflows/run-deps.fixture.ts';
+import { runAnswerLine } from '../../mastra/workflows/agent-count.ts';
+import { MemoryRunStore } from '../../mastra/workflows/run-store.ts';
 import { specRun, useRunWiring } from './spec-run.ts';
 import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
 
@@ -261,6 +261,17 @@ describe('workflow', () => {
     expect(result.status).toBe('failed');
     expect(result.status === 'failed' ? String(result.error?.message ?? result.error) : '').toContain(SESSION_FLOW);
     expect(record.cards).toEqual([]);
+  });
+
+  it('run: agents that answer on the default branch are refused at the claim, which writes nothing and leaves no lock', async () => {
+    const record = fakeFlowRecord('ZZ-3', { auto: 'true' });
+    record.branchFacts = async () => ({ branch: 'main', onDefault: true });
+    const { folder } = wiring(record, new MemoryRunStore());
+
+    const result = await startWorkflow({ specId: 'ZZ-3' });
+
+    const message = result.status === 'failed' ? String(result.error?.message ?? result.error) : '';
+    expect([message, record.cards, existsSync(join(folder, 'locks', 'ZZ-3.lock'))]).toEqual(['ZZ-3: agents answer only off the default branch: main is the default branch', [], false]);
   });
 
   it('run: a spec ID that is not of the spec ID form is refused before the run opens, as from Studio', async () => {

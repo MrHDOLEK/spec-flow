@@ -8,7 +8,7 @@ import { notePath } from '../../flow-record/notes.ts';
 import { type FlowParts, processWiring, StaleLines } from '../run-wiring.ts';
 import { ScriptedTerminal } from './actor-script.fixture.ts';
 import { Mastra } from '@mastra/core';
-import { runSpecWorkflow, specRun, useRunWiring } from './spec-run.ts';
+import { runSpecWorkflow, specRun, useRunWiring } from '../../bridges/workflow-host/index.ts';
 import { folderVault } from '../../adapters/notes-folder/folder-vault.fixture.ts';
 import type { DocumentCommands } from '../../core/process-engine/io/index.ts';
 import { type ToolScript, toolLaunch } from './tool-launch.fixture.ts';

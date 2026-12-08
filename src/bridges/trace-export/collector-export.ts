@@ -10,15 +10,13 @@ import {
   TracingEventType,
 } from '@mastra/core/observability';
 import { OtelExporter } from '@mastra/otel-exporter';
-import type { Redactor } from '../lib/secret-redaction/index.ts';
-import type { RunConfiguration } from '../adapters/settings-files/index.ts';
+import type { Redactor } from '../../lib/secret-redaction/index.ts';
+import type { LivenessSource } from '../../core/process-engine/io/index.ts';
 import { CONTEXT_ATTRIBUTES } from './span-meter.ts';
 
-export type OtlpSettings = NonNullable<RunConfiguration['telemetry']['otlp']>;
+export type OtlpSettings = { readonly endpoint: string; readonly protocol: 'http/protobuf' | 'http/json' | 'grpc'; readonly headerSecret?: string | undefined };
 
-export type LivenessRow = { specId: string; owner: string; step: string; lastActivity?: Date; stallSecondsLeft?: number };
-
-export type LivenessSource = () => LivenessRow[];
+export type TelemetrySettings = { readonly otlp?: OtlpSettings | undefined; readonly heartbeatSeconds: number };
 
 export const RUN_EVENT_METADATA = { event: 'specRunEvent', liveness: 'specRunLiveness', status: 'specRunStatus' } as const;
 

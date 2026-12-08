@@ -1,5 +1,5 @@
-import { type AnswerPolicy, type FloorCase, type HumanFloor, type PermissionMode, permissionSettings, type ToolCallRule } from '../rules/index.ts';
-import { type CallFacts, ENGINE_SETTINGS, type SettingsShape } from '../values/index.ts';
+import { type AnswerPolicy, type FloorCase, type Guard, type HumanFloor, type PermissionMode, permissionSettings, type ToolCallRule } from '../rules/index.ts';
+import { type CallFacts, ENGINE_SETTINGS, type OpeningFacts, type SettingsShape } from '../values/index.ts';
 
 type EngineSettings = typeof ENGINE_SETTINGS;
 
@@ -13,6 +13,7 @@ export type ProcessDefinition<Place, Traits, Settings extends SettingsShape = Se
   readonly answers: readonly AnswerPolicy<Place, Traits>[];
   readonly floor: HumanFloor<Place>;
   readonly floorCases: readonly FloorCase<Place>[];
+  readonly guards: readonly Guard<OpeningFacts>[];
 };
 
 const NO_FLOOR = (): boolean => false;
@@ -25,7 +26,7 @@ export class ProcessComposer<Place, Traits, Settings extends SettingsShape = Eng
   }
 
   static named<Place, Traits>(name: string): ProcessComposer<Place, Traits> {
-    return new ProcessComposer<Place, Traits>({ name, settings: ENGINE_SETTINGS, rules: [], permissions: [], answers: [], floor: NO_FLOOR, floorCases: [] });
+    return new ProcessComposer<Place, Traits>({ name, settings: ENGINE_SETTINGS, rules: [], permissions: [], answers: [], floor: NO_FLOOR, floorCases: [], guards: [] });
   }
 
   settings<Added extends SettingsShape>(added: Added): ProcessComposer<Place, Traits, Settings & Added> {
@@ -50,8 +51,12 @@ export class ProcessComposer<Place, Traits, Settings extends SettingsShape = Eng
     return new ProcessComposer({ ...this.#parts, floor, floorCases: cases });
   }
 
+  guard(...guards: readonly Guard<OpeningFacts>[]): ProcessComposer<Place, Traits, Settings> {
+    return new ProcessComposer({ ...this.#parts, guards: [...this.#parts.guards, ...guards] });
+  }
+
   compose(): ProcessDefinition<Place, Traits, Settings & PermissionSettings> {
-    const { settings, rules, permissions, answers, floorCases } = this.#parts;
+    const { settings, rules, permissions, answers, floorCases, guards } = this.#parts;
     return Object.freeze({
       ...this.#parts,
       settings: Object.freeze({ ...settings, permissions: permissionSettings(permissions) }),
@@ -59,6 +64,7 @@ export class ProcessComposer<Place, Traits, Settings extends SettingsShape = Eng
       permissions: Object.freeze([...permissions]),
       answers: Object.freeze([...answers]),
       floorCases: Object.freeze([...floorCases]),
+      guards: Object.freeze([...guards]),
     });
   }
 }

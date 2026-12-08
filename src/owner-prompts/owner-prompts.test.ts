@@ -1,4 +1,5 @@
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
+import { SystemClock } from '../lib/clock/index.ts';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { suspendLine, type Suspension } from '../run-stops/named-stops.ts';
@@ -9,7 +10,7 @@ import { specFlow } from '../processes/spec-flow/dsl/index.ts';
 import { AUTONOMY, REQUEST_KIND } from '../processes/spec-flow/values/index.ts';
 import { type AskedQuestion, askOwner, OWNER_AWAY, QUESTION_WITHDRAWN, type ClarifyRecord, type RunSuspender } from './ask-owner.ts';
 import { OWNER_WORDS_DETAIL } from '../mastra/workflows/owner-interrupt.ts';
-import { hangupHandler, type HangupSignal } from './hangup.ts';
+import { hangupHandler, type HangupSignal } from '../core/process-engine/runtime/index.ts';
 import { LineChannel } from '../bridges/terminal-view/index.ts';
 import { permissionReply } from './permission-reply.ts';
 import {
@@ -196,6 +197,7 @@ describe('prompt', () => {
     await vi.advanceTimersByTimeAsync(0);
     const written: string[] = [];
     await hangupHandler({
+      clock: new SystemClock(),
       queue,
       endChildren: async () => {},
       writeSuspend: async (suspension) => {
@@ -233,6 +235,7 @@ describe('prompt', () => {
     await vi.advanceTimersByTimeAsync(0);
     const steps: string[] = [];
     const handler = hangupHandler({
+      clock: new SystemClock(),
       queue,
       endChildren: async () => {
         steps.push('children ended');
@@ -275,6 +278,7 @@ describe('prompt', () => {
     await vi.advanceTimersByTimeAsync(0);
     const written: string[] = [];
     await hangupHandler({
+      clock: new SystemClock(),
       queue,
       endChildren: async () => {},
       writeSuspend: async (suspension) => {
@@ -295,6 +299,7 @@ describe('prompt', () => {
     const queue = new PromptQueue({ terminal: new HeldTerminal(), permissionMinutes: 10 });
     const written: string[] = [];
     await hangupHandler({
+      clock: new SystemClock(),
       queue,
       endChildren: async () => {
         written.push('children ended');

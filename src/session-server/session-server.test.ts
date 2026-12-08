@@ -9,7 +9,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { sessionOperations } from '../actor-operations/session-scope.ts';
 import { EXIT } from '../cli.ts';
-import { prepareStateFolder, storeUrl } from '../mastra/store-path.ts';
+import { prepareStateFolder, statePlaces, storeUrl } from '../mastra/store-path.ts';
 import { ScriptedTerminal } from '../mastra/workflows/actor-script.fixture.ts';
 import { LibsqlRunStore, newSnapshot } from '../mastra/workflows/run-store.ts';
 import { STAND_IN_KEY, startPluginStandIn } from '../adapters/notes-vault-plugin/plugin-stand-in.fixture.ts';
@@ -63,7 +63,7 @@ async function opened(s: VaultScene, ...flags: string[]): Promise<void> {
 }
 
 function served(s: VaultScene) {
-  return sessionServer(sessionContext({ env: s.env, home: s.home, cwd: s.repo, commands: s.commands }));
+  return sessionServer(sessionContext({ env: s.env, places: statePlaces(s.home), cwd: s.repo, commands: s.commands }));
 }
 
 const clients = new WeakMap<object, Promise<Client>>();
@@ -144,7 +144,7 @@ describe('mcp', { timeout: PROCESS_TEST_MS }, () => {
     const standIn = await startPluginStandIn(s.vault);
     try {
       const commands = sessionVaultCommands(stub.env, vaultKeyReader(secretSource({ kind: '1password', env: stub.env, referenceFile: keyFilePath() })), standIn.url);
-      const server = sessionServer(sessionContext({ env: stub.env, home: stub.home, cwd: s.repo, commands }));
+      const server = sessionServer(sessionContext({ env: stub.env, places: statePlaces(stub.home), cwd: s.repo, commands }));
       expect(opCalls(stub)).toEqual([]);
       expect(await call(server, 'board_show', {})).toContain('## Backlog');
       expect(opCalls(stub)).toEqual(['read op://Homelab/obsidian-cli-rest-mcp/SPEC_VAULT_KEY']);
@@ -170,7 +170,7 @@ describe('mcp', { timeout: PROCESS_TEST_MS }, () => {
     const standIn = await startPluginStandIn(s.vault);
     try {
       const commands = sessionProcessCommands(stub.env, s.repo, standIn.url);
-      const server = sessionServer(sessionContext({ env: stub.env, home: stub.home, cwd: s.repo, commands }));
+      const server = sessionServer(sessionContext({ env: stub.env, places: statePlaces(stub.home), cwd: s.repo, commands }));
       expect(await call(server, 'board_show', {})).toContain('## Backlog');
       expect(opCalls(stub)).toEqual([]);
     } finally {

@@ -10,7 +10,7 @@ import { ActorProcesses } from '../../adapters/coding-agent/index.ts';
 import { resultLines } from '../../cli/start.ts';
 import { permissionGate } from '../../adapters/coding-agent/index.ts';
 import { LaunchLog } from '../../adapters/coding-agent/index.ts';
-import { hangupHandler } from '../../owner-prompts/hangup.ts';
+import { hangupHandler } from '../../core/process-engine/runtime/index.ts';
 import type { ChosenAnswer, OwnerTerminal, PermissionAnswer, ShownQuestion } from '../../owner-prompts/prompt-queue.ts';
 import { ended, ScriptedTerminal, scriptedLaunch, type Script } from './actor-script.fixture.ts';
 import { ownerAgentCount } from './agent-count.ts';

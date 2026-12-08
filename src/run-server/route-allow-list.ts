@@ -36,6 +36,7 @@ const OTHER_ROUTES: Allowed[] = [
 
 export const NOT_ALLOWED = 'this path is not on the server allow list';
 export const START_NEEDS_RUN = 'start-async needs the runId that create-run gave';
+const START_TWICE = 'this workflow run is already starting';
 
 const CANCELED = 'canceled';
 
@@ -79,9 +80,9 @@ export function runRequests(served: ServedRuns): MiddlewareHandler {
       const body: unknown = await c.req.raw.clone().json().catch(() => undefined);
       const specId = (body as { inputData?: { specId?: unknown } } | undefined)?.inputData?.specId;
       if (!isSpecId(specId)) return c.json({ error: badSpecId(specId) }, 400);
-      await served.starting(runId, () => next());
-      const ownEnd = await served.workflowEnded(runId);
-      if (ownEnd) c.res = await withOwnEnd(c.res, ownEnd);
+      const answer = await served.starting(runId, () => next());
+      if (answer.kind === 'busy') return c.json({ error: START_TWICE }, 409);
+      if (answer.ownEnd) c.res = await withOwnEnd(c.res, answer.ownEnd);
       return;
     }
     const cancel = matches(CANCEL, c);

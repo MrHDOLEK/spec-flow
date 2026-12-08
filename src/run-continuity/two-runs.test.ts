@@ -11,7 +11,7 @@ import { type FakeFlowRecord, fakeFlowRecord } from '../mastra/workflows/flow-re
 import { QUIET_SSH_AGENTS, standInRunDeps } from '../mastra/workflows/run-deps.fixture.ts';
 import type { RunWiring } from '../mastra/workflows/run-session.ts';
 import { MemoryRunStore, type RunSnapshot, type RunStore } from '../mastra/workflows/run-store.ts';
-import { specRun, useRunWiring } from '../mastra/workflows/spec-run.ts';
+import { specRun, useRunWiring } from '../bridges/workflow-host/index.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 
 const folders: string[] = [];

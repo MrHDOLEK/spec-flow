@@ -8,6 +8,10 @@ export class ScopeRegistry<Key, Seed, Scope> {
     return true;
   }
 
+  reserved(key: Key): boolean {
+    return this.#seeds.has(key);
+  }
+
   open(key: Key, make: (seed: Seed | undefined) => Scope, reservedAs: Key = key): Scope {
     if (this.#scopes.has(key)) throw new Error(`ScopeRegistry.open: a scope is already open under ${String(key)}`);
     const scope = make(this.#seeds.get(reservedAs));

@@ -8,10 +8,13 @@ async function serve(deps: CliDeps): Promise<number> {
   const { checkInstalledCli } = await import('../adapters/coding-agent/index.ts');
   const { ActorSshAgents } = await import('../adapters/key-agent/index.ts');
   const { absentLineChannel } = await import('../bridges/terminal-view/index.ts');
-  const { installHangup, serveHangup } = await import('../owner-prompts/hangup.ts');
+  const { serveHangup } = await import('../core/process-engine/runtime/index.ts');
+  const { installHangup, processObjects } = await import('../command-line/start-up/index.ts');
   const { processWiring } = await import('../mastra/run-wiring.ts');
   const { SERVE_TOKEN_NAME, ServeRefused, startRunServer } = await import('../run-server/run-server.ts');
   const { ServedRuns } = await import('../run-server/served-runs.ts');
+  const { RemoteOwnerTerminal } = await import('../owner-prompts/remote-owner.ts');
+  const { observabilityFileBeside } = await import('../mastra/store-path.ts');
   const { configuration } = loadConfiguration({ home, cwd: deps.cwd, env: deps.env });
   const { SecretRedactor } = await import('../lib/secret-redaction/index.ts');
   const redactor = new SecretRedactor();
@@ -24,31 +27,39 @@ async function serve(deps: CliDeps): Promise<number> {
   if (verdict.kind === 'warning') deps.warn(verdict.message);
   const secrets = configuredSecretSource({ env: deps.env, home, cwd: deps.cwd });
   const token = await secrets.secret(SERVE_TOKEN_NAME);
+  const questionMinutes = configuration.serve.answerWaitMinutes;
+  const objects = processObjects();
   const served = new ServedRuns({
-    questionMinutes: configuration.serve.answerWaitMinutes,
+    registry: objects.registry,
+    humanChannels: (specId) => new RemoteOwnerTerminal({ specId, questionMinutes }),
     sshAgents: (specId) => new ActorSshAgents({ stateFolder: wiring.stateFolder, specId }),
   });
   const { host, port } = configuration.serve;
   try {
-    const server = await startRunServer({
-      token,
-      host,
-      port,
-      storeUrl: wiring.storeUrl,
-      store: wiring.store,
-      secretNames: wiring.secretNames,
-      wiring,
-      served,
-      redactor: wiring.redactor,
-      home,
-      telemetry: configuration.telemetry,
-      secrets,
-    });
+    const server = await objects.load(
+      () =>
+        startRunServer({
+          token,
+          host,
+          port,
+          storeUrl: wiring.storeUrl,
+          observabilityFile: observabilityFileBeside(wiring.storeUrl),
+          store: wiring.store,
+          secretNames: wiring.secretNames,
+          wiring,
+          served,
+          redactor: wiring.redactor,
+          home,
+          telemetry: configuration.telemetry,
+          secrets,
+        }),
+      (started) => started.close(),
+    );
     deps.print(`spec-run serve: listening on ${server.url}`);
     const code = await new Promise<number>((resolve) => {
-      installHangup(serveHangup(() => served.hangups(), resolve));
+      installHangup(serveHangup(() => served.hangups(), resolve, objects.clock));
     });
-    await server.close();
+    await objects.close();
     return code;
   } catch (error) {
     if (!(error instanceof ServeRefused)) throw error;
