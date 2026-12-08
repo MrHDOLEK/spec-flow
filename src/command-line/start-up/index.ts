@@ -6,6 +6,7 @@ export { serveAgentTools } from './agent-tool-server.root.ts';
 export { fullExecutionView, lineExecutionView } from './execution-views.ts';
 export { processObjects } from './process-objects.ts';
 export { installHangup } from './process-signals.ts';
+export { liveExecutions } from './live-executions.ts';
 export type { AttachPlace } from './run-server-client.root.ts';
 export { attachToServer } from './run-server-client.root.ts';
 export { RUNS_PATH, runRouteTable, startRunServer, WORKFLOW_PATH } from './run-server.root.ts';

@@ -23,7 +23,7 @@ export async function serveRuns(parts: ServeParts): Promise<number> {
   const { observabilityFileBeside } = await import('../../mastra/store-path.ts');
   const { RemoteOwnerTerminal } = await import('../../owner-prompts/remote-owner.ts');
   const { SERVE_TOKEN_NAME } = await import('../../adapters/run-server-client/index.ts');
-  const { ServedRuns } = await import('../../bridges/workflow-host/index.ts');
+  const { hostedWorkflows } = await import('../../bridges/workflow-host/index.ts');
   const { configuration } = loadConfiguration({ home, cwd: parts.cwd, env: parts.env });
   const redactor = new SecretRedactor();
   const wiring = processWiring({ redactor, terminal: absentLineChannel(redactor), home, cwd: parts.cwd, env: parts.env, print: () => {} });
@@ -37,11 +37,10 @@ export async function serveRuns(parts: ServeParts): Promise<number> {
   const token = await secrets.secret(SERVE_TOKEN_NAME);
   const questionMinutes = configuration.serve.answerWaitMinutes;
   const objects = processObjects();
-  const served = new ServedRuns({
+  const served = hostedWorkflows({
     registry: objects.registry,
     humanChannels: (specId) => new RemoteOwnerTerminal({ specId, questionMinutes }),
-    sshAgents: (specId) => new ActorSshAgents({ stateFolder: wiring.stateFolder, specId }),
-    processes: () => new ActorProcesses(),
+    parts: (specId) => ({ sshAgents: new ActorSshAgents({ stateFolder: wiring.stateFolder, specId }), processes: new ActorProcesses() }),
   });
   const { host, port } = configuration.serve;
   try {

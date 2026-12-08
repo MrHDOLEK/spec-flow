@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import type { Readable } from 'node:stream';
-import type { AgentOperation, AgentOperations } from '../../core/process-engine/api/index.ts';
-import { ACTOR_MARKER_NAME, SESSION_SERVER_INSTRUCTIONS, SESSION_SERVER_NAME } from '../../processes/spec-flow/api/index.ts';
+import type { AgentOperations } from '../../core/process-engine/api/index.ts';
+import { ACTOR_MARKER_NAME, SESSION_SERVER_INSTRUCTIONS, SESSION_SERVER_NAME, type SessionContext, sessionTools } from '../../processes/spec-flow/api/index.ts';
 import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
 import { EXIT } from '../views/index.ts';
 import { configuredNotesBackend, homeOf } from './notes-backends.ts';
@@ -47,7 +47,6 @@ export async function sessionProcessCommands(env: NodeJS.ProcessEnv, cwd: string
 }
 
 export async function specFlowOperations(place: ToolServerPlace): Promise<AgentOperations> {
-  const { sessionOperations } = await import('../../actor-operations/session-scope.ts');
   const { holdsSpec, LibsqlRunStore, statusLine } = await import('../../mastra/workflows/run-store.ts');
   let store: InstanceType<typeof LibsqlRunStore> | undefined;
   const latest = async (specId: string) => {
@@ -56,7 +55,7 @@ export async function specFlowOperations(place: ToolServerPlace): Promise<AgentO
     return store.latest(specId);
   };
   const flow = await flowOnBackend(await specFlowPorts({ commands: place.commands, cwd: place.cwd, env: place.env }), place.commands, undefined);
-  const context = {
+  const context: SessionContext = {
     flow,
     runHolds: async (specId: string) => holdsSpec(await latest(specId)),
     runStatus: async (specId: string) => {
@@ -64,13 +63,7 @@ export async function specFlowOperations(place: ToolServerPlace): Promise<AgentO
       return snapshot ? statusLine(snapshot) : `${specId}: no run`;
     },
   };
-  const operations: AgentOperation[] = sessionOperations.map((operation) => ({
-    name: operation.name,
-    description: operation.description,
-    inputSchema: operation.inputSchema,
-    call: (args) => operation.run(context, { ...args }),
-  }));
-  return { name: SESSION_SERVER_NAME, version: SESSION_SERVER_VERSION, instructions: SESSION_SERVER_INSTRUCTIONS, byProcess: new Map([[specFlow.name, operations]]) };
+  return { name: SESSION_SERVER_NAME, version: SESSION_SERVER_VERSION, instructions: SESSION_SERVER_INSTRUCTIONS, byProcess: new Map([[specFlow.name, sessionTools(context)]]) };
 }
 
 export async function serveAgentTools(options: ToolServeOptions): Promise<number> {

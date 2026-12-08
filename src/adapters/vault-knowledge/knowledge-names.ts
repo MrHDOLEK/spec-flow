@@ -1,9 +1,9 @@
 import { basename, dirname } from 'node:path';
 import type { SpecFlowPorts } from '../../processes/spec-flow/io/index.ts';
 import type { Documents, VersionHistory } from '../../core/process-engine/io/index.ts';
-import { isSpecId } from '../../processes/spec-flow/values/index.ts';
+import { isSpecId, KNOWLEDGE_PAGES } from '../../processes/spec-flow/values/index.ts';
 
-export const KNOWLEDGE_PAGES = 'Knowledge/Tickets';
+export { KNOWLEDGE_PAGES };
 export const KNOWLEDGE_TOPICS = 'Knowledge/Topics';
 export const KNOWLEDGE_REPOS = 'Knowledge/Repos';
 export const KNOWLEDGE_LEGAL_NAME = /^[A-Za-z0-9]([A-Za-z0-9 +._-]*[A-Za-z0-9+])?$/;

@@ -13,7 +13,7 @@ import {
   type SettingsTree,
   WideningRefusal,
 } from '../../lib/layered-settings/index.ts';
-import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
+import { PERMISSION_MODES } from '../../processes/spec-flow/io/index.ts';
 import { configurationSchema, type RunConfiguration } from './configuration-schema.ts';
 import { ConfigurationError, type ConfigurationPath, type LayerName, type YamlLayer } from './yaml-layer.ts';
 
@@ -41,8 +41,8 @@ const JOINED: SettingsPath[] = [
 const lower: NarrowingTest = (current, incoming) => typeof current === 'number' && typeof incoming === 'number' && incoming <= current;
 
 const lowerMode: NarrowingTest = (current, incoming) => {
-  const from = typeof current === 'string' ? modeNamed(specFlow.permissions, current) : undefined;
-  const to = typeof incoming === 'string' ? modeNamed(specFlow.permissions, incoming) : undefined;
+  const from = typeof current === 'string' ? modeNamed(PERMISSION_MODES, current) : undefined;
+  const to = typeof incoming === 'string' ? modeNamed(PERMISSION_MODES, incoming) : undefined;
   if (from === undefined || to === undefined || to.userLayerOnly) return false;
   return to.rank <= from.rank;
 };

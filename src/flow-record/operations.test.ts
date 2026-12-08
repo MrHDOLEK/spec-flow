@@ -1,22 +1,15 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { markdownTable } from '../lib/markdown-sections/index.ts';
 import { openNote } from '../processes/spec-flow/io/index.ts';
-import { type ScratchFlow, scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
-import { type Spec, resolveSpec } from '../adapters/spec-files/index.ts';
-import { type ActorContext, actorOperations, actorOperationsFor } from './actor-scope.ts';
-import { actorContextFor } from '../processes/spec-flow/api/index.ts';
-import { actorServer } from './actor-server.ts';
+import { type ScratchFlow, scratchFlow } from './scratch-flow.fixture.ts';
+import { type ActorContext, actorContextFor, actorOperations, actorOperationsFor, actorTools, type SessionContext, sessionOperations } from '../processes/spec-flow/api/index.ts';
 import type { ActorRole } from '../actor-launch/actor-launch.ts';
 import { ASK_REFUSALS } from '../actor-callbacks/owner-permission.ts';
-import { BRIEFS_FOLDER, briefPath, namedTools } from './brief-files.ts';
-import { ACTOR_NAMES, notePath } from '../processes/spec-flow/values/index.ts';
-import type { OwnerQuestion } from './operation-schemas.ts';
-import { type SessionContext, sessionOperations } from './session-scope.ts';
+import { BRIEFS_FOLDER, briefPath, namedTools } from '../actor-operations/brief-files.ts';
+import { ACTOR_NAMES, notePath, type OwnerQuestion, type Spec } from '../processes/spec-flow/values/index.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { writeHandOff } from '../core/process-engine/operators/index.ts';
 import { HAND_OFF_FORM } from '../processes/spec-flow/values/index.ts';
@@ -32,7 +25,7 @@ async function operationsFlow(): Promise<{ flow: ScratchFlow; spec: Spec }> {
   writeFileSync(join(flow.specRoot, 'ZZ-1-a-test.md'), SPEC_TEXT);
   writeFileSync(join(flow.specRoot, 'README.md'), '# Specs\n\n## Project hook\n\n- **ID prefix:** ZZ\n');
   flow.ports.place.branch = 'feature-x';
-  const spec = await resolveSpec(flow.ports, 'ZZ-1');
+  const spec = await flow.ports.specFiles.resolve(flow.ports, 'ZZ-1');
   for (const [actor, critic] of [
     ['analyst', 'hard'],
     ['researcher', 'hard'],
@@ -119,8 +112,6 @@ describe('operations', () => {
       'section_line',
       'note_log',
       'summary_section',
-      'knowledge',
-      'knowledge_topics',
     ]);
     for (const operation of [...actorOperations, ...sessionOperations]) {
       expect(z.object(operation.inputSchema).safeParse({}).success || Object.keys(operation.inputSchema).length > 0).toBe(true);
@@ -348,19 +339,24 @@ describe('operations', () => {
     expect(await call(researcher, 'vault_page_read', { path: 'Tickets/../Boards/Pipeline.md' })).toMatch(/^refused: a page path/);
   });
 
-  it('operations: the actor server lists its tools over MCP and answers a call', async () => {
-    const server = actorServer(actorContext(flow, spec, 'analyst', recorded));
-    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-    await server.instance.connect(serverSide);
-    const client = new Client({ name: 'operations-test', version: '0.1.0' });
-    await client.connect(clientSide);
-    const { tools } = await client.listTools();
-    expect(tools.map((listed) => listed.name)).toContain('note_log');
-    expect(tools.map((listed) => listed.name)).not.toContain('knowledge_write');
-    const result = await client.callTool({ name: 'note_log', arguments: { line: 'work written' } });
-    expect(result.content).toEqual([{ type: 'text', text: 'ok' }]);
+  it('operations: the actor tools list the allowed operations and answer a call', async () => {
+    const tools = actorTools(actorContext(flow, spec, 'analyst', recorded));
+
+    const answer = await tools.find((tool) => tool.name === 'note_log')?.call({ line: 'work written' });
+
+    expect(tools.map((tool) => tool.name)).not.toContain('knowledge_write');
+    expect(answer).toBe('ok');
     expect(recorded.lines).toHaveLength(1);
-    await client.close();
+  });
+
+  it('operations: the actor tools write a remembered secret of a note_log line redacted', async () => {
+    const redactor = new SecretRedactor();
+    redactor.remember('TOKEN', 'dummy-token-7c41e2');
+    const tools = actorTools({ ...actorContext(flow, spec, 'analyst', recorded), redactor });
+
+    await tools.find((tool) => tool.name === 'note_log')?.call({ line: 'used dummy-token-7c41e2 once' });
+
+    expect(note('analyst')).toContain('used [secret: TOKEN] once');
   });
 
   describe('the session scope', () => {

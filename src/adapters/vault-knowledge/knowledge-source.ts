@@ -25,22 +25,25 @@ export class KnowledgeSource implements ContextSource {
   }
 
   async search(words: string): Promise<readonly ContextHit[]> {
-    if (words.trim() === '') return [];
-    const answer = await knowledgeSearch(this.#documents, words);
-    if (answer.code === NO_PAGE) return [];
-    if (answer.code !== FOUND_PAGES) throw new Error(VAULT_SILENT);
-    const names = answer.text
-      .split('\n')
-      .filter((line) => line.startsWith(PAGE_PREFIX) && line.endsWith(PAGE_SUFFIX))
-      .map((line) => line.slice(PAGE_PREFIX.length, -PAGE_SUFFIX.length))
-      .sort(byName);
     const hits: ContextHit[] = [];
-    for (const name of names) {
+    for (const name of await this.names(words)) {
       const text = await this.read(name);
       if (text === undefined) throw unreadPage(name);
       hits.push({ name, excerpt: text.slice(0, EXCERPT_LENGTH) });
     }
     return hits;
+  }
+
+  async names(words: string): Promise<readonly string[]> {
+    if (words.trim() === '') return [];
+    const answer = await knowledgeSearch(this.#documents, words);
+    if (answer.code === NO_PAGE) return [];
+    if (answer.code !== FOUND_PAGES) throw new Error(VAULT_SILENT);
+    return answer.text
+      .split('\n')
+      .filter((line) => line.startsWith(PAGE_PREFIX) && line.endsWith(PAGE_SUFFIX))
+      .map((line) => line.slice(PAGE_PREFIX.length, -PAGE_SUFFIX.length))
+      .sort(byName);
   }
 
   async read(name: string): Promise<string | undefined> {

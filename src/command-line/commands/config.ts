@@ -6,7 +6,9 @@ import { dotted, leaves } from '../../lib/layered-settings/index.ts';
 import { ACTOR_NAMES, type ActorName, type Origin, type ConfigurationPlaces, loadConfiguration, userFile, editUserFile, setUserValue, ConfigurationError } from '../../adapters/settings-files/index.ts';
 import { ACTOR_MARKER_NAME } from '../../core/process-engine/values/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
-import { heldRuns, notesChangeRefusal, notesInUse, openRuns } from './vault.ts';
+import { notesInUse } from '../../machine-upkeep/notes-maintenance/index.ts';
+import { liveExecutions } from '../start-up/index.ts';
+import { heldRuns, notesChangeRefusal } from './vault.ts';
 
 const ACTIONS = ['show', 'check', 'set', 'edit'] as const;
 type Action = (typeof ACTIONS)[number];
@@ -54,7 +56,7 @@ function userNotes(deps: CliDeps, text: string): string {
 }
 
 async function editChecked(deps: CliDeps, file: string): Promise<void> {
-  const held = await openRuns(deps.store());
+  const held = await liveExecutions(deps.store()).keys();
   const before = userNotes(deps, existsSync(file) ? readFileSync(file, 'utf8') : '');
   editUserFile(places(deps), file, (copy) => {
     runEditor(deps, copy);

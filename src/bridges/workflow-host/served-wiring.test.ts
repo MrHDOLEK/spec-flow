@@ -5,22 +5,22 @@ import { type OpenedRun, openRun, type RunWiring, unreservedHost } from '../../m
 import { MemoryRunStore, newSnapshot } from '../../mastra/workflows/run-store.ts';
 import { contextWhat } from '../../run-progress/progress-line.ts';
 import { RemoteOwnerTerminal } from '../../owner-prompts/remote-owner.ts';
-import { ServedRuns } from './served-runs.ts';
+import { hostedWorkflows, servedWiring, storedRows } from './served-wiring.ts';
 
 const remoteChannels = (specId: string) => new RemoteOwnerTerminal({ specId, questionMinutes: 5 });
 
 const QUIET_SINK: ProgressSink = { event: () => {}, hold: () => {}, release: () => {} };
 const AT = new Date(2026, 11, 6, 9, 0, 0);
 
-describe('served runs', () => {
+describe('served wiring', () => {
   it('serve: a run row carries the context meter of each session and the count of open prompts', async () => {
-    const served = new ServedRuns({ registry: new ExecutionRegistry(), humanChannels: remoteChannels, sshAgents: () => ({}) as never, processes: () => ({}) as never });
-    const wiring = served.wired({ progress: () => QUIET_SINK } as unknown as RunWiring);
+    const served = hostedWorkflows({ registry: new ExecutionRegistry(), humanChannels: remoteChannels, parts: () => ({}) as never });
+    const wiring = servedWiring(served, { progress: () => QUIET_SINK } as unknown as RunWiring);
     const parts = wiring.specParts?.('ZZ-1');
     if (!parts) throw new Error('no spec parts');
     const channel = parts.terminal;
     const progress = wiring.progress('ZZ-1');
-    wiring.onOpen?.({ request: { specId: 'ZZ-1' }, control: { hangupSteps: () => ({}) } } as unknown as OpenedRun);
+    wiring.onOpen?.({ request: { specId: 'ZZ-1' }, control: { hangupSteps: () => ({}) }, hostKey: undefined } as unknown as OpenedRun);
     progress.event({ at: AT, specId: 'ZZ-1', actor: 'developer', slice: 'S1', step: 'slice', what: 'started: session s-1' });
     progress.event({ at: AT, specId: 'ZZ-1', actor: 'developer', slice: 'S1', step: 'slice', what: contextWhat({ usedTokens: 120_000, limitTokens: 500_000 }) });
     progress.event({ at: AT, specId: 'ZZ-1', actor: 'developer', slice: 'S1', step: 'slice', what: 'tool: Read {}' });
@@ -29,15 +29,15 @@ describe('served runs', () => {
     const asked = channel.allowOrDeny({ tool: 'Bash', inputText: 'git push', inputHash: 'h1', title: '' }, 5, stop.signal).catch(() => 'aborted');
     const store = new MemoryRunStore();
     await store.put(newSnapshot('ZZ-1', false, 'ZZ-1-run'));
-    const [row] = await served.rows(store);
+    const [row] = await storedRows(served, store);
     stop.abort();
     await asked;
     expect(row).toMatchObject({ specId: 'ZZ-1', runId: 'ZZ-1-run', openPrompts: 1, meters: [{ owner: 'S1', usedTokens: 120_000, limitTokens: 500_000 }] });
   });
 
   it('serve: a workflow run id is reserved for the claim step only while its start-async runs', async () => {
-    const served = new ServedRuns({ registry: new ExecutionRegistry(), humanChannels: remoteChannels, sshAgents: () => ({}) as never, processes: () => ({}) as never });
-    const wiring = served.wired({ progress: () => QUIET_SINK } as unknown as RunWiring);
+    const served = hostedWorkflows({ registry: new ExecutionRegistry(), humanChannels: remoteChannels, parts: () => ({}) as never });
+    const wiring = servedWiring(served, { progress: () => QUIET_SINK } as unknown as RunWiring);
     const before = wiring.hostReserved?.('wf-1');
     let during: boolean | undefined;
 
@@ -48,35 +48,9 @@ describe('served runs', () => {
     expect([before, during, wiring.hostReserved?.('wf-1')]).toEqual([false, true, false]);
   });
 
-  it('serve: a start-async that throws gives up its workflow run id', async () => {
-    const served = new ServedRuns({ registry: new ExecutionRegistry(), humanChannels: remoteChannels, sshAgents: () => ({}) as never, processes: () => ({}) as never });
-    const wiring = served.wired({ progress: () => QUIET_SINK } as unknown as RunWiring);
-
-    const failed = await served.starting('wf-1', () => Promise.reject(new Error('the workflow host failed'))).catch((error: unknown) => String(error));
-
-    expect([failed, wiring.hostReserved?.('wf-1')]).toEqual(['Error: the workflow host failed', false]);
-  });
-
-  it('serve: a second start-async of one workflow run id is busy while the first runs', async () => {
-    const served = new ServedRuns({ registry: new ExecutionRegistry(), humanChannels: remoteChannels, sshAgents: () => ({}) as never, processes: () => ({}) as never });
-    let endFirst: () => void = () => {};
-    const first = served.starting(
-      'wf-1',
-      () =>
-        new Promise<void>((resolve) => {
-          endFirst = resolve;
-        }),
-    );
-
-    const second = await served.starting('wf-1', async () => {});
-
-    endFirst();
-    expect([second, await first]).toEqual([{ kind: 'busy' }, { kind: 'ended', ownEnd: undefined }]);
-  });
-
   it('serve: the claim step refuses a workflow run id that no start-async reserved', async () => {
-    const served = new ServedRuns({ registry: new ExecutionRegistry(), humanChannels: remoteChannels, sshAgents: () => ({}) as never, processes: () => ({}) as never });
-    const wiring = served.wired({ progress: () => QUIET_SINK } as unknown as RunWiring);
+    const served = hostedWorkflows({ registry: new ExecutionRegistry(), humanChannels: remoteChannels, parts: () => ({}) as never });
+    const wiring = servedWiring(served, { progress: () => QUIET_SINK } as unknown as RunWiring);
 
     const opened = await openRun(wiring, { specId: 'ZZ-1', kind: 'start' }, 'wf-1');
 

@@ -1,4 +1,4 @@
-import type { SpecFlowPorts } from '../../processes/spec-flow/io/index.ts';
+import type { KnowledgeAnswer, KnowledgeTicket, SpecFlowPorts } from '../../processes/spec-flow/io/index.ts';
 import {
   KNOWLEDGE_PAGES,
   KNOWLEDGE_REPOS,
@@ -13,10 +13,6 @@ import {
 import { escapeRegex } from '../../lib/regex-literal/index.ts';
 import { isSpecId } from '../../processes/spec-flow/values/index.ts';
 import type { Documents } from '../../core/process-engine/io/index.ts';
-
-export type KnowledgeAnswer = { code: number; text: string };
-
-export type KnowledgeTicket = { id: string; ticketFolder: string } | undefined;
 
 export const VAULT_SILENT = 'the vault did not answer';
 
@@ -82,7 +78,7 @@ export async function knowledgeRead(documents: Documents, path: string): Promise
   return content;
 }
 
-async function knowledgeRefusal(ports: SpecFlowPorts, source: string, facts: Fact[], ticket: KnowledgeTicket): Promise<string> {
+async function knowledgeRefusal(ports: SpecFlowPorts, source: string, facts: Fact[], ticket: KnowledgeTicket | undefined): Promise<string> {
   const id = knowledgeValues(facts, 'id').join('\n');
   if (!isSpecId(id)) return `the id '${id}' is no ticket id`;
   const lines = source.split('\n');
@@ -178,7 +174,7 @@ async function knowledgeAddNotes(
   return true;
 }
 
-export async function knowledgeWrite(ports: SpecFlowPorts, source: string, ticket: KnowledgeTicket): Promise<KnowledgeAnswer> {
+export async function knowledgeWrite(ports: SpecFlowPorts, source: string, ticket: KnowledgeTicket | undefined): Promise<KnowledgeAnswer> {
   const repoName = await knowledgeRepoName(ports.history, ports.place.repo);
   if (repoName === undefined) {
     return { code: 1, text: `page not written: ${ports.place.repo} is no git repository. To clear it, run git init there` };

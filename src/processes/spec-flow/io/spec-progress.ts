@@ -24,6 +24,7 @@ import {
   cardPrefix,
   cardTags,
   fileText,
+  isDefaultBranch,
   linesOf,
   mapFrontmatter,
   noOpenAction,
@@ -38,7 +39,6 @@ import {
 import { setSection as textWithSection } from '../../../lib/markdown-sections/index.ts';
 
 const SETTLED_MARKS = [REFUSED_MARK, LEFT_MARK];
-const DEFAULT_BRANCH_NAMES = ['main', 'master'];
 
 function specLines(ports: SpecFlowPorts, path: string): string[] {
   const text = ports.files.read(path);
@@ -52,7 +52,7 @@ function writeSpecLines(ports: SpecFlowPorts, path: string, lines: string[]): vo
 
 export async function onDefaultBranch(ports: SpecFlowPorts): Promise<boolean> {
   const { repo, branch } = ports.place;
-  return [...DEFAULT_BRANCH_NAMES, await ports.history.defaultBranch(repo)].includes(branch);
+  return isDefaultBranch(branch, await ports.history.defaultBranch(repo));
 }
 
 export async function bump(

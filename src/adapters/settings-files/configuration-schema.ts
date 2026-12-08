@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { NOTES_BACKENDS } from '../../core/process-engine/io/index.ts';
-import { positiveWhole } from '../../core/process-engine/values/index.ts';
-import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
+import { permissionSettings } from '../../core/process-engine/rules/index.ts';
+import { ENGINE_SETTINGS, positiveWhole } from '../../core/process-engine/values/index.ts';
+import { PERMISSION_MODES } from '../../processes/spec-flow/io/index.ts';
+import { SPEC_FLOW_SETTINGS } from '../../processes/spec-flow/values/index.ts';
 
 export { ACTOR_NAMES, actorSettingsSchema } from '../../processes/spec-flow/values/index.ts';
 export type { ActorName, ActorSettings } from '../../processes/spec-flow/values/index.ts';
@@ -56,7 +58,8 @@ const ADAPTER_SETTINGS = {
 } as const;
 
 const { notes, secrets, accounts, docker, telemetry, serve } = ADAPTER_SETTINGS;
-const { auto, context, limits, commits, language, permissions, environment, rules, actors, ...addedSettings } = specFlow.settings;
+const PROCESS_SETTINGS = { ...ENGINE_SETTINGS, ...SPEC_FLOW_SETTINGS, permissions: permissionSettings(PERMISSION_MODES) };
+const { auto, context, limits, commits, language, permissions, environment, rules, actors, ...addedSettings } = PROCESS_SETTINGS;
 
 export const configurationSchema = z
   .object({ notes, secrets, accounts, docker, auto, telemetry, context, serve, limits, commits, language, permissions, environment, rules, actors, ...addedSettings })

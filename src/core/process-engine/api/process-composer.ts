@@ -1,12 +1,10 @@
 import { type AnswerPolicy, type FloorCase, type Guard, type HumanFloor, type PermissionMode, permissionSettings, type ToolCallRule } from '../rules/index.ts';
-import { type CallFacts, ENGINE_SETTINGS, type OpeningFacts, type SettingsShape, type SubjectForm } from '../values/index.ts';
+import { type CallFacts, ENGINE_SETTINGS, type OpeningFacts, type RequestRecord, type SettingsShape, type SubjectForm } from '../values/index.ts';
 import type { AgentOperation } from './agent-operations.ts';
 
 type EngineSettings = typeof ENGINE_SETTINGS;
 
 type PermissionSettings = { readonly permissions: ReturnType<typeof permissionSettings> };
-
-export type RequestRecord<Place> = (place: Place) => string;
 
 export type ProcessDefinition<Place, Traits, Settings extends SettingsShape = SettingsShape> = {
   readonly name: string;

@@ -24,7 +24,7 @@ function runServerClient() {
 
 type WorkflowHost = Awaited<ReturnType<typeof workflowHost>>;
 type HostServeOptions = Parameters<WorkflowHost['serveHost']>[0];
-type ServedRuns = InstanceType<WorkflowHost['ServedRuns']>;
+type HostedWorkflows = ReturnType<WorkflowHost['hostedWorkflows']>;
 
 export class ServeRefused extends Error {}
 
@@ -37,7 +37,7 @@ export type RunServerOptions = {
   store: RunStore;
   secretNames: string[];
   wiring: RunWiring;
-  served: ServedRuns;
+  served: HostedWorkflows;
   redactor: Redactor;
   home: string;
   telemetry: HostServeOptions['telemetry'];
@@ -72,7 +72,7 @@ export function runRouteTable(parts: ReplyPlace): RouteTable {
 export async function startRunServer(options: RunServerOptions): Promise<RunServer> {
   const client = await runServerClient();
   if (!client.isLocalHost(options.host)) throw new ServeRefused(client.notLocal(options.host));
-  const { serveHost } = await workflowHost();
+  const { serveHost, storedRows } = await workflowHost();
   const { markdownHoldsSecret } = await import('../../bridges/terminal-view/index.ts');
   const { followProgress } = await import('../../run-progress/progress-follow.ts');
   const { progressLogPath } = await import('../../run-progress/progress-log.ts');
@@ -80,7 +80,7 @@ export async function startRunServer(options: RunServerOptions): Promise<RunServ
   const { served, store, home } = options;
   const routes = runRouteTable({
     executions: served,
-    rows: () => served.rows(store),
+    rows: () => storedRows(served, store),
     redactor: options.redactor,
     holdsSecret: markdownHoldsSecret,
     followLines: (key, print, signal) => followProgress({ path: progressLogPath(home, key), print, signal, lines: HISTORY_LINES, pollMs: options.pollMs ?? PROGRESS_POLL_MS }),

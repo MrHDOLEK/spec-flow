@@ -12,3 +12,4 @@ export type { CallLists } from './launch-callbacks.ts';
 export { launchCallbacks } from './launch-callbacks.ts';
 export { permissionGate } from './permission-gate.ts';
 export { compactedLine, LaunchLog, StallTimer, stalledSuspension, toolCallOf, usageLimitSuspension } from './step-watch.ts';
+export { sdkToolServer } from './sdk-tool-server.ts';

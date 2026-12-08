@@ -1,6 +1,6 @@
 import type { Environment } from '../../lib/child-environment/index.ts';
 import type { StreamEvent } from '../../adapters/coding-agent/index.ts';
-import { plainBody, plainLine } from '../../actor-operations/text-rules.ts';
+import { plainBody, plainLine } from '../../processes/spec-flow/api/index.ts';
 import type { ActorServerFactory, LaunchRun, RunObservation } from '../../actor-launch/actor-launch.ts';
 import type { ActorProcesses } from '../../adapters/coding-agent/index.ts';
 import type { PermissionAsker } from '../../actor-callbacks/owner-permission.ts';

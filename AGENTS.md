@@ -82,7 +82,8 @@ spec flow, which the definition names with `subjectForm`. `agent-tool-server.roo
 `src/command-line/start-up` holds the objects of one process:
 
 - `processObjects()` builds `ProcessObjects`. It holds the one `ExecutionRegistry` of the process and the clock.
-- `ServedRuns` takes that registry, so the claims and the served runs share it.
+- `hostedWorkflows` of the bridge `workflow-host` passes that registry to `ServedExecutions` of the engine's
+  `runtime`, so the claims and the served executions share it.
 - `ProcessObjects.load` registers a closer for each loaded part, and `close()` runs the closers in reverse.
 - `process-signals.ts` holds `installHangup`, which hangs up the runs of the process on a hang-up signal.
   The commands `watch` and `attach` listen to the same signals, but only to stop their own view.
@@ -134,6 +135,11 @@ The engine's `io` layer holds the ports of an agent runner:
 Every runner joins the test `agent runner contract`, which holds it to these ports. Today only `ScriptedRunner` in
 `agent-runner.fixture.ts` runs it. Check 11 refuses a runner word such as `claude`, `mastra` or `mcp` in an engine
 name. Until slice 13, check 11 skips the engine's `io`, `values` and `operators` through their place exclusions.
+
+The engine's `io` layer also holds the port `LiveExecutions`. It lists the keys of the executions that are not over.
+`liveExecutionsOver` of the engine's `api` binds it to `ExecutionStatus.live()` of the engine's `runtime`.
+`src/command-line/start-up/live-executions.ts` calls it over the legacy store. Machine upkeep reads the live executions
+only through this port.
 
 The engine's `runtime` layer holds the claim and the open executions:
 

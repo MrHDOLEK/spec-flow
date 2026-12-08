@@ -32,7 +32,7 @@ export { OWNER_TOLD, OWNER_TOLD_DELIVERED } from './told-lines.ts';
 export type { BoardLockSettings } from './board-lock.ts';
 export { BOARD, boardLockPath } from './board-lock.ts';
 export type { RepoPlace } from './repository-place.ts';
-export { branchTagOf, repoPlaceAt } from './repository-place.ts';
+export { branchTagOf, isDefaultBranch, repoPlaceAt } from './repository-place.ts';
 export type { ActorName, ActorSettings } from './spec-flow-settings.ts';
 export { ACTOR_NAMES, SPEC_FLOW_SETTINGS, actorSettingsSchema } from './spec-flow-settings.ts';
 export { FlowFailure } from './flow-failure.ts';
@@ -42,8 +42,8 @@ export { alignFileTables } from './markdown-table-file.ts';
 export { pausedRows, withRowResults } from './gate-rows.ts';
 export { LOG_LINE, datedLine, filledLines, finished, isActor, lineText, logLines, sectionBody, sectionLines } from './note-format.ts';
 export { CONSTRAINTS_LINE, SUMMARY_PART_LINES } from './summary-parts.ts';
-export type { Spec } from './spec-file-text.ts';
-export { INDEX_MARKER, SPEC_CARD, fieldOf, fileText, frontmatterHas, linesOf, mapFrontmatter, withFlags } from './spec-file-text.ts';
+export type { Spec, WorktreeWord } from './spec-file-text.ts';
+export { DEDICATED_LINE, INDEX_MARKER, SPEC_CARD, fieldOf, fileText, frontmatterHas, linesOf, mapFrontmatter, withFlags } from './spec-file-text.ts';
 export { DEFAULT_VAULT_NAME } from './vault-name.ts';
 export type { CriticLevel } from './note-texts.ts';
 export {
@@ -98,3 +98,64 @@ export {
   versionOrder,
 } from './board-texts.ts';
 export { DECISIONS_FOLDER, GUARDRAIL_FILES, PLANS_FOLDER, hookPath, hookPlaceholders, hookWrittenLine, placeholderNoticeText, projectHookText } from './project-hook-texts.ts';
+export { KNOWLEDGE_PAGES, SPEC_FLOW_KNOWLEDGE_TEXTS } from './knowledge-texts.ts';
+export type { NamedStop } from './named-stops.ts';
+export { NAMED_STOPS } from './named-stops.ts';
+export { actorScopeLines, historyLine, specContextLines, specStatusLine } from './spec-context-text.ts';
+export type { SpecKind } from './spec-opening-texts.ts';
+export {
+  CONTINUE_COLUMN,
+  CONTINUE_LINE,
+  CONTINUE_STEP,
+  FEEDBACK_WRITTEN,
+  FIX_COLUMN,
+  FIX_LINE,
+  FIX_STEP,
+  OPENING_ACTOR,
+  OPENING_COLUMN,
+  OPENING_CRITIC,
+  OPENING_NOTE_TITLE,
+  OPENING_REFUSALS,
+  PROJECT_HOOK_FILE,
+  TICKET_FOLDERS,
+  WHAT_SECTION,
+  WHY_SECTION,
+  WORK_WRITTEN,
+  fixPlan,
+  fixWhat,
+  idPrefixOf,
+  nextSpecId,
+  openedAnswerText,
+  openedSpecText,
+  specNameOf,
+} from './spec-opening-texts.ts';
+export type { ActorOperationName, ArgsOf, OwnerQuestion, SessionOperationName } from './operation-schemas.ts';
+export { ACTOR_OPERATION_DESCRIPTIONS, SESSION_OPERATION_DESCRIPTIONS, actorShapes, sessionShapes } from './operation-schemas.ts';
+export {
+  CONSTRAINTS_WRITER,
+  LOG_SECTION,
+  SUMMARY_OWNERS,
+  escapeRefusal,
+  plainBody,
+  plainLine,
+  refusedText,
+  sectionRefusal,
+  specNewRefusal,
+  summaryRefusal,
+  textRefusal,
+  vaultPageRefusal,
+} from './operation-refusals.ts';
+export {
+  ACTOR_REFUSALS,
+  ANSWERED,
+  FINAL_REVIEW_STOP,
+  KNOWLEDGE_WRITER,
+  POSTMORTEM_ACTION,
+  POSTMORTEM_ACTIONS_STOP,
+  alignedText,
+  isSliceRole,
+  readsOnly,
+  unaskedIds,
+  writesFinalReviewAt,
+  writesHandOffAs,
+} from './actor-operation-texts.ts';

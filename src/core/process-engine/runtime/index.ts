@@ -1,8 +1,11 @@
-export type { EngineConfig } from './engine-config.ts';
 export type { ClaimedOpening, OpeningRefusal } from './execution-opening.ts';
 export { ExecutionOpening } from './execution-opening.ts';
 export { ExecutionRegistry } from './execution-registry.ts';
+export type { StatusParts } from './execution-status.ts';
+export { ExecutionStatus } from './execution-status.ts';
 export { ExecutionScope } from './execution-scope.ts';
-export type { ExecutionHangup, HangupCause, HangupDecided, HangupExit, HangupOutcome, HangupSignal, HangupSteps } from './hang-up.ts';
+export type { HangupDecided, HangupExit, HangupSignal, HangupSteps } from './hang-up.ts';
 export { EXIT_WITHIN_MS, hangupHandler, SHUTDOWN_LIMIT_MS, serveHangup } from './hang-up.ts';
 export { RecordedAppend } from './recorded-append.ts';
+export type { HostedHangupDecided, HostedScopes, ServedExecutionsOptions } from './served-executions.ts';
+export { ServedExecutions } from './served-executions.ts';

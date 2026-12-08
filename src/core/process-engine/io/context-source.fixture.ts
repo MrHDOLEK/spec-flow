@@ -19,6 +19,10 @@ export class MemoryContextSource implements ContextSource {
       .sort((left, right) => left.name.localeCompare(right.name));
   }
 
+  async names(words: string): Promise<readonly string[]> {
+    return (await this.search(words)).map((hit) => hit.name);
+  }
+
   async read(name: string): Promise<string | undefined> {
     return this.#pages[name];
   }

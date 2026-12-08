@@ -13,6 +13,10 @@ export type Spec = {
 export const INDEX_MARKER = /^(id|ticket): /m;
 export const SPEC_CARD = '<!-- spec-card -->';
 
+export type WorktreeWord = 'worktree' | 'noworktree' | '';
+
+export const DEDICATED_LINE = 'worktree: dedicated';
+
 export function linesOf(text: string): string[] {
   return (text.endsWith('\n') ? text.slice(0, -1) : text).split('\n');
 }

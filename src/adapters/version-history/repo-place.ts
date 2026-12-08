@@ -1,4 +1,4 @@
-import { branchTagOf, type RepoPlace, repoPlaceAt } from '../../processes/spec-flow/values/index.ts';
+import { branchTagOf, isDefaultBranch, type RepoPlace, repoPlaceAt } from '../../processes/spec-flow/values/index.ts';
 import { guardedGit } from './guarded-git.ts';
 
 export type GitAnswer = { code: number; stdout: string; stderr: string };
@@ -24,7 +24,7 @@ export function defaultBranchOf(repo: string): string {
 }
 
 export function onDefaultBranch(place: RepoPlace): boolean {
-  return ['main', 'master', defaultBranchOf(place.repo)].includes(place.branch);
+  return isDefaultBranch(place.branch, defaultBranchOf(place.repo));
 }
 
 export function gitCommonDir(repo: string): string | undefined {

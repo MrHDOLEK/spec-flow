@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import { afterEach, describe, expect, it } from 'vitest';
 import { type ActorOutcome, type ActorStep, actorServerContext } from '../../actor-launch/actor-launch.ts';
-import { actorOperations } from '../../actor-operations/actor-scope.ts';
+import { actorOperations } from '../../processes/spec-flow/api/index.ts';
 import { actorContextFor } from '../../processes/spec-flow/api/index.ts';
 import { ActorProcesses } from '../../adapters/coding-agent/index.ts';
 import { resultLines } from '../../command-line/commands/index.ts';

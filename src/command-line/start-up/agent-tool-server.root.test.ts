@@ -7,7 +7,9 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it } from 'vitest';
-import { sessionOperations } from '../../actor-operations/session-scope.ts';
+import { sessionOperations } from '../../processes/spec-flow/api/index.ts';
+import { knowledgeOperations } from '../../core/process-engine/api/index.ts';
+import { MemoryContextSource } from '../../core/process-engine/io/context-source.fixture.ts';
 import { EXIT } from '../views/index.ts';
 import { prepareStateFolder, statePlaces, storeUrl } from '../../mastra/store-path.ts';
 import { ScriptedTerminal } from '../../mastra/workflows/actor-script.fixture.ts';
@@ -90,7 +92,7 @@ async function call(server: ReturnType<typeof agentToolServer>, name: string, ar
 describe('mcp', { timeout: PROCESS_TEST_MS }, () => {
   it('mcp: lists the session operations', async () => {
     const stub = opStub();
-    const names = sessionOperations.map((operation) => operation.name);
+    const names = [...sessionOperations, ...knowledgeOperations(new MemoryContextSource({}))].map((operation) => operation.name);
     const node = process.execPath;
     const current = new MCPClient({
       id: 'mcp-list-test',

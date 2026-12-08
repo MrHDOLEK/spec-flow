@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createSdkMcpServer, type McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import { parsedArguments } from '../../lib/command-help/index.ts';
 import { browserToolNames, listsEvaluate } from '../../adapters/agent-browser/index.ts';
-import { type ActorContext, actorOperationsFor } from '../../actor-operations/actor-scope.ts';
+import { type ActorContext, actorOperationsFor } from '../../processes/spec-flow/api/index.ts';
 import { type AccountPlaces, claudeAccounts } from '../../adapters/agent-accounts/index.ts';
 import { type LaunchPlan, launchPlan, type ProfileStep, stepProfile } from '../../actor-profiles/launch-plan.ts';
 import { modeOptions } from '../../actor-profiles/profile-options.ts';

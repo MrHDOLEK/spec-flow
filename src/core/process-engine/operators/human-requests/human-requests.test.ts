@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { ManualClock } from '../../../../lib/clock/index.ts';
 import type { HumanChannel } from '../../io/index.ts';
 import type { AskedRequest, ChosenAnswer, PermissionAnswer, ShownPermission, ShownQuestion } from '../../values/index.ts';
+import { ProcessComposer } from '../../api/index.ts';
 import { HumanRequests } from './human-requests.ts';
 
 type Asked = AskedRequest & { readonly asker: string };
 
 type Open<T> = { readonly resolve: (value: T) => void };
+
+type HeldWrite = Open<void> & { readonly reject: (error: Error) => void };
 
 const MINUTE_MS = 60_000;
 
@@ -77,7 +80,119 @@ function requestsOver(channel: ScriptedChannel, clock: ManualClock) {
   });
 }
 
+type Folder = { readonly folder: string };
+
+const RECORDED = ProcessComposer.named<Folder, never>('example')
+  .requestRecord((place) => `${place.folder}/requests.md`)
+  .compose();
+
+const UNRECORDED = ProcessComposer.named<Folder, never>('example').compose();
+
+function recordedOver(channel: ScriptedChannel, clock: ManualClock, definition: typeof RECORDED) {
+  return new HumanRequests<Asked, (typeof STOPS)[keyof typeof STOPS], Folder>({
+    channel,
+    clock,
+    permissionMinutes: 10,
+    stops: STOPS,
+    askerOf: (request) => request.asker,
+    recorded: {
+      place: { folder: 'F-1' },
+      requestRecord: definition.requestRecord,
+      ownDocument: 'own.md',
+      write: async (document, request) => {
+        await Promise.resolve();
+        channel.shown.push(`write ${document} for ${request.asker}`);
+      },
+    },
+  });
+}
+
+function heldWritesOver(channel: ScriptedChannel, clock: ManualClock) {
+  const writes: HeldWrite[] = [];
+  const requests = new HumanRequests<Asked, (typeof STOPS)[keyof typeof STOPS], Folder>({
+    channel,
+    clock,
+    permissionMinutes: 10,
+    stops: STOPS,
+    askerOf: (request) => request.asker,
+    recorded: {
+      place: { folder: 'F-1' },
+      requestRecord: RECORDED.requestRecord,
+      ownDocument: 'own.md',
+      write: () => new Promise((resolve, reject) => writes.push({ resolve, reject })),
+    },
+  });
+  return { requests, writes };
+}
+
 describe('human requests', () => {
+  it('write a request at the document of the request record of the definition before it shows', async () => {
+    const clock = new ManualClock();
+    const channel = new ScriptedChannel(true, 30);
+    const requests = recordedOver(channel, clock, RECORDED);
+
+    void requests.ask(permission('first'));
+    await clock.advance(0);
+
+    expect(channel.shown).toEqual(['write F-1/requests.md for first', 'permission Bash for first']);
+  });
+
+  it('write a request at its own document when the definition names no request record', async () => {
+    const clock = new ManualClock();
+    const channel = new ScriptedChannel(true, 30);
+    const requests = recordedOver(channel, clock, UNRECORDED);
+
+    void requests.ask(permission('first'));
+    await clock.advance(0);
+
+    expect(channel.shown).toEqual(['write own.md for first', 'permission Bash for first']);
+  });
+
+  it('show the requests in ask order when the write of the first ends last', async () => {
+    const clock = new ManualClock();
+    const channel = new ScriptedChannel(true);
+    const { requests, writes } = heldWritesOver(channel, clock);
+    void requests.ask(permission('first'));
+    void requests.ask(question('second'));
+
+    writes[1]?.resolve();
+    await clock.advance(0);
+    writes[0]?.resolve();
+    await clock.advance(0);
+
+    expect(channel.shown).toEqual(['permission Bash for first']);
+  });
+
+  it('withdraw a request while its write runs, so it never shows', async () => {
+    const clock = new ManualClock();
+    const channel = new ScriptedChannel(true);
+    const { requests, writes } = heldWritesOver(channel, clock);
+    const asked = requests.ask(permission('first'));
+
+    const withdrawn = requests.withdraw('first');
+    writes[0]?.resolve();
+
+    expect([withdrawn, await asked, requests.pending(), channel.shown]).toEqual([1, { kind: 'withdrawn' }, [], []]);
+  });
+
+  it('drop a request whose write fails, so its ask rejects and the next request shows', async () => {
+    const clock = new ManualClock();
+    const channel = new ScriptedChannel(true);
+    const { requests, writes } = heldWritesOver(channel, clock);
+    const failed = requests.ask(permission('first'));
+    void requests.ask(question('second'));
+
+    writes[0]?.reject(new Error('disk full'));
+    writes[1]?.resolve();
+    const failure = await failed.then(
+      () => 'resolved',
+      (error: Error) => error.message,
+    );
+    await clock.advance(0);
+
+    expect([failure, requests.pending(), channel.shown]).toEqual(['disk full', [question('second')], ['question Q1 for second']]);
+  });
+
   it('show one request at a time and start its deadline only when it shows', async () => {
     const clock = new ManualClock();
     const channel = new ScriptedChannel(true, 30);

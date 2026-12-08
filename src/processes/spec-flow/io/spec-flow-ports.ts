@@ -1,6 +1,6 @@
-import type { Documents, VersionHistory } from '../../../core/process-engine/io/index.ts';
+import type { ContextSource, Documents, VersionHistory } from '../../../core/process-engine/io/index.ts';
 import type { TextClock } from '../../../lib/clock/index.ts';
-import type { RepoPlace } from '../values/index.ts';
+import type { RepoPlace, Spec, WorktreeWord } from '../values/index.ts';
 
 export interface RepositoryFiles {
   read(path: string): string | undefined;
@@ -23,6 +23,32 @@ export interface NoteRules {
   refuseFaultyLine(section: string, text: string): void;
 }
 
+export interface SpecFiles {
+  resolve(ports: SpecFlowPorts, id?: string): Promise<Spec>;
+  boardCheck(ports: SpecFlowPorts): Promise<void>;
+  openTicket(ports: SpecFlowPorts, spec: Spec): Promise<void>;
+  projectHook(specRoot: string): string;
+  fileNames(specRoot: string): readonly string[];
+  worktreeWanted(specRoot: string, word: WorktreeWord): boolean;
+  markDedicated(path: string): void;
+}
+
+export interface Branches {
+  current(cwd: string, specRootOverride?: string): RepoPlace;
+  switched(place: RepoPlace, branch: string): RepoPlace;
+  inLinkedWorktree(repo: string): boolean;
+  worktreeOpened(place: RepoPlace, branch: string): RepoPlace;
+}
+
+export type KnowledgeAnswer = { code: number; text: string };
+
+export type KnowledgeTicket = { id: string; ticketFolder: string };
+
+export interface KnowledgeRecord {
+  openRefusal(ports: SpecFlowPorts, ticketId: string): Promise<string>;
+  write(ports: SpecFlowPorts, page: string, ticket: KnowledgeTicket): Promise<KnowledgeAnswer>;
+}
+
 export type SpecFlowPorts = {
   documents: Documents;
   history: VersionHistory;
@@ -32,4 +58,8 @@ export type SpecFlowPorts = {
   files: RepositoryFiles;
   locks: RecordLocks;
   noteRules: NoteRules;
+  specFiles: SpecFiles;
+  branches: Branches;
+  knowledge: ContextSource;
+  knowledgeRecord: KnowledgeRecord;
 };

@@ -6,6 +6,7 @@ export { NOTES_BACKENDS, notFound, withoutTrailingNewlines } from './documents.p
 export type { ExecutionView, ExecutionViewFactory, ViewPrompts } from './execution-view.port.ts';
 export type { HumanChannel, HumanControls, IdleLine } from './human-channel.port.ts';
 export type { HandOffNotes } from './hand-off-notes.port.ts';
+export type { LiveExecutions } from './live-executions.port.ts';
 export type { LivenessRow, LivenessSource } from './liveness.port.ts';
 export type { MeterSink, RunMeterSink } from './meter-sink.port.ts';
 export type { ProgressSink } from './progress-sink.port.ts';

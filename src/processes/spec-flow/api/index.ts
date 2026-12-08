@@ -6,3 +6,9 @@ export { boardInit, boardShow, boardSync, vaultSpecRecord } from '../io/index.ts
 export { boardLockPath } from '../values/index.ts';
 export type { ActorServerFactory, NotesBackend, NotesBackendKind } from '../../../core/process-engine/io/index.ts';
 export { ACTOR_MARKER_NAME } from '../../../core/process-engine/values/index.ts';
+export type { ActorContext } from './actor-operations.ts';
+export { actorOperations, actorOperationsFor, actorTools } from './actor-operations.ts';
+export type { SessionContext } from './session-operations.ts';
+export { sessionLine, sessionOperations, sessionTools } from './session-operations.ts';
+export { specNew } from './spec-opening.ts';
+export { FLOW_SERVER_NAME, POSTMORTEM_ACTION, plainBody, plainLine, specNewRefusal } from '../values/index.ts';

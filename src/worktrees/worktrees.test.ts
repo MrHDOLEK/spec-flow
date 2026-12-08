@@ -10,8 +10,8 @@ import { type ScratchFlow, scratchFlow } from '../flow-record/scratch-flow.fixtu
 import { markdownTable } from '../lib/markdown-sections/index.ts';
 import { git, repoPlace, commitClosedSpec, inLinkedWorktree, specWorktree, worktreeClose, worktreeOpen } from '../adapters/version-history/index.ts';
 import { GitSliceWorktrees } from '../mastra/workflows/developer-slices.ts';
-import { sessionOperations } from '../actor-operations/session-scope.ts';
-import { specNew } from './spec-opening.ts';
+import { sessionOperations } from '../processes/spec-flow/api/index.ts';
+import { specNew } from '../processes/spec-flow/api/index.ts';
 import { dedicatedBranchOf, markDedicated, worktreeWanted } from '../adapters/spec-files/index.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { installPath } from '../lib/install-root/index.ts';

@@ -10,8 +10,8 @@ import { missedLine } from '../adapters/coding-agent/index.ts';
 import { requiredLine } from '../actor-callbacks/step-lines.ts';
 import { ActorProcesses } from '../adapters/coding-agent/index.ts';
 import { LaunchLog } from '../adapters/coding-agent/index.ts';
-import { actorOperations } from '../actor-operations/actor-scope.ts';
-import { sessionLine, sessionOperations } from '../actor-operations/session-scope.ts';
+import { actorOperations } from '../processes/spec-flow/api/index.ts';
+import { sessionLine, sessionTools } from '../processes/spec-flow/api/index.ts';
 import { ACTORS, handOffMissingLine, handOffWrittenLine, lineText, LOG_LINE, logLines } from '../processes/spec-flow/values/index.ts';
 import { OWNER_TOLD_DELIVERED, FLOW_SERVER_NAME, SESSION_SERVER_NAME, SPEC_TRACE_KEY } from '../processes/spec-flow/values/index.ts';
 import { RUNNERS, type RunStatus, subjectTraceMetadata } from '../core/process-engine/values/index.ts';
@@ -509,7 +509,7 @@ describe('stored names', () => {
       runServer: FLOW_SERVER_NAME,
       run: actorOperations.map((operation) => operation.name),
       sessionServer: SESSION_SERVER_NAME,
-      session: sessionOperations.map((operation) => operation.name),
+      session: sessionTools({ flow: scratchFlow().ports, runHolds: async () => false, runStatus: async () => '' }).map((operation) => operation.name),
     };
 
     expect(tools).toEqual({
@@ -532,7 +532,7 @@ describe('stored names', () => {
         'spec_align',
       ],
       sessionServer: 'spec-run',
-      session: ['spec_new', 'board_init', 'board_sync', 'board_show', 'spec_status', 'spec_context', 'note_read', 'set_section', 'section_line', 'note_log', 'summary_section', 'knowledge', 'knowledge_topics'],
+      session: ['spec_new', 'board_init', 'board_sync', 'board_show', 'spec_status', 'spec_context', 'note_read', 'set_section', 'section_line', 'note_log', 'summary_section', 'knowledge', 'knowledge_topics', 'knowledge_read', 'knowledge_links'],
     });
   });
 

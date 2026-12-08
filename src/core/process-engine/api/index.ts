@@ -6,5 +6,7 @@ export { ProcessComposer } from './process-composer.ts';
 export type { HostRole, JsonStatus, OwnRoute, RouteReply, RouteRequest, RouteTable, ServedRoute } from './served-routes.ts';
 export { HOST_KEY_PARAM, SUBJECT_PARAM } from './served-routes.ts';
 export type { AnswerResult, OpenPrompt, PromptAnswer, SubjectForm, ViewEvent } from '../values/index.ts';
-export type { DocumentCommands, ExecutionViewFactory } from '../io/index.ts';
+export type { DocumentCommands, ExecutionViewFactory, LiveExecutions } from '../io/index.ts';
 export type { Language } from '../values/index.ts';
+export { liveExecutionsOver } from './live-executions.ts';
+export { knowledgeOperations } from './knowledge-operations.ts';

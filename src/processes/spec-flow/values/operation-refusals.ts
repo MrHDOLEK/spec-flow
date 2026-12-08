@@ -1,4 +1,12 @@
-import { type Actor, ACTORS } from '../processes/spec-flow/values/index.ts';
+import { type Actor, ACTORS } from './actor-names.ts';
+
+export const LOG_SECTION = 'Log';
+export const CONSTRAINTS_WRITER = 'researcher';
+export const REFUSED_LEAD = 'refused: ';
+
+export function refusedText(reason: string): string {
+  return `${REFUSED_LEAD}${reason}`;
+}
 
 export const NOTE_SECTIONS = ['Work', 'Clarify', 'Critique', 'Feedback'] as const;
 export const SUMMARY_SECTIONS = ['Why', 'What', 'How', 'Decisions'] as const;

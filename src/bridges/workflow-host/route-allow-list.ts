@@ -1,7 +1,7 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { HOST_KEY_PARAM, type HostRole, type RouteTable, type ServedRoute, SUBJECT_PARAM, type SubjectForm } from '../../core/process-engine/api/index.ts';
 import type { EngineResult } from '../../mastra/workflows/run-engine.ts';
-import type { ServedRuns } from './served-runs.ts';
+import type { HostedWorkflows } from './served-wiring.ts';
 
 const NOT_ALLOWED = 'this path is not on the server allow list';
 const START_NEEDS_RUN = 'start-async needs the runId that create-run gave';
@@ -85,7 +85,7 @@ function matches(route: CompiledRoute | undefined, c: Context): RegExpExecArray 
   return route ? matchOf(route, c.req.method, c.req.path) : null;
 }
 
-export function runRequests(served: ServedRuns, routes: RouteTable, form: SubjectForm, hostPath: string): MiddlewareHandler {
+export function runRequests(served: HostedWorkflows, routes: RouteTable, form: SubjectForm, hostPath: string): MiddlewareHandler {
   const start = roleRoute(routes, 'start', hostPath);
   const cancel = roleRoute(routes, 'cancel', hostPath);
   return async (c, next) => {

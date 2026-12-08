@@ -9,6 +9,12 @@ export type RepoPlace = {
   specRootOverride: string | undefined;
 };
 
+const DEFAULT_BRANCH_NAMES: readonly string[] = ['main', 'master'];
+
+export function isDefaultBranch(branch: string, defaultBranch: string): boolean {
+  return [...DEFAULT_BRANCH_NAMES, defaultBranch].includes(branch);
+}
+
 export function branchTagOf(branch: string): string {
   return branch.replaceAll('/', '-');
 }

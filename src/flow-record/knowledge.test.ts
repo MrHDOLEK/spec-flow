@@ -2,14 +2,13 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { SpecFlowPorts } from '../../processes/spec-flow/io/index.ts';
-import { type ScratchFlow, scratchFlow } from '../../flow-record/scratch-flow.fixture.ts';
-import { FOLDER_VAULT_SWITCHES, setEmptyReads } from '../notes-folder/folder-vault.fixture.ts';
-import { knowledgeNameFault, knowledgeOpenRefusal, knowledgeTopics } from './knowledge-names.ts';
-import { type KnowledgeTicket, knowledge, knowledgeWrite } from './knowledge-pages.ts';
-import { SpawnedGit } from '../../lib/git-commands/index.ts';
-import { programGroups } from '../../lib/spawned-programs/index.ts';
-import { GitVersionHistory, GuardedGit } from '../version-history/index.ts';
+import type { KnowledgeTicket, SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
+import { type ScratchFlow, scratchFlow } from './scratch-flow.fixture.ts';
+import { FOLDER_VAULT_SWITCHES, setEmptyReads } from '../adapters/notes-folder/folder-vault.fixture.ts';
+import { knowledge, knowledgeNameFault, knowledgeOpenRefusal, knowledgeTopics, knowledgeWrite } from '../adapters/vault-knowledge/index.ts';
+import { SpawnedGit } from '../lib/git-commands/index.ts';
+import { programGroups } from '../lib/spawned-programs/index.ts';
+import { GitVersionHistory, GuardedGit } from '../adapters/version-history/index.ts';
 
 function testGit(dir: string, ...args: string[]): void {
   spawnSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.hooksPath=/dev/null', ...args]);
@@ -37,7 +36,7 @@ describe('flow: the knowledge pages', () => {
   let fake: string;
   let pages: string;
   let main: string;
-  let ticket: KnowledgeTicket;
+  let ticket: KnowledgeTicket | undefined;
   let page: string;
   const sw = (name: string): string => join(fake, name);
   const on = (name: string, text = ''): void => writeFileSync(sw(name), text);

@@ -25,6 +25,7 @@ export type { AnswerResult, RemoteOwnerChannel, RunMeter, RunRequestBody, RunRow
 export { LINE_TAKEN } from './remote-owner.ts';
 export type { RunStatus } from './run-status.ts';
 export type { StatePlaces } from './state-places.ts';
+export type { RequestRecord } from './request-record.ts';
 export type { SubjectForm } from './subject-form.ts';
 export type { Effort, Runner, RunnerEvent, TokenUsage } from './runner-events.ts';
 export { EFFORTS, RUNNERS } from './runner-events.ts';
@@ -37,3 +38,4 @@ export { turnStopOf } from './turn-ends.ts';
 export type { OpenPrompt, PromptAnswer, TranscriptEvent, ViewEvent, ViewRow } from './view-events.ts';
 export type { SettingsShape } from './settings-parts.ts';
 export { ENGINE_SETTINGS, placedPaths, positiveWhole, settingNames } from './settings-parts.ts';
+export type { ContextHit, FoundText, KnowledgeTexts } from './knowledge-texts.ts';

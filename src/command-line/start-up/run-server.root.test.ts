@@ -30,7 +30,7 @@ import { CONTEXT_METRIC } from '../../bridges/trace-export/index.ts';
 import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
 import type { ViewPrompts } from '../../core/process-engine/io/index.ts';
 import { attachRun, RunClient } from '../../adapters/run-server-client/index.ts';
-import { NO_RUN, ServedRuns } from '../../bridges/workflow-host/index.ts';
+import { type HostedWorkflows, hostedWorkflows, NONE_OPEN } from '../../bridges/workflow-host/index.ts';
 import { SERVER_PATHS, startRunServer } from './run-server.root.ts';
 
 const TOKEN = 'dummy-serve-token-5f2c81';
@@ -51,7 +51,7 @@ type Harness = {
   folder: string;
   records: Map<string, FakeFlowRecord>;
   store: LibsqlRunStore;
-  served: ServedRuns;
+  served: HostedWorkflows;
   agentCalls: string[];
   launched: string[];
   spans(): Promise<string>;
@@ -132,7 +132,7 @@ async function harness(options: Options = {}): Promise<Harness> {
     specText: async (facts) => records.get(facts.id)?.specText() ?? '',
   };
   const questionMinutes = options.questionMinutes ?? 10;
-  const served = new ServedRuns({ registry: new ExecutionRegistry(), humanChannels: (specId) => new RemoteOwnerTerminal({ specId, questionMinutes }), sshAgents: (specId) => recordingAgents(specId, agentCalls), processes: () => new ActorProcesses() });
+  const served = hostedWorkflows({ registry: new ExecutionRegistry(), humanChannels: (specId) => new RemoteOwnerTerminal({ specId, questionMinutes }), parts: (specId) => ({ sshAgents: recordingAgents(specId, agentCalls), processes: new ActorProcesses() }) });
   const storeUrl = `file:${join(folder, 'mastra.db')}`;
   const server = await startRunServer({
     token: TOKEN,
@@ -429,7 +429,17 @@ describe('run server', () => {
 
     const told = (await (await h.call('/spec-run/runs/ZZ-1/lines', { method: 'POST', body: { line: 'still there' } })).json()) as { reply: string };
     const health = await (await h.call('/health', { token: '' })).json();
-    expect([refused.result.error?.message, health, told.reply === NO_RUN, alive(sleepers.get('ZZ-1') ?? 0)]).toEqual(['a run for ZZ-1 exists', { status: 'ok', runs: 1 }, false, true]);
+    expect([refused.result.error?.message, health, told.reply === NONE_OPEN, alive(sleepers.get('ZZ-1') ?? 0)]).toEqual(['a run for ZZ-1 exists', { status: 'ok', runs: 1 }, false, true]);
+  });
+
+  it('serve: a second start-async of one workflow run id while the first runs gets 409', async () => {
+    const h = await harness({ actor: holdsTheStep, specs: ['ZZ-1'] });
+    const first = await startSpec(h, 'ZZ-1');
+    await until(() => alive(sleepers.get('ZZ-1') ?? 0));
+
+    const second = await h.call(`${WORKFLOW}/start-async?runId=${first.runId}`, { method: 'POST', body: { inputData: { specId: 'ZZ-1', kind: 'start' } } });
+
+    expect([second.status, await second.json()]).toEqual([409, { error: 'this workflow run is already starting' }]);
   });
 
   it('serve: cancel of one spec leaves the other running', async () => {

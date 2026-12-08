@@ -1,10 +1,18 @@
 import type { Clock } from '../../../../lib/clock/index.ts';
 import { DeadlineWaits, type WaitEnd } from '../../../../lib/deadline-waits/index.ts';
 import type { HumanChannel } from '../../io/index.ts';
-import type { AskedKind, AskedRequest, AwayReason, ChosenAnswer, RequestOutcome, WordsOutcome } from '../../values/index.ts';
+import type { AskedKind, AskedRequest, AwayReason, ChosenAnswer, RequestOutcome, RequestRecord, WordsOutcome } from '../../values/index.ts';
 
-export type HumanRequestsOptions<Request, Stop extends string> = {
+export type RequestWrite<Place, Request> = {
+  readonly place: Place;
+  readonly requestRecord: RequestRecord<Place> | undefined;
+  readonly ownDocument: string;
+  write(document: string, request: Request): Promise<void>;
+};
+
+export type HumanRequestsOptions<Request, Stop extends string, Place = unknown> = {
   readonly channel: HumanChannel;
+  readonly recorded?: RequestWrite<Place, Request>;
   readonly clock: Clock;
   readonly permissionMinutes: number;
   readonly stops: Readonly<Record<AskedKind, Stop>>;
@@ -17,7 +25,7 @@ export type HumanRequestsOptions<Request, Stop extends string> = {
 
 export type RequestsSuspension<Request, Stop extends string> = { stop: Stop; head: Request; queued: Request[] };
 
-type Entry<Request> = { readonly request: Request; withdrawn: boolean };
+type Entry<Request> = { readonly request: Request; readonly written: Promise<void> | undefined; withdrawn: boolean };
 
 const MINUTE_MS = 60_000;
 
@@ -37,16 +45,21 @@ function endedOutcome(request: AskedRequest, end: WaitEnd<RequestOutcome>): Requ
   return goesOnWithout(request) ? NO_WORDS : { kind: 'away', reason: 'timeout' };
 }
 
-export class HumanRequests<Request extends AskedRequest, Stop extends string = string> {
-  readonly #options: HumanRequestsOptions<Request, Stop>;
+function documentOf<Place, Request>(recorded: RequestWrite<Place, Request>): string {
+  return recorded.requestRecord?.(recorded.place) ?? recorded.ownDocument;
+}
+
+export class HumanRequests<Request extends AskedRequest, Stop extends string = string, Place = unknown> {
+  readonly #options: HumanRequestsOptions<Request, Stop, Place>;
   readonly #waits: DeadlineWaits<Entry<Request>, RequestOutcome>;
   readonly #entries: Entry<Request>[] = [];
   #showing = false;
+  #shown: Entry<Request> | undefined;
   #ended: AwayReason | undefined;
   #suspension: RequestsSuspension<Request, Stop> | undefined;
   #headAbort: AbortController | undefined;
 
-  constructor(options: HumanRequestsOptions<Request, Stop>) {
+  constructor(options: HumanRequestsOptions<Request, Stop, Place>) {
     this.#options = options;
     this.#waits = new DeadlineWaits(options.clock);
   }
@@ -65,7 +78,8 @@ export class HumanRequests<Request extends AskedRequest, Stop extends string = s
 
   ask(request: Request): Promise<RequestOutcome> {
     if (this.#ended !== undefined) return Promise.resolve({ kind: 'away', reason: this.#ended });
-    const entry: Entry<Request> = { request, withdrawn: false };
+    const entry: Entry<Request> = { request, written: this.#written(request), withdrawn: false };
+    void entry.written?.catch(() => this.#unwritten(entry));
     const end = this.#waits.open(entry, this.#waitMs(request));
     void end.then((ended) => {
       if (ended.kind === 'expired') this.#expired(request);
@@ -74,14 +88,27 @@ export class HumanRequests<Request extends AskedRequest, Stop extends string = s
     this.#options.onWait?.(request);
     if (this.#options.channel.present) void this.#drain();
     else this.#endAll('no-terminal');
-    return end.then((ended) => endedOutcome(request, ended));
+    const outcome = end.then((ended) => endedOutcome(request, ended));
+    return entry.written ? entry.written.then(() => outcome) : outcome;
+  }
+
+  #written(request: Request): Promise<void> | undefined {
+    const { recorded } = this.#options;
+    return recorded?.write(documentOf(recorded), request);
+  }
+
+  #unwritten(entry: Entry<Request>): void {
+    const at = this.#entries.indexOf(entry);
+    if (at < 0) return;
+    this.#entries.splice(at, 1);
+    this.#options.onAnswer?.(entry.request);
+    this.#waits.withdraw(entry);
   }
 
   withdraw(asker: string): number {
-    const head = this.#entries[0];
     const asked = this.#entries.filter((entry) => this.#options.askerOf(entry.request) === asker);
     for (const entry of asked) {
-      if (entry === head && this.#showing) {
+      if (entry === this.#shown) {
         entry.withdrawn = true;
         this.#headAbort?.abort();
         continue;
@@ -117,7 +144,13 @@ export class HumanRequests<Request extends AskedRequest, Stop extends string = s
       while (this.#ended === undefined && this.#entries.length > 0) {
         const head = this.#entries[0];
         if (!head) break;
+        if (head.written) {
+          await head.written.catch(() => undefined);
+          if (this.#entries[0] !== head) continue;
+        }
+        this.#shown = head;
         const outcome = await this.#show(head);
+        this.#shown = undefined;
         if (this.#ended !== undefined) break;
         this.#entries.shift();
         this.#options.onAnswer?.(head.request);
@@ -126,6 +159,7 @@ export class HumanRequests<Request extends AskedRequest, Stop extends string = s
       }
     } finally {
       this.#showing = false;
+      this.#shown = undefined;
     }
   }
 

@@ -4,7 +4,7 @@ import { actorAfter, nextActor, orderIndex, type RunStep } from '../../flow-orde
 import { type Actor, ACTORS, FINAL_REVIEW_WAITS, finished, isActor, lineText, LOG_LINE, logLines, pausedRows } from '../../processes/spec-flow/values/index.ts';
 import { bumpActor, checkLoop, extendLimit, type GuardResult } from '../../loop-limits/limit-guard.ts';
 import type { LimitKind } from '../../loop-limits/loop-limits.ts';
-import { POSTMORTEM_ACTION } from '../../actor-operations/actor-scope.ts';
+import { POSTMORTEM_ACTION } from '../../processes/spec-flow/api/index.ts';
 import { stepMessage } from '../../actor-prompts/step-message.ts';
 import { OWNER_DENIED } from '../../owner-prompts/permission-reply.ts';
 import { isActorCalledStop, type Suspension } from '../../run-stops/named-stops.ts';

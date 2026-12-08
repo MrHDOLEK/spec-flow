@@ -1,6 +1,0 @@
-{
-  "place": "src/adapters/settings-files",
-  "checks": [2, 8],
-  "endsInSlice": "9",
-  "reason": "check 2: configuration-schema.ts:4, layer-merge.ts:16 and run-configuration.ts:6 import P/dsl, until slice 9 passes the definition in from C/start-up. Check 8: profile-briefs.test.ts:5 imports src/actor-operations/brief-files.ts, and src/actor-operations reaches this adapter back over src/worktrees and the legacy engine, until slice 9 moves src/actor-operations"
-}

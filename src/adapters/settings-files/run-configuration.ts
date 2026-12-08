@@ -3,7 +3,7 @@ import { dirname, isAbsolute, join } from 'node:path';
 import type { Environment } from '../../lib/child-environment/index.ts';
 import type { ActorProfile } from '../../core/process-engine/values/index.ts';
 import { modeNamed } from '../../core/process-engine/rules/index.ts';
-import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
+import { PERMISSION_MODES } from '../../processes/spec-flow/io/index.ts';
 import type { ActorName, RunConfiguration } from './configuration-schema.ts';
 import { type EnvironmentValue, type MergedConfiguration, mergeLayers } from './layer-merge.ts';
 import { ConfigurationError, readLayer, type YamlLayer } from './yaml-layer.ts';
@@ -67,7 +67,7 @@ function environmentModes(env: Environment): EnvironmentValue[] {
   return Object.entries(ENVIRONMENT_MODES).flatMap(([variable, key]) => {
     const raw = env[variable];
     if (raw === undefined || raw === '') return [];
-    if (modeNamed(specFlow.permissions, raw) === undefined) throw new ConfigurationError(`${variable}=${raw}: one of ${specFlow.permissions.map((mode) => mode.name).join(', ')}`);
+    if (modeNamed(PERMISSION_MODES, raw) === undefined) throw new ConfigurationError(`${variable}=${raw}: one of ${PERMISSION_MODES.map((mode) => mode.name).join(', ')}`);
     return [{ variable, path: ['permissions', key], value: raw }];
   });
 }
@@ -104,7 +104,7 @@ export function loadConfiguration(places: ConfigurationPlaces, options: LoadOpti
     environment: options.withoutEnvironment ? undefined : environmentValues(places.env),
   });
   const { configuration } = merged;
-  const asRoot = modeNamed(specFlow.permissions, configuration.permissions.start)?.refusal({ uid: options.uid ?? process.getuid?.() });
+  const asRoot = modeNamed(PERMISSION_MODES, configuration.permissions.start)?.refusal({ uid: options.uid ?? process.getuid?.() });
   if (asRoot !== undefined) throw new ConfigurationError(`${merged.origins.get('permissions.start')?.at(-1)?.place ?? 'configuration'} permissions.start: ${asRoot}`);
   const commits = { ...configuration.commits, check: placedPath(configuration.commits.check, places.home) };
   return { ...merged, configuration: { ...configuration, commits }, files };

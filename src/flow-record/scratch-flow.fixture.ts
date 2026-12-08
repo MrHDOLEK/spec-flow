@@ -5,7 +5,9 @@ import { parse } from 'yaml';
 import { folderVault } from '../adapters/notes-folder/folder-vault.fixture.ts';
 import { guardedVault, recordLocks } from '../adapters/note-write-lock/index.ts';
 import { MarkdownNoteRules, NOTES_LINT_FILE } from '../adapters/note-lint/index.ts';
-import { DiskRepositoryFiles } from '../adapters/spec-files/index.ts';
+import { DiskRepositoryFiles, diskSpecFiles } from '../adapters/spec-files/index.ts';
+import { gitBranches } from '../adapters/version-history/index.ts';
+import { KnowledgeSource, vaultKnowledgeRecord } from '../adapters/vault-knowledge/index.ts';
 import { MemoryVersionHistory } from '../core/process-engine/io/version-history.fixture.ts';
 import type { TextClock } from '../lib/clock/index.ts';
 import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
@@ -34,8 +36,9 @@ export function scratchFlow(options: { clock?: TextClock; board?: string } = {})
   mkdirSync(specRoot, { recursive: true });
   writeFileSync(join(vaultFolder, BOARD), options.board ?? SMALL_BOARD);
   const boardLock: BoardLockSettings = { path: boardLockPath(join(folder, 'locks'), 'Manager'), tries: 240, waitMs: 20, staleMinutes: 5 };
+  const documents = guardedVault({ commands: folderVault(vaultFolder), folderOnDisk: join(folder, 'no-vault-on-disk'), retryMs: 0 });
   const ports: SpecFlowPorts = {
-    documents: guardedVault({ commands: folderVault(vaultFolder), folderOnDisk: join(folder, 'no-vault-on-disk'), retryMs: 0 }),
+    documents,
     history: new MemoryVersionHistory(folder),
     vaultName: 'Manager',
     place: {
@@ -50,6 +53,10 @@ export function scratchFlow(options: { clock?: TextClock; board?: string } = {})
     files: new DiskRepositoryFiles(),
     locks: recordLocks('Manager', boardLock),
     noteRules: new MarkdownNoteRules(parse(readFileSync(NOTES_LINT_FILE, 'utf8'))),
+    specFiles: diskSpecFiles,
+    branches: gitBranches,
+    knowledge: new KnowledgeSource(documents),
+    knowledgeRecord: vaultKnowledgeRecord,
   };
   return { folder, vaultFolder, specRoot, boardLock, ports };
 }

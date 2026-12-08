@@ -3,15 +3,13 @@ import { parsedArguments } from '../../lib/command-help/index.ts';
 import { holdsSpec, type RunSnapshot, type RunStore } from '../../mastra/workflows/run-store.ts';
 import { loadConfiguration, NotesSettingsError } from '../../adapters/settings-files/index.ts';
 import { lazySecretSource, vaultKeyReader } from '../../adapters/secret-store/index.ts';
-import { type ConfiguredNotes, homeOf, notesFrom, transferFiles } from '../start-up/index.ts';
+import { type ConfiguredNotes, homeOf, liveExecutions, notesFrom, transferFiles } from '../start-up/index.ts';
 import { NotesIndexFailure } from '../../adapters/notes-search-index/index.ts';
-import { exportNotes, importNotes, TransferRefused } from '../../machine-upkeep/notes-maintenance/index.ts';
+import { exportNotes, importNotes, notesChangeRefusal as notesChange, TransferRefused } from '../../machine-upkeep/notes-maintenance/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 
 const ACTIONS = ['reindex', 'search', 'export', 'import'] as const;
 type Action = (typeof ACTIONS)[number];
-
-const NOTES_PATH = /^notes(\.|$)/;
 
 export async function heldRuns(store: RunStore): Promise<RunSnapshot[]> {
   const latest = new Map<string, RunSnapshot>();
@@ -19,22 +17,13 @@ export async function heldRuns(store: RunStore): Promise<RunSnapshot[]> {
   return [...latest.values()].filter((snapshot) => holdsSpec(snapshot));
 }
 
-export async function openRuns(store: RunStore): Promise<string[]> {
-  return (await heldRuns(store)).map((snapshot) => snapshot.specId);
-}
-
-export function notesInUse(command: string, held: string[]): string {
-  return `${command}: refused, the notes backend is in use by an open or suspended run: ${held.join(', ')}`;
-}
-
-export async function notesChangeRefusal(deps: CliDeps, path: string, value: string): Promise<string | undefined> {
-  if (!NOTES_PATH.test(path)) return undefined;
+function currentNotesValue(deps: CliDeps, path: string): unknown {
   const { configuration } = loadConfiguration({ home: homeOf(deps.env), cwd: deps.cwd, env: deps.env });
-  const current = path.split('.').slice(1).reduce<unknown>((at, key) => (at as Record<string, unknown> | undefined)?.[key], configuration.notes);
-  if (current !== undefined && String(current) === value) return undefined;
-  const held = await openRuns(deps.store());
-  if (held.length === 0) return undefined;
-  return notesInUse(`config set ${path}`, held);
+  return path.split('.').slice(1).reduce<unknown>((at, key) => (at as Record<string, unknown> | undefined)?.[key], configuration.notes);
+}
+
+export function notesChangeRefusal(deps: CliDeps, path: string, value: string): Promise<string | undefined> {
+  return notesChange({ path, value, current: () => currentNotesValue(deps, path) }, liveExecutions(deps.store()));
 }
 
 function notesOf(deps: CliDeps): Promise<ConfiguredNotes> {

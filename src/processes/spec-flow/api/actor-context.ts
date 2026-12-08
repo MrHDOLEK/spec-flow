@@ -1,5 +1,5 @@
 import type { ActorServerContext } from '../../../core/process-engine/io/index.ts';
-import type { ActorContext } from '../../../actor-operations/actor-scope.ts';
+import type { ActorContext } from './actor-operations.ts';
 import type { SpecFlowPorts } from '../io/index.ts';
 import type { AskOwnerResult } from '../../../core/process-engine/values/index.ts';
 import { isSpecTraits, OWN_SCOPE_ROLES, type Spec } from '../values/index.ts';

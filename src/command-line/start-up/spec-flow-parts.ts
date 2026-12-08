@@ -6,11 +6,14 @@ import {
   type NotesBackend,
   type SpecFlowPorts,
   type ActorServerFactory,
+  FLOW_SERVER_NAME,
   actorContextFor,
+  actorTools,
   boardInit,
   boardLockPath,
   boardShow,
   boardSync,
+  specNew,
   vaultSpecRecord,
 } from '../../processes/spec-flow/api/index.ts';
 import type { DocumentCommands } from '../../core/process-engine/api/index.ts';
@@ -23,11 +26,7 @@ async function specFiles() {
 }
 
 async function actorServers() {
-  return import('../../actor-operations/actor-server.ts');
-}
-
-async function specOpening() {
-  return import('../../worktrees/spec-opening.ts');
+  return import('../../adapters/coding-agent/index.ts');
 }
 
 type LocatedSpec = Awaited<ReturnType<Awaited<ReturnType<typeof specFiles>>['locateSpec']>>;
@@ -36,7 +35,7 @@ type ActorServers = Awaited<ReturnType<typeof actorServers>>;
 
 type OpenedRecord = { located: LocatedSpec; servers: ActorServers };
 
-type FlowToolServer = ReturnType<ActorServers['actorServer']>;
+type FlowToolServer = ReturnType<ActorServers['sdkToolServer']>;
 
 export type FlowParts = {
   record(specId: string): Promise<FlowRecord>;
@@ -61,8 +60,9 @@ export async function specFlowPorts(options: SpecFlowPortsOptions): Promise<Spec
   const env = options.env ?? process.env;
   const { vaultNameOf } = await import('../../adapters/notes-vault-plugin/index.ts');
   const { guardedVault, lockFolderOf, recordLocks } = await import('../../adapters/note-write-lock/index.ts');
-  const { GitVersionHistory, GuardedGit, repoPlace } = await import('../../adapters/version-history/index.ts');
-  const { DiskRepositoryFiles } = await import('../../adapters/spec-files/index.ts');
+  const { GitVersionHistory, GuardedGit, gitBranches, repoPlace } = await import('../../adapters/version-history/index.ts');
+  const { DiskRepositoryFiles, diskSpecFiles } = await import('../../adapters/spec-files/index.ts');
+  const { KnowledgeSource, vaultKnowledgeRecord } = await import('../../adapters/vault-knowledge/index.ts');
   const { MarkdownNoteRules, NOTES_LINT_FILE } = await import('../../adapters/note-lint/index.ts');
   const { notesLintSettings } = await import('../../adapters/settings-files/index.ts');
   const vaultName = vaultNameOf(env);
@@ -72,12 +72,13 @@ export async function specFlowPorts(options: SpecFlowPortsOptions): Promise<Spec
     waitMs: options.lockWaitMs ?? 500,
     staleMinutes: 5,
   };
+  const documents = guardedVault({
+    commands: options.commands,
+    folderOnDisk: env.SPEC_VAULT_DIR || undefined,
+    ...(options.retryMs === undefined ? {} : { retryMs: options.retryMs }),
+  });
   return {
-    documents: guardedVault({
-      commands: options.commands,
-      folderOnDisk: env.SPEC_VAULT_DIR || undefined,
-      ...(options.retryMs === undefined ? {} : { retryMs: options.retryMs }),
-    }),
+    documents,
     history: new GitVersionHistory(new GuardedGit(new SpawnedGit(programGroups(), env), env)),
     vaultName,
     place: repoPlace(options.cwd ?? process.cwd(), env.SPEC_FLOW_ROOT),
@@ -85,6 +86,10 @@ export async function specFlowPorts(options: SpecFlowPortsOptions): Promise<Spec
     files: new DiskRepositoryFiles(),
     locks: recordLocks(vaultName, boardLock),
     noteRules: new MarkdownNoteRules(notesLintSettings(NOTES_LINT_FILE)),
+    specFiles: diskSpecFiles,
+    branches: gitBranches,
+    knowledge: new KnowledgeSource(documents),
+    knowledgeRecord: vaultKnowledgeRecord,
   };
 }
 
@@ -99,13 +104,14 @@ function backendKind(commands: DocumentCommands): NotesBackend['kind'] | undefin
 export async function flowOnBackend(ports: SpecFlowPorts, commands: DocumentCommands, retryMs: number | undefined): Promise<SpecFlowPorts> {
   if (backendKind(commands) !== 'folder') return ports;
   const { guardedVault } = await import('../../adapters/note-write-lock/index.ts');
+  const { KnowledgeSource } = await import('../../adapters/vault-knowledge/index.ts');
   const documents = guardedVault({
     commands,
     folderOnDisk: ports.documents.folderOnDisk,
     readTries: FOLDER_READ_TRIES,
     retryMs: retryMs ?? FOLDER_RETRY_MS,
   });
-  return { ...ports, documents };
+  return { ...ports, documents, knowledge: new KnowledgeSource(documents) };
 }
 
 export function vaultFlowParts(options: SpecFlowPortsOptions): FlowParts {
@@ -138,10 +144,9 @@ export function vaultFlowParts(options: SpecFlowPortsOptions): FlowParts {
     actorServer(server) {
       const record = opened.get(server.specId);
       if (!record) throw new Error(noRecordOpened(server.specId));
-      return record.servers.actorServer(actorContextFor(server, record.located.ports, record.located.spec));
+      return record.servers.sdkToolServer(FLOW_SERVER_NAME, actorTools(actorContextFor(server, record.located.ports, record.located.spec)));
     },
     async newSpec(request) {
-      const { specNew } = await specOpening();
       const answer = await specNew(await context(), {
         title: request.title,
         id: request.id,

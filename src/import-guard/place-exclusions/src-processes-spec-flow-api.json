@@ -1,6 +1,0 @@
-{
-  "place": "src/processes/spec-flow/api",
-  "checks": [2, 8],
-  "endsInSlice": "9",
-  "reason": "check 2: actor-context.ts:2 takes the type ActorContext of src/actor-operations. Check 8: src/actor-operations imports P/api back, as operations.test.ts:12 does. Both last until src/actor-operations moves into P/api, which is left of slice 9 task 35"
-}

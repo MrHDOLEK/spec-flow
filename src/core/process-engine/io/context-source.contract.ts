@@ -40,6 +40,14 @@ export function contextSourceContract(name: string, setUp: (pages: ContextPages)
       expect(hits).toEqual([]);
     });
 
+    it('names gives the names of the pages that a search finds', async () => {
+      const source = await setUp(PAGES);
+
+      const names = await source.names('payment RETRIES');
+
+      expect(names).toEqual(['Billing retries']);
+    });
+
     it('a read gives the text of a page by its name', async () => {
       const source = await setUp(PAGES);
 
