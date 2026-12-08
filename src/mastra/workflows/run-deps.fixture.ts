@@ -3,7 +3,7 @@ import { runLaunchPolicy } from '../run-launch-policy.ts';
 import type { RunControlDeps, RunSshAgents } from './run-control.ts';
 import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
 
-export type StandInRunDeps = Pick<RunControlDeps, 'taskMinutes' | 'sshAgents' | 'sshKey' | 'policy' | 'progress' | 'hosts' | 'languages' | 'redactor' | 'now'>;
+export type StandInRunDeps = Pick<RunControlDeps, 'taskMinutes' | 'sshAgents' | 'sshKey' | 'policy' | 'progress' | 'hosts' | 'languages' | 'redactor' | 'now' | 'operators'>;
 
 export const QUIET_SSH_AGENTS: RunSshAgents = {
   start: async () => '',
@@ -26,5 +26,6 @@ export function standInRunDeps(folder: string): StandInRunDeps {
     languages: { owner: 'en', record: 'en', knowledge: 'en' },
     redactor: new SecretRedactor(),
     now: () => new Date(),
+    operators: configuration.engine.operators,
   };
 }

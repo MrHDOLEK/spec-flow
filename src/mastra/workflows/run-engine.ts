@@ -20,8 +20,24 @@ import { feedbackFirstLine, feedbackLines } from './note-feedback.ts';
 import { closingActor, QUESTION_ANSWERED, runNote, type ClosingActor } from './run-note.ts';
 import { liveAskRoundOpen, ownerAnswerStop } from './live-ask-round.ts';
 import type { PendingPrompt } from './run-store.ts';
-import { type ActionAttachment, type ActionReport, type ContextLimitEnd, type DeepReadonly, NO_PROGRESS, type SequenceFacts } from '../../core/process-engine/values/index.ts';
-import { type ActionItemParts, actionReportLine, contextText, ItemStopped, type SequenceRecord, stepContext, turnFollowUp, withActionItems } from '../../core/process-engine/operators/index.ts';
+import { type ActionAttachment, type ActionReport, type ContextLimitEnd, type DeepReadonly, ENGINE_PATH, NO_PROGRESS, type SequenceFacts } from '../../core/process-engine/values/index.ts';
+import {
+  type ActionItemParts,
+  actionReportLine,
+  type BranchEnd,
+  contextText,
+  type Decided,
+  DecidedLoop,
+  ItemStopped,
+  type LoopBranches,
+  ONWARD,
+  RoutedSteps,
+  type SequenceRecord,
+  type StepRoutes,
+  stepContext,
+  turnFollowUp,
+  withActionItems,
+} from '../../core/process-engine/operators/index.ts';
 import { CLOSE_STEP_ITEMS, type CloseWork, closeSaga } from '../../processes/spec-flow/operators/index.ts';
 import { ARCHIVE_FACT, ARCHIVE_QUESTION, ARCHIVE_YES, archiveDecisionLine, archiveSkippedLine, chosenArchivePlace, CLOSE_SEQUENCE, LOOP_BRANCH, loopBranchName, SPEC_KIT } from '../../processes/spec-flow/values/index.ts';
 import { type ReachedLimit, reachedLimitOf, turnEndOf } from '../../actor-launch/outcome-turn-ends.ts';
@@ -56,6 +72,12 @@ type SliceLead = { kind: 'result'; result: EngineResult | undefined } | Extract<
 const SLICES_DUE: EngineResult = { status: 'continue' };
 
 type NextStep = RunStep | 'done';
+
+type RoutedStep = { next: RunStep; facts: SpecFacts };
+
+type LoopPhase = Exclude<Phase, 'finished'>;
+
+const NO_PROGRESS_LIMIT = 2;
 
 type HandOffChoice = 'fresh' | 'go-on' | 'away';
 
@@ -278,6 +300,7 @@ export class SpecRunEngine {
   }
 
   async runUntil(last: RunStep): Promise<EngineResult> {
+    if (this.#control.operators.routedSteps === ENGINE_PATH) return new RoutedSteps(this.#stepRoutes(last)).steps();
     for (;;) {
       const suspended = await this.#finishSuspend();
       if (suspended) return suspended;
@@ -288,6 +311,25 @@ export class SpecRunEngine {
       const result = await this.#runStep(next, facts);
       if (result) return result;
     }
+  }
+
+  #stepRoutes(last: RunStep): StepRoutes<RoutedStep, EngineResult> {
+    return {
+      held: async () => this.#stepEnd(await this.#finishSuspend()),
+      route: async () => {
+        const facts = await this.#control.record.spec();
+        const next = await this.#next(facts);
+        return next === 'done' ? { kind: 'ended' } : { kind: 'step', step: { next, facts } };
+      },
+      within: (step) => orderIndex(step.next) <= orderIndex(last),
+      take: async (step) => this.#stepEnd(await this.#runStep(step.next, step.facts)),
+      ended: () => ({ status: 'success' }),
+      beyond: () => ({ status: 'continue' }),
+    };
+  }
+
+  #stepEnd(result: EngineResult | undefined): BranchEnd<EngineResult> {
+    return result === undefined ? ONWARD : { kind: 'ended', end: result };
   }
 
   async #finishSuspend(): Promise<EngineResult | undefined> {
@@ -562,6 +604,7 @@ export class SpecRunEngine {
   }
 
   async #cycle(actor: Actor): Promise<EngineResult | undefined> {
+    if (this.#control.operators.routedSteps === ENGINE_PATH) return new DecidedLoop(this.#loopBranches(actor), NO_PROGRESS_LIMIT).loop();
     let idle = 0;
     for (;;) {
       const phase = await this.#phase(actor);
@@ -574,6 +617,26 @@ export class SpecRunEngine {
       idle = (await this.#progressMark(actor, await this.#phase(actor))) === before ? idle + 1 : 0;
       if (idle >= 2) return this.#fail(actor, `${actor} ended its turn twice with no progress at ${phase}`);
     }
+  }
+
+  #loopBranches(actor: Actor): LoopBranches<LoopPhase, EngineResult | undefined> {
+    return {
+      decide: async () => {
+        const phase = await this.#phase(actor);
+        return phase === 'finished' ? { kind: 'finished' } : { kind: 'branch', branch: phase };
+      },
+      finish: () => this.#handOn(actor),
+      mark: (decided: Decided<LoopPhase>) => this.#progressMark(actor, decided.kind === 'finished' ? 'finished' : decided.branch),
+      take: async (phase) => this.#phaseEnd(await this.#inPhaseSpan(actor, phase, () => this.#runPhase(actor, phase))),
+      held: async () => (this.#control.suspended() ? { kind: 'ended', end: await this.#finishSuspend() } : ONWARD),
+      stalled: (phase) => this.#fail(actor, `${actor} ended its turn twice with no progress at ${phase}`),
+    };
+  }
+
+  #phaseEnd(result: EngineResult | undefined): BranchEnd<EngineResult | undefined> {
+    if (result === SLICES_DUE) return { kind: 'ended', end: result };
+    if (result) return { kind: 'ended', end: result.status === 'continue' ? undefined : result };
+    return ONWARD;
   }
 
   async #inPhaseSpan<T>(actor: Actor, phase: Phase, work: () => Promise<T>): Promise<T> {
@@ -599,7 +662,7 @@ export class SpecRunEngine {
     return JSON.stringify([phase, logs, snapshot.findings, done, snapshot.slicesJoined ?? false]);
   }
 
-  async #runPhase(actor: Actor, phase: Exclude<Phase, 'finished'>): Promise<EngineResult | undefined> {
+  async #runPhase(actor: Actor, phase: LoopPhase): Promise<EngineResult | undefined> {
     const session = this.#control.snapshot.sessions[actor]?.sessionId;
     const own = (prompt: string, resume: boolean): ActorStep => ({
       owner: actor,

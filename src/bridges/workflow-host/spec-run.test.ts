@@ -65,6 +65,7 @@ function wiring(record: FakeFlowRecord, store: MemoryRunStore, script?: Script) 
     },
     sshKey: async () => '',
     policy: standInRunDeps(folder).policy,
+    operators: standInRunDeps(folder).operators,
     redactor: new SecretRedactor(),
     now: () => new Date(),
     today: () => '2026-12-03',

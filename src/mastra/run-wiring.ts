@@ -187,6 +187,7 @@ export function processWiring(options: WiringOptions): ProcessWiring {
     meter: options.meter,
     waitFor: configuration.auto.waitFor,
     checkModelInput: configuration.secrets.checkModelInput,
+    operators: configuration.engine.operators,
     accounts: claudeAccounts(configuration.accounts, { home, defaultHome: policy.claudeHome }),
     mastraAgent: {
       stateFolder: state,

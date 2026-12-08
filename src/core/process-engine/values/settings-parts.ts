@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PATH_TOKENS } from './actor-profile.ts';
 import { DECISION_KINDS } from './decision-kinds.ts';
+import { operatorFlags } from './operator-flags.ts';
 import { LANGUAGES } from './owner-language.ts';
 
 export type SettingsShape = Readonly<Record<string, z.ZodType>>;
@@ -49,6 +50,11 @@ export const ENGINE_SETTINGS = {
       deny: settingNames,
       ask: settingNames,
       denyRead: placedPaths,
+    })
+    .strict(),
+  engine: z
+    .object({
+      operators: operatorFlags,
     })
     .strict(),
 } as const satisfies SettingsShape;

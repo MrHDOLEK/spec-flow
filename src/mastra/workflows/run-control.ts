@@ -26,6 +26,7 @@ import {
   type LanguageSettings,
   type MeterEvent,
   type ModeName,
+  type OperatorFlags,
   type PermissionSettings,
   type PolicyFacts,
   type ProgressEvent,
@@ -97,6 +98,7 @@ export type RunControlDeps = {
   languages: LanguageSettings;
   redactor: Redactor;
   now: () => Date;
+  operators: OperatorFlags;
   contextLimit?: ContextLimitPlace | undefined;
   meter?: RunMeterSink | undefined;
   waitFor?: readonly string[] | undefined;
@@ -131,6 +133,7 @@ export class RunControl implements LaunchRun, RunPlace {
   readonly accounts: ClaudeAccounts | undefined;
   readonly mastraAgent: MastraAgentHost | undefined;
   readonly checkModelInput: boolean;
+  readonly operators: OperatorFlags;
   readonly browsers = new Set<{ close(): Promise<void> }>();
   readonly agentAborts = new Set<AbortController>();
   readonly interrupts = new Map<string, () => void>();
@@ -188,6 +191,7 @@ export class RunControl implements LaunchRun, RunPlace {
     this.accounts = deps.accounts;
     this.mastraAgent = deps.mastraAgent;
     this.checkModelInput = deps.checkModelInput ?? false;
+    this.operators = deps.operators;
     this.promptQueue = new PromptQueue({
       terminal: deps.terminal,
       permissionMinutes: deps.permissionMinutes,

@@ -581,6 +581,7 @@ actors:
 | `telemetry.heartbeatSeconds`                                               | 30                                                                                       |
 | `context.limitTokens`, `context.windowTokens`, `context.handOffGraceCalls` | 500000, 200000, 3                                                                        |
 | `serve.host`, `serve.port`, `serve.answerWaitMinutes`                      | `127.0.0.1`, 4112, 30                                                                    |
+| `engine.operators.routedSteps`                                             | `legacy`. The other value, `engine`, runs the steps on the operators                     |
 | `actors.<name>`                                                            | one profile per actor in `defaults.yaml`                                                 |
 
 The context limit of an actor is the lower of `context.limitTokens` and 80 % of its context window. At that limit, the

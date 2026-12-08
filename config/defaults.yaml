@@ -97,6 +97,9 @@ serve:
   host: 127.0.0.1
   port: 4112
   answerWaitMinutes: 30
+engine:
+  operators:
+    routedSteps: legacy
 actors:
   analyst:
     runner: claude-code

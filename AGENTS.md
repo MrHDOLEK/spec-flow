@@ -150,6 +150,28 @@ The test `close resumes after kill` holds two rules:
 
 An item with no such check, such as the close turn, runs again after a kill between its act and its mark.
 
+The engine's `operators` layer also holds the two operators of step order:
+
+- `RoutedSteps` asks its route for the next step and takes it, until the route ends, a step lies beyond the bound or
+  a step returns an end. Before each route it asks whether a stop holds the execution.
+- `DecidedLoop` asks its decision for the next branch and takes it, until the decision names no branch. A branch
+  that leaves the progress mark the same as often as the idle limit in a row stalls the loop.
+
+The setting `engine.operators.routedSteps` chooses the path of the legacy engine. With `engine`, `runUntil` runs on
+`RoutedSteps`, and each actor's turns run on `DecidedLoop`. With `legacy`, the old loops run. Slice 13 removes the
+setting and the old loops. The test `replay 13a` runs each recorded scenario on both paths and compares their traces.
+A trace holds these kinds:
+
+- the launches, the questions shown to the owner and the saved rows
+- the end of each call and the worktree calls
+- the record's acts, card moves and decisions
+- the final notes and the final spec
+- one combined trail of the launches, questions, saves, ends, worktree calls, acts, cards and decisions, in the order
+  they happened
+
+The shadow log lists each trace line that differs between the two paths. It also lists an operator that the replay did
+not run, and an operator that the recording ran. It must stay empty.
+
 The engine's `io` layer also holds the port `LiveExecutions`. It lists the keys of the executions that are not over.
 `liveExecutionsOver` of the engine's `api` binds it to `ExecutionStatus.live()` of the engine's `runtime`.
 `src/command-line/start-up/live-executions.ts` calls it over the legacy store. Machine upkeep reads the live executions
@@ -326,6 +348,7 @@ More rules and the check that holds each:
 | A command is one file `src/command-line/commands/<command>.ts` that exports `command`. `command-loaders.ts` lists it, or `command-table.ts` for `completion`.     | `src/command-line/commands/command-metadata.test.ts` and the test `help lists every command`                               |
 | An import names its `.ts` extension and uses `import type` for a type. The code has no `enum`, no `namespace`, no `import … = require` and no parameter property. | `npm run typecheck`, with `allowImportingTsExtensions`, `verbatimModuleSyntax` and `erasableSyntaxOnly` in `tsconfig.json` |
 | After each change of the configuration schema, `npm run config-schema` writes `config/schema.json` again.                                                         | the test `config: schema.json is current` in `src/command-line/commands/config.test.ts`                                    |
+| On every recorded scenario, an operator path runs each side effect as often as the legacy path does, and in the same order.                                       | the test `replay 13a` in `src/mastra/workflows/routed-steps-replay.test.ts`                                                |
 
 ## Place exclusions
 

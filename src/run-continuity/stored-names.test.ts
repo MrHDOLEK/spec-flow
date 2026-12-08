@@ -180,6 +180,7 @@ function runWiring(record: FakeFlowRecord, script?: Script): void {
     sshAgents: { start: async () => '', stop: async () => {}, stopAll: async () => {}, stopStale: async () => [] },
     sshKey: async () => '',
     policy: standInRunDeps(folder).policy,
+    operators: standInRunDeps(folder).operators,
     redactor: new SecretRedactor(),
     now: () => new Date(),
     today: () => '2026-12-03',
@@ -489,6 +490,7 @@ describe('stored names', () => {
         'rules.deny',
         'rules.ask',
         'rules.denyRead',
+        'engine.operators.routedSteps',
       ],
       actors: ['analyst', 'researcher', 'architect', 'developer', 'qa', 'critic', 'close', 'postmortem'],
       actor: [

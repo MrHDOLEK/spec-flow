@@ -1295,6 +1295,63 @@ One agent each. Each owns its operator group, its replay, and its flag default i
 - **Must not.** The flag moves to `engine` only in the slice-end commit. No operator with side effects runs twice. The
   shadow log of each replay is empty. O8 and O9 stay out.
 
+What slice 13a built:
+
+- `RoutedSteps` (`E/operators/routed-steps.ts:14`) takes the steps that its route names. It stops when the route
+  ends, when a step lies beyond the bound, or when a step returns an end. Before each route it asks `held`. `held`
+  and `take` of `StepRoutes` (`:5`) return the `BranchEnd` of `DecidedLoop`, so both operators name no end the same way.
+- `DecidedLoop` (`E/operators/decided-loop.ts:16`) takes the branches that its decision names, until the decision
+  names no branch. A branch that leaves the progress mark the same `idleLimit` times in a row stalls the loop.
+- The engine setting `engine.operators.routedSteps` is `legacy` or `engine` (`E/values/operator-flags.ts:9`,
+  `E/values/settings-parts.ts:55`). `config/defaults.yaml:102` holds its default. `RunControlDeps.operators` carries
+  it from `processWiring` (`src/mastra/run-wiring.ts:190`) and from `standInRunDeps` (`run-deps.fixture.ts:29`).
+- With `engine`, `SpecRunEngine.runUntil` (`run-engine.ts:303`) runs on `RoutedSteps` through `#stepRoutes`
+  (`:316`), and `#stepEnd` (`:331`) turns a step's result into a `BranchEnd`. `#cycle` (`:606`) runs on
+  `DecidedLoop` through `#loopBranches` (`:622`). Each binding calls the same decisions as the old loop, in the same
+  order. With `legacy`, the old loops run unchanged.
+- `replayTrace` (`src/mastra/workflows/operator-replay.fixture.ts:181`) plays a scenario on a fresh record, store and
+  scripted launch, on one path. The trace holds the launches, the owner questions, the saved rows, the ends, the
+  worktree calls, the record's acts, cards and decisions, and the final notes and spec. It also holds `order`, one
+  trail of all these events except the final documents, in the order they happened. `traced` (`:68`) writes each
+  event to its kind and to `order`, and `heard` (`:73`) does it for each push to a list of the launch, the terminal
+  or the record. Marks replace times, session ids and scratch folders.
+- `replayTrace` counts the passes of `RoutedSteps.steps` and of `DecidedLoop.loop` apart. `shadowLog` (`:207`) lists
+  each trace line that differs between the two paths. It also lists each operator that the recording ran, and each
+  operator that the replay did not run.
+- The proof `replay 13a` (`src/mastra/workflows/routed-steps-replay.test.ts:175`) replays 17 scenarios: a whole spec,
+  a bound and a resume, the continue, fix and question specs, a boundary move, not a fix, a turn with no progress, a
+  failed critic, a stop in a settle, the loop limit, a foreign line, two slices, a stalled slice, a critic that asks
+  an away owner, auto until the architect, and the final review under auto.
+- The critic scenario (`:142`) reaches the `held` binding of `#loopBranches`. The critic phase returns no end after
+  an ended critic, so only `held` sees the suspension that the away owner left.
+- The unit tests `routed steps` and `decided loop` hold each stop of the two operators.
+
+Decisions of slice 13a:
+
+- Decision: the shadow log belongs to the replay, not to a live run. Options: a live shadow that runs the old
+  decisions beside the operators, or a log of the replay. `#phase` drops settled findings and saves, so a live shadow
+  runs a side effect twice.
+- Decision: the recorded runs are the `legacy` runs of each scenario, recorded in the test, not a committed trace file.
+  Options: a file, or a recording in the test. The legacy loops stay until slice 13, so the recording always shows
+  their current behaviour, and a file needs a record mode.
+- Decision: the operators are generic classes whose parts the legacy engine binds, as `CheckedSequence` is in slice
+  10. Options: the sketch's `Operator` with a `StepScope` now. The scope and `StepEnd` have no runtime before slice 13,
+  and the legacy loops end in an `EngineResult`.
+- Decision: one setting per operator group under `engine.operators`, named after its first operator. Slices 13b to 13d
+  can add `agentTurn`, `parallelSteps` and `humanGate`.
+- Decision: the run row holds no `operatorFlags` yet. Options: pin the flags in the row at each open, or read them
+  from the settings. Both paths write the same rows, so a resume needs no pinned path. The slice whose operator
+  changes the stored state adds the field.
+- Decision: `standInRunDeps` reads the flag from `config/defaults.yaml`. Every legacy test that builds a run with it
+  runs on the default path, so the flip moves those tests onto the operators too.
+- Decision: the replay counts the calls of `RoutedSteps.steps` and `DecidedLoop.loop` with `vi.spyOn`, each on its
+  own. A replay that leaves one operator on the legacy path then fails. A sum hid a binding that never ran.
+- Decision: the trace keeps one list per kind and adds the combined trail `order`. Options: the combined trail
+  alone, or both. A line per kind names the kind that departs, and `order` catches a save that moves past a launch.
+- Decision: `heard` wraps the `push` of the lists that the launch, the terminal and the record already fill.
+  Options: a listener parameter in `fakeFlowRecord` and `scriptedLaunch`. The wrap leaves the shared fixtures as
+  they are.
+
 ### Slice 13 — tasks, files owned, proofs, Must not
 
 One agent. It owns these files:

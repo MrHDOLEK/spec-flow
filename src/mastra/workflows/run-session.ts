@@ -198,6 +198,7 @@ async function openClaimed(wiring: RunWiring, asked: RunRequest, claim: ClaimedR
       policy: wiring.policy,
       redactor: wiring.redactor,
       now: wiring.now,
+      operators: wiring.operators,
       contextLimit: wiring.contextLimit,
       meter: wiring.meter,
       waitFor: wiring.waitFor,

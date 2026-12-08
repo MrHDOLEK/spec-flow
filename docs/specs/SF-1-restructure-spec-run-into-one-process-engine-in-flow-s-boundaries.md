@@ -135,7 +135,7 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 
 ### Slices 13a to 13d, one agent each
 
-- [ ] 44. 13a: `RoutedSteps` and `DecidedLoop`, its flag at `engine` in its slice-end commit — D6, Done 21 · proved by `replay 13a`
+- [x] 44. 13a: `RoutedSteps` and `DecidedLoop`, its flag at `engine` in its slice-end commit — D6, Done 21 · proved by `replay 13a`
 - [ ] 45. 13b: `AgentTurn`, `SecondOpinion`, `TaskStep`, E2 — D6, Done 21 · proved by `replay 13b`, `E2 scenario`
   - From the slice 6 review: `CodingAgentRunner` applies the profile's limits before `AgentTurn` uses it, as `actorSdkOptions` does today · proved by a test that a denied tool and a denied path are refused. The limits are:
     - `tools`, `allow`, `deny` and `ask`
@@ -250,3 +250,4 @@ Places: this Mac, with Obsidian open on the vault `Manager` and the plugin on `1
 - 2026-12-08 18:10 — slice 9 done at 5d38395, slice 10 next
 - 2026-12-08 19:31 — slice 10 done at 1d16a55, slice 11 next
 - 2026-12-08 20:01 — slice 11 done at 50f738a, slice 12 next
+- 2026-12-08 20:50 — slice 12 done at f6d138f, slice 13a next
