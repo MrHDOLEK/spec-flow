@@ -144,6 +144,17 @@ describe('cli', { timeout: PROCESS_TEST_MS }, () => {
     expect(panelText(err)).toBe('--auto and --noauto exclude each other');
   });
 
+  it('cli: start passes --autonomy by name, and --autonomy with --auto is a usage error', async () => {
+    const { deps, requests, err } = cli();
+
+    const named = await main(['start', 'ZZ-1', '--autonomy', 'auto-until-architect'], deps);
+    const both = await main(['start', 'ZZ-1', '--autonomy', 'auto-until-architect', '--auto'], deps);
+
+    expect([named, both]).toEqual([EXIT.done, EXIT.usage]);
+    expect(requests.map((request) => request.autonomy)).toEqual(['auto-until-architect']);
+    expect(panelText(err)).toBe('--autonomy excludes --auto and --noauto');
+  });
+
   it('cli: resume passes --accept-lines', async () => {
     const { deps, requests } = cli();
     await main(['resume', 'ZZ-1', '--accept-lines'], deps);

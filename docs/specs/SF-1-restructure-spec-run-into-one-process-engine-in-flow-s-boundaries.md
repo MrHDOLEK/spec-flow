@@ -62,9 +62,9 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 
 ### Slice 4, one agent
 
-- [ ] 17. `CallDecision`, the call floor, the modes — D3 · proved by `call decision`
-- [ ] 18. The answer policies, `PolicyFloor`, the counted limit, the stop policy, the lists-only composer — D3 · proved by `answer policies`
-- [ ] 19. `agentAnswersAt`, the leaving round, `StartInput` with `autonomy`, `HumanRequest.tags` — D3, D5 · proved by `auto-until-architect`
+- [x] 17. `CallDecision`, the call floor, the modes — D3 · proved by `call decision`
+- [x] 18. The answer policies, `PolicyFloor`, the counted limit, the stop policy, the lists-only composer — D3 · proved by `answer policies`
+- [x] 19. `agentAnswersAt`, the leaving round, `StartInput` with `autonomy`, `HumanRequest.tags` — D3, D5 · proved by `auto-until-architect`
 - [ ] 20. The fourth-mode probe and ADR_0003, E1 and E6 — D20, Done 1, 2, 16 · proved by `fourth permission mode`, `E1 scenario`, `E6 scenario`
 
 ### Slice 5, a frame step and three lanes
@@ -72,6 +72,7 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 - [ ] 21. Frame: the `E/io` ports, `FlowContext` out, the adapters' moves, the wiring in `C/start-up`, `studio:smoke`, the libraries `layered-settings`, `git-commands` and `text-files` with their callers on them — design slice 5, D31 · proved by the verification command whole, `<port> contract`, `layered-settings isolation`, `git-commands contract`, `text-files contract`, `studio:smoke`
   - From the slice 3 review: check 3 covers the ranks inside an adapter, as architecture part 2 says · proved by `an adapter layer imports a higher layer of its own adapter`
   - From the slice 3 review: check 4 accepts a `.port.ts` file at the top of a machine upkeep service · proved by `an adapter imports an upkeep port`
+  - From the slice 4 review: the composer gains its `settings` list, which the adapter schema parts read (D37) · proved by `layered-settings isolation`
 - [ ] 22. Lane: `A/spec-files` and `P/io`, `sectionOf` and `setSection` in `markdown-sections` — design slice 5, D31 · proved by `spec records contract`, `sectionOf and setSection isolation`
 - [ ] 23. Lane: `A/execution-store-database` — design slice 5 · proved by `execution store contract`
   - From the slice 3 review: the database store keeps a save sequence, so `latest` and `every` follow save order even within one millisecond · proved by `execution store contract`
@@ -81,6 +82,7 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 ### Slice 6, a frame step and three lanes
 
 - [ ] 25. Frame: the runner folders moved and split, `context-hand-off/` by its row, the runner ports with one contract suite, `pidAlive` to `spawned-programs` as `alive(pid)` — design slice 6, L2 · proved by the verification command whole, `agent runner contract`
+  - From the slice 4 review: the test `launch: a hangup ends every child and leaves none` (`src/actor-launch/actor-launch.test.ts:244`) also waits until `processes.children()` is empty, because `spawned-programs` forgets a child only on its `exit` event · proved by the test passing 20 runs in a row under the full suite
 - [ ] 26. Lane: `A/coding-agent` — design slice 6 · proved by `agent runner contract`, `raw stream`
 - [ ] 27. Lane: `A/model-agent` with its hand-off — design slice 6 · proved by `agent runner contract`, `context hand-off`
 - [ ] 28. Lane: the engine side, O2, `interrupted`, the skills decision, the hand-off guard — design slice 6, L2 · proved by `skills decision`, `interrupted turn end`, `context hand-off`
@@ -93,12 +95,14 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 ### Slice 8, one agent
 
 - [ ] 31. The runtime beside the legacy `snapshot`, `RecordedAppend` — design slice 8 · proved by `kill between record and append`
+  - From the slice 4 review: the composer gains its `guard` list, and the guard `agentAnswersOffDefaultBranch` runs at claim step 10 in `ExecutionOpening`. Until then, `#turnAnswering` refuses the default branch in the middle of a run (D37) · proved by `default branch guard`
 - [ ] 32. `C/start-up`, the two bridges, root edges 3, 4, 6 and 11 — design slice 8 · proved by `two concurrent start-async calls`
 
 ### Slice 9, one agent
 
 - [ ] 33. The command chain, knip's entry, checks 10 and 16 — design slice 9 · proved by `help lists every command`
 - [ ] 34. The route table and the agent tool server — design slice 9 · proved by `route table`
+  - From the slice 4 review: the composer gains its `subjectForm`, which the root passes with the route table (D37) · proved by `route table`
 - [ ] 35. `E/api`, `P/api`, `machine-upkeep`, the knowledge tools, E3 — design slice 9 · proved by `E3 scenario`
 
 ### Slice 10, one agent

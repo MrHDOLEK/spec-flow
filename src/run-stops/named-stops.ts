@@ -1,3 +1,6 @@
+import { stopDecision, type StopNames } from '../core/process-engine/rules/index.ts';
+import type { Answerer } from '../core/process-engine/values/index.ts';
+
 export const NAMED_STOPS = [
   'clarify',
   'reopened',
@@ -34,13 +37,7 @@ export const ACTOR_CALLED_STOPS = [
 
 export type ActorCalledStop = (typeof ACTOR_CALLED_STOPS)[number];
 
-export type StopRequest =
-  | { kind: 'accepted'; stop: ActorCalledStop; line: string }
-  | { kind: 'refused'; message: string };
-
 export type Suspension = { stop: NamedStop; detail: string };
-
-const ONE_LINE = /^[^\n\r]*$/;
 
 export function isNamedStop(name: string): name is NamedStop {
   return (NAMED_STOPS as readonly string[]).includes(name);
@@ -48,19 +45,6 @@ export function isNamedStop(name: string): name is NamedStop {
 
 export function isActorCalledStop(name: string): name is ActorCalledStop {
   return (ACTOR_CALLED_STOPS as readonly string[]).includes(name);
-}
-
-export function stopRequest(name: string, line: string): StopRequest {
-  if (!isNamedStop(name)) {
-    return { kind: 'refused', message: `refused: '${name}' is no named stop. Use one of: ${NAMED_STOPS.join(', ')}` };
-  }
-  if (!isActorCalledStop(name)) {
-    return { kind: 'refused', message: `refused: the run itself stops with '${name}', an actor does not` };
-  }
-  if (line.trim() === '' || !ONE_LINE.test(line)) {
-    return { kind: 'refused', message: 'refused: a stop needs one line that says why' };
-  }
-  return { kind: 'accepted', stop: name, line: line.trim() };
 }
 
 export function suspendLine(suspension: Suspension): string {
@@ -80,19 +64,23 @@ export type StopDecision =
   | { kind: 'listed'; logLine: string; reply: string }
   | { kind: 'refused'; reply: string };
 
-export function decideStop(name: string, line: string, auto: boolean): StopDecision {
-  const request = stopRequest(name, line);
-  if (request.kind === 'refused') return { kind: 'refused', reply: request.message };
-  if (request.stop === 'public-push' && auto) {
+const STOP_NAMES: StopNames = { known: NAMED_STOPS, agentCalled: ACTOR_CALLED_STOPS };
+
+export function decideStop(name: string, line: string, answerer: Answerer): StopDecision {
+  const decision = stopDecision(STOP_NAMES, name, line, answerer);
+  if (decision.kind === 'unknown') return { kind: 'refused', reply: `refused: '${name}' is no named stop. Use one of: ${NAMED_STOPS.join(', ')}` };
+  if (decision.kind === 'not-agent-called') return { kind: 'refused', reply: `refused: the run itself stops with '${name}', an actor does not` };
+  if (decision.kind === 'not-one-line') return { kind: 'refused', reply: 'refused: a stop needs one line that says why' };
+  if (decision.kind === 'listed') {
     return {
       kind: 'listed',
-      logLine: `not pushed, on the final review's list: ${request.line}`,
+      logLine: `not pushed, on the final review's list: ${decision.line}`,
       reply: "not stopped: with auto the push goes on the final review's list. Do not push, and go on.",
     };
   }
   return {
     kind: 'suspend',
-    suspension: { stop: request.stop, detail: request.line },
-    reply: `stopped: ${request.stop}. End your step now.`,
+    suspension: { stop: name as NamedStop, detail: decision.line },
+    reply: `stopped: ${name}. End your step now.`,
   };
 }

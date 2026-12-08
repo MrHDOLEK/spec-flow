@@ -13,6 +13,7 @@ const requestSchema = z.object({
   specId: specIdSchema,
   kind: z.enum(['start', 'resume']).default('start'),
   auto: z.boolean().optional(),
+  autonomy: z.string().optional(),
   acceptLines: z.boolean().optional(),
 });
 

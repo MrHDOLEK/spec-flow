@@ -31,6 +31,7 @@ export type ActorContext = {
   actor: string;
   role?: ActorRole;
   step: string;
+  reviewsAtEnd: boolean;
   redactor: Redactor;
   writing: RecordedWrite;
   wrote(actor: string, line: string): void;
@@ -179,10 +180,10 @@ export const actorOperations: ActorOperation[] = [
   ),
   actorOperation(
     'final_review',
-    "Write the summary's Final review with auto on, and wait on the owner.",
+    "Write the summary's Final review when the run's answer policy has one, and wait on the owner.",
     async (context, args) => {
       if (!writesFinalReview(context)) return "refused: only qa, or the analyst of a question spec at the run's final-review step, writes the final review";
-      if (!context.spec.auto) return 'refused: the final review is for a spec with auto on';
+      if (!context.reviewsAtEnd) return "refused: the run's answer policy has no final review";
       const refusal = textRefusal(args.body, 'body');
       if (refusal) return refusal;
       await writeFinalReview(context.flow, context.spec, args.body);

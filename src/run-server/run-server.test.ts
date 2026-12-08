@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,12 +6,14 @@ import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import { getOrCreateSpan, SpanType } from '@mastra/core/observability';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { askOwnerPermission } from '../actor-callbacks/owner-permission.ts';
+import { type CliDeps, EXIT } from '../cli/cli-command.ts';
+import { command as start } from '../cli/start.ts';
 import type { ActorOutcome, ActorStep, LaunchRun } from '../actor-launch/actor-launch.ts';
 import { ActorProcesses } from '../actor-launch/actor-processes.ts';
 import { LaunchLog, StallTimer } from '../actor-launch/step-watch.ts';
 import { logLines } from '../flow-record/note-format.ts';
 import { observabilityFileBeside, specRunMastra } from '../mastra/spec-run-mastra.ts';
-import { type Act, scriptedLaunch } from '../mastra/workflows/actor-script.fixture.ts';
+import { type Act, ended, scriptedLaunch } from '../mastra/workflows/actor-script.fixture.ts';
 import { type FakeFlowRecord, fakeFlowRecord } from '../mastra/workflows/flow-record.fixture.ts';
 import type { RunSshAgents } from '../mastra/workflows/run-control.ts';
 import { QUIET_SSH_AGENTS, standInRunDeps } from '../mastra/workflows/run-deps.fixture.ts';
@@ -20,6 +22,8 @@ import { LibsqlRunStore } from '../mastra/workflows/run-store.ts';
 import { serveHangup } from '../owner-prompts/hangup.ts';
 import type { PermissionSettings, ViewEvent } from '../core/process-engine/values/index.ts';
 import type { RunConfiguration } from '../run-configuration/configuration-schema.ts';
+import { configureFilePath } from '../secret-source/secret-source.ts';
+import { AUTONOMY } from '../processes/spec-flow/values/index.ts';
 import { ProgressPrinter } from '../run-progress/progress-printer.ts';
 import { progressLogPath } from '../run-progress/progress-log.ts';
 import { lastEvents, otlpReceiver } from '../run-telemetry/otlp-receiver.fixture.ts';
@@ -27,7 +31,7 @@ import { agentTracingOptions, CONTEXT_METRIC } from '../run-telemetry/span-meter
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import type { ViewPrompts } from '../core/process-engine/io/index.ts';
 import { attachRun, RunClient } from './run-client.ts';
-import { startRunServer } from './run-server.ts';
+import { SERVE_TOKEN_NAME, startRunServer } from './run-server.ts';
 import { ServedRuns } from './served-runs.ts';
 
 const TOKEN = 'dummy-serve-token-5f2c81';
@@ -756,5 +760,74 @@ describe('attach', () => {
     await until(() => shown.some((event) => event.kind === 'row'));
     await h.close();
     expect(await failure).toBe(`Error: the run server at ${h.url} is gone`);
+  });
+});
+
+function servedStartDeps(h: Harness): CliDeps {
+  const home = join(h.folder, 'client-home');
+  mkdirSync(join(home, '.config', 'spec-run'), { recursive: true });
+  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), 'secrets:\n  source: file\n');
+  writeFileSync(configureFilePath(home), `${SERVE_TOKEN_NAME}=${TOKEN}\n`, { mode: 0o600 });
+  const unused = () => {
+    throw new Error('a served start does not use this');
+  };
+  return {
+    store: unused,
+    flow: { record: unused, actorServer: unused, newSpec: unused, board: unused },
+    runSpec: unused,
+    serveSession: unused,
+    env: { HOME: home },
+    cwd: home,
+    print: () => {},
+    warn: () => {},
+  };
+}
+
+async function piped<T>(work: () => Promise<T>): Promise<T> {
+  const output = Object.getOwnPropertyDescriptor(process.stdout, 'isTTY');
+  Object.defineProperty(process.stdout, 'isTTY', { value: false, configurable: true });
+  try {
+    return await work();
+  } finally {
+    if (output) Object.defineProperty(process.stdout, 'isTTY', output);
+    else Reflect.deleteProperty(process.stdout, 'isTTY');
+  }
+}
+
+describe('auto-until-architect, served', () => {
+  it('serve: a start under the policy suspends at the researcher, and a served resume goes on under the policy', async () => {
+    const answering: string[] = [];
+    let stopped = false;
+    const actor: Actor = async (act) => {
+      if (act.step.role !== 'actor' || act.step.step !== 'work') return undefined;
+      answering.push(`${act.step.noteActor} ${(await act.record.spec()).auto}`);
+      if (act.step.noteActor !== 'researcher' || stopped) return undefined;
+      stopped = true;
+      await act.stop({ stop: 'blocks', detail: 'the brief needs a decision' });
+      return ended();
+    };
+    const h = await harness({ actor, specs: ['ZZ-1'] });
+    const client = new RunClient({ url: h.url, token: TOKEN, specId: 'ZZ-1' });
+
+    const suspended = await (await client.start({ specId: 'ZZ-1', kind: 'start', autonomy: AUTONOMY.untilArchitect })).answer;
+    const resumed = await (await client.start({ specId: 'ZZ-1', kind: 'resume' })).answer;
+
+    expect([suspended, resumed]).toEqual([
+      { kind: 'ended', status: 'suspended', reason: 'blocks: the brief needs a decision' },
+      { kind: 'ended', status: 'success' },
+    ]);
+    expect(answering).toEqual(['analyst true', 'researcher true', 'researcher true', 'architect false', 'developer false', 'qa false']);
+  });
+
+  it('cli: start --server with --autonomy sends the policy name in the start body, and the served run answers under it', async () => {
+    const h = await harness({ actor: holdsTheStep, specs: ['ZZ-1'] });
+    const followed = piped(() => start.run(['ZZ-1', '--server', h.url, '--autonomy', AUTONOMY.untilArchitect], servedStartDeps(h))).catch(() => EXIT.failed);
+    await until(() => alive(sleepers.get('ZZ-1') ?? 0));
+
+    const row = await h.store.latest('ZZ-1');
+    await h.close();
+    await followed;
+
+    expect({ auto: row?.auto, autonomy: row?.autonomy }).toEqual({ auto: true, autonomy: AUTONOMY.untilArchitect });
   });
 });

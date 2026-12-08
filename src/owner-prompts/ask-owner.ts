@@ -1,7 +1,7 @@
 import type { ClarifyRecord } from '../processes/spec-flow/io/index.ts';
 import { LANGUAGE_NAMES, type Language, type LanguageSettings, type AskedQuestion, type AskOwnerResult, type ChosenAnswer, type QuestionOption } from '../core/process-engine/values/index.ts';
 import type { Suspension } from '../run-stops/named-stops.ts';
-import { waitsForOwner } from '../run-stops/owner-waits.ts';
+import type { WaitingQuestion } from '../run-stops/owner-waits.ts';
 import { answerLine, assumedAnswerLine, checkWords, openQuestion, type QuestionBlock, writeAnswers } from './owner-words.ts';
 import type { PromptOwner, PromptQueue, ShownQuestion } from './prompt-queue.ts';
 
@@ -19,8 +19,7 @@ export type AskOwnerInput = {
   asker: PromptOwner;
   actor: string;
   questions: AskedQuestion[];
-  auto: boolean;
-  waitFor?: readonly string[] | undefined;
+  waits(question: WaitingQuestion): boolean;
   today: string;
   languages?: LanguageSettings | undefined;
 };
@@ -94,8 +93,7 @@ function questionWords(clarify: string, question: AskedQuestion): string {
 }
 
 function waiting(input: AskOwnerInput, clarify: string): AskedQuestion[] {
-  if (!input.auto) return input.questions;
-  return input.questions.filter((question) => waitsForOwner({ kind: question.kind, text: questionWords(clarify, question) }, input.waitFor));
+  return input.questions.filter((question) => input.waits({ kind: question.kind, text: questionWords(clarify, question) }));
 }
 
 export async function askOwner(input: AskOwnerInput): Promise<AskOwnerResult> {

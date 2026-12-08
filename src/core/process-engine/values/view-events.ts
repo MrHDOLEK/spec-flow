@@ -1,4 +1,4 @@
-import type { PermissionMode } from './permission-modes.ts';
+import type { ModeName } from './permission-modes.ts';
 import type { ChosenAnswer, PermissionAnswer, ShownPermission, ShownQuestion } from './owner-questions.ts';
 
 export type ViewRow = {
@@ -36,4 +36,4 @@ export type ViewEvent =
   | { kind: 'line'; line: string }
   | { kind: 'prompt'; prompt: OpenPrompt }
   | { kind: 'prompt-closed'; id: string }
-  | { kind: 'mode'; mode: PermissionMode };
+  | { kind: 'mode'; mode: ModeName };

@@ -1,5 +1,6 @@
-export const ACTORS = ['analyst', 'researcher', 'architect', 'developer', 'qa'] as const;
-export type Actor = (typeof ACTORS)[number];
+import { ACTORS, type Actor } from '../processes/spec-flow/values/index.ts';
+
+export { ACTORS, type Actor };
 
 export const LOG_LINE = /^- [0-9-]+ [0-9:]+ — /;
 export const CYCLE_LINE = new RegExp(`${LOG_LINE.source}(work started|work written|feedback written)`);

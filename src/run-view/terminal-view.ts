@@ -1,6 +1,6 @@
 import { type Component, matchesKey, ProcessTerminal, Spacer, type Terminal, Text, TuiMainScreen } from '@earendil-works/pi-tui';
 import type { RunView, RunViewFactory, ViewPrompts } from '../core/process-engine/io/index.ts';
-import type { ViewEvent, ViewRow, PermissionMode } from '../core/process-engine/values/index.ts';
+import type { ViewEvent, ViewRow, ModeName } from '../core/process-engine/values/index.ts';
 import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { readProgressLine } from '../run-progress/progress-line.ts';
 import { FixedLine } from './fixed-line.ts';
@@ -58,7 +58,7 @@ class TerminalView implements RunView {
   readonly #startedAt: number;
   readonly #tick: NodeJS.Timeout;
   #specId: string | undefined;
-  #mode: PermissionMode | undefined;
+  #mode: ModeName | undefined;
   #lastLabel: string | undefined;
   #closed = false;
 

@@ -1,7 +1,7 @@
 import { createInterface } from 'node:readline/promises';
 import type { Readable, Writable } from 'node:stream';
 import type { RunView, RunViewFactory } from '../core/process-engine/io/index.ts';
-import { type OpenPrompt, type PromptAnswer, type TranscriptEvent, type ViewEvent, answerLine, shownDescription, shownLabel, shownQuestionText, type PermissionMode } from '../core/process-engine/values/index.ts';
+import { type OpenPrompt, type PromptAnswer, type TranscriptEvent, type ViewEvent, answerLine, shownDescription, shownLabel, shownQuestionText, type ModeName } from '../core/process-engine/values/index.ts';
 import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { checkWords } from './owner-words.ts';
 import type { ChosenAnswer, OwnerControls, OwnerTerminal, PermissionAnswer, ShownPermission, ShownQuestion } from './prompt-queue.ts';
@@ -252,7 +252,7 @@ export class ViewTerminal implements OwnerTerminal {
     this.#controls = controls;
   }
 
-  showMode(mode: PermissionMode): void {
+  showMode(mode: ModeName): void {
     this.show({ kind: 'mode', mode });
   }
 

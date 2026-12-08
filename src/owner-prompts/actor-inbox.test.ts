@@ -87,7 +87,7 @@ describe('words', () => {
       asker: { owner: 'researcher', sessionId: 's-1' },
       actor: 'researcher',
       questions: [{ id: 'R1', options: [{ key: 'A', label: 'keep' }], recommended: 'A' }],
-      auto: false,
+      waits: () => true,
       today: '2026-12-05',
     });
     expect(asked.kind).toBe('answered');

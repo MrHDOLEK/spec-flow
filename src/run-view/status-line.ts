@@ -1,5 +1,5 @@
 import { type Component, truncateToWidth } from '@earendil-works/pi-tui';
-import type { PermissionMode, ViewRow } from '../core/process-engine/values/index.ts';
+import type { ModeName, ViewRow } from '../core/process-engine/values/index.ts';
 import { costText } from '../run-progress/progress-line.ts';
 import { ageText } from '../run-progress/run-activity.ts';
 import { rowWho, tokensText } from './progress-rows.ts';
@@ -7,7 +7,7 @@ import { dim } from './view-styles.ts';
 
 const SEPARATOR = ' · ';
 
-export type StatusPlace = { specId: string | undefined; rows: readonly ViewRow[]; elapsedMs: number; now: number; mode?: PermissionMode };
+export type StatusPlace = { specId: string | undefined; rows: readonly ViewRow[]; elapsedMs: number; now: number; mode?: ModeName };
 
 function actorText(row: ViewRow, now: number): string {
   const parts = [rowWho(row), row.step];

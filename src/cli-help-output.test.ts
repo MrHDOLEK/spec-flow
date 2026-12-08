@@ -69,13 +69,16 @@ const START_HELP = `\
 │ *  <ID>  The spec ID, such as AG-9. [required]                               │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────╮
-│ --auto               Let the agents settle the questions in this run. Some   │
-│                      kinds of question still wait for you.                   │
-│ --noauto             Ask you every question in this run. Without --auto or   │
-│                      --noauto, the run keeps the auto of the spec.           │
-│ --server      <url>  Start the spec on a running serve at this URL, then     │
-│                      follow it as attach does.                               │
-│ --help    -h         Show this help and exit.                                │
+│ --auto                  Let the agents settle the questions in this run.     │
+│                         Some kinds of question still wait for you.           │
+│ --noauto                Ask you every question in this run. Without --auto   │
+│                         or --noauto, the run keeps the auto of the spec.     │
+│ --autonomy      <name>  Choose the answer policy by name: auto, noauto or    │
+│                         auto-until-architect. It excludes --auto and         │
+│                         --noauto.                                            │
+│ --server        <url>   Start the spec on a running serve at this URL, then  │
+│                         follow it as attach does.                            │
+│ --help      -h          Show this help and exit.                             │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Examples ───────────────────────────────────────────────────────────────────╮
 │ spec-run start AG-9                                                          │

@@ -1,7 +1,7 @@
 import type { RunStatus } from './run-status.ts';
 import type { OpenPrompt, PromptAnswer, ViewEvent } from './view-events.ts';
 
-export type RunRequestBody = { specId: string; kind: 'start' | 'resume'; auto?: boolean };
+export type RunRequestBody = { specId: string; kind: 'start' | 'resume'; auto?: boolean; autonomy?: string };
 
 export type RunMeter = { owner: string; usedTokens: number; limitTokens: number };
 

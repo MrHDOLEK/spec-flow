@@ -6,6 +6,7 @@ export type SpecFacts = {
   branch: string;
   mode: string;
   auto: boolean;
+  autonomy: string;
   step: string;
   status: string;
 };

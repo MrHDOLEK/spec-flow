@@ -81,6 +81,14 @@ describe('profile', () => {
     expect(options(profileOptions(launch('architect', home, { permissionMode: 'auto', uid: 0 }))).permissionMode).toBe('auto');
   });
 
+  it('profile: a mode that the definition does not list stops the start with the names of its modes', () => {
+    const home = claudeHome(DEFAULT_PLUGINS);
+
+    const outcome = profileOptions(launch('architect', home, { permissionMode: 'read-only' }));
+
+    expect(outcome).toEqual({ refused: 'read-only is no permission mode of spec-flow: use one of ask, auto, boundary' });
+  });
+
   it('profile: on the all-sources path the user, project and local settings load with hooks off, and every plugin not on the profile is turned off', () => {
     const home = claudeHome(DEFAULT_PLUGINS);
     const built = options(profileOptions(launch('architect', home)));

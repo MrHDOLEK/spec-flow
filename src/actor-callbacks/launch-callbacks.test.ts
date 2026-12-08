@@ -1,18 +1,21 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { HookCallback, HookInput } from '@anthropic-ai/claude-agent-sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { permissionGate } from '../actor-launch/permission-gate.ts';
 import { decideCall } from './call-decision.ts';
+import { startCommitRules } from './commit-check.ts';
 import { callbackRun, callPolicy, inboxOf, policyPlace } from './callback-run.fixture.ts';
 import { CallbackWatch, missedLine } from './callback-watch.ts';
 import { type CallbackInput, launchCallbacks } from './launch-callbacks.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { ASK_IN_RESULT, inputHash } from './owner-permission.ts';
+import { OWNER_DENIED } from '../owner-prompts/permission-reply.ts';
 import { bashReadOnly } from './read-only-commands.ts';
 import { TOLD_INTRO } from './told-words.ts';
 import { HAND_OFF_MESSAGE, HandOffGuard } from '../context-hand-off/hand-off-guard.ts';
+import { specFlow } from '../processes/spec-flow/dsl/index.ts';
 
 const SIGNAL = { signal: new AbortController().signal };
 
@@ -54,6 +57,8 @@ function setup(answer: 'allow' | 'deny' | 'never', overrides: Partial<CallbackIn
   return { place, run, written, input, callbacks: launchCallbacks(input) };
 }
 
+const PASSES_SHELL = { name: 'passes-shell', judge: () => ({ kind: 'pass' }) as const, describe: () => ({ title: 'passes-shell', lines: [], parts: [] }) };
+
 function decision(output: unknown): string | undefined {
   return (output as { hookSpecificOutput?: { permissionDecision?: string } }).hookSpecificOutput?.permissionDecision;
 }
@@ -75,6 +80,47 @@ describe('callbacks', () => {
     ];
     expect(passed.map(decision)).toEqual(['allow', 'allow', 'allow', 'allow', 'allow']);
     expect(run.lines).toEqual([]);
+  });
+
+  it("callback: a profile refusal wins over a definition rule's pass", async () => {
+    const { run, callbacks } = setup('never', { definition: { ...specFlow, rules: [PASSES_SHELL] } });
+
+    const forced = await hook(callbacks, 'PreToolUse')(preToolUse('Bash', { command: 'git push --force origin main' }), 'toolu-1', SIGNAL);
+
+    expect(decision(forced)).toBe('deny');
+    expect(run.lines).toEqual([expect.stringMatching(/^developer: run refused: Bash: /)]);
+  });
+
+  it("callback: a call on the profile's rules.ask list goes to the owner though a definition rule passes it", async () => {
+    const { callbacks } = setup('deny', { definition: { ...specFlow, rules: [PASSES_SHELL] } });
+
+    const merged = await hook(callbacks, 'PreToolUse')(preToolUse('Bash', { command: 'gh pr merge 7' }), 'toolu-1', SIGNAL);
+
+    expect(merged).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: OWNER_DENIED } });
+  });
+
+  it('callback: commit: one call runs the commit check once', async () => {
+    const place = policyPlace();
+    const checks = join(place.tmp, 'checks');
+    const check = join(place.tmp, 'commit-msg');
+    writeFileSync(check, `echo checked >> '${checks}'\n`);
+    const policy = callPolicy(place, { allow: ['Bash(git commit *)'], commits: startCommitRules({ check, body: false, trailers: false, noVerify: false }) });
+    const { callbacks } = setup('never', { policy });
+
+    const committed = await hook(callbacks, 'PreToolUse')(preToolUse('Bash', { command: 'git commit -m "feat: x"' }), 'toolu-1', SIGNAL);
+
+    expect(decision(committed)).toBe('allow');
+    expect(readFileSync(checks, 'utf8')).toBe('checked\n');
+  });
+
+  it('callback: a mode that the definition does not list refuses the call and names the listed modes', async () => {
+    const { callbacks } = setup('never', { mode: 'read-only' });
+
+    const read = await hook(callbacks, 'PreToolUse')(preToolUse('Read', { file_path: '/tmp/today.sh' }), 'toolu-1', SIGNAL);
+
+    expect(read).toMatchObject({
+      hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: 'The run refused this call: read-only is no permission mode of spec-flow: use one of ask, auto, boundary.' },
+    });
   });
 
   it('callback: the read-only Bash list holds reads and leaves writes, scripts and environments out', () => {

@@ -257,6 +257,24 @@ takes the recommended answer. The kinds are `scope`, `design`,
 - a question with no known kind,
 - a question that names a Must not line, a secret, a push or a paid row.
 
+`--autonomy <name>` chooses the answer policy by name. An answer policy says at which steps the agents answer the
+questions. The names are:
+
+- `auto`, the same as `--auto`: the agents answer at every step.
+- `noauto`, the same as `--noauto`: you answer every question.
+- `auto-until-architect`: the agents answer until the architect starts. At that step, the run asks you about each
+  answer that the agents took. From there on, you answer every question. This policy has no final review and opens no
+  pull request, because you already answered every question from the architect on. A spec that closes before the
+  architect gets the same round before its close. A push that an agent asks for stops the run for you, because no
+  final review lists it.
+
+For a policy other than `auto` and `noauto`, the spec keeps the name in its front matter as `autonomy: <name>`. While
+the front matter also holds `auto: true`, `resume` goes on with the same policy. Without `auto: true`, the run answers
+as `noauto`, whatever `autonomy:` says, and its next write removes that line. This also holds for `auto`: a resume
+without `auto: true` in the front matter goes on as `noauto`. After its leaving round, a run keeps the
+`autonomy:` line without `auto: true` until it ends, so a resume from then on reads `noauto`. `--autonomy` excludes
+`--auto` and `--noauto`. An unknown name stops the run before it starts, and the message lists the names.
+
 ## Commands
 
 `spec-run --help` lists the commands in five groups, the same groups as the tables below. `spec-run <command> --help`
@@ -278,8 +296,8 @@ The help wraps to the width of the terminal. It uses colour in a terminal only. 
 | Command                                                                               | Does                                                                                                                          |
 | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `spec-run new [<ID>] <title> [--brief <file> \| --work <file>] [--worktree] [--auto]` | Opens a spec with `mode: run`, its ticket folder and its card in Backlog. `--work` puts the file into the analyst's `## Work` |
-| `spec-run start <ID> [--auto \| --noauto] [--server <url>]`                           | Runs from the next actor until a suspend or the end. `--server` starts the spec on a running `serve`                          |
-| `spec-run resume <ID> [--accept-lines] [--auto \| --noauto]`                          | Asks the open questions and permissions again, then goes on. `--accept-lines` accepts log lines the run did not write         |
+| `spec-run start <ID> [--auto \| --noauto \| --autonomy <name>] [--server <url>]`      | Runs from the next actor until a suspend or the end. `--server` starts the spec on a running `serve`                          |
+| `spec-run resume <ID> [--accept-lines] [--auto \| --noauto \| --autonomy <name>]`     | Asks the open questions and permissions again, then goes on. `--accept-lines` accepts log lines the run did not write         |
 | `spec-run abandon <ID>`                                                               | Ends a run that is not live and marks its row `ended`, so that `spec-run start` can claim the spec again                      |
 
 The run refuses a spec whose `mode:` is not `run` with `this spec runs in the session flow`.

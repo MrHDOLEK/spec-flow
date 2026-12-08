@@ -19,7 +19,7 @@ import { underBoardLock } from '../board/board-lock.ts';
 import { flowContext } from '../flow-record/flow-context.ts';
 import { ACTORS, LOG_LINE, lineText, logLines } from '../flow-record/note-format.ts';
 import { scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
-import { withFlags } from '../flow-record/spec-file.ts';
+import { fieldOf, withFlags } from '../flow-record/spec-file.ts';
 import { specOf } from '../flow-record/spec-resolution.ts';
 import { extensionLine, limitReason, type LimitKind } from '../loop-limits/loop-limits.ts';
 import { ACCEPTED_RISK_LINE } from '../mastra-agent-runner/local-agent-sandbox.ts';
@@ -159,7 +159,7 @@ function extended(kind: LimitKind, attempts: string): string {
 }
 
 function stoppedWithoutPush(): string {
-  const decision = decideStop('public-push', 'the branch needs a push', true);
+  const decision = decideStop('public-push', 'the branch needs a push', { kind: 'agent-lists' });
   return decision.kind === 'listed' ? decision.logLine : decision.reply;
 }
 
@@ -381,7 +381,7 @@ describe('stored names', () => {
 
     expect(names).toEqual({
       id: 'specRun',
-      input: ['specId', 'kind', 'auto', 'acceptLines'],
+      input: ['specId', 'kind', 'auto', 'autonomy', 'acceptLines'],
       steps: ['claim', 'analyst', 'researcher', 'architect', 'developer', 'qa', 'close', 'postmortem'],
       developerSteps: ['developer-lead', 'developer-slice', 'developer-join'],
       roundKeys: ['status', 'stop', 'detail', 'message', 'reason', 'specId', 'runKey', 'developerBehind'],
@@ -553,6 +553,15 @@ describe('stored names', () => {
 
     expect(lines).toEqual(['---', 'id: ZZ-1', 'mode: run', 'auto: true', '---']);
     expect(spec.auto).toBe(true);
+  });
+
+  it('the front matter line autonomy: <name>, written after auto: true and read back', () => {
+    const lines = withFlags(['---', 'id: ZZ-1', 'mode: session', '---'], 'run', true, 'auto-until-architect');
+
+    const autonomy = fieldOf(lines.join('\n'), 'autonomy');
+
+    expect(lines).toEqual(['---', 'id: ZZ-1', 'mode: run', 'auto: true', 'autonomy: auto-until-architect', '---']);
+    expect(autonomy).toBe('auto-until-architect');
   });
 
   it('the log lines a suspended and resumed run writes have the forms of the log line corpus', async () => {

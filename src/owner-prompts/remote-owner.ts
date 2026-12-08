@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { ProgressEvent, AnswerResult, RemoteOwnerChannel, RunMeter, PermissionMode, OpenPrompt, PromptAnswer, TranscriptEvent, ViewEvent, ViewRow } from '../core/process-engine/values/index.ts';
+import type { ProgressEvent, AnswerResult, RemoteOwnerChannel, RunMeter, ModeName, OpenPrompt, PromptAnswer, TranscriptEvent, ViewEvent, ViewRow } from '../core/process-engine/values/index.ts';
 import { contextOf } from '../run-progress/progress-line.ts';
 import { checkWords } from './owner-words.ts';
 import type { ChosenAnswer, OwnerControls, OwnerTerminal, PermissionAnswer, ShownPermission, ShownQuestion } from './prompt-queue.ts';
@@ -48,7 +48,7 @@ export class RemoteOwnerTerminal implements OwnerTerminal, RemoteOwnerChannel {
   readonly #rows = new Map<string, ViewRow>();
   #idle: ((line: string) => void) | undefined;
   #controls: OwnerControls | undefined;
-  #mode: PermissionMode | undefined;
+  #mode: ModeName | undefined;
   #closed = false;
   #count = 0;
 
@@ -112,7 +112,7 @@ export class RemoteOwnerTerminal implements OwnerTerminal, RemoteOwnerChannel {
     this.#controls = controls;
   }
 
-  showMode(mode: PermissionMode): void {
+  showMode(mode: ModeName): void {
     this.#mode = mode;
     this.#emit({ kind: 'mode', mode });
   }

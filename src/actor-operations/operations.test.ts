@@ -48,6 +48,7 @@ function actorContext(flow: ScratchFlow, spec: Spec, actor: string, recorded: Re
     spec,
     actor,
     step: 'work',
+    reviewsAtEnd: false,
     redactor: new SecretRedactor(),
     writing: (_actor, write) => write(async () => {}),
     wrote: (actor, line) => recorded.lines.push({ actor, line }),
@@ -142,7 +143,7 @@ describe('operations', () => {
           actor: 'developer',
           role,
           step: 'critique',
-          auto: false,
+          traits: { reviewsAtEnd: false, opensPullRequest: false },
           redactor: new SecretRedactor(),
           askOwner: async () => ({ kind: 'refused', reply: 'no' }),
           stop: async () => 'stopped',
@@ -167,7 +168,7 @@ describe('operations', () => {
           actor: 'analyst',
           role,
           step: 'work',
-          auto: false,
+          traits: { reviewsAtEnd: false, opensPullRequest: false },
           redactor: new SecretRedactor(),
           askOwner: async () => ({ kind: 'refused', reply: 'no' }),
           stop: async () => 'stopped',
@@ -309,14 +310,14 @@ describe('operations', () => {
     expect(recorded.stops).toEqual(['blocks: stand-in']);
   });
 
-  it('operations: knowledge_write is served only to close and final_review only to qa with auto', async () => {
+  it("operations: knowledge_write is served only to close and final_review only to qa, which a policy with no final review refuses even with auto on", async () => {
     const names = (actor: string) => actorOperationsFor(actorContext(flow, spec, actor, recorded)).map((operation) => operation.name);
     expect(names('analyst')).not.toContain('knowledge_write');
     expect(names('analyst')).not.toContain('final_review');
     expect(names('close')).toContain('knowledge_write');
     expect(names('qa')).toContain('final_review');
-    expect(await call(actorContext(flow, spec, 'qa', recorded), 'final_review', { body: '- D1' })).toBe(
-      'refused: the final review is for a spec with auto on',
+    expect(await call(actorContext(flow, { ...spec, auto: true }, 'qa', recorded), 'final_review', { body: '- D1' })).toBe(
+      "refused: the run's answer policy has no final review",
     );
   });
 
@@ -325,7 +326,7 @@ describe('operations', () => {
     const reviewing = { ...actorContext(flow, spec, 'analyst', recorded), step: 'final-review' };
     expect(names(actorContext(flow, spec, 'analyst', recorded))).not.toContain('final_review');
     expect(names(reviewing)).toContain('final_review');
-    expect(await call(reviewing, 'final_review', { body: '- D1' })).toBe('refused: the final review is for a spec with auto on');
+    expect(await call(reviewing, 'final_review', { body: '- D1' })).toBe("refused: the run's answer policy has no final review");
   });
 
   it("operations: spec_align pads the spec's tables and leaves the rest of the file", async () => {

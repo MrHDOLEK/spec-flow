@@ -1,1 +1,1 @@
-export { boundaryRefusal, DEFAULT_PERMISSIONS, nextMode } from './permission-mode-rules.ts';
+export { DEFAULT_PERMISSIONS } from './permission-defaults.ts';

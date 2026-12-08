@@ -76,23 +76,23 @@ export async function bump(
   }
 }
 
-async function writeFlags(ctx: FlowContext, spec: Spec, mode: string, auto: boolean): Promise<void> {
+async function writeFlags(ctx: FlowContext, spec: Spec, mode: string, auto: boolean, autonomy: string): Promise<void> {
   const index = await ctx.vault.read(spec.index, INDEX_MARKER);
-  await ctx.vault.write(spec.index, withFlags(index.split('\n'), mode, auto).join('\n'), INDEX_MARKER);
-  writeSpecLines(spec.path, withFlags(readSpecLines(spec.path), mode, auto));
+  await ctx.vault.write(spec.index, withFlags(index.split('\n'), mode, auto, autonomy).join('\n'), INDEX_MARKER);
+  writeSpecLines(spec.path, withFlags(readSpecLines(spec.path), mode, auto, autonomy));
   spec.mode = mode;
   spec.auto = auto;
 }
 
 export const RUN_MODE = 'run';
 
-export async function setAuto(ctx: FlowContext, spec: Spec, on: boolean): Promise<void> {
+export async function setAuto(ctx: FlowContext, spec: Spec, on: boolean, autonomy = ''): Promise<void> {
   if (!on) {
-    await writeFlags(ctx, spec, spec.mode || 'session', false);
+    await writeFlags(ctx, spec, spec.mode || 'session', false, autonomy);
     return;
   }
   if (onDefaultBranch(ctx.place)) throw new FlowFailure(`auto refused: ${ctx.place.branch} is the default branch`);
-  await writeFlags(ctx, spec, RUN_MODE, true);
+  await writeFlags(ctx, spec, RUN_MODE, true, autonomy);
 }
 
 export const FINAL_REVIEW_WAITS = 'final review: waiting on the owner';

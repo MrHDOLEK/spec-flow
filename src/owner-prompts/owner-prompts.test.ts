@@ -2,6 +2,11 @@ import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { suspendLine, type Suspension } from '../run-stops/named-stops.ts';
+import type { WaitingQuestion } from '../run-stops/owner-waits.ts';
+import { answerPolicyNamed } from '../core/process-engine/api/index.ts';
+import { DEFAULT_WAIT_FOR } from '../core/process-engine/values/index.ts';
+import { specFlow } from '../processes/spec-flow/dsl/index.ts';
+import { AUTONOMY, REQUEST_KIND } from '../processes/spec-flow/values/index.ts';
 import { type AskedQuestion, askOwner, OWNER_AWAY, QUESTION_WITHDRAWN, type ClarifyRecord, type RunSuspender } from './ask-owner.ts';
 import { OWNER_WORDS_DETAIL } from '../mastra/workflows/owner-interrupt.ts';
 import { hangupHandler, type HangupSignal } from './hangup.ts';
@@ -16,6 +21,17 @@ import {
   type ShownPermission,
   type ShownQuestion,
 } from './prompt-queue.ts';
+
+const AUTO_CHOICE = answerPolicyNamed(specFlow, AUTONOMY.auto);
+
+function autoWaits(waitFor: readonly string[] = DEFAULT_WAIT_FOR): (question: WaitingQuestion) => boolean {
+  if (AUTO_CHOICE.kind === 'refused') throw new Error(AUTO_CHOICE.reason);
+  const { policy } = AUTO_CHOICE;
+  return (question) => {
+    const request = { kind: REQUEST_KIND.question, subkind: question.kind, text: question.text, tags: [] };
+    return policy.answerer(request, { step: 'analyst', stepIndex: 0, place: { waitFor }, humanRound: false }).kind === 'human';
+  };
+}
 
 type Waiting<T> = { resolve: (value: T) => void; signal: AbortSignal };
 
@@ -173,7 +189,7 @@ describe('prompt', () => {
       asker: { owner: 'analyst', sessionId: 's-1' },
       actor: 'analyst',
       questions: QUESTIONS,
-      auto: false,
+      waits: () => true,
       today: '2026-12-07',
     });
     await vi.advanceTimersByTimeAsync(0);
@@ -301,7 +317,7 @@ describe('prompt', () => {
       asker: { owner: 'analyst', sessionId: 's-1' },
       actor: 'analyst',
       questions: QUESTIONS,
-      auto: false,
+      waits: () => true,
       today: '2026-12-03',
     });
     await vi.advanceTimersByTimeAsync(0);
@@ -353,7 +369,7 @@ describe('prompt', () => {
       asker: { owner: 'analyst', sessionId: 's-1' },
       actor: 'analyst',
       questions: QUESTIONS,
-      auto: false,
+      waits: () => true,
       today: '2026-12-03',
     });
     await vi.advanceTimersByTimeAsync(0);
@@ -376,7 +392,7 @@ describe('prompt', () => {
       asker: { owner: 'analyst', sessionId: 's-1' },
       actor: 'analyst',
       questions: QUESTIONS,
-      auto: true,
+      waits: autoWaits(),
       today: '2026-12-03',
     });
     expect(result).toMatchObject({ kind: 'answered' });
@@ -397,7 +413,7 @@ describe('prompt', () => {
       asker: { owner: 'analyst', sessionId: 's-1' },
       actor: 'analyst',
       questions: [{ id: 'Q7', options: [], recommended: 'A' }],
-      auto: false,
+      waits: () => true,
       today: '2026-12-03',
     });
     expect(result.kind).toBe('refused');
@@ -414,7 +430,7 @@ describe('prompt', () => {
       asker: { owner: 'analyst', sessionId: 's-1' },
       actor: 'analyst',
       questions: QUESTIONS,
-      auto: false,
+      waits: () => true,
       today: '2026-12-03',
     });
     expect(result).toEqual({ kind: 'away', ids: ['Q1', 'Q2'], reply: OWNER_AWAY });
@@ -437,8 +453,7 @@ async function askedUnderAuto(texts: string[], kinds: (string | undefined)[], wa
     asker: { owner: 'analyst', sessionId: 's-1' },
     actor: 'analyst',
     questions: kinds.map((kind, index) => ({ id: `Q${index + 1}`, options: [{ key: 'A', label: 'one' }], recommended: 'A', ...(kind === undefined ? {} : { kind }) })),
-    auto: true,
-    ...(waitFor === undefined ? {} : { waitFor }),
+    waits: autoWaits(waitFor),
     today: '2026-12-06',
   });
   return { result, state };
@@ -581,7 +596,7 @@ function ownerLanguageAsk(record: ClarifyRecord, terminal: OwnerTerminal, questi
     asker: { owner: 'analyst', sessionId: 's-1' },
     actor: 'analyst',
     questions,
-    auto,
+    waits: auto ? autoWaits() : () => true,
     today: '2026-12-05',
     languages: POLISH,
   });
@@ -668,7 +683,7 @@ describe('prompt owner language', () => {
       asker: { owner: 'analyst', sessionId: 's-1' },
       actor: 'analyst',
       questions: [POLISH_QUESTIONS[0] as AskedQuestion, QUESTIONS[1] as AskedQuestion],
-      auto: false,
+      waits: () => true,
       today: '2026-12-05',
       languages: { owner: 'en', record: 'en', knowledge: 'en' },
     });

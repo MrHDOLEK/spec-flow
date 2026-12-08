@@ -4,7 +4,9 @@ import type { Redactor } from '../../lib/secret-redaction/index.ts';
 import type { RunStep } from '../../flow-order/actor-order.ts';
 import type { SliceWorktrees } from './developer-slices.ts';
 import type { FlowRecord } from '../../processes/spec-flow/io/index.ts';
-import type { SpecFacts } from '../../processes/spec-flow/values/index.ts';
+import { AUTONOMY, type SpecFacts } from '../../processes/spec-flow/values/index.ts';
+import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
+import { answerPolicyNamed } from '../../core/process-engine/api/index.ts';
 import { claimRun, type Claim } from './run-claim.ts';
 import { RunControl, type RunControlDeps } from './run-control.ts';
 import { SpecRunEngine, type EngineResult } from './run-engine.ts';
@@ -31,6 +33,7 @@ export type RunRequest = {
   specId: string;
   kind: 'start' | 'resume';
   auto?: boolean | undefined;
+  autonomy?: string | undefined;
   acceptLines?: boolean | undefined;
 };
 
@@ -83,22 +86,48 @@ export async function openRun(wiring: RunWiring, request: RunRequest): Promise<O
   }
 }
 
-async function openClaimed(wiring: RunWiring, request: RunRequest, claim: ClaimedRun): Promise<OpenResult> {
+function requestedAuto(request: RunRequest): boolean | undefined {
+  if (request.autonomy === AUTONOMY.auto) return true;
+  if (request.autonomy === AUTONOMY.noauto) return false;
+  return request.autonomy === undefined ? request.auto : undefined;
+}
+
+function frontMatterChoice(request: RunRequest, facts: SpecFacts): RunRequest {
+  const flagged = request.autonomy !== undefined || request.auto !== undefined;
+  return flagged || facts.auto ? request : { ...request, auto: false };
+}
+
+function chosenAutonomy(request: RunRequest, facts: SpecFacts): string | undefined {
+  if (request.autonomy !== undefined) return request.autonomy;
+  if (request.auto !== undefined || facts.autonomy === '') return undefined;
+  return facts.autonomy;
+}
+
+function namedAutonomy(name: string | undefined): string | undefined {
+  return name === AUTONOMY.auto || name === AUTONOMY.noauto ? undefined : name;
+}
+
+async function openClaimed(wiring: RunWiring, asked: RunRequest, claim: ClaimedRun): Promise<OpenResult> {
   const refuse = (message: string): OpenResult => {
     claim.release();
     return { kind: 'refused', message };
   };
-  const moved = request.kind === 'resume' && claim.previous ? notesPlaceChange(request.specId, claim.previous, wiring) : undefined;
+  const moved = asked.kind === 'resume' && claim.previous ? notesPlaceChange(asked.specId, claim.previous, wiring) : undefined;
   if (moved !== undefined) return refuse(moved);
-  const record = await wiring.record(request.specId);
+  const record = await wiring.record(asked.specId);
   const facts = await record.spec();
+  const request = frontMatterChoice(asked, facts);
   if (facts.mode !== 'run') return refuse(`${request.specId}: ${SESSION_FLOW} (mode: ${facts.mode || 'session'})`);
   if (request.kind === 'start' && facts.status === 'done') return refuse(`${request.specId} is closed`);
   const notice = request.kind === 'start' ? await record.hookNotice() : '';
   if (notice) return refuse(`${request.specId}: not started: ${notice}`);
+  const autonomy = chosenAutonomy(request, facts);
+  const chosen = autonomy === undefined ? undefined : answerPolicyNamed(wiring.definition ?? specFlow, autonomy);
+  if (chosen?.kind === 'refused') return refuse(`${request.specId}: ${chosen.reason}`);
   await wiring.sshAgents.stopStale();
   const snapshot =
     request.kind === 'start' || !claim.previous ? newSnapshot(request.specId, facts.auto, claim.runId) : { ...claim.previous, pid: process.pid };
+  snapshot.autonomy = namedAutonomy(autonomy);
   snapshot.notesBackend = wiring.notesBackend;
   snapshot.notesFolder = wiring.notesFolder;
   snapshot.vaultName = wiring.vaultName;
@@ -134,6 +163,7 @@ async function openClaimed(wiring: RunWiring, request: RunRequest, claim: Claime
       checkModelInput: wiring.checkModelInput,
       permissions: wiring.permissions,
       uid: wiring.uid,
+      definition: wiring.definition,
     },
     snapshot,
   );
@@ -159,20 +189,34 @@ async function openClaimed(wiring: RunWiring, request: RunRequest, claim: Claime
   return { kind: 'opened', run };
 }
 
+function turnsOn(run: OpenedRun): boolean {
+  const { control, request } = run;
+  if (control.snapshot.auto) return false;
+  const auto = requestedAuto(request);
+  if (auto !== undefined) return auto;
+  return control.snapshot.autonomy !== undefined && control.agentsAnswerAt(control.snapshot.actor);
+}
+
+async function writeAuto(run: OpenedRun): Promise<void> {
+  const { control } = run;
+  const on = control.snapshot.auto || turnsOn(run);
+  const renamed = (await control.record.spec()).autonomy !== (control.snapshot.autonomy ?? '');
+  if (on === control.snapshot.auto && !renamed) return;
+  await control.own.setAuto(on, control.snapshot.autonomy);
+  control.snapshot.auto = on;
+  await control.save();
+}
+
 async function applyAuto(run: OpenedRun): Promise<EngineResult | undefined> {
-  const { control, engine, request } = run;
-  if (request.auto === true && !control.snapshot.auto) {
-    await control.own.setAuto(true);
-    control.snapshot.auto = true;
-    await control.save();
-  }
-  if (request.auto === false && control.snapshot.auto) return engine.leaveAuto();
+  if (requestedAuto(run.request) === false && run.control.snapshot.auto) return run.engine.leaveAuto();
+  await writeAuto(run);
   return undefined;
 }
 
 export async function beginRun(run: OpenedRun): Promise<EngineResult | undefined> {
   if (run.request.kind === 'resume') {
-    const leavingAuto = run.request.auto === false && run.control.snapshot.auto;
+    const leavingAuto = requestedAuto(run.request) === false && run.control.snapshot.auto;
+    if (!leavingAuto) await writeAuto(run);
     const resumed = await run.engine.resume(run.request.acceptLines === true, { leavingAuto });
     if (resumed) return resumed;
   }

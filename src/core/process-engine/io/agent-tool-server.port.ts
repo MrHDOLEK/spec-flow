@@ -3,12 +3,12 @@ import type { Redactor } from '../../../lib/secret-redaction/index.ts';
 import type { HandOffNotes } from './hand-off-notes.port.ts';
 import type { RecordedWrite } from '../storage/index.ts';
 
-export type ActorServerContext = {
+export type ActorServerContext<Traits = unknown> = {
   specId: string;
   actor: string;
   role: ActorRole;
   step: string;
-  auto: boolean;
+  traits: Traits;
   redactor: Redactor;
   askOwner(questions: AskedQuestion[]): Promise<AskOwnerResult>;
   stop(name: string, line: string, entry?: string): Promise<string>;

@@ -47,9 +47,9 @@ export function fakeFlowRecord(id: string, spec: Record<string, string> = {}): F
     async moveCard(column) {
       cards.push(column);
     },
-    async setAuto(on) {
+    async setAuto(on, autonomy) {
       acts.push(`auto ${on}`);
-      await folder.record.setAuto(on);
+      await folder.record.setAuto(on, autonomy);
     },
     deleteSummary: async () => {
       acts.push('summary deleted');

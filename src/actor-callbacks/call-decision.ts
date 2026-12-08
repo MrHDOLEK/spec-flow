@@ -3,13 +3,15 @@ import { BROWSER_TOOL_PREFIX, browserUrlRefusal } from '../actor-browser/browser
 import { closedToolFolders } from './home-tool-reads.ts';
 import { ACTOR_MARKER_NAME } from '../core/process-engine/values/index.ts';
 import { FLOW_SERVER_NAME } from '../processes/spec-flow/values/index.ts';
-import { type CommitRules, commitDecision } from './commit-check.ts';
+import { type CommitOutcome, type CommitRules, commitDecision } from './commit-check.ts';
 import { inputPath, pathInside, placeHolds, placeHoldsReal } from './input-paths.ts';
 import { type OutsideJudgement, outsideJudgement, type UrlTargets } from './outside-commands.ts';
 import { bashAllowed, bashParts, domainListed, ruleMatches, segmentCandidates } from './permission-rules.ts';
 import { commandWords, PS_ENVIRONMENT } from './read-only-commands.ts';
 import { refuse } from './refusal.ts';
 import type { Segment } from '../lib/shell-words/index.ts';
+import type { RuleVerdict, ToolCallRule } from '../core/process-engine/rules/index.ts';
+import type { CallFacts, ToolCallKind } from '../core/process-engine/values/index.ts';
 
 export type { UrlTargets } from './outside-commands.ts';
 
@@ -37,6 +39,9 @@ export const META_TOOLS: readonly string[] = ['ToolSearch'];
 const FLOW_TOOL_PREFIX = `mcp__${FLOW_SERVER_NAME}__`;
 const READ_TOOLS = new Set(['Read', 'Grep', 'Glob']);
 const WRITE_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit', 'MultiEdit']);
+const FETCH_TOOLS = new Set(['WebFetch', 'WebSearch']);
+const SHELL_TOOL = 'Bash';
+const AGENT_TOOL_PREFIX = 'mcp__';
 const SECRET_FILE_NAMES = ['configure.env'];
 const SSH_CHOICES = /(^|\s)(-o\s*)?(IdentityAgent|IdentitiesOnly|IdentityFile)\b|GIT_SSH_COMMAND|GIT_SSH\b|core\.sshCommand|SSH_AUTH_SOCK=/;
 const MARKER_CHANGE = new RegExp(`\\bunset\\s+([A-Za-z_]+\\s+)*${ACTOR_MARKER_NAME}\\b|-u\\s*${ACTOR_MARKER_NAME}\\b|\\b${ACTOR_MARKER_NAME}=`);
@@ -119,7 +124,17 @@ function textRefusal(command: string, policy: CallPolicy): string | undefined {
   return named === undefined ? undefined : `a secret file: ${named}`;
 }
 
-function bashRefusal(command: string, policy: CallPolicy, outside: OutsideJudgement): string | undefined {
+type CommitCheck = (segments: Segment[]) => CommitOutcome;
+
+function commitCheckOnce(policy: CallPolicy): CommitCheck {
+  let checked: { outcome: CommitOutcome } | undefined;
+  return (segments) => {
+    checked ??= { outcome: commitDecision(segments, policy.commits, policy.cwd) };
+    return checked.outcome;
+  };
+}
+
+function bashRefusal(command: string, policy: CallPolicy, outside: OutsideJudgement, commitCheck: CommitCheck): string | undefined {
   const text = textRefusal(command, policy);
   if (text !== undefined) return text;
   if (outside.kind === 'refuse') return outside.reason;
@@ -129,15 +144,15 @@ function bashRefusal(command: string, policy: CallPolicy, outside: OutsideJudgem
   if (segments.some((segment) => names(segment, SECRET_STORE_NAME))) return 'op is the secret store; an actor never calls it';
   if (segments.some(sshChoice)) return 'an SSH key or agent the profile does not name';
   if (segments.some(readsEnvironment)) return 'ps with the environment of another process';
-  const commit = commitDecision(segments, policy.commits, policy.cwd);
+  const commit = commitCheck(segments);
   return commit?.kind === 'refuse' ? commit.reason : undefined;
 }
 
-function bashAsk(command: string, policy: CallPolicy, outside: OutsideJudgement): CallDecision | undefined {
+function bashAsk(command: string, outside: OutsideJudgement, commitCheck: CommitCheck): CallDecision | undefined {
   if (outside.kind === 'ask') return RULE_ASK;
   const parts = bashParts(command);
   if (parts === undefined) return undefined;
-  if (commitDecision(parts.segments, policy.commits, policy.cwd)?.kind === 'ask') return RULE_ASK;
+  if (commitCheck(parts.segments)?.kind === 'ask') return RULE_ASK;
   return parts.unknown ? UNLISTED_ASK : undefined;
 }
 
@@ -169,11 +184,11 @@ function hostRefusal(input: Record<string, unknown>, domains: readonly string[])
   return domainListed(host, domains) ? undefined : `a host not listed: ${host}`;
 }
 
-function refusal(tool: string, input: Record<string, unknown>, policy: CallPolicy, outside: OutsideJudgement): string | undefined {
+function refusal(tool: string, input: Record<string, unknown>, policy: CallPolicy, outside: OutsideJudgement, commitCheck: CommitCheck): string | undefined {
   const places = { cwd: policy.cwd, home: policy.home };
   const denied = policy.deny.find((rule) => ruleMatches(rule, tool, input, places));
   if (denied !== undefined) return `a deny rule: ${denied}`;
-  if (tool === 'Bash' && typeof input.command === 'string') return bashRefusal(input.command, policy, outside);
+  if (tool === 'Bash' && typeof input.command === 'string') return bashRefusal(input.command, policy, outside, commitCheck);
   if (tool === 'WebFetch') return hostRefusal(input, policy.domains);
   if (tool.startsWith(BROWSER_TOOL_PREFIX) && typeof input.url === 'string') return browserUrlRefusal(input.url, policy.browserHosts ?? []);
   return pathRefusal(tool, input, policy);
@@ -187,14 +202,46 @@ function readInside(tool: string, input: Record<string, unknown>, policy: CallPo
 
 export function decideCall(tool: string, input: Record<string, unknown>, policy: CallPolicy, shellCwd: string = policy.cwd): CallDecision {
   const outside = outsideOf(tool, input, policy, shellCwd);
-  const refused = refusal(tool, input, policy, outside);
+  const commitCheck = commitCheckOnce(policy);
+  const refused = refusal(tool, input, policy, outside, commitCheck);
   if (refused !== undefined) return refuse(refused);
   if (tool.startsWith(FLOW_TOOL_PREFIX) || META_TOOLS.includes(tool)) return PASS;
   const places = { cwd: policy.cwd, home: policy.home };
   if (policy.ask.some((rule) => ruleMatches(rule, tool, input, places))) return RULE_ASK;
-  const asked = tool === 'Bash' && typeof input.command === 'string' ? bashAsk(input.command, policy, outside) : undefined;
+  const asked = tool === 'Bash' && typeof input.command === 'string' ? bashAsk(input.command, outside, commitCheck) : undefined;
   if (asked !== undefined) return asked;
   if (readInside(tool, input, policy)) return PASS;
   if (tool === 'Bash') return typeof input.command === 'string' && bashAllowed(input.command, policy.allow) ? PASS : UNLISTED_ASK;
   return policy.allow.some((rule) => ruleMatches(rule, tool, input, places, 'real')) ? PASS : UNLISTED_ASK;
+}
+
+export function toolCallKind(tool: string): ToolCallKind {
+  if (tool === SHELL_TOOL) return 'shell';
+  if (READ_TOOLS.has(tool)) return 'read';
+  if (WRITE_TOOLS.has(tool)) return 'write';
+  if (FETCH_TOOLS.has(tool)) return 'fetch';
+  return tool.startsWith(AGENT_TOOL_PREFIX) ? 'agent-tool' : 'other';
+}
+
+function ruleVerdict(decision: CallDecision): RuleVerdict | undefined {
+  if (decision.kind === 'ask') return decision.source === 'unlisted' ? undefined : { kind: 'ask', source: 'rule' };
+  return decision;
+}
+
+export type ProfileRules = { floor: ToolCallRule<CallFacts>; lists: ToolCallRule<CallFacts> };
+
+export function profileRules(decision: CallDecision): ProfileRules {
+  const verdict = ruleVerdict(decision);
+  return {
+    floor: {
+      name: 'profile floor',
+      judge: () => (verdict?.kind === 'pass' ? undefined : verdict),
+      describe: () => ({ title: 'profile floor', lines: ['the refusals and the rules.ask list of the profile, before every other rule'], parts: [] }),
+    },
+    lists: {
+      name: 'profile rules',
+      judge: () => verdict,
+      describe: () => ({ title: 'profile rules', lines: ['the allow, ask and deny lists of the profile, its paths and its commit rules'], parts: [] }),
+    },
+  };
 }

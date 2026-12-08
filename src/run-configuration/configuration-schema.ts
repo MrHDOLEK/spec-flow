@@ -1,12 +1,20 @@
 import { z } from 'zod';
-import { PATH_TOKENS, EFFORTS, RUNNERS, DECISION_KINDS, SANDBOX_KINDS, LANGUAGES, PERMISSION_MODES } from '../core/process-engine/values/index.ts';
-import { modeRank } from '../core/process-engine/rules/index.ts';
+import { PATH_TOKENS, EFFORTS, RUNNERS, DECISION_KINDS, SANDBOX_KINDS, LANGUAGES } from '../core/process-engine/values/index.ts';
+import { modeNamed } from '../core/process-engine/rules/index.ts';
+import { specFlow } from '../processes/spec-flow/dsl/index.ts';
 import { NOTES_BACKENDS } from '../core/process-engine/io/index.ts';
 
 export const ACTOR_NAMES = ['analyst', 'researcher', 'architect', 'developer', 'qa', 'critic', 'close', 'postmortem'] as const;
 export type ActorName = (typeof ACTOR_NAMES)[number];
 
 const names = z.array(z.string().min(1));
+
+const [FIRST_MODE = '', ...OTHER_MODES] = specFlow.permissions.map((mode) => mode.name);
+const MODE_NAMES: [string, ...string[]] = [FIRST_MODE, ...OTHER_MODES];
+
+function modeRankOf(name: string): number {
+  return modeNamed(specFlow.permissions, name)?.rank ?? Number.POSITIVE_INFINITY;
+}
 
 const PATH_TOKEN = /\{[^}]*\}/g;
 const KNOWN_TOKENS: readonly string[] = PATH_TOKENS;
@@ -163,11 +171,11 @@ export const configurationSchema = z
       .strict(),
     permissions: z
       .object({
-        start: z.enum(PERMISSION_MODES),
-        highest: z.enum(PERMISSION_MODES),
+        start: z.enum(MODE_NAMES),
+        highest: z.enum(MODE_NAMES),
       })
       .strict()
-      .refine((permissions) => modeRank(permissions.start) <= modeRank(permissions.highest), {
+      .refine((permissions) => modeRankOf(permissions.start) <= modeRankOf(permissions.highest), {
         message: 'the start mode is above the highest mode',
         path: ['start'],
       }),

@@ -66,7 +66,7 @@ function fakeRun(claude: string, terminal: OwnerTerminal, extraEnv: Record<strin
   });
   const run: FakeRun = {
     specId: 'ZZ-1',
-    auto: false,
+    answerPolicy: { traits: { reviewsAtEnd: false, opensPullRequest: false } },
     processes: new ActorProcesses(),
     launchLog: new LaunchLog(join(state, 'launch.log'), new SecretRedactor()),
     redactor: new SecretRedactor(),

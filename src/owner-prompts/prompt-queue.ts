@@ -1,4 +1,4 @@
-import type { ChosenAnswer, PermissionAnswer, ShownPermission, ShownQuestion, PermissionMode, TranscriptEvent } from '../core/process-engine/values/index.ts';
+import type { ChosenAnswer, PermissionAnswer, ShownPermission, ShownQuestion, ModeName, TranscriptEvent } from '../core/process-engine/values/index.ts';
 export type { ChosenAnswer, PermissionAnswer, ShownPermission, ShownQuestion } from '../core/process-engine/values/index.ts';
 
 export interface OwnerTerminal {
@@ -8,7 +8,7 @@ export interface OwnerTerminal {
   allowOrDeny(permission: ShownPermission, minutes: number, signal: AbortSignal, owner?: string): Promise<PermissionAnswer>;
   words?(owner: string, signal: AbortSignal): Promise<string>;
   control?(controls: OwnerControls): void;
-  showMode?(mode: PermissionMode): void;
+  showMode?(mode: ModeName): void;
   close(): void;
   listen?(idle: (line: string) => void): void;
   print?(line: string): void;

@@ -1,7 +1,7 @@
 import { parsedArguments } from '../lib/command-help/index.ts';
 import type { CliCommand, CliCommandSpec, CliDeps } from './cli-command.ts';
 import { oneId } from './spec-id-argument.ts';
-import { AUTO_OPTIONS, autoFlag, runSpecCommand, SPEC_ID_ARGUMENT } from './start.ts';
+import { AUTO_OPTIONS, autoChoice, runSpecCommand, SPEC_ID_ARGUMENT } from './start.ts';
 
 const spec: CliCommandSpec = {
   name: 'resume',
@@ -23,7 +23,8 @@ const spec: CliCommandSpec = {
 async function resume(args: string[], deps: CliDeps): Promise<number> {
   const parsed = parsedArguments(spec, args);
   const specId = oneId(parsed.positionals, 'resume');
-  return runSpecCommand({ specId, kind: 'resume', auto: autoFlag(parsed), acceptLines: parsed.flag('accept-lines') === true }, deps);
+  const choice = autoChoice(parsed);
+  return runSpecCommand({ specId, kind: 'resume', ...choice, acceptLines: parsed.flag('accept-lines') === true }, deps);
 }
 
 export const command: CliCommand = { spec, run: resume };

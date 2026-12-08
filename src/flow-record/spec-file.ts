@@ -60,14 +60,15 @@ export function withModeLine(lines: string[], mode: string): string[] {
   });
 }
 
-export function withAutoLine(lines: string[], auto: boolean): string[] {
+export function withAutoLine(lines: string[], auto: boolean, autonomy = ''): string[] {
+  const flags = [...(auto ? ['auto: true'] : []), ...(autonomy === '' ? [] : [`autonomy: ${autonomy}`])];
   return mapFrontmatter(lines, (line) => {
-    if (line.startsWith('auto: ')) return [];
-    if (line.startsWith('mode: ') && auto) return [line, 'auto: true'];
+    if (line.startsWith('auto: ') || line.startsWith('autonomy: ')) return [];
+    if (line.startsWith('mode: ')) return [line, ...flags];
     return [line];
   });
 }
 
-export function withFlags(lines: string[], mode: string, auto: boolean): string[] {
-  return withAutoLine(withModeLine(lines, mode), auto);
+export function withFlags(lines: string[], mode: string, auto: boolean, autonomy = ''): string[] {
+  return withAutoLine(withModeLine(lines, mode), auto, autonomy);
 }

@@ -1,3 +1,5 @@
+import { LOG_LINE } from '../flow-record/note-format.ts';
+
 export type WordsCheck = { kind: 'line'; line: string } | { kind: 'refused'; message: string };
 
 export type QuestionBlock = { id: string; start: number; answerLine: number; text: string };
@@ -46,7 +48,7 @@ export function questionBlocks(clarify: string): QuestionBlock[] {
       return;
     }
     const token = firstToken(line);
-    if (start < 0 && token !== '' && /[0-9]/.test(token)) {
+    if (start < 0 && token !== '' && /[0-9]/.test(token) && !LOG_LINE.test(line)) {
       start = index;
       id = token;
     }

@@ -5,7 +5,7 @@ import type { LineRecorder } from '../core/process-engine/storage/index.ts';
 import type { FlowContext } from './flow-context.ts';
 import { FlowFailure } from './flow-failure.ts';
 import { fixedSection, keptLines, refuseFaultySection } from './note-lint.ts';
-import { ACTORS, type Actor, finished as finishedNote, isActor } from './note-format.ts';
+import { ACTORS, type Actor, datedLine, finished as finishedNote, isActor } from './note-format.ts';
 import { escapeRegex } from '../lib/regex-literal/index.ts';
 
 const NOTE_FILES: Record<Actor, string> = {
@@ -155,13 +155,16 @@ export async function noteExists(ctx: FlowContext, path: string): Promise<boolea
   return !notFound(await ctx.vault.run('read', { path }));
 }
 
+const LEFT_AUTO = datedLine('leaving auto: ');
+
 export async function autoAnswers(ctx: FlowContext, spec: { ticketFolder: string }): Promise<string> {
   const found: string[] = [];
   for (const actor of ACTORS) {
     const path = notePath(spec.ticketFolder, actor);
     if (!(await noteExists(ctx, path))) continue;
-    const content = await ctx.vault.read(path, LOG_MARKER);
-    for (const line of content.split('\n')) {
+    const lines = (await ctx.vault.read(path, LOG_MARKER)).split('\n');
+    const lastLeaving = lines.findLastIndex((line) => LEFT_AUTO.test(line));
+    for (const line of lines.slice(lastLeaving + 1)) {
       if (line.includes('**Answer:** assumed — auto')) found.push(`${actor}: ${line}`);
     }
   }

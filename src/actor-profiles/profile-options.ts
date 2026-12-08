@@ -1,9 +1,12 @@
 import type { McpServerConfig, Options, SettingSource } from '@anthropic-ai/claude-agent-sdk';
 import { META_TOOLS } from '../actor-callbacks/call-decision.ts';
 import { pathInside } from '../actor-callbacks/input-paths.ts';
-import { type ActorProfile, BROWSER_SERVER_NAME, type PermissionMode } from '../core/process-engine/values/index.ts';
+import { type ActorProfile, BROWSER_SERVER_NAME, type LaunchLevel, type ModeName } from '../core/process-engine/values/index.ts';
+import { modeNamed, unknownMode } from '../core/process-engine/rules/index.ts';
+import type { ProcessDefinition } from '../core/process-engine/api/index.ts';
 import { FLOW_SERVER_NAME } from '../processes/spec-flow/values/index.ts';
-import { boundaryRefusal } from '../processes/spec-flow/rules/index.ts';
+import { specFlow } from '../processes/spec-flow/dsl/index.ts';
+import { DEFAULT_PERMISSIONS } from '../processes/spec-flow/rules/index.ts';
 import { enabledHomePlugins, type HomeSettings, homeSettings, pluginFolders } from './claude-home.ts';
 import { profileSandbox } from './profile-sandbox.ts';
 import { sandboxReachRefusal } from './sandbox-reach.ts';
@@ -18,20 +21,23 @@ export type ProfileLaunch = {
   browserServer?: McpServerConfig | undefined;
   servers: Readonly<Record<string, McpServerConfig>>;
   sshAgentSocket?: string | undefined;
-  permissionMode?: PermissionMode | undefined;
+  permissionMode?: ModeName | undefined;
   uid?: number | undefined;
+  definition?: ModeLists | undefined;
 };
+
+export type ModeLists = Pick<ProcessDefinition<unknown, unknown>, 'name' | 'permissions'>;
 
 export type ModeOptions = Pick<Options, 'permissionMode' | 'allowDangerouslySkipPermissions'>;
 
-const SDK_MODES: Record<PermissionMode, ModeOptions> = {
-  ask: { permissionMode: 'default' },
-  auto: { permissionMode: 'auto' },
-  boundary: { permissionMode: 'bypassPermissions', allowDangerouslySkipPermissions: true },
+const SDK_MODES: Record<LaunchLevel, ModeOptions> = {
+  'ask-each': { permissionMode: 'default' },
+  judged: { permissionMode: 'auto' },
+  unchecked: { permissionMode: 'bypassPermissions', allowDangerouslySkipPermissions: true },
 };
 
-export function modeOptions(mode: PermissionMode): ModeOptions {
-  return SDK_MODES[mode];
+export function modeOptions(name: ModeName, lists: ModeLists = specFlow): ModeOptions {
+  return SDK_MODES[modeNamed(lists.permissions, name)?.launch ?? 'ask-each'];
 }
 
 export type ProfileOptions = Pick<
@@ -103,8 +109,11 @@ function readSecretRefusal(launch: ProfileLaunch): string | undefined {
 
 export function profileOptions(launch: ProfileLaunch): ProfileOutcome {
   const { profile } = launch;
-  const mode = launch.permissionMode ?? 'ask';
-  const asRoot = boundaryRefusal(mode, launch.uid ?? process.getuid?.());
+  const lists = launch.definition ?? specFlow;
+  const name = launch.permissionMode ?? DEFAULT_PERMISSIONS.start;
+  const mode = modeNamed(lists.permissions, name);
+  if (mode === undefined) return { refused: unknownMode(lists, name) };
+  const asRoot = mode.refusal({ uid: launch.uid ?? process.getuid?.() });
   if (asRoot !== undefined) return { refused: asRoot };
   const readsSecret = readSecretRefusal(launch);
   if (readsSecret !== undefined) return { refused: readsSecret };
@@ -119,7 +128,7 @@ export function profileOptions(launch: ProfileLaunch): ProfileOutcome {
     options: {
       tools: [...new Set([...profile.tools, ...META_TOOLS])],
       disallowedTools: denies,
-      ...modeOptions(mode),
+      ...SDK_MODES[mode.launch],
       settingSources: ALL_SOURCES,
       settings: { ...plugins.settings, permissions: { allow: [...profile.allow] } },
       managedSettings: {

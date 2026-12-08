@@ -7,21 +7,35 @@ import { checkoutHolding, closedSpecOnBranch } from '../vault-flow/spec-location
 import { isSpecId } from '../spec-id/spec-id-form.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
+import { specFlow } from '../processes/spec-flow/dsl/index.ts';
+
+const POLICY_NAMES = specFlow.answers.map((policy) => policy.name);
+const POLICY_LIST = `${POLICY_NAMES.slice(0, -1).join(', ')} or ${POLICY_NAMES.at(-1) ?? ''}`;
 
 export const AUTO_OPTIONS: readonly OptionShape[] = [
   { name: 'auto', type: 'boolean', description: 'Let the agents settle the questions in this run. Some kinds of question still wait for you.' },
   { name: 'noauto', type: 'boolean', description: 'Ask you every question in this run. Without --auto or --noauto, the run keeps the auto of the spec.' },
+  {
+    name: 'autonomy',
+    type: 'string',
+    value: 'name',
+    description: `Choose the answer policy by name: ${POLICY_LIST}. It excludes --auto and --noauto.`,
+  },
 ];
 
 export const SPEC_ID_ARGUMENT = { name: 'ID', description: 'The spec ID, such as AG-9.', required: true } as const;
 
-export function autoFlag(parsed: ParsedArguments): boolean | undefined {
+export type AutoChoice = Pick<RunRequest, 'auto' | 'autonomy'>;
+
+export function autoChoice(parsed: ParsedArguments): AutoChoice {
   const auto = parsed.flag('auto');
   const noauto = parsed.flag('noauto');
+  const autonomy = parsed.text('autonomy');
   if (auto && noauto) throw new UsageError('--auto and --noauto exclude each other');
-  if (auto) return true;
-  if (noauto) return false;
-  return undefined;
+  if (autonomy !== undefined && (auto || noauto)) throw new UsageError('--autonomy excludes --auto and --noauto');
+  if (auto) return { auto: true };
+  if (noauto) return { auto: false };
+  return autonomy === undefined ? {} : { autonomy };
 }
 
 export function resultLines(specId: string, result: EngineResult): { lines: string[]; code: number } {
@@ -91,12 +105,12 @@ const spec: CliCommandSpec = {
 async function start(args: string[], deps: CliDeps): Promise<number> {
   const parsed = parsedArguments(spec, args);
   const specId = oneId(parsed.positionals, 'start');
-  const auto = autoFlag(parsed);
+  const choice = autoChoice(parsed);
   const server = parsed.text('server');
-  if (server === undefined) return runSpecCommand({ specId, kind: 'start', auto, acceptLines: false }, deps);
+  if (server === undefined) return runSpecCommand({ specId, kind: 'start', ...choice, acceptLines: false }, deps);
   formedId(specId, 'start');
   const { attachTo } = await import('./attach.ts');
-  return attachTo({ specId, url: server, start: { specId, kind: 'start', ...(auto === undefined ? {} : { auto }) } }, deps);
+  return attachTo({ specId, url: server, start: { specId, kind: 'start', ...choice } }, deps);
 }
 
 export const command: CliCommand = { spec, run: start };

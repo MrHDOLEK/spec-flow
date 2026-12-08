@@ -1,5 +1,5 @@
-import { isPermissionMode } from '../core/process-engine/values/index.ts';
-import { modeRank } from '../core/process-engine/rules/index.ts';
+import { modeNamed } from '../core/process-engine/rules/index.ts';
+import { specFlow } from '../processes/spec-flow/dsl/index.ts';
 import { configurationSchema, type RunConfiguration } from './configuration-schema.ts';
 import { ConfigurationError, type ConfigurationPath, type LayerName, type YamlLayer } from './yaml-layer.ts';
 
@@ -18,7 +18,6 @@ type RepositoryRule = 'join' | 'lower' | 'lower-mode' | 'false-only' | 'free';
 
 const ANY = '*';
 const NARROW_ONLY = 'repository files may only narrow';
-const OWNER_ONLY_MODE = 'boundary';
 
 const JOINED: ConfigurationPath[] = [
   ['rules', 'deny'],
@@ -89,8 +88,10 @@ function repositoryRule(path: ConfigurationPath): RepositoryRule | undefined {
 }
 
 function loweredMode(current: unknown, incoming: unknown): boolean {
-  if (!isPermissionMode(current) || !isPermissionMode(incoming) || incoming === OWNER_ONLY_MODE) return false;
-  return modeRank(incoming) <= modeRank(current);
+  const from = typeof current === 'string' ? modeNamed(specFlow.permissions, current) : undefined;
+  const to = typeof incoming === 'string' ? modeNamed(specFlow.permissions, incoming) : undefined;
+  if (from === undefined || to === undefined || to.userLayerOnly) return false;
+  return to.rank <= from.rank;
 }
 
 function narrows(rule: RepositoryRule | undefined, current: unknown, incoming: unknown): boolean {

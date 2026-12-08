@@ -9,7 +9,7 @@ import { type ActorContext, actorOperationsFor } from '../actor-operations/actor
 import { type AccountPlaces, claudeAccounts } from '../claude-accounts/claude-accounts.ts';
 import { type LaunchPlan, launchPlan, type ProfileStep, stepProfile } from '../actor-profiles/launch-plan.ts';
 import { modeOptions } from '../actor-profiles/profile-options.ts';
-import { type ActorProfile, type ActorRole, BROWSER_SERVER_NAME, type PermissionMode } from '../core/process-engine/values/index.ts';
+import { type ActorProfile, type ActorRole, BROWSER_SERVER_NAME, type ModeName } from '../core/process-engine/values/index.ts';
 import { FLOW_SERVER_NAME } from '../processes/spec-flow/values/index.ts';
 import { notesPlace, runLaunchPolicy, stepPlaces } from '../mastra/run-launch-policy.ts';
 import { repositoryPath } from '../mastra/run-wiring.ts';
@@ -179,7 +179,7 @@ async function accessList(deps: CliDeps, actor: ActorName): Promise<AccessList> 
   };
 }
 
-function modeText(mode: PermissionMode): string {
+function modeText(mode: ModeName): string {
   const options = modeOptions(mode);
   const skips = options.allowDangerouslySkipPermissions ? ' with allowDangerouslySkipPermissions' : '';
   return `${mode} (Claude Code permissionMode ${options.permissionMode}${skips})`;

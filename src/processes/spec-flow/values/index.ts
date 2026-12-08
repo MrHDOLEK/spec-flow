@@ -1,7 +1,13 @@
+export type { Actor } from './actor-names.ts';
+export { ACTORS } from './actor-names.ts';
+export type { SpecPlace, SpecTraits } from './place-and-traits.ts';
+export { isSpecTraits } from './place-and-traits.ts';
+export { AGENTS_ANSWER_UNTIL, AUTONOMY, LISTED_STOP, OWNER_ONLY_KINDS, REQUEST_KIND } from './answer-names.ts';
 export type { BoardColumn } from './board-columns.ts';
 export { FLOW_SERVER_NAME } from './flow-server-name.ts';
 export { CRITIC_RESTARTED, HAND_OFF_MISSING, HAND_OFF_WRITTEN, handOffHeading } from './hand-off-lines.ts';
 export { BOUNDARY_AS_ROOT, isModeSwitchLine, modeSwitchLine } from './permission-mode-texts.ts';
 export type { ActionOutcome, RowResult } from './record-results.ts';
 export type { BumpStatus, SpecFacts } from './spec-facts.ts';
+export { PROCESS_NAME } from './process-name.ts';
 export { OWNER_TOLD, OWNER_TOLD_DELIVERED } from './told-lines.ts';

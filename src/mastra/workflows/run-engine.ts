@@ -24,7 +24,6 @@ import { liveAskRoundOpen, ownerAnswerStop } from './live-ask-round.ts';
 import type { PendingPrompt } from './run-store.ts';
 import type { ContextLimitEnd } from '../../context-hand-off/hand-off-guard.ts';
 import { contextLimitLine, freshSessionPrompt, handOffQuestion } from '../../context-hand-off/hand-off-note.ts';
-import { waitsForOwner } from '../../run-stops/owner-waits.ts';
 import { interruptedInstruction, OWNER_INTERRUPTED, OWNER_WORDS_DETAIL, resumedStep } from './owner-interrupt.ts';
 
 export type EngineDeps = {
@@ -60,6 +59,10 @@ type HandOffChoice = 'fresh' | 'go-on' | 'away';
 type LaunchEnd = Exclude<ActorOutcome, { kind: 'interrupted' }>;
 
 type AfterLimit = { kind: 'again'; step: ActorStep } | { kind: 'outcome'; outcome: LaunchEnd };
+
+type LeftAgentAnswers = { kind: 'moved'; result: EngineResult | undefined } | { kind: 'stayed' };
+
+const STAYED: LeftAgentAnswers = { kind: 'stayed' };
 
 const HUNG_UP_REASON = 'the run hung up';
 
@@ -394,7 +397,7 @@ export class SpecRunEngine {
 
   async #handOffChoice(step: ActorStep, end: Extract<ContextLimitEnd, { kind: 'hand-off' }>): Promise<HandOffChoice> {
     const question = handOffQuestion(end.name, end.written);
-    if (this.#control.auto && !waitsForOwner(question, this.#control.waitFor)) {
+    if (!this.#control.humanAnswers(step.noteActor, question)) {
       await this.#control.own.addDecision(`${step.noteActor} ${question.id}: ${question.recommended}, assumed — auto, ${this.#control.today()}`);
       return 'fresh';
     }
@@ -524,6 +527,7 @@ export class SpecRunEngine {
     await this.#control.save();
     if (next === 'close') return this.#close();
     if (next === 'postmortem') return this.#postmortem();
+    if (this.#control.agentsAnswerAt(next) !== this.#control.snapshot.auto) return this.#turnAnswering();
     const waiting = reentryWaiting(next, await this.#control.record.noteText(next));
     if (waiting !== undefined || facts.status === 'todo') {
       const entered = await this.#enter(next, waiting ?? `${next} started`);
@@ -533,6 +537,14 @@ export class SpecRunEngine {
       await this.#control.own.openNote(next, CRITIC_LEVELS[next], TITLES[next]);
     }
     return this.#cycle(next);
+  }
+
+  async #turnAnswering(): Promise<EngineResult | undefined> {
+    if (this.#control.snapshot.auto) return this.leaveAuto();
+    await this.#control.own.setAuto(true, this.#control.snapshot.autonomy);
+    this.#control.snapshot.auto = true;
+    await this.#control.save();
+    return undefined;
   }
 
   async #cycle(actor: Actor): Promise<EngineResult | undefined> {
@@ -818,7 +830,12 @@ export class SpecRunEngine {
     if (actor === 'qa' && /^- \[ \] fix:/m.test(await this.#deps.specText())) return this.#enter('developer', 'qa red: fix rows');
     const question = actor === 'analyst' && first.startsWith(QUESTION_ANSWERED);
     if (question || actor === 'qa') {
-      if (this.#control.snapshot.auto && !has(sinceLastEntry(note), FINAL_REVIEW_ACCEPTED)) {
+      const { reviewsAtEnd } = this.#control.answerPolicy.traits;
+      if (!reviewsAtEnd && this.#control.snapshot.auto) {
+        const left = await this.#leaveAgentAnswers();
+        if (left.kind === 'moved') return left.result;
+      }
+      if (reviewsAtEnd && !has(sinceLastEntry(note), FINAL_REVIEW_ACCEPTED)) {
         if (has(sinceLastEntry(note), BODY_WRITTEN)) return this.#finalReview(actor);
         await this.#control.suspend(actor, { stop: 'final-review', detail: noFinalReview(actor) });
         return this.#finishSuspend();
@@ -935,7 +952,7 @@ export class SpecRunEngine {
       await this.#control.suspend(await this.#closingActor(), { stop: 'close-stopped', detail: `close commit failed: ${refused}` });
       return this.#finishSuspend();
     }
-    if (snapshot.auto) await own.noteLog(await this.#closingActor(), await own.pullRequest());
+    if (this.#control.answerPolicy.traits.opensPullRequest) await own.noteLog(await this.#closingActor(), await own.pullRequest());
     const worktree = await own.closeWorktree();
     if (worktree) await own.noteLog(await this.#closingActor(), worktree);
     snapshot.postmortem = 'done';
@@ -1161,6 +1178,12 @@ export class SpecRunEngine {
   }
 
   async leaveAuto(): Promise<EngineResult | undefined> {
+    const left = await this.#leaveAgentAnswers();
+    return left.kind === 'moved' ? left.result : undefined;
+  }
+
+  async #leaveAgentAnswers(): Promise<LeftAgentAnswers> {
+    const reviewed = this.#control.answerPolicy.traits.reviewsAtEnd;
     const changed: { actor: Actor; words: string }[] = [];
     const answers = (await this.#control.record.autoAnswers()).split('\n').filter((line) => line.trim() !== '');
     if (answers.length > 0) {
@@ -1178,7 +1201,7 @@ export class SpecRunEngine {
       );
       if (asked.kind !== 'answered') {
         await this.#control.suspend(await runNote(this.#control.record, this.#control.snapshot.actor), { stop: 'clarify', detail: LEAVING_AUTO });
-        return this.#finishSuspend();
+        return { kind: 'moved', result: await this.#finishSuspend() };
       }
       for (const [index, answer] of asked.answers.entries()) {
         const actor = (answers[index] ?? '').split(':')[0] ?? '';
@@ -1187,18 +1210,18 @@ export class SpecRunEngine {
         if (answer.key === 'change') changed.push({ actor, words: answer.words });
       }
     }
-    await this.#control.own.setAuto(false);
+    await this.#control.own.setAuto(false, this.#control.snapshot.autonomy);
     this.#control.snapshot.auto = false;
     await this.#control.save();
     if ((await this.#control.record.spec()).step === 'done') {
       const actors = changed.map((change) => change.actor).join(', ') || 'none changed';
       await this.#control.own.noteLog(await this.#closingActor(), `leaving auto: the spec is closed, so no actor runs again: ${actors}`);
-      return undefined;
+      return STAYED;
     }
     const earliest = ACTORS.flatMap((actor) => changed.filter((change) => change.actor === actor))[0];
-    if (earliest) return this.#enter(earliest.actor, `owner: ${earliest.words}`);
-    if (await this.#atFinalReview()) return this.#acceptFinalReview(await this.#closingActor(), 'leaving auto');
-    return undefined;
+    if (earliest) return { kind: 'moved', result: await this.#enter(earliest.actor, `owner: ${earliest.words}`) };
+    if (reviewed && (await this.#atFinalReview())) return { kind: 'moved', result: await this.#acceptFinalReview(await this.#closingActor(), 'leaving auto') };
+    return STAYED;
   }
 
   async suspensionFrom(suspension: Suspension): Promise<void> {

@@ -2,6 +2,7 @@ import type { McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { type ActorOutcome, type ActorStep, type LaunchRun, actorServerContext } from '../actor-launch/actor-launch.ts';
+import { isSpecTraits } from '../processes/spec-flow/values/index.ts';
 
 export type ToolAct = {
   step: ActorStep;
@@ -12,6 +13,11 @@ export type ToolAct = {
 export type ToolScript = (act: ToolAct) => Promise<ActorOutcome | undefined>;
 
 let sessions = 0;
+
+function reviewsAtEnd(run: LaunchRun): boolean {
+  const { traits } = run.answerPolicy;
+  return isSpecTraits(traits) && traits.reviewsAtEnd;
+}
 
 function ended(text = ''): ActorOutcome {
   return { kind: 'ended', sessionId: '', text };
@@ -36,7 +42,7 @@ export async function wellBehaved(act: ToolAct): Promise<ActorOutcome> {
   }
   if (step.step === 'settle') await act.call('note_log', { line: 'critique settled' });
   await writeFeedback(act);
-  if (step.noteActor === 'qa' && act.run.auto) await act.call('final_review', { body: '- qa green, nothing assumed' });
+  if (step.noteActor === 'qa' && reviewsAtEnd(act.run)) await act.call('final_review', { body: '- qa green, nothing assumed' });
   return ended();
 }
 

@@ -20,7 +20,7 @@ export interface FlowRecord extends LimitRecord, ClarifyRecord {
   openNote(actor: string, critic: string, title: string, recorder?: LineRecorder): Promise<void>;
   sectionLine(actor: string, section: string, text: string): Promise<void>;
   moveCard(column: BoardColumn): Promise<void>;
-  setAuto(on: boolean): Promise<void>;
+  setAuto(on: boolean, autonomy?: string): Promise<void>;
   autoAnswers(): Promise<string>;
   deleteSummary(): Promise<void>;
   appendPostmortem(text: string): Promise<void>;

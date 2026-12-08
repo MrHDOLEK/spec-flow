@@ -7,13 +7,15 @@ import { type ActorStep, type LaunchRun, launchActor } from '../actor-launch/act
 import { ActorProcesses } from '../actor-launch/actor-processes.ts';
 import { LaunchLog, type StallTimer } from '../actor-launch/step-watch.ts';
 import { FLOW_SERVER_NAME } from '../processes/spec-flow/values/index.ts';
-import type { MeterEvent, PermissionMode, TranscriptEvent } from '../core/process-engine/values/index.ts';
+import type { MeterEvent, ModeName, TranscriptEvent } from '../core/process-engine/values/index.ts';
 import { transcriptEvents } from '../actor-transcript/actor-transcript.ts';
 import { callbackRun, policyPlace } from '../actor-callbacks/callback-run.fixture.ts';
 import { type HookedMode, hookedBox } from '../actor-callbacks/hooked-claude.fixture.ts';
 import { developerProfile, launchPolicy } from './launch-policy.fixture.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
+import type { PermissionMode } from '../core/process-engine/rules/index.ts';
+import { specFlow } from '../processes/spec-flow/dsl/index.ts';
 
 const SOCKET = '/tmp/spec-run-agents/1-developer.sock';
 const MINUTE_MS = 60_000;
@@ -37,7 +39,7 @@ function standIn(mode: HookedMode): StandIn {
   const run: LaunchRun = {
     ...callbacks,
     specId: 'ZZ-1',
-    auto: false,
+    answerPolicy: { traits: { reviewsAtEnd: false, opensPullRequest: false } },
     processes: new ActorProcesses(),
     launchLog: new LaunchLog(join(state, 'launch.log'), new SecretRedactor()),
     redactor: new SecretRedactor(),
@@ -89,7 +91,7 @@ describe('callback launch', { timeout: PROCESS_TEST_MS }, () => {
   }, PROCESS_TEST_MS);
 
   it('policy: a policy deny still denies in the auto and the boundary mode, while the launch hands Claude Code that mode', async () => {
-    const modes: [PermissionMode, string[]][] = [
+    const modes: [ModeName, string[]][] = [
       ['auto', ['--permission-mode=auto']],
       ['boundary', ['--permission-mode=bypassPermissions', '--allow-dangerously-skip-permissions']],
     ];
@@ -103,6 +105,28 @@ describe('callback launch', { timeout: PROCESS_TEST_MS }, () => {
       const hook = stand.entries().find((entry) => 'hook' in entry)?.hook as { hookSpecificOutput?: { permissionDecision?: string } } | undefined;
       expect(hook?.hookSpecificOutput?.permissionDecision).toBe('deny');
     }
+  }, PROCESS_TEST_MS);
+
+  it("policy: a mode that only the run's definition copy lists sets the launch level and decides the call", async () => {
+    const noShell: PermissionMode = {
+      name: 'no-shell',
+      rank: 1,
+      launch: 'judged',
+      userLayerOnly: false,
+      narrow: (call, verdict) => (call.kind === 'shell' ? { kind: 'refuse', reason: 'the no-shell mode runs no command' } : verdict),
+      refusal: () => undefined,
+      describe: () => ({ title: 'no-shell', lines: ['every shell call is refused'], parts: [] }),
+    };
+    const stand = standIn('hooked');
+    Object.assign(stand.run, { permissionMode: () => noShell.name, definition: { ...specFlow, permissions: [...specFlow.permissions, noShell] } });
+
+    const outcome = await launchActor(stand.run, stand.step);
+
+    expect(outcome.kind).toBe('ended');
+    const started = stand.entries().find((entry) => 'argv' in entry) as { argv: string[] };
+    expect(started.argv).toEqual(expect.arrayContaining(['--permission-mode=auto']));
+    const hook = stand.entries().find((entry) => 'hook' in entry)?.hook as { hookSpecificOutput?: { permissionDecisionReason?: string } } | undefined;
+    expect(hook?.hookSpecificOutput?.permissionDecisionReason).toBe('The run refused this call: the no-shell mode runs no command.');
   }, PROCESS_TEST_MS);
 
   it('profile: the launch sends the profile options and hooks, the environment list only, and the actor ssh agent socket', async () => {

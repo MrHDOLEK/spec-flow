@@ -3,10 +3,10 @@ import type { CallPolicy, UrlTargets } from '../actor-callbacks/call-decision.ts
 import type { CommitRules } from '../actor-callbacks/commit-check.ts';
 import { skillRule } from '../actor-callbacks/permission-rules.ts';
 import { type BrowserServer, browserProfileFolder, browserServer, listsEvaluate } from '../actor-browser/browser-server.ts';
-import { type ActorProfile, type PathPlaces, type ActorRole, BROWSER_SERVER_NAME, type LanguageSettings, type PermissionMode } from '../core/process-engine/values/index.ts';
+import { type ActorProfile, type PathPlaces, type ActorRole, BROWSER_SERVER_NAME, type LanguageSettings, type ModeName } from '../core/process-engine/values/index.ts';
 import { gitHookPlaces } from './git-hook-places.ts';
 import { gitRead } from '../actor-callbacks/git-read.ts';
-import { type ProfileOptions, profileOptions } from './profile-options.ts';
+import { type ModeLists, type ProfileOptions, profileOptions } from './profile-options.ts';
 import { claudeSecretFiles, placedProfile, policyPaths } from './profile-places.ts';
 import { fileSourceRefusal, repositorySettingsRefusal, type SecretSourceKind } from './repository-settings.ts';
 
@@ -62,10 +62,17 @@ function stepBrowser(policy: LaunchPolicy, step: ProfileStep, profile: ActorProf
   });
 }
 
-export type PlanInput = { profile: ActorProfile; flowServer: McpServerConfig; sshAgentSocket?: string | undefined; permissionMode?: PermissionMode | undefined; uid?: number | undefined };
+export type PlanInput = {
+  profile: ActorProfile;
+  flowServer: McpServerConfig;
+  sshAgentSocket?: string | undefined;
+  permissionMode?: ModeName | undefined;
+  uid?: number | undefined;
+  definition?: ModeLists | undefined;
+};
 
 export function launchPlan(policy: LaunchPolicy, step: ProfileStep, input: PlanInput): LaunchPlan | { refused: string } {
-  const { profile, flowServer, sshAgentSocket, permissionMode, uid } = input;
+  const { profile, flowServer, sshAgentSocket, permissionMode, uid, definition } = input;
   const places = policy.places(step);
   const refusedSource = fileSourceRefusal({ profile, secretSource: policy.secretSource, servers: policy.servers, claudeHome: policy.claudeHome });
   if (refusedSource !== undefined) return { refused: refusedSource };
@@ -89,6 +96,7 @@ export function launchPlan(policy: LaunchPolicy, step: ProfileStep, input: PlanI
     sshAgentSocket,
     permissionMode,
     uid,
+    definition,
   });
   if ('refused' in outcome) return outcome;
   return {

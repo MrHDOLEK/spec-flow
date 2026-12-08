@@ -18,9 +18,24 @@ import {
   type ShownPermission,
   type WordsOutcome,
 } from '../../owner-prompts/prompt-queue.ts';
-import type { ToldWords, LanguageSettings, PermissionMode, PermissionSettings, ProgressEvent, MeterEvent } from '../../core/process-engine/values/index.ts';
-import { DEFAULT_PERMISSIONS, nextMode } from '../../processes/spec-flow/rules/index.ts';
-import { modeSwitchLine } from '../../processes/spec-flow/values/index.ts';
+import {
+  type Answerer,
+  DEFAULT_WAIT_FOR,
+  type HumanRequest,
+  type LanguageSettings,
+  type MeterEvent,
+  type ModeName,
+  type PermissionSettings,
+  type PolicyFacts,
+  type ProgressEvent,
+  type ToldWords,
+} from '../../core/process-engine/values/index.ts';
+import { type AnswerPolicy, nextMode } from '../../core/process-engine/rules/index.ts';
+import { answerPolicyNamed, type ProcessDefinition } from '../../core/process-engine/api/index.ts';
+import { DEFAULT_PERMISSIONS } from '../../processes/spec-flow/rules/index.ts';
+import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
+import { ACTORS, AUTONOMY, modeSwitchLine, REQUEST_KIND, type SpecPlace, type SpecTraits } from '../../processes/spec-flow/values/index.ts';
+import type { WaitingQuestion } from '../../run-stops/owner-waits.ts';
 import type { ProgressSink, RunMeterSink } from '../../core/process-engine/io/index.ts';
 import type { Redactor } from '../../lib/secret-redaction/index.ts';
 import { NoteInbox } from '../../owner-prompts/actor-inbox.ts';
@@ -30,7 +45,7 @@ import { decideStop, suspendLine, type Suspension } from '../../run-stops/named-
 import type { TerminalHosts } from '../../terminal-hosts/terminal-hosts.ts';
 import type { FlowRecord } from '../../processes/spec-flow/io/index.ts';
 import type { LineRecorder } from '../../core/process-engine/storage/index.ts';
-import { ACTORS, logLines } from '../../flow-record/note-format.ts';
+import { logLines } from '../../flow-record/note-format.ts';
 import { SPEC_LOG } from './flow-record-port.ts';
 import { liveAskRoundOpen } from './live-ask-round.ts';
 import { OWNER_WORDS_DETAIL } from './owner-interrupt.ts';
@@ -91,7 +106,12 @@ export type RunControlDeps = {
   checkModelInput?: boolean | undefined;
   permissions?: PermissionSettings | undefined;
   uid?: number | undefined;
+  definition?: SpecFlowDefinition | undefined;
 };
+
+type SpecFlowDefinition = ProcessDefinition<SpecPlace, SpecTraits>;
+
+const HUMAN_ANSWERS: Answerer = { kind: 'human' };
 
 export class RunControl implements LaunchRun, RunPlace {
   readonly specId: string;
@@ -131,8 +151,8 @@ export class RunControl implements LaunchRun, RunPlace {
   readonly #activity: RunActivity;
   readonly #hosts: TerminalHosts;
   readonly #openSessions = new Set<string>();
-  readonly #highestMode: PermissionMode;
-  #mode: PermissionMode;
+  readonly #highestMode: ModeName;
+  #mode: ModeName;
 
   constructor(deps: RunControlDeps, snapshot: RunSnapshot) {
     this.#deps = deps;
@@ -177,12 +197,12 @@ export class RunControl implements LaunchRun, RunPlace {
     deps.terminal.showMode?.(this.#mode);
   }
 
-  permissionMode(): PermissionMode {
+  permissionMode(): ModeName {
     return this.#mode;
   }
 
   switchMode(): string {
-    this.#mode = nextMode(this.#mode, this.#highestMode, this.#deps.uid ?? process.getuid?.());
+    this.#mode = nextMode(this.definition.permissions, this.#mode, this.#highestMode, { uid: this.#deps.uid ?? process.getuid?.() });
     const line = modeSwitchLine(this.#mode);
     this.notice(line);
     this.#deps.terminal.showMode?.(this.#mode);
@@ -234,12 +254,34 @@ export class RunControl implements LaunchRun, RunPlace {
     });
   }
 
-  get auto(): boolean {
-    return this.snapshot.auto;
+  get definition(): SpecFlowDefinition {
+    return this.#deps.definition ?? specFlow;
   }
 
-  get waitFor(): readonly string[] | undefined {
-    return this.#deps.waitFor;
+  get answerPolicy(): AnswerPolicy<SpecPlace, SpecTraits> {
+    const name = this.snapshot.autonomy ?? (this.snapshot.auto ? AUTONOMY.auto : AUTONOMY.noauto);
+    const chosen = answerPolicyNamed(this.definition, name);
+    if (chosen.kind === 'refused') throw new Error(chosen.reason);
+    return chosen.policy;
+  }
+
+  agentsAnswerAt(step: string): boolean {
+    return this.answerPolicy.agentAnswersAt(this.#policyFacts(step, false));
+  }
+
+  humanAnswers(step: string, question: WaitingQuestion, humanRound = false): boolean {
+    const request: HumanRequest = { kind: REQUEST_KIND.question, subkind: question.kind, text: question.text, tags: [] };
+    return this.#answerer(step, request, humanRound).kind === 'human';
+  }
+
+  #answerer(step: string, request: HumanRequest, humanRound: boolean): Answerer {
+    if (!this.snapshot.auto) return HUMAN_ANSWERS;
+    return this.answerPolicy.answerer(request, this.#policyFacts(step, humanRound));
+  }
+
+  #policyFacts(step: string, humanRound: boolean): PolicyFacts<SpecPlace> {
+    const actors: readonly string[] = ACTORS;
+    return { step, stepIndex: actors.indexOf(step), place: { waitFor: this.#deps.waitFor ?? DEFAULT_WAIT_FOR }, humanRound };
   }
 
   get record(): FlowRecord {
@@ -508,7 +550,7 @@ export class RunControl implements LaunchRun, RunPlace {
   }
 
   async stopRequested(noteActor: string, name: string, line: string, entry?: string): Promise<string> {
-    const decision = decideStop(name, line, this.auto);
+    const decision = decideStop(name, line, this.#answerer(noteActor, { kind: REQUEST_KIND.stop, subkind: name, text: line, tags: [] }, false));
     if (decision.kind === 'suspend' && name === 'postmortem-actions' && entry !== undefined) this.snapshot.postmortemEntry = entry;
     if (decision.kind === 'suspend') await this.suspend(noteActor, decision.suspension);
     if (decision.kind === 'listed') await this.own.noteLog(noteActor, decision.logLine);
@@ -528,8 +570,7 @@ export class RunControl implements LaunchRun, RunPlace {
         asker,
         actor: noteActor,
         questions,
-        auto: this.auto && !liveAskRoundOpen(await this.record.noteText(noteActor)),
-        waitFor: this.#deps.waitFor,
+        waits: this.#waits(noteActor, liveAskRoundOpen(await this.record.noteText(noteActor))),
         today: this.today(),
         languages: this.#deps.languages,
       });
@@ -539,6 +580,10 @@ export class RunControl implements LaunchRun, RunPlace {
         this.snapshot.openQuestions = [];
       }
     }
+  }
+
+  #waits(noteActor: string, humanRound: boolean): (question: WaitingQuestion) => boolean {
+    return (question) => this.humanAnswers(noteActor, question, humanRound);
   }
 
   async #askPermission(owner: PromptOwner, permission: ShownPermission): Promise<PermissionOutcome> {

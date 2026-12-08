@@ -42,6 +42,7 @@ export type RunSnapshot = {
   checkedAt: string;
   checkedCounts: Record<string, number>;
   auto: boolean;
+  autonomy?: string;
   findings: Record<string, string>;
   postmortem: 'none' | 'entry' | 'ended' | 'done';
   postmortemEntry?: string;

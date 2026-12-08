@@ -77,6 +77,7 @@ export function vaultSpecRecord(ctx: FlowContext, spec: Spec, closedText = ''): 
         branch: fieldOf(text, 'branch'),
         mode: fieldOf(text, 'mode') || 'session',
         auto: frontmatterHas(linesOf(text), 'auto: true'),
+        autonomy: fieldOf(text, 'autonomy'),
         step: fieldOf(text, 'step'),
         status: fieldOf(text, 'status'),
       };
@@ -102,9 +103,9 @@ export function vaultSpecRecord(ctx: FlowContext, spec: Spec, closedText = ''): 
       await sectionLine(ctx, path(actor), section, text);
     },
     moveCard: (column: BoardColumn) => moveCard(ctx, spec, column, column === 'Done' ? 'x' : ' '),
-    setAuto: async (on) => {
+    setAuto: async (on, autonomy) => {
       held();
-      await setAuto(ctx, spec, on);
+      await setAuto(ctx, spec, on, autonomy);
     },
     autoAnswers: () => autoAnswers(ctx, spec),
     async deleteSummary() {

@@ -12,7 +12,7 @@ const EXTRA_FILE_LIST =
   'clarify, reopened, blocks, gate-step, loop-limit, red-rounds, agents-over-5, public-push, postmortem-actions, permission-prompt, stalled, final-review, close-stopped, usage-limit, foreign-line, context-limit, owner-words';
 
 function provesActorStop(name: ActorCalledStop, line: string) {
-  const decision = decideStop(name, line, false);
+  const decision = decideStop(name, line, { kind: 'human' });
   expect(decision.kind).toBe('suspend');
   if (decision.kind !== 'suspend') return;
   expect(decision.suspension).toEqual({ stop: name, detail: line });
@@ -27,13 +27,13 @@ describe('named stops', () => {
   });
 
   it('named stops: an unknown name or a stop the run owns is refused', () => {
-    expect(decideStop('nap', 'tired', false)).toMatchObject({ kind: 'refused' });
-    expect(decideStop('stalled', 'tired', false)).toEqual({
+    expect(decideStop('nap', 'tired', { kind: 'human' })).toMatchObject({ kind: 'refused' });
+    expect(decideStop('stalled', 'tired', { kind: 'human' })).toEqual({
       kind: 'refused',
       reply: "refused: the run itself stops with 'stalled', an actor does not",
     });
-    expect(decideStop('blocks', '', false)).toMatchObject({ kind: 'refused' });
-    expect(decideStop('blocks', 'one\ntwo', false)).toMatchObject({ kind: 'refused' });
+    expect(decideStop('blocks', '', { kind: 'human' })).toMatchObject({ kind: 'refused' });
+    expect(decideStop('blocks', 'one\ntwo', { kind: 'human' })).toMatchObject({ kind: 'refused' });
   });
 
   it('stop: reopened', () => provesActorStop('reopened', 'Q2 changes the owner answer to A1'));
@@ -47,7 +47,7 @@ describe('named stops', () => {
 
   it('stop: public-push', () => {
     provesActorStop('public-push', 'git push origin zz');
-    expect(decideStop('public-push', 'git push origin zz', true)).toEqual({
+    expect(decideStop('public-push', 'git push origin zz', { kind: 'agent-lists' })).toEqual({
       kind: 'listed',
       logLine: "not pushed, on the final review's list: git push origin zz",
       reply: "not stopped: with auto the push goes on the final review's list. Do not push, and go on.",

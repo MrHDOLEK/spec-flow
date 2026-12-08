@@ -5,12 +5,12 @@ import { randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { type CallbackWatch, missedLine } from '../actor-callbacks/callback-watch.ts';
-import { launchCallbacks } from '../actor-callbacks/launch-callbacks.ts';
+import { type CallLists, launchCallbacks } from '../actor-callbacks/launch-callbacks.ts';
 import { type LaunchPlan, type LaunchPolicy, launchPlan, type PlanInput, type ProfileStep, stepProfile } from '../actor-profiles/launch-plan.ts';
 import { modeOptions } from '../actor-profiles/profile-options.ts';
 import type { TakingInbox } from '../actor-callbacks/told-words.ts';
 import type { ActorServerContext, ActorServerFactory as ServerFactory, RunnerStep } from '../core/process-engine/io/index.ts';
-import { type ActorRole, type AskedQuestion, type AskOwnerResult, type PermissionMode, type ActorProfile, BROWSER_SERVER_NAME, type RunnerEvent } from '../core/process-engine/values/index.ts';
+import { type ActorRole, type AskedQuestion, type AskOwnerResult, type ModeName, type ActorProfile, BROWSER_SERVER_NAME, type RunnerEvent } from '../core/process-engine/values/index.ts';
 import { FLOW_SERVER_NAME } from '../processes/spec-flow/values/index.ts';
 import { actorSystemPrompt } from '../actor-prompts/system-prompt.ts';
 import type { Suspension } from '../run-stops/named-stops.ts';
@@ -57,7 +57,7 @@ export type ActorSshAgentStarter = {
 
 export interface LaunchRun extends PermissionGateRun, LimitedRun {
   readonly specId: string;
-  readonly auto: boolean;
+  readonly answerPolicy: { readonly traits: unknown };
   readonly processes: ActorProcesses;
   readonly launchLog: LaunchLog;
   readonly env: Environment;
@@ -77,7 +77,8 @@ export interface LaunchRun extends PermissionGateRun, LimitedRun {
   readonly agentAborts?: Set<AbortController> | undefined;
   readonly checkModelInput?: boolean | undefined;
   readonly interrupts?: Map<string, () => void> | undefined;
-  permissionMode?(): PermissionMode;
+  readonly definition?: CallLists | undefined;
+  permissionMode?(): ModeName;
   sshKey(name: string): Promise<string>;
   observeStream(owner: string, event: StreamEvent): void;
   suspended(): Suspension | undefined;
@@ -137,7 +138,7 @@ export function actorSdkOptions(run: LaunchRun, step: ActorStep, parts: LaunchPa
     cwd: step.cwd,
     pathToClaudeCodeExecutable: run.claudePath,
     settings: { disableAllHooks: true },
-    ...modeOptions(run.permissionMode?.() ?? 'ask'),
+    ...modeOptions(run.permissionMode?.() ?? 'ask', run.definition),
     allowedTools: [`mcp__${FLOW_SERVER_NAME}__*`],
     strictMcpConfig: true,
     includePartialMessages: true,
@@ -179,7 +180,7 @@ export function actorServerContext(
     actor: step.noteActor,
     role: step.role,
     step: step.step,
-    auto: run.auto,
+    traits: run.answerPolicy.traits,
     redactor: run.redactor,
     askOwner: async (questions) => {
       const result = await run.askOwner({ owner: step.owner, sessionId: sessionId() }, step.noteActor, questions);
@@ -226,7 +227,7 @@ async function prepared(run: LaunchRun, step: ActorStep, flowServer: McpServerCo
       return { refused: `the ssh agent for ${step.owner} did not start: ${errorText(error)}` };
     }
   }
-  const plan = promptedPlan(policy, placed, { profile, flowServer, sshAgentSocket, permissionMode: run.permissionMode?.() });
+  const plan = promptedPlan(policy, placed, { profile, flowServer, sshAgentSocket, permissionMode: run.permissionMode?.(), definition: run.definition });
   if ('refused' in plan) {
     if (sshAgentSocket) await run.sshAgents.stop(step.owner);
     return { refused: plan.refused };
@@ -275,6 +276,7 @@ export async function launchActor(run: LaunchRun, step: ActorStep): Promise<Acto
     sessionId: () => sessionId,
     permissionMinutes: ready.permissionMinutes,
     mode: run.permissionMode?.() ?? 'ask',
+    definition: run.definition,
     inbox: run.inbox,
     modelInputRedactor: run.checkModelInput ? run.redactor : undefined,
     handOff: limit?.guard,
@@ -454,7 +456,7 @@ async function launchMastraAgentIn(run: LaunchRun, step: ActorStep, policy: Laun
   }, () => limit));
   const placed = { ...step, specId: run.specId };
   const profile = stepProfile(policy, placed);
-  const plan = promptedPlan(policy, placed, { profile, flowServer });
+  const plan = promptedPlan(policy, placed, { profile, flowServer, definition: run.definition });
   if ('refused' in plan) return refuse(plan.refused);
   try {
     return await launchPlannedAgent(run, step, { policy, sessionId, refuse, abort, plan, profile, flowServer, placed }, {
