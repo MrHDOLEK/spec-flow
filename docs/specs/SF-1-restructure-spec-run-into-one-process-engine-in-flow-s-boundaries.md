@@ -166,6 +166,7 @@ The developer writes one line per slice here, `- slice <n> ends at <hash>`, afte
 - slice 2 ends at b2ad05a
 - slice 3 ends at 09f2555
 - slice 4 ends at e75b834; the after probe of ADR_0003 sits on it
+- slice 5 ends at ae5b06b
 
 ### Gate
 
