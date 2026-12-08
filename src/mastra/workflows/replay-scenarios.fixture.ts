@@ -36,6 +36,119 @@ async function developerNote(record: FakeFlowRecord): Promise<void> {
   await record.openNote('developer', 'balanced', 'Developer');
 }
 
+function slicePlan(count: number, builtBy = ''): string {
+  const slices = Array.from({ length: count }, (_, index) => `**S${index + 1}, part ${index + 1}**\n\n- [ ] ${index + 1}. build part ${index + 1}`);
+  return [...(builtBy === '' ? [] : [builtBy, '']), ...slices].join('\n\n');
+}
+
+function onceFor(owner: string, act: Script): () => Script {
+  return () => {
+    let done = false;
+    return async (turn) => {
+      if (done || turn.step.owner !== owner) return undefined;
+      done = true;
+      return act(turn);
+    };
+  };
+}
+
+const AT_THE_DEVELOPER = { step: 'developer', status: 'doing' } as const;
+
+const SLICES_JOIN: ReplayScenario = {
+  name: 'two slices run and join',
+  spec: AT_THE_DEVELOPER,
+  plan: TWO_SLICES,
+  notes: developerNote,
+  calls: [{ kind: 'start', last: 'postmortem' }],
+};
+
+const STALLED_SLICE: ReplayScenario = {
+  name: 'a stalled slice suspends, and the resume restarts it',
+  spec: AT_THE_DEVELOPER,
+  plan: TWO_SLICES,
+  notes: developerNote,
+  script: () => {
+    let stalled = false;
+    return async (turn) => {
+      if (stalled || turn.step.owner !== 'S2') return undefined;
+      stalled = true;
+      await turn.stop({ stop: 'stalled', detail: 'no output for 30 minutes' });
+      return ended();
+    };
+  },
+  calls: [
+    { kind: 'start', last: 'postmortem' },
+    { kind: 'resume', last: 'postmortem' },
+  ],
+};
+
+export const SLICE_SCENARIOS: readonly ReplayScenario[] = [
+  SLICES_JOIN,
+  STALLED_SLICE,
+  {
+    name: 'three slices over two agents at once run in two rounds',
+    spec: AT_THE_DEVELOPER,
+    plan: slicePlan(3, '**Built by:** an orchestrator over 2 agents (owner, 2026-12-01)'),
+    notes: developerNote,
+    calls: [{ kind: 'start', last: 'postmortem' }],
+  },
+  {
+    name: 'six slices with no count suspend, and the resume asks the count and runs them in rounds',
+    spec: AT_THE_DEVELOPER,
+    plan: slicePlan(6),
+    notes: developerNote,
+    calls: [
+      { kind: 'start', last: 'postmortem' },
+      { kind: 'resume', last: 'postmortem', answers: [{ key: 'count', words: '4' }] },
+    ],
+  },
+  {
+    name: 'a slice at its usage limit stops the first round, and the resume runs the half-done set',
+    spec: AT_THE_DEVELOPER,
+    plan: slicePlan(3, '**Built by:** an orchestrator over 2 agents (owner, 2026-12-01)'),
+    notes: developerNote,
+    script: onceFor('S2', async (turn) => {
+      await turn.stop({ stop: 'usage-limit', detail: 'at 12:00' });
+      return ended();
+    }),
+    calls: [
+      { kind: 'start', last: 'postmortem' },
+      { kind: 'resume', last: 'postmortem' },
+    ],
+  },
+  {
+    name: 'a failed slice fails the spec after the other slice ends',
+    spec: AT_THE_DEVELOPER,
+    plan: TWO_SLICES,
+    notes: developerNote,
+    script: onceFor('S1', async () => ({ kind: 'failed', sessionId: '', reason: 'the slice broke' })),
+    calls: [{ kind: 'start', last: 'postmortem' }],
+  },
+  {
+    name: 'a slice that asks the away owner suspends, and the answered resume finishes the set',
+    spec: AT_THE_DEVELOPER,
+    plan: TWO_SLICES,
+    notes: developerNote,
+    script: onceFor('S1', async (turn) => {
+      await turn.record.setSection('developer', 'Clarify', '### A1 — keep the store?\n**Answer:** —');
+      await turn.ask([STORE_QUESTION]);
+      return ended('asked the owner');
+    }),
+    calls: [
+      { kind: 'start', last: 'postmortem' },
+      { kind: 'resume', last: 'postmortem', answers: [{ key: 'keep', words: 'keep it' }] },
+    ],
+  },
+  {
+    name: 'the join sends a slice back, and only that slice runs again',
+    spec: AT_THE_DEVELOPER,
+    plan: TWO_SLICES,
+    notes: developerNote,
+    script: onceAt('developer', 'control', async () => ended('slice back: S2: the printer drops the last line')),
+    calls: [{ kind: 'start', last: 'postmortem' }],
+  },
+];
+
 export const REPLAY_SCENARIOS: readonly ReplayScenario[] = [
   { name: 'a spec runs from the analyst to the post-mortem', calls: [{ kind: 'start', last: 'postmortem' }] },
   {
@@ -107,32 +220,8 @@ export const REPLAY_SCENARIOS: readonly ReplayScenario[] = [
       { kind: 'resume', last: 'postmortem', acceptLines: true },
     ],
   },
-  {
-    name: 'two slices run and join',
-    spec: { step: 'developer', status: 'doing' },
-    plan: TWO_SLICES,
-    notes: developerNote,
-    calls: [{ kind: 'start', last: 'postmortem' }],
-  },
-  {
-    name: 'a stalled slice suspends, and the resume restarts it',
-    spec: { step: 'developer', status: 'doing' },
-    plan: TWO_SLICES,
-    notes: developerNote,
-    script: () => {
-      let stalled = false;
-      return async (turn) => {
-        if (stalled || turn.step.owner !== 'S2') return undefined;
-        stalled = true;
-        await turn.stop({ stop: 'stalled', detail: 'no output for 30 minutes' });
-        return ended();
-      };
-    },
-    calls: [
-      { kind: 'start', last: 'postmortem' },
-      { kind: 'resume', last: 'postmortem' },
-    ],
-  },
+  SLICES_JOIN,
+  STALLED_SLICE,
   {
     name: 'a critic asks the owner, who is away, and the answered resume goes on',
     script: () => {

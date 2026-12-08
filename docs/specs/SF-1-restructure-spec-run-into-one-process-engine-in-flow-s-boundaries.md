@@ -146,7 +146,7 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
   - From the slice 6 review: the `TurnHost` of `AgentTurn` treats an `away` answer of `askHuman` as `owner-permission.ts:65-66` does today. It suspends at `permission-prompt` and aborts the turn, and it logs a `withdrawn` answer · proved by a test
   - From the slice 6 review: `mastraTurnRunner` starts a new session for a `fresh` request, as `CodingAgentRunner` does, and the contract holds it · proved by `agent runner contract`
   - From the slice 6 review: one `handOffMarkOf(limit)` and one refusal text in `E/values` replace the three copies in `outcome-turn-ends.ts`, `coding-agent-runner.ts` and `mastra-turn-runner.ts`, and in `turn-calls.ts` and `agent-approval.ts` · proved by `agent runner contract`
-- [ ] 46. 13c: `ParallelSteps` — D6, Done 21 · proved by `replay 13c`
+- [x] 46. 13c: `ParallelSteps` — D6, Done 21 · proved by `replay 13c`
 - [ ] 47. 13d: `HumanGate` with today's forced suspends — D6, D24, Done 21 · proved by `replay 13d`
 
 ### Slice 13, one agent
@@ -254,3 +254,4 @@ Places: this Mac, with Obsidian open on the vault `Manager` and the plugin on `1
 - 2026-12-08 20:01 — slice 11 done at 50f738a, slice 12 next
 - 2026-12-08 20:50 — slice 12 done at f6d138f, slice 13a next
 - 2026-12-08 21:23 — slice 13a done at b52494e, slice 13b next
+- 2026-12-08 22:24 — slice 13b done at 13d86e8, slice 13c next

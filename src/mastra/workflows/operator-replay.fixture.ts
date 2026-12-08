@@ -5,7 +5,7 @@ import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import { vi } from 'vitest';
 import type { ActorStep } from '../../actor-launch/actor-launch.ts';
 import { ActorProcesses, LaunchLog } from '../../adapters/coding-agent/index.ts';
-import { AgentTurn, DecidedLoop, RoutedSteps, SecondOpinion, TaskStep } from '../../core/process-engine/operators/index.ts';
+import { AgentTurn, DecidedLoop, ParallelSteps, RoutedSteps, SecondOpinion, TaskStep } from '../../core/process-engine/operators/index.ts';
 import { ExecutionScope } from '../../core/process-engine/runtime/index.ts';
 import type { OperatorFlags } from '../../core/process-engine/values/index.ts';
 import type { RunStep } from '../../flow-order/actor-order.ts';
@@ -57,6 +57,7 @@ const OPERATOR_PASSES = {
   AgentTurn: () => vi.spyOn(AgentTurn.prototype, 'take'),
   SecondOpinion: () => vi.spyOn(SecondOpinion.prototype, 'opinion'),
   TaskStep: () => vi.spyOn(TaskStep.prototype, 'run'),
+  ParallelSteps: () => vi.spyOn(ParallelSteps.prototype, 'steps'),
 } as const;
 
 export type OperatorName = keyof typeof OPERATOR_PASSES;

@@ -14,6 +14,8 @@ export type { StepRoutes } from './routed-steps.ts';
 export { RoutedSteps } from './routed-steps.ts';
 export type { BranchEnd, Decided, LoopBranches } from './decided-loop.ts';
 export { DecidedLoop, ONWARD } from './decided-loop.ts';
+export type { StepBranches } from './parallel-steps.ts';
+export { ParallelSteps } from './parallel-steps.ts';
 export type { TurnFollowing, TurnParts } from './agent-turn/agent-turn.ts';
 export { AgentTurn, TURN_DONE } from './agent-turn/agent-turn.ts';
 export type { OpinionParts } from './agent-turn/second-opinion.ts';

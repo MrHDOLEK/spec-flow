@@ -1410,6 +1410,50 @@ Decisions of slice 13b:
 - Left: `CodingAgentRunner` does not apply the profile limits yet (task 45, first item). The runner needs the rule
   matcher of `actor-callbacks`, and a real refusal needs the real CLI. It goes with the runner swap of slice 13.
 
+What slice 13c built:
+
+- `ParallelSteps` (`E/operators/parallel-steps.ts:11`) asks `lead` of its `StepBranches` (`:5`) for the branches. It
+  runs them at once, at most as many as the lead's concurrency, and at least one. After the last branch ends, it
+  passes their results to `join` in item order. A lead that ends returns its end and runs no branch. After a branch
+  throws, no lane takes a new item (`failed`, `:27`).
+- The setting `engine.operators.parallelSteps` (`E/values/operator-flags.ts:13`, `config/defaults.yaml:104`).
+- With `engine`, `#slices` (`run-engine.ts:1025`) runs on `ParallelSteps` through `#sliceBranches` (`:1034`). The
+  lead is `#sliceLead` (`:959`), cut to the first `concurrency` open slices. Each branch is `runSlice` (`:984`), and
+  the join is `#slicesSettled` (`:1018`). With `legacy`, the old `Promise.all` runs.
+- The replay fixture watches `ParallelSteps.steps` (`operator-replay.fixture.ts:60`). `SLICE_SCENARIOS`
+  (`replay-scenarios.fixture.ts:85`) holds the two slice scenarios of 13a and six more:
+  - three slices over two agents, and six slices with no count
+  - a slice at its usage limit, with a resume of the half-done set
+  - a failed slice, a slice that asks the away owner, and a slice that the join sends back
+- `replay 13c` (`src/mastra/workflows/parallel-steps-replay.test.ts:10`) records them with the flag at `legacy` and
+  replays them at `engine`, the other flags at `engine`. The unit test `parallel steps` holds the concurrency, the
+  join order, the stop after a failed branch and the ended lead.
+- `RunControl` keeps the pending writes of a session start per owner (`run-control.ts:150`, `#written` at `:447`).
+  `#closed` (`run-engine.ts:590`) waits only for the writes of its own owner, through `sessionSettled`
+  (`run-control.ts:580`). `settled` (`:576`) still waits for the writes of every owner, before a suspension.
+- `replay 13b` (`agent-turn-replay.test.ts:75`) also replays the six new slice scenarios. It watches only
+  `AgentTurn` there, because a failed slice ends the spec before any `SecondOpinion` or `TaskStep`.
+
+Decisions of slice 13c:
+
+- Decision: the lead passes one round, the first `concurrency` open slices. Options: all open slices in a pool of
+  `concurrency`, or one round per pass. The legacy path runs one round, then asks `#phase` and `#sliceLead` again.
+  With more open slices than the count, a pool changes the order of the saves.
+- Decision: the workflow host keeps its `foreach` step. Options: run the host's round on `ParallelSteps`, or bind the
+  slices that `runUntil` runs itself. The host's lead, slice and join steps are the plan's host steps of a parallel
+  node (`E/planning/host-steps.ts:14`). The host runs the items there.
+- Decision: a branch that throws rejects the step at once, as `Promise.all` did. Options: wait for every branch, then
+  throw. A wait moves the moment of the failed row.
+- Decision: the run row holds no `operatorFlags`. The binding calls the same methods in the same order, so the stored
+  state stays the same.
+- Decision: each turn drains only the writes of its own session. Options: one drain for all turns, or a binding that
+  starts `#closed` in the tick the launch ends. With one drain, the first turn to close took the writes of every open
+  session, and the next turn went on at once. The `AgentTurn` path takes one more microtask step, so slices saved
+  `done` in another order than on the legacy path. A drain per owner makes the order the same on both paths and keeps
+  the operator generic. The legacy recordings of the slice scenarios change: slices now save `done` in plan order.
+- Left: in one round every slice starts at once, so `#notStarted` stops a later slice only in the host's `foreach`. No
+  replay reaches it.
+
 ### Slice 13 — tasks, files owned, proofs, Must not
 
 One agent. It owns these files:

@@ -492,6 +492,7 @@ describe('stored names', () => {
         'rules.denyRead',
         'engine.operators.routedSteps',
         'engine.operators.agentTurn',
+        'engine.operators.parallelSteps',
       ],
       actors: ['analyst', 'researcher', 'architect', 'developer', 'qa', 'critic', 'close', 'postmortem'],
       actor: [

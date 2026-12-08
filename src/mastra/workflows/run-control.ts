@@ -147,7 +147,7 @@ export class RunControl implements LaunchRun, RunPlace {
   readonly #recorded: RecordedAppend<WrittenLine>;
   readonly #grants = new Set<string>();
   readonly #pending: PendingPrompt[] = [];
-  readonly #writes: Promise<void>[] = [];
+  readonly #writes = new Map<string, Promise<void>[]>();
   #first: Suspension | undefined;
   #suspending: Promise<void> | undefined;
   #hangingUp = false;
@@ -436,16 +436,16 @@ export class RunControl implements LaunchRun, RunPlace {
     const known = this.snapshot.sessions[owner];
     this.apply({ kind: 'entry-set', field: 'sessions', key: owner, entry: { role: 'actor', noteActor: owner, ...known, sessionId } });
     if (known?.role === 'slice' && known.sessionId !== sessionId) {
-      this.#writes.push(
-        this.own.noteLog(known.noteActor, `slice started: ${owner}: worktree ${known.worktree ?? ''}, session ${sessionId}`),
-      );
+      this.#written(owner, this.own.noteLog(known.noteActor, `slice started: ${owner}: worktree ${known.worktree ?? ''}, session ${sessionId}`));
     }
     this.#activity.started(owner, this.#pids());
     this.#openSessions.add(owner);
     this.#progress(owner, `started: session ${sessionId}`);
-    this.#writes.push(this.#showStep(owner));
-    this.#writes.push(this.#requeueWords(owner));
-    this.#writes.push(this.save());
+    this.#written(owner, this.#showStep(owner), this.#requeueWords(owner), this.save());
+  }
+
+  #written(owner: string, ...writes: Promise<void>[]): void {
+    this.#writes.set(owner, [...(this.#writes.get(owner) ?? []), ...writes]);
   }
 
   #showStep(owner: string): Promise<void> {
@@ -574,7 +574,14 @@ export class RunControl implements LaunchRun, RunPlace {
   }
 
   async settled(): Promise<void> {
-    while (this.#writes.length > 0) await Promise.all(this.#writes.splice(0));
+    while (this.#writes.size > 0) await Promise.all([...this.#writes.keys()].map((owner) => this.sessionSettled(owner)));
+  }
+
+  async sessionSettled(owner: string): Promise<void> {
+    for (let writes = this.#writes.get(owner); writes !== undefined; writes = this.#writes.get(owner)) {
+      this.#writes.delete(owner);
+      await Promise.all(writes);
+    }
   }
 
   async stopRequested(noteActor: string, name: string, line: string, entry?: string): Promise<string> {

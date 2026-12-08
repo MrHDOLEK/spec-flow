@@ -44,9 +44,11 @@ import {
   type LoopBranches,
   ONWARD,
   type OpinionParts,
+  ParallelSteps,
   RoutedSteps,
   SecondOpinion,
   type SequenceRecord,
+  type StepBranches,
   type StepRoutes,
   stepContext,
   TaskStep,
@@ -587,7 +589,7 @@ export class SpecRunEngine {
 
   async #closed(step: ActorStep): Promise<void> {
     this.#control.sessionClosed(step.owner);
-    await this.#control.settled();
+    await this.#control.sessionSettled(step.owner);
   }
 
   async #guard(actor: string, attempt: () => Promise<GuardResult>): Promise<EngineResult | 'passed'> {
@@ -1013,7 +1015,7 @@ export class SpecRunEngine {
     return run;
   }
 
-  async #slicesSettled(actor: Actor, runs: SliceRun[]): Promise<EngineResult | undefined> {
+  async #slicesSettled(actor: Actor, runs: readonly SliceRun[]): Promise<EngineResult | undefined> {
     if (this.#control.suspended()) return this.#finishSuspend();
     const failed = runs.find((run) => run.kind === 'failed');
     if (failed) return this.#fail(actor, `slice ${failed.slice} failed: ${this.#shownCut(failed.reason ?? '', 160)}`);
@@ -1021,11 +1023,25 @@ export class SpecRunEngine {
   }
 
   async #slices(actor: Actor): Promise<EngineResult | undefined> {
+    if (this.#control.operators.parallelSteps === ENGINE_PATH) return new ParallelSteps(this.#sliceBranches(actor)).steps();
     const lead = await this.#sliceLead(actor);
     if (lead.kind === 'result') return lead.result;
     this.#sliceStop = undefined;
     const runs = await Promise.all(lead.slices.slice(0, lead.concurrency).map((slice) => this.runSlice(slice)));
     return this.#slicesSettled(actor, runs);
+  }
+
+  #sliceBranches(actor: Actor): StepBranches<PlannedSlice, SliceRun, EngineResult | undefined> {
+    return {
+      lead: async () => {
+        const lead = await this.#sliceLead(actor);
+        if (lead.kind === 'result') return { kind: 'ended', end: lead.result };
+        this.#sliceStop = undefined;
+        return { kind: 'branches', items: lead.slices.slice(0, lead.concurrency), concurrency: lead.concurrency };
+      },
+      branch: (slice) => this.runSlice(slice),
+      join: (runs) => this.#slicesSettled(actor, runs),
+    };
   }
 
   async developerLead(): Promise<DeveloperLead> {

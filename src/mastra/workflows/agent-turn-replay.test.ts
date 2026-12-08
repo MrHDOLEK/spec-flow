@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { OperatorFlags } from '../../core/process-engine/values/index.ts';
 import { ended } from './actor-script.fixture.ts';
 import { type ReplayScenario, replayTrace, shadowLog } from './operator-replay.fixture.ts';
-import { onceAt, REPLAY_SCENARIOS } from './replay-scenarios.fixture.ts';
+import { onceAt, REPLAY_SCENARIOS, SLICE_SCENARIOS } from './replay-scenarios.fixture.ts';
 
-const RECORDED: OperatorFlags = { routedSteps: 'engine', agentTurn: 'legacy' };
-const REPLAYED: OperatorFlags = { routedSteps: 'engine', agentTurn: 'engine' };
+const RECORDED: OperatorFlags = { routedSteps: 'engine', agentTurn: 'legacy', parallelSteps: 'engine' };
+const REPLAYED: OperatorFlags = { routedSteps: 'engine', agentTurn: 'engine', parallelSteps: 'engine' };
 const WATCHED = ['AgentTurn', 'SecondOpinion', 'TaskStep'] as const;
+const SLICE_WATCHED = ['AgentTurn'] as const;
 
 const TURN_SCENARIOS: readonly ReplayScenario[] = [
   {
@@ -67,6 +68,14 @@ describe('replay 13b', () => {
     const recorded = await replayTrace(scenario, RECORDED, WATCHED);
 
     const replayed = await replayTrace(scenario, REPLAYED, WATCHED);
+
+    expect(shadowLog(recorded, replayed)).toEqual([]);
+  });
+
+  it.each(SLICE_SCENARIOS.filter((scenario) => !REPLAY_SCENARIOS.includes(scenario)))('$name: the replay of the slices through AgentTurn leaves the shadow log empty', async (scenario) => {
+    const recorded = await replayTrace(scenario, RECORDED, SLICE_WATCHED);
+
+    const replayed = await replayTrace(scenario, REPLAYED, SLICE_WATCHED);
 
     expect(shadowLog(recorded, replayed)).toEqual([]);
   });

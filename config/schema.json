@@ -2072,11 +2072,19 @@
                 "legacy",
                 "engine"
               ]
+            },
+            "parallelSteps": {
+              "type": "string",
+              "enum": [
+                "legacy",
+                "engine"
+              ]
             }
           },
           "required": [
             "routedSteps",
-            "agentTurn"
+            "agentTurn",
+            "parallelSteps"
           ],
           "additionalProperties": false
         }

@@ -178,13 +178,22 @@ The engine's `operators` layer also holds the three operators of a turn:
 
 - `AgentTurn` in `operators/agent-turn` opens a turn, starts its `AgentRunner` and shuts the turn. Then it asks the
   follow-up whether to run another turn. An away answer of `askHuman` runs the binding's away part and aborts the turn.
-- `SecondOpinion` asks a fresh turn when it is due and keeps the findings of an ended turn.
+- `SecondOpinion` keeps the findings of an ended turn. When a fresh turn is due, it asks for one.
 - `TaskStep` runs its work parts in order until one ends the step.
 
 The setting `engine.operators.agentTurn` chooses the path of the legacy engine. With `engine`, each launch runs on
 `AgentTurn`, each critic on `SecondOpinion`, and each entry of a step on `TaskStep`. The legacy launch runs as the
 runner `LaunchedRunner` in `src/actor-launch/launched-runner.ts` until slice 13. The test `replay 13b` compares the two
 paths, as `replay 13a` does.
+
+The engine's `operators` layer also holds `ParallelSteps`. It asks its lead for the branches and runs them at once, at
+most as many as the lead's concurrency. It joins their results in item order after the last branch ends. A lead that
+ends runs no branch. After a branch throws, it starts no new branch.
+
+The setting `engine.operators.parallelSteps` chooses the path of the legacy engine. With `engine`, the slices that
+`runUntil` runs itself run on `ParallelSteps`. With `legacy`, the old `Promise.all` runs them. A developer round of the
+workflow host runs its slices in its own `foreach` step on both paths (`src/bridges/workflow-host/spec-run.ts`). The
+test `replay 13c` compares the two paths over the slice scenarios.
 
 The engine's `io` layer also holds the port `LiveExecutions`. It lists the keys of the executions that are not over.
 `liveExecutionsOver` of the engine's `api` binds it to `ExecutionStatus.live()` of the engine's `runtime`.
@@ -362,7 +371,7 @@ More rules and the check that holds each:
 | A command is one file `src/command-line/commands/<command>.ts` that exports `command`. `command-loaders.ts` lists it, or `command-table.ts` for `completion`.     | `src/command-line/commands/command-metadata.test.ts` and the test `help lists every command`                               |
 | An import names its `.ts` extension and uses `import type` for a type. The code has no `enum`, no `namespace`, no `import … = require` and no parameter property. | `npm run typecheck`, with `allowImportingTsExtensions`, `verbatimModuleSyntax` and `erasableSyntaxOnly` in `tsconfig.json` |
 | After each change of the configuration schema, `npm run config-schema` writes `config/schema.json` again.                                                         | the test `config: schema.json is current` in `src/command-line/commands/config.test.ts`                                    |
-| On every recorded scenario, an operator path runs each side effect as often as the legacy path does, and in the same order.                                       | the tests `replay 13a` and `replay 13b` in `src/mastra/workflows/`                                                         |
+| On every recorded scenario, an operator path runs each side effect as often as the legacy path does, and in the same order.                                       | the tests `replay 13a`, `replay 13b` and `replay 13c` in `src/mastra/workflows/`                                           |
 
 ## Place exclusions
 

@@ -10,6 +10,7 @@ export const operatorFlags = z
   .object({
     routedSteps: z.enum(OPERATOR_PATHS),
     agentTurn: z.enum(OPERATOR_PATHS),
+    parallelSteps: z.enum(OPERATOR_PATHS),
   })
   .strict();
 
