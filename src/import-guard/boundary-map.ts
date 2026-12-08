@@ -290,7 +290,7 @@ export const NAME_RULES: readonly NameRule[] = [
 
 export const STATE_WRITE_ROOTS = ['state', 'snapshot', 'execution'] as const;
 
-export const STATE_WRITE_SCOPE: readonly string[] = Object.values(ROOTS);
+export const STATE_WRITE_SCOPE: readonly string[] = [...Object.values(ROOTS), LEGACY_ENGINE];
 
 export const HERITAGE_SCOPE: readonly string[] = ['src'];
 

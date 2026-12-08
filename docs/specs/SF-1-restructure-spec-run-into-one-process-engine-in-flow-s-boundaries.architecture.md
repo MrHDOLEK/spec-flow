@@ -1161,6 +1161,50 @@ One agent. It owns the legacy engine's 40 writes, `evolve`, the events and check
 - **Must not.** Check 13 has no place exclusion.
 - **Check 13.** The slice adds `src/mastra/workflows` to the roots of check 13 in the boundary map.
 
+What slice 11 built:
+
+- `StateEvent<State>` (`E/values/state-events.ts:40`) names each kind of change of a state: `fields-set`,
+  `entry-set`, `entry-changed`, `entry-dropped`, `element-added`, `element-removed`, and the two kinds of
+  `SequenceEvent`. The `SequenceEvent` kinds belong only to a state with a `sequences` field (`:47`).
+- `evolve(state, event)` (`E/reducers/evolve.ts:41`) returns a new state and never changes the old one. A change of a
+  missing entry leaves it missing. A removed element drops the first element with the same data.
+- `ExecutionScope.apply(event)` (`E/runtime/execution-scope.ts:34`) folds the event into the state it holds. An
+  optional third argument of the constructor sees each applied event.
+- `RunControl.apply` (`src/mastra/workflows/run-control.ts:318`) passes a `RunEvent`
+  (`src/mastra/workflows/run-store.ts:59`) on to the scope.
+- `DeepReadonly<Value>` (`E/values/deep-readonly.ts:1`) makes every field, entry and list of a value read-only.
+  `RunControl.snapshot` (`run-control.ts:314`) and `ExecutionScope.state` (`E/runtime/execution-scope.ts:30`) return
+  it, so the type check refuses a write at any depth and a list method such as `push`. A reader that needs a mutable
+  value takes a copy: `#reaskQuestions` in `run-engine.ts` copies the questions and their options.
+- The `checkedCounts` count of `openNote` (`run-control.ts:352-353`) now lands in the current state. Before, it could
+  land in an object that `baseline` replaced during the `await`.
+- The legacy engine had 52 direct writes: 43 through a `snapshot` chain and 9 through an alias of `findings`,
+  `sessions` or a session record. 48 are now `apply` calls. The four writes of the notes place in `run-session.ts:157`
+  became the object that opens the scope.
+- Check 13 covers `src/mastra/workflows` (`src/import-guard/boundary-map.ts:293`), with no place exclusion.
+- `src/mastra/workflows/run-engine.test.ts:1622` holds the proof `recorded events give the snapshot`, and `:1652` the
+  proof `interleaving`. Its slice S1 records whether S2 was done when its wait ended, so a run of the slices one after
+  the other fails it. `E/reducers/evolve.test.ts` holds the two edge cases of `evolve`.
+
+Decisions of slice 11:
+
+- Decision: the events describe changes of fields, entries and elements, not spec flow facts. Options: these generic
+  kinds, or one named event per spec flow change. The state type `RunSnapshot` lives in the legacy engine and imports
+  folders of today, so the engine cannot name its fields. The generic kinds keep `evolve` free of process words.
+- Decision: `evolve` is pure and the scope swaps the state on each `apply`. Options: a pure `evolve`, or one that
+  changes the state in place. A pure one matches the `Evolve<State>` sketch and lets the proof fold the events.
+- Decision: `apply` is synchronous and saves nothing. Options: an `apply` that saves, as the step scope sketch shows,
+  or the legacy `save` calls as they are. The legacy calls keep their save points, so no row changes its timing.
+- Decision: a reader reads `RunControl.snapshot` again after each `await`. An alias read before an `await` saw later
+  changes only while the state was one object. `checkForeign`, `#progressMark`, `#postmortemTurn`, `runSlice` and
+  `#joinSlices` changed for this.
+- Decision: the count is 52, not 40. The same search over `4b9efb0` finds 41. Slice 10 added the `sequences` write,
+  and the alias writes were not in the count.
+- Decision: the proof `interleaving` holds a slice turn until the other slice is done. A lost change makes the run
+  start the other slice again, so the proof counts the slice turns as well as the saved row.
+- Left: check 13 sees only a target that starts with `state`, `snapshot` or `execution`. The type `DeepReadonly`
+  holds the other targets, and the reviewer holds a write through a cast.
+
 ### Slice 12 — tasks, files owned, proofs, Must not
 
 One agent. It owns these files:

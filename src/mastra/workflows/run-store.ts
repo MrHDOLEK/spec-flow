@@ -3,7 +3,7 @@ import type { AskedQuestion } from '../../owner-prompts/ask-owner.ts';
 import type { NotesBackendKind } from '../../core/process-engine/io/index.ts';
 import type { NamedStop } from '../../run-stops/named-stops.ts';
 import { alive } from '../../lib/spawned-programs/index.ts';
-import type { RunStatus, Sequences } from '../../core/process-engine/values/index.ts';
+import type { DeepReadonly, RunStatus, Sequences, StateEvent } from '../../core/process-engine/values/index.ts';
 import { ExecutionRegistry } from '../../core/process-engine/runtime/index.ts';
 import type { Redactor } from '../../lib/secret-redaction/index.ts';
 import type { OpenedRun } from './run-session.ts';
@@ -56,6 +56,8 @@ export type RunSnapshot = {
   vaultName?: string;
 };
 
+export type RunEvent = StateEvent<RunSnapshot>;
+
 export function newRunId(specId: string): string {
   return `${specId}-${Date.now().toString(36)}-${process.pid}`;
 }
@@ -88,13 +90,13 @@ export interface RunStore {
 
 export const LIVE_RUNS = new ExecutionRegistry<undefined, OpenedRun>();
 
-export function readStatus(snapshot: RunSnapshot): RunStatus {
+export function readStatus(snapshot: DeepReadonly<RunSnapshot>): RunStatus {
   if (snapshot.status !== 'running') return snapshot.status;
   if (snapshot.pid === process.pid) return LIVE_RUNS.claimed(snapshot.runId) ? 'running' : 'interrupted';
   return alive(snapshot.pid) ? 'running' : 'interrupted';
 }
 
-export function statusLine(snapshot: RunSnapshot): string {
+export function statusLine(snapshot: DeepReadonly<RunSnapshot>): string {
   const status = snapshot.pid === process.pid ? snapshot.status : readStatus(snapshot);
   const place = [snapshot.actor && `actor ${snapshot.actor}`, snapshot.step && `step ${snapshot.step}`].filter(Boolean).join(', ');
   const stop = snapshot.stop ? `, stop ${snapshot.stop}: ${snapshot.stopDetail ?? ''}` : '';

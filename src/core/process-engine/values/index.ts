@@ -41,3 +41,5 @@ export { ENGINE_SETTINGS, placedPaths, positiveWhole, settingNames } from './set
 export type { ContextHit, FoundText, KnowledgeTexts } from './knowledge-texts.ts';
 export type { SequenceEvent, SequenceFacts, SequenceProgress, Sequences } from './sequence-progress.ts';
 export { NO_PROGRESS } from './sequence-progress.ts';
+export type { StateEvent } from './state-events.ts';
+export type { DeepReadonly } from './deep-readonly.ts';

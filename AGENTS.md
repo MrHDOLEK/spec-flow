@@ -159,6 +159,8 @@ The engine's `runtime` layer holds the claim and the open executions:
   host run.
 - `ExecutionScope` holds the state and its one save path. The claim is its first resource, so its release is the last
   close.
+- `ExecutionScope.apply(event)` is the one way to change the state. It folds a `StateEvent` of the engine's `values`
+  into the state with `evolve` of the engine's `reducers`.
 - `RecordedAppend` saves an own line as claimed before the document gets the line.
 - `EngineConfig` names the parts that the start-up passes in, such as `humanChannels`.
 - `hangupHandler` and `serveHangup` run the hang-up steps. They take their deadline from a `Clock`.
@@ -268,6 +270,17 @@ holds these forms:
 - a tagged template
 - a word in a template string with two or more line breaks before it or after it
 - a word right after an escape sequence, such as `'\nspec'`
+
+Check 13 also covers the legacy engine `src/mastra/workflows`. It sees an assignment, a `++`, a `--` and a
+`delete`. The target of the write starts with `state`, `snapshot` or `execution`. The check skips a leading `this.`.
+It misses these forms:
+
+- a target with another first name, such as `this.#control.snapshot…` or `run.control.snapshot…`
+- a method that changes a list, such as `snapshot.writtenLines.push(…)`
+
+The legacy engine changes its row only through `RunControl.apply(event)`, which calls `ExecutionScope.apply`.
+`RunControl.snapshot` and `ExecutionScope.state` return the engine type `DeepReadonly`. So the type check refuses the
+forms that check 13 misses, at any depth. The reviewer holds a write through a cast.
 
 The tools run as follows:
 

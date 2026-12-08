@@ -20,6 +20,7 @@ import {
 } from '../../owner-prompts/prompt-queue.ts';
 import {
   type Answerer,
+  type DeepReadonly,
   DEFAULT_WAIT_FOR,
   type HumanRequest,
   type LanguageSettings,
@@ -50,7 +51,7 @@ import { SPEC_LOG } from './flow-record-port.ts';
 import { liveAskRoundOpen } from './live-ask-round.ts';
 import { OWNER_WORDS_DETAIL } from './owner-interrupt.ts';
 import { runNote } from './run-note.ts';
-import { type PendingPrompt, type RunSnapshot, type RunStore, statusLine, type WrittenLine } from './run-store.ts';
+import { type PendingPrompt, type RunEvent, type RunSnapshot, type RunStore, statusLine, type WrittenLine } from './run-store.ts';
 import { errorText } from '../../lib/error-text/index.ts';
 import type { ContextLimitPlace } from '../../actor-launch/launch-context-limit.ts';
 import type { ClaudeAccounts } from '../../adapters/agent-accounts/index.ts';
@@ -135,7 +136,6 @@ export class RunControl implements LaunchRun, RunPlace {
   readonly promptQueue: PromptQueue;
   readonly queue: PermissionAsker;
   readonly own: SpecRunRecord;
-  readonly snapshot: RunSnapshot;
   readonly inbox: NoteInbox;
   observation: RunObservation | undefined;
   readonly #deps: RunControlDeps;
@@ -159,18 +159,16 @@ export class RunControl implements LaunchRun, RunPlace {
   constructor(deps: RunControlDeps, opened: RunSnapshot | ExecutionScope<RunSnapshot>) {
     this.#deps = deps;
     this.#scope = opened instanceof ExecutionScope ? opened : new ExecutionScope(opened, (snapshot) => deps.store.put(snapshot));
-    const snapshot = this.#scope.state;
-    this.snapshot = snapshot;
-    this.specId = snapshot.specId;
+    this.specId = this.#scope.state.specId;
     this.#recorded = new RecordedAppend<WrittenLine>({
       lines: {
         claim: (note, line) => {
           const written = { note, line };
-          this.snapshot.writtenLines.push(written);
+          this.apply({ kind: 'element-added', field: 'writtenLines', element: written });
           return written;
         },
         withdraw: (written) => {
-          this.snapshot.writtenLines = this.snapshot.writtenLines.filter((entry) => entry !== written);
+          this.apply({ kind: 'element-removed', field: 'writtenLines', element: written });
         },
       },
       save: (line) => this.#saveRecord(line),
@@ -313,6 +311,14 @@ export class RunControl implements LaunchRun, RunPlace {
     return this.#deps.today();
   }
 
+  get snapshot(): DeepReadonly<RunSnapshot> {
+    return this.#scope.state;
+  }
+
+  apply(event: RunEvent): void {
+    this.#scope.apply(event);
+  }
+
   async save(): Promise<void> {
     await this.#scope.save();
   }
@@ -343,7 +349,8 @@ export class RunControl implements LaunchRun, RunPlace {
       },
       openNote: async (actor, critic, title) => {
         await this.writing(actor, (recorder) => record.openNote(actor, critic, shownLine(title), recorder));
-        this.snapshot.checkedCounts[actor] = logLines(await record.noteText(actor)).length;
+        const count = logLines(await record.noteText(actor)).length;
+        this.apply({ kind: 'entry-set', field: 'checkedCounts', key: actor, entry: count });
       },
     };
     return new Proxy(record, {
@@ -382,12 +389,15 @@ export class RunControl implements LaunchRun, RunPlace {
   async #writeSuspension(noteActor: string, stopped: Suspension): Promise<void> {
     const suspension = { ...stopped, detail: this.#shownLine(stopped.detail) };
     this.#first = suspension;
-    this.snapshot.stop = suspension.stop;
-    this.snapshot.stopDetail = suspension.detail;
-    this.snapshot.queue = [...this.#pending];
-    this.snapshot.openQuestions = this.#pending.flatMap((prompt) =>
-      prompt.kind === 'question' ? prompt.questions.map((question) => question.id) : [],
-    );
+    this.apply({
+      kind: 'fields-set',
+      fields: {
+        stop: suspension.stop,
+        stopDetail: suspension.detail,
+        queue: [...this.#pending],
+        openQuestions: this.#pending.flatMap((prompt) => (prompt.kind === 'question' ? prompt.questions.map((question) => question.id) : [])),
+      },
+    });
     await this.save();
     await this.own.noteLog(noteActor, suspendLine(suspension));
   }
@@ -410,7 +420,7 @@ export class RunControl implements LaunchRun, RunPlace {
 
   sessionStarted(owner: string, sessionId: string): void {
     const known = this.snapshot.sessions[owner];
-    this.snapshot.sessions[owner] = { role: 'actor', noteActor: owner, ...known, sessionId };
+    this.apply({ kind: 'entry-set', field: 'sessions', key: owner, entry: { role: 'actor', noteActor: owner, ...known, sessionId } });
     if (known?.role === 'slice' && known.sessionId !== sessionId) {
       this.#writes.push(
         this.own.noteLog(known.noteActor, `slice started: ${owner}: worktree ${known.worktree ?? ''}, session ${sessionId}`),
@@ -555,7 +565,7 @@ export class RunControl implements LaunchRun, RunPlace {
 
   async stopRequested(noteActor: string, name: string, line: string, entry?: string): Promise<string> {
     const decision = decideStop(name, line, this.#answerer(noteActor, { kind: REQUEST_KIND.stop, subkind: name, text: line, tags: [] }, false));
-    if (decision.kind === 'suspend' && name === 'postmortem-actions' && entry !== undefined) this.snapshot.postmortemEntry = entry;
+    if (decision.kind === 'suspend' && name === 'postmortem-actions' && entry !== undefined) this.apply({ kind: 'fields-set', fields: { postmortemEntry: entry } });
     if (decision.kind === 'suspend') await this.suspend(noteActor, decision.suspension);
     if (decision.kind === 'listed') await this.own.noteLog(noteActor, decision.logLine);
     return decision.reply;
@@ -564,7 +574,7 @@ export class RunControl implements LaunchRun, RunPlace {
   async askOwner(asker: PromptOwner, noteActor: string, questions: AskedQuestion[]): Promise<AskOwnerResult> {
     const pending: PendingPrompt = { kind: 'question', owner: asker.owner, noteActor, sessionId: asker.sessionId, questions };
     this.#pending.push(pending);
-    this.snapshot.openQuestions = questions.map((question) => question.id);
+    this.apply({ kind: 'fields-set', fields: { openQuestions: questions.map((question) => question.id) } });
     await this.save();
     try {
       return await askOwner({
@@ -581,7 +591,7 @@ export class RunControl implements LaunchRun, RunPlace {
     } finally {
       if (!this.#first) {
         this.#pending.splice(this.#pending.indexOf(pending), 1);
-        this.snapshot.openQuestions = [];
+        this.apply({ kind: 'fields-set', fields: { openQuestions: [] } });
       }
     }
   }
@@ -639,11 +649,11 @@ export class RunControl implements LaunchRun, RunPlace {
               ? OWNER_WORDS_DETAIL
               : this.#pending.flatMap((prompt) => (prompt.kind === 'question' ? prompt.questions.map((q) => q.id) : [])).join(', ');
         await this.suspend(head?.noteActor ?? (await runNote(this.record, this.snapshot.actor)), { stop: suspension.stop, detail });
-        this.snapshot.status = 'suspended';
+        this.apply({ kind: 'fields-set', fields: { status: 'suspended' } });
         await this.save();
       },
       writeInterrupted: async (signal: HangupSignal) => {
-        this.snapshot.status = 'interrupted';
+        this.apply({ kind: 'fields-set', fields: { status: 'interrupted' } });
         await this.own.noteLog(await runNote(this.record, this.snapshot.actor), `run interrupted: ${signal}`);
         await this.save();
       },

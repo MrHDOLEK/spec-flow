@@ -111,8 +111,8 @@ function build(options: { record?: FakeFlowRecord; snapshot?: RunSnapshot; now?:
 }
 
 function startStep(control: RunControl, owner: string, noteActor: string, step: string, role = 'actor'): void {
-  control.snapshot.step = step;
-  control.snapshot.sessions[owner] = { role, noteActor, sessionId: '' };
+  control.apply({ kind: 'fields-set', fields: { step } });
+  control.apply({ kind: 'entry-set', field: 'sessions', key: owner, entry: { role, noteActor, sessionId: '' } });
 }
 
 const TOOL_CALL = { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Read', input: { file_path: 'a.md' } }] } };
@@ -240,7 +240,7 @@ describe('run control', () => {
     const { control, record, idle, printed } = build({ now: () => now });
     await record.folder.openNote('researcher');
     startStep(control, 'researcher', 'researcher', 'work');
-    control.snapshot.actor = 'researcher';
+    control.apply({ kind: 'fields-set', fields: { actor: 'researcher' } });
     const timer = new StallTimer(15, () => {}, new SecretRedactor(), 60, () => now.getTime());
     control.stallTimers.set('researcher', timer);
     timer.start();
@@ -275,7 +275,7 @@ describe('run control', () => {
     expect(first.progress.events.map((event) => event.what)).toContain('told, waiting: add the line zz-told to Work');
     expect(first.control.inbox.waiting('researcher').map((told) => told.words)).toEqual(['add the line zz-told to Work']);
 
-    const snapshot = { ...first.control.snapshot, sessions: { ...first.control.snapshot.sessions } };
+    const snapshot: RunSnapshot = JSON.parse(JSON.stringify(first.control.snapshot));
     const resumed = build({ record, snapshot });
     resumed.control.sessionStarted('researcher', 's-2');
     await resumed.control.settled();
@@ -332,8 +332,8 @@ describe('run control', () => {
 
   it('words: an actor before the current one is finished', () => {
     const { control } = build();
-    control.snapshot.actor = 'architect';
-    control.snapshot.sessions.S7 = { role: 'slice', noteActor: 'developer', sessionId: 's', done: true };
+    control.apply({ kind: 'fields-set', fields: { actor: 'architect' } });
+    control.apply({ kind: 'entry-set', field: 'sessions', key: 'S7', entry: { role: 'slice', noteActor: 'developer', sessionId: 's', done: true } });
     expect(control.finished()).toEqual(['analyst', 'researcher', 'S7']);
   });
 
@@ -355,7 +355,7 @@ describe('run control', () => {
     startStep(control, 'analyst', 'analyst', 'clarify');
     control.sessionStarted('analyst', 's-1');
     startStep(control, 'S7', 'developer', 'slice', 'slice');
-    control.snapshot.sessions.S7 = { role: 'slice', noteActor: 'developer', sessionId: 's-2' };
+    control.apply({ kind: 'entry-set', field: 'sessions', key: 'S7', entry: { role: 'slice', noteActor: 'developer', sessionId: 's-2' } });
     control.sessionStarted('S7', 's-2');
     await control.settled();
     expect(hosts.calls).toEqual(['opened ZZ-4', 'step ZZ-4 analyst work', 'step ZZ-4 analyst clarify', 'step ZZ-4 developer slice']);
@@ -386,7 +386,7 @@ describe('run control', () => {
   it('words: tell developer while its slices work reaches each slice, and each takes its own copy', async () => {
     const { control, record } = build();
     await record.folder.openNote('developer');
-    control.snapshot.actor = 'developer';
+    control.apply({ kind: 'fields-set', fields: { actor: 'developer' } });
     startStep(control, 'S1', 'developer', 'slice', 'slice');
     startStep(control, 'S2', 'developer', 'slice', 'slice');
     control.stallTimers.set('S1', new StallTimer(15, () => {}, new SecretRedactor()));

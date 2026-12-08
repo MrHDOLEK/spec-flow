@@ -10,7 +10,8 @@ import { ActorProcesses } from '../../adapters/coding-agent/index.ts';
 import { resultLines } from '../../command-line/commands/index.ts';
 import { permissionGate } from '../../adapters/coding-agent/index.ts';
 import { LaunchLog } from '../../adapters/coding-agent/index.ts';
-import { hangupHandler } from '../../core/process-engine/runtime/index.ts';
+import { ExecutionScope, hangupHandler } from '../../core/process-engine/runtime/index.ts';
+import { evolve } from '../../core/process-engine/reducers/index.ts';
 import type { ChosenAnswer, OwnerTerminal, PermissionAnswer, ShownQuestion } from '../../owner-prompts/prompt-queue.ts';
 import { ended, ScriptedTerminal, scriptedLaunch, type Script } from './actor-script.fixture.ts';
 import { ownerAgentCount } from './agent-count.ts';
@@ -22,7 +23,7 @@ import { resumedStep } from './owner-interrupt.ts';
 import { RunControl } from './run-control.ts';
 import { standInRunDeps } from './run-deps.fixture.ts';
 import { NO_FINAL_REVIEW, noFinalReview, SpecRunEngine } from './run-engine.ts';
-import { holdsSpec, LibsqlRunStore, MemoryRunStore, newSnapshot, type RunSnapshot, type RunStore } from './run-store.ts';
+import { holdsSpec, LibsqlRunStore, MemoryRunStore, newSnapshot, type RunEvent, type RunSnapshot, type RunStore } from './run-store.ts';
 import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
 
 const folders: string[] = [];
@@ -50,7 +51,16 @@ type Harness = {
 
 function harness(
   record: FakeFlowRecord,
-  options: { store?: RunStore; terminal?: OwnerTerminal; snapshot?: RunSnapshot; script?: Script; folder?: string; kept?: KeptSlice[]; waitFor?: readonly string[] } = {},
+  options: {
+    store?: RunStore;
+    terminal?: OwnerTerminal;
+    snapshot?: RunSnapshot;
+    script?: Script;
+    folder?: string;
+    kept?: KeptSlice[];
+    waitFor?: readonly string[];
+    applied?: (event: RunEvent) => void;
+  } = {},
 ): Harness {
   const folder = options.folder ?? scratch();
   const store = options.store ?? new MemoryRunStore();
@@ -72,7 +82,7 @@ function harness(
       ...standInRunDeps(folder),
       waitFor: options.waitFor,
     },
-    snapshot,
+    new ExecutionScope(snapshot, (state) => store.put(state), options.applied),
   );
   const launches: ActorStep[] = [];
   const ensured: string[] = [];
@@ -163,7 +173,7 @@ async function started(h: Harness): Promise<void> {
   await h.engine.baseline();
 }
 
-function resumed(h: Harness, snapshot: RunSnapshot, options: { terminal?: ScriptedTerminal; script?: Script } = {}): Harness {
+function resumed(h: Harness, snapshot: RunSnapshot, options: { terminal?: ScriptedTerminal; script?: Script; applied?: (event: RunEvent) => void } = {}): Harness {
   return harness(h.record, { store: h.store, snapshot, ...options });
 }
 
@@ -230,9 +240,10 @@ function heldTerminal(): OwnerTerminal & { shown: number } {
   return terminal;
 }
 
-async function until(check: () => boolean, ms = 2000): Promise<void> {
+async function until(check: () => boolean, ms = 2000): Promise<boolean> {
   const end = Date.now() + ms;
   while (!check() && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 5));
+  return check();
 }
 
 async function noteLogTexts(record: FakeFlowRecord, actor: string): Promise<string[]> {
@@ -1188,7 +1199,7 @@ describe('run engine', () => {
     for (const actor of ['analyst', 'researcher', 'architect', 'developer', 'qa']) await finishedNote(record, actor);
     const h = harness(record);
     await started(h);
-    h.control.snapshot.actor = 'postmortem';
+    h.control.apply({ kind: 'fields-set', fields: { actor: 'postmortem' } });
     await h.control.hangupSteps(() => {}).writeInterrupted('SIGHUP');
     expect((await noteLogTexts(record, 'qa')).at(-1)).toBe('run interrupted: SIGHUP');
   });
@@ -1198,7 +1209,7 @@ describe('run engine', () => {
     for (const actor of ['analyst', 'researcher', 'architect', 'developer', 'qa']) await finishedNote(record, actor);
     const h = harness(record);
     await started(h);
-    h.control.snapshot.actor = 'postmortem';
+    h.control.apply({ kind: 'fields-set', fields: { actor: 'postmortem' } });
     await record.outsideLog('qa', 'a line by hand');
     expect(await h.engine.checkForeign(false)).toMatchObject({ status: 'suspended', stop: 'foreign-line' });
     expect((await noteLogTexts(record, 'qa')).at(-1)).toMatch(/^run suspended: foreign-line: /);
@@ -1593,5 +1604,72 @@ describe('run engine', () => {
     if (claimOne.kind === 'claimed') claimOne.release();
     if (claimTwo.kind === 'claimed') claimTwo.release();
     store.close();
+  });
+});
+
+function twoSlices(): FakeFlowRecord {
+  const record = fakeFlowRecord('ZZ-1', { step: 'developer', status: 'doing' });
+  record.writeSpecSection('Plan', ['**S1, the parser**', '', '- [ ] 1. parse', '', '**S2, the printer**', '', '- [ ] 2. print'].join('\n'));
+  return record;
+}
+
+function recorder(): { events: RunEvent[]; applied: (event: RunEvent) => void } {
+  const events: RunEvent[] = [];
+  return { events, applied: (event) => void events.push(structuredClone(event)) };
+}
+
+describe('state events', () => {
+  it('recorded events give the snapshot: a stopped run and its resume each save the row that their events fold to', async () => {
+    const record = twoSlices();
+    await record.openNote('developer', 'balanced', 'Developer');
+    const opened = newSnapshot('ZZ-1', false);
+    const first = recorder();
+    let stalls = 0;
+    const h = harness(record, {
+      snapshot: structuredClone(opened),
+      applied: first.applied,
+      script: async (act) => {
+        if (act.step.owner !== 'S2' || stalls > 0) return undefined;
+        stalls += 1;
+        await act.stop({ stop: 'stalled', detail: 'no output for 30 minutes' });
+        return ended();
+      },
+    });
+    await started(h);
+    await h.engine.runUntil('postmortem');
+    const stopped = await latest(h);
+    const second = recorder();
+    const next = resumed(h, structuredClone(stopped), { applied: second.applied });
+
+    await next.engine.resume(false);
+    const result = await next.engine.runUntil('postmortem');
+
+    expect(result).toEqual({ status: 'success' });
+    expect(first.events.reduce(evolve, opened)).toEqual(stopped);
+    expect(second.events.reduce(evolve, stopped)).toEqual(await latest(next));
+  });
+
+  it('interleaving: two slices whose turns overlap both end done in the saved row, so neither runs again', async () => {
+    const record = twoSlices();
+    await record.openNote('developer', 'balanced', 'Developer');
+    const held: { control?: RunControl; s2DoneDuringS1?: boolean } = {};
+    const h = harness(record, {
+      script: async (act) => {
+        if (act.step.owner === 'S1') held.s2DoneDuringS1 = await until(() => held.control?.snapshot.sessions.S2?.done === true);
+        return undefined;
+      },
+    });
+    held.control = h.control;
+    await started(h);
+
+    await h.engine.runUntil('developer');
+
+    const row = await latest(h);
+    const sliceTurns = h.launches.filter((step) => step.role === 'slice').map((step) => step.owner);
+    expect({ sliceTurns, s2DoneDuringS1: held.s2DoneDuringS1, done: [row.sessions.S1?.done, row.sessions.S2?.done] }).toEqual({
+      sliceTurns: ['S1', 'S2'],
+      s2DoneDuringS1: true,
+      done: [true, true],
+    });
   });
 });

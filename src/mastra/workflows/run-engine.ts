@@ -20,9 +20,8 @@ import { feedbackFirstLine, feedbackLines } from './note-feedback.ts';
 import { closingActor, QUESTION_ANSWERED, runNote, type ClosingActor } from './run-note.ts';
 import { liveAskRoundOpen, ownerAnswerStop } from './live-ask-round.ts';
 import type { PendingPrompt } from './run-store.ts';
-import { type ContextLimitEnd, NO_PROGRESS } from '../../core/process-engine/values/index.ts';
+import { type ContextLimitEnd, type DeepReadonly, NO_PROGRESS } from '../../core/process-engine/values/index.ts';
 import { ItemStopped, type SequenceRecord, turnFollowUp } from '../../core/process-engine/operators/index.ts';
-import { sequencesAfter } from '../../core/process-engine/reducers/index.ts';
 import { CLOSE_STEP_ITEMS, type CloseWork, closeSaga } from '../../processes/spec-flow/operators/index.ts';
 import { type ReachedLimit, reachedLimitOf, turnEndOf } from '../../actor-launch/outcome-turn-ends.ts';
 import { contextLimitLine, handOffQuestion } from '../../processes/spec-flow/values/index.ts';
@@ -235,15 +234,15 @@ export class SpecRunEngine {
   }
 
   async baseline(): Promise<void> {
-    this.#control.snapshot.checkedCounts = countsOf(await this.#logs());
-    this.#control.snapshot.writtenLines = [];
-    this.#control.snapshot.checkedAt = new Date().toISOString();
+    const checkedCounts = countsOf(await this.#logs());
+    this.#control.apply({ kind: 'fields-set', fields: { checkedCounts, writtenLines: [], checkedAt: new Date().toISOString() } });
     await this.#control.save();
   }
 
   async checkForeign(acceptLines: boolean, atResume = false): Promise<EngineResult | undefined> {
+    const logs = await this.#logs();
     const snapshot = this.#control.snapshot;
-    const foreign = foreignLines(await this.#logs(), snapshot.checkedCounts, snapshot.writtenLines);
+    const foreign = foreignLines(logs, snapshot.checkedCounts, snapshot.writtenLines);
     if (foreign.length === 0) {
       await this.baseline();
       return undefined;
@@ -306,7 +305,7 @@ export class SpecRunEngine {
           : `${suspension.stop}: ${suspension.detail}`;
       await this.#control.own.bump(actor, 'blocked', reason);
     }
-    snapshot.status = 'suspended';
+    this.#control.apply({ kind: 'fields-set', fields: { status: 'suspended' } });
     await this.#control.save();
     return { status: 'suspended', stop: suspension.stop, detail: suspension.detail };
   }
@@ -322,7 +321,7 @@ export class SpecRunEngine {
     } else {
       await this.#control.own.noteLog(await this.#closingActor(), `run failed after close: ${reason}`);
     }
-    this.#control.snapshot.status = 'failed';
+    this.#control.apply({ kind: 'fields-set', fields: { status: 'failed' } });
     await this.#control.save();
     return { status: 'failed', reason };
   }
@@ -427,13 +426,13 @@ export class SpecRunEngine {
   async #launchChecked(step: ActorStep): Promise<ActorOutcome> {
     const facts = await this.#control.record.spec();
     const known = this.#control.snapshot.sessions[step.owner];
-    this.#control.snapshot.sessions[step.owner] = {
-      role: step.role,
-      noteActor: step.noteActor,
-      sessionId: known?.sessionId ?? '',
-      ...(known?.worktree ? { worktree: known.worktree } : {}),
-    };
-    this.#control.snapshot.step = step.step;
+    this.#control.apply({
+      kind: 'entry-set',
+      field: 'sessions',
+      key: step.owner,
+      entry: { role: step.role, noteActor: step.noteActor, sessionId: known?.sessionId ?? '', ...(known?.worktree ? { worktree: known.worktree } : {}) },
+    });
+    this.#control.apply({ kind: 'fields-set', fields: { step: step.step } });
     await this.#control.save();
     try {
       return await this.#deps.launch(this.#control, { ...step, cwd: step.cwd || facts.repo });
@@ -500,9 +499,8 @@ export class SpecRunEngine {
   }
 
   async #dropFindings(actor: Actor): Promise<void> {
-    const findings = this.#control.snapshot.findings;
-    delete findings[actor];
-    if (actor === 'architect') for (const critic of BOUNDARY_CRITICS) delete findings[boundaryOwner(critic)];
+    this.#control.apply({ kind: 'entry-dropped', field: 'findings', key: actor });
+    if (actor === 'architect') for (const critic of BOUNDARY_CRITICS) this.#control.apply({ kind: 'entry-dropped', field: 'findings', key: boundaryOwner(critic) });
     await this.#control.save();
   }
 
@@ -538,7 +536,7 @@ export class SpecRunEngine {
   }
 
   async #runStep(next: RunStep, facts: SpecFacts): Promise<EngineResult | undefined> {
-    this.#control.snapshot.actor = next;
+    this.#control.apply({ kind: 'fields-set', fields: { actor: next } });
     await this.#control.save();
     if (next === 'close') return this.#close();
     if (next === 'postmortem') return this.#postmortem();
@@ -557,7 +555,7 @@ export class SpecRunEngine {
   async #turnAnswering(): Promise<EngineResult | undefined> {
     if (this.#control.snapshot.auto) return this.leaveAuto();
     await this.#control.own.setAuto(true, this.#control.snapshot.autonomy);
-    this.#control.snapshot.auto = true;
+    this.#control.apply({ kind: 'fields-set', fields: { auto: true } });
     await this.#control.save();
     return undefined;
   }
@@ -591,12 +589,12 @@ export class SpecRunEngine {
   }
 
   async #progressMark(actor: Actor, phase: Phase): Promise<string> {
+    const logs = logLines(await this.#control.record.noteText(actor)).length;
     const snapshot = this.#control.snapshot;
     const done = Object.entries(snapshot.sessions)
       .filter(([, session]) => session.done)
       .map(([name]) => name)
       .join(',');
-    const logs = logLines(await this.#control.record.noteText(actor)).length;
     return JSON.stringify([phase, logs, snapshot.findings, done, snapshot.slicesJoined ?? false]);
   }
 
@@ -632,7 +630,7 @@ export class SpecRunEngine {
         prompt: await this.#prompt(`Level: ${level}. The actor: ${actor}. Read its note with note_read.`),
       });
       if (outcome.kind === 'ended') {
-        this.#control.snapshot.findings[actor] = outcome.text;
+        this.#control.apply({ kind: 'entry-set', field: 'findings', key: actor, entry: outcome.text });
         await this.#control.save();
         return undefined;
       }
@@ -660,14 +658,13 @@ export class SpecRunEngine {
   }
 
   async #keepFindings(owner: string, actor: string, text: string): Promise<void> {
-    const findings = this.#control.snapshot.findings;
     const critic = BOUNDARY_CRITICS.find((boundary) => boundaryOwner(boundary) === owner);
     if (!critic) {
-      findings[actor] = text;
+      this.#control.apply({ kind: 'entry-set', field: 'findings', key: actor, entry: text });
       await this.#control.save();
       return;
     }
-    findings[owner] = text;
+    this.#control.apply({ kind: 'entry-set', field: 'findings', key: owner, entry: text });
     await this.#control.save();
     await this.#control.own.noteLog(actor, `${BOUNDARY_CRITIC_ENDED}: ${critic.name}`);
   }
@@ -732,10 +729,9 @@ export class SpecRunEngine {
     const notStarted = this.#notStarted(slice);
     if (notStarted) return notStarted;
     const actor = 'developer';
-    const sessions = this.#control.snapshot.sessions;
-    const worktree = sessions[slice.name]?.worktree ?? (await this.#deps.worktrees.ensure(slice.name));
-    const known = sessions[slice.name]?.sessionId;
-    sessions[slice.name] = { role: 'slice', noteActor: actor, sessionId: known ?? '', worktree };
+    const worktree = this.#control.snapshot.sessions[slice.name]?.worktree ?? (await this.#deps.worktrees.ensure(slice.name));
+    const known = this.#control.snapshot.sessions[slice.name]?.sessionId;
+    this.#control.apply({ kind: 'entry-set', field: 'sessions', key: slice.name, entry: { role: 'slice', noteActor: actor, sessionId: known ?? '', worktree } });
     const back = this.#control.snapshot.findings[slice.name];
     const instruction = back
       ? `The developer sends your slice back: ${back}`
@@ -753,10 +749,9 @@ export class SpecRunEngine {
       ...(tracingContext ? { tracingContext } : {}),
     });
     if (outcome.kind === 'ended') {
-      const record = sessions[slice.name];
-      if (record) record.done = true;
-      delete this.#control.snapshot.findings[slice.name];
-      this.#control.snapshot.slicesJoined = false;
+      this.#control.apply({ kind: 'entry-changed', field: 'sessions', key: slice.name, changes: { done: true } });
+      this.#control.apply({ kind: 'entry-dropped', field: 'findings', key: slice.name });
+      this.#control.apply({ kind: 'fields-set', fields: { slicesJoined: false } });
     }
     await this.#control.save();
     const run: SliceRun = { slice: slice.name, kind: outcome.kind, ...(outcome.kind === 'failed' ? { reason: outcome.reason } : {}) };
@@ -806,8 +801,8 @@ export class SpecRunEngine {
   }
 
   async #joinSlices(actor: Actor, session: string | undefined): Promise<EngineResult | undefined> {
-    const sessions = this.#control.snapshot.sessions;
     const slices = planSlices(await this.#deps.specText());
+    const sessions = this.#control.snapshot.sessions;
     const list = slices.map((slice) => `- ${slice.name}: worktree ${sessions[slice.name]?.worktree ?? ''}`).join('\n');
     const instruction = `The slices ended:\n${list}\n\nRead each diff, bring them in one at a time, and run the tests after each. To send a slice back, end your turn with one line per slice: slice back: <slice>: <what is wrong>.`;
     const outcome = await this.#launch({
@@ -822,15 +817,14 @@ export class SpecRunEngine {
     if (outcome.kind !== 'ended') return this.#outcome(actor, outcome);
     const back = slicesBack(outcome.text);
     for (const entry of back) {
-      const record = sessions[entry.slice];
-      if (record) record.done = false;
-      this.#control.snapshot.findings[entry.slice] = entry.what;
+      this.#control.apply({ kind: 'entry-changed', field: 'sessions', key: entry.slice, changes: { done: false } });
+      this.#control.apply({ kind: 'entry-set', field: 'findings', key: entry.slice, entry: entry.what });
     }
     if (back.length > 0) {
       await this.#control.save();
       return undefined;
     }
-    this.#control.snapshot.slicesJoined = true;
+    this.#control.apply({ kind: 'fields-set', fields: { slicesJoined: true } });
     await this.#control.save();
     const cleanup = this.#deps.worktrees.removeJoined(slices.map((slice) => slice.name));
     for (const line of keptSliceLines(cleanup)) await this.#control.own.noteLog(actor, line);
@@ -884,7 +878,7 @@ export class SpecRunEngine {
     const outcome = await closeSaga(this.#closeWork(stopped)).items(first, last, this.#sequenceRecord());
     if (outcome.kind === 'stopped') return stopped.result;
     if (outcome.kind === 'refused') return this.#fail('done', `${outcome.item}: ${outcome.reason}`);
-    this.#control.snapshot.postmortem = step === 'close' ? 'none' : 'done';
+    this.#control.apply({ kind: 'fields-set', fields: { postmortem: step === 'close' ? 'none' : 'done' } });
     await this.#control.save();
     return undefined;
   }
@@ -893,7 +887,7 @@ export class SpecRunEngine {
     return {
       progress: (sequence) => this.#control.snapshot.sequences?.[sequence] ?? NO_PROGRESS,
       apply: async (event) => {
-        this.#control.snapshot.sequences = sequencesAfter(this.#control.snapshot.sequences, event);
+        this.#control.apply(event);
         await this.#control.save();
       },
     };
@@ -944,9 +938,8 @@ export class SpecRunEngine {
   }
 
   async #postmortemTurn(): Promise<'ended' | EngineResult | undefined> {
-    const snapshot = this.#control.snapshot;
     const own = this.#control.own;
-    if (snapshot.postmortem === 'entry') return this.#postmortemActions();
+    if (this.#control.snapshot.postmortem === 'entry') return this.#postmortemActions();
     const outcome = await this.#launch({
       owner: 'postmortem',
       noteActor: await this.#closingActor(),
@@ -957,10 +950,10 @@ export class SpecRunEngine {
     });
     if (outcome.kind === 'failed') return this.#fail('done', `postmortem failed: ${this.#shownCut(outcome.reason, 200)}`);
     if (outcome.kind === 'suspended') {
-      const entry = outcome.suspension.stop === 'postmortem-actions' ? snapshot.postmortemEntry : undefined;
+      const entry = outcome.suspension.stop === 'postmortem-actions' ? this.#control.snapshot.postmortemEntry : undefined;
       if (entry) {
         await own.appendPostmortem(entry);
-        snapshot.postmortem = 'entry';
+        this.#control.apply({ kind: 'fields-set', fields: { postmortem: 'entry' } });
         await this.#control.save();
       }
       return this.#finishSuspend();
@@ -1010,7 +1003,7 @@ export class SpecRunEngine {
   }
 
   async #postmortemEnded(): Promise<'ended'> {
-    this.#control.snapshot.postmortem = 'ended';
+    this.#control.apply({ kind: 'fields-set', fields: { postmortem: 'ended' } });
     await this.#control.save();
     return 'ended';
   }
@@ -1022,11 +1015,7 @@ export class SpecRunEngine {
     const stop = snapshot.stop;
     const detail = snapshot.stopDetail;
     const pending = [...snapshot.queue];
-    snapshot.status = 'running';
-    snapshot.stop = undefined;
-    snapshot.stopDetail = undefined;
-    snapshot.queue = [];
-    snapshot.openQuestions = [];
+    this.#control.apply({ kind: 'fields-set', fields: { status: 'running', stop: undefined, stopDetail: undefined, queue: [], openQuestions: [] } });
     await this.#control.save();
     const facts = await this.#control.record.spec();
     if (stop && stop !== 'foreign-line' && facts.status === 'blocked') {
@@ -1058,7 +1047,7 @@ export class SpecRunEngine {
     return this.#outcome(closing, outcome);
   }
 
-  async #reaskPermissions(pending: PendingPrompt[]): Promise<EngineResult | undefined> {
+  async #reaskPermissions(pending: readonly DeepReadonly<PendingPrompt>[]): Promise<EngineResult | undefined> {
     for (const prompt of pending) {
       if (prompt.kind !== 'permission') continue;
       const answer = await this.#control.promptQueue.askPermission(
@@ -1078,7 +1067,7 @@ export class SpecRunEngine {
     return undefined;
   }
 
-  async #reaskWords(pending: PendingPrompt[]): Promise<EngineResult | undefined> {
+  async #reaskWords(pending: readonly DeepReadonly<PendingPrompt>[]): Promise<EngineResult | undefined> {
     for (const prompt of pending) {
       if (prompt.kind !== 'words') continue;
       const asked = await this.#control.askWords({ owner: prompt.owner, sessionId: prompt.sessionId }, prompt.noteActor);
@@ -1092,7 +1081,7 @@ export class SpecRunEngine {
     return undefined;
   }
 
-  async #resumeSession(prompt: PendingPrompt, text: string): Promise<LaunchEnd> {
+  async #resumeSession(prompt: DeepReadonly<PendingPrompt>, text: string): Promise<LaunchEnd> {
     const role = (this.#control.snapshot.sessions[prompt.owner]?.role as ActorRole | undefined) ?? 'actor';
     const outcome = await this.#launch({
       owner: prompt.owner,
@@ -1104,19 +1093,19 @@ export class SpecRunEngine {
       resumeSession: prompt.sessionId,
     });
     const record = this.#control.snapshot.sessions[prompt.owner];
-    if (outcome.kind === 'ended' && record?.role === 'slice') record.done = true;
+    if (outcome.kind === 'ended' && record?.role === 'slice') this.#control.apply({ kind: 'entry-changed', field: 'sessions', key: prompt.owner, changes: { done: true } });
     if (outcome.kind === 'ended' && record?.role === 'critic') await this.#keepFindings(prompt.owner, prompt.noteActor, outcome.text);
     await this.#control.save();
     return outcome;
   }
 
-  async #reaskQuestions(pending: PendingPrompt[]): Promise<EngineResult | undefined> {
+  async #reaskQuestions(pending: readonly DeepReadonly<PendingPrompt>[]): Promise<EngineResult | undefined> {
     for (const prompt of pending) {
       if (prompt.kind !== 'question') continue;
-      const asked = await this.#control.askOwner({ owner: prompt.owner, sessionId: prompt.sessionId }, prompt.noteActor, prompt.questions);
+      const questions = prompt.questions.map((question) => ({ ...question, options: [...question.options] }));
+      const asked = await this.#control.askOwner({ owner: prompt.owner, sessionId: prompt.sessionId }, prompt.noteActor, questions);
       if (asked.kind === 'away') return this.#finishSuspend();
-      const record = this.#control.snapshot.sessions[prompt.owner];
-      if (record) record.sessionId = '';
+      this.#control.apply({ kind: 'entry-changed', field: 'sessions', key: prompt.owner, changes: { sessionId: '' } });
     }
     await this.#control.save();
     return undefined;
@@ -1266,7 +1255,7 @@ export class SpecRunEngine {
       }
     }
     await this.#control.own.setAuto(false, this.#control.snapshot.autonomy);
-    this.#control.snapshot.auto = false;
+    this.#control.apply({ kind: 'fields-set', fields: { auto: false } });
     await this.#control.save();
     if ((await this.#control.record.spec()).step === 'done') {
       const actors = changed.map((change) => change.actor).join(', ') || 'none changed';

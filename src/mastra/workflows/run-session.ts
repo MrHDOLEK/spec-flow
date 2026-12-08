@@ -152,12 +152,15 @@ async function openClaimed(wiring: RunWiring, asked: RunRequest, claim: ClaimedR
   const guarded = RUN_OPENING.admit(claim, definition.guards, opening);
   if (guarded !== undefined) return refuse(refusalText(request.specId, guarded));
   await wiring.sshAgents.stopStale();
-  const snapshot =
+  const base: RunSnapshot =
     request.kind === 'start' || !claim.previous ? newSnapshot(request.specId, facts.auto, claim.runId) : { ...claim.previous, pid: process.pid };
-  snapshot.autonomy = namedAutonomy(autonomy);
-  snapshot.notesBackend = wiring.notesBackend;
-  snapshot.notesFolder = wiring.notesFolder;
-  snapshot.vaultName = wiring.vaultName;
+  const snapshot: RunSnapshot = {
+    ...base,
+    autonomy: namedAutonomy(autonomy),
+    notesBackend: wiring.notesBackend,
+    notesFolder: wiring.notesFolder,
+    vaultName: wiring.vaultName,
+  };
   const scope = await ExecutionScope.claimed(claim, snapshot, (state) => wiring.store.put(state));
   const parts: SpecParts = wiring.specParts?.(request.specId) ?? wiring;
   const control = new RunControl(
@@ -233,7 +236,7 @@ async function writeAuto(run: OpenedRun): Promise<void> {
   const renamed = (await control.record.spec()).autonomy !== (control.snapshot.autonomy ?? '');
   if (on === control.snapshot.auto && !renamed) return;
   await control.own.setAuto(on, control.snapshot.autonomy);
-  control.snapshot.auto = on;
+  control.apply({ kind: 'fields-set', fields: { auto: on } });
   await control.save();
 }
 
@@ -278,7 +281,7 @@ function redactedResult(result: EngineResult, redactor: Redactor): EngineResult 
 export async function endRun(run: OpenedRun, ended: EngineResult): Promise<EngineResult> {
   const result = redactedResult(ended, run.control.redactor);
   const status = FINAL_STATUS[result.status];
-  if (status && !run.control.hangingUp()) run.control.snapshot.status = status;
+  if (status && !run.control.hangingUp()) run.control.apply({ kind: 'fields-set', fields: { status } });
   try {
     await run.control.save();
     await run.control.processes.endAll();

@@ -124,8 +124,8 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 
 ### Slice 11, one agent
 
-- [ ] 39. `evolve` and the events — design slice 11 · proved by `recorded events give the snapshot`
-- [ ] 40. The 40 direct writes as `apply` events, check 13 on (O7) — design slice 11 · proved by `interleaving`
+- [x] 39. `evolve` and the events — design slice 11 · proved by `recorded events give the snapshot`
+- [x] 40. The 40 direct writes as `apply` events, check 13 on (O7) — design slice 11 · proved by `interleaving`
 
 ### Slice 12, one agent
 
@@ -246,3 +246,4 @@ Places: this Mac, with Obsidian open on the vault `Manager` and the plugin on `1
 - 2026-12-08 13:50 — slice 7 done at eec32c3, slice 8 next
 - 2026-12-08 15:01 — slice 8 done at 758242c, slice 9 next
 - 2026-12-08 18:10 — slice 9 done at 5d38395, slice 10 next
+- 2026-12-08 19:31 — slice 10 done at 1d16a55, slice 11 next

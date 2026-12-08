@@ -9,7 +9,7 @@ export function countsOf(logs: NoteLogs): Record<string, number> {
   return Object.fromEntries(Object.entries(logs).map(([note, lines]) => [note, lines.length]));
 }
 
-export function foreignLines(logs: NoteLogs, checkedCounts: Record<string, number>, written: WrittenLine[]): ForeignLine[] {
+export function foreignLines(logs: NoteLogs, checkedCounts: Readonly<Record<string, number>>, written: readonly WrittenLine[]): ForeignLine[] {
   const unclaimed = written.map((entry) => ({ ...entry }));
   const foreign: ForeignLine[] = [];
   for (const [note, lines] of Object.entries(logs)) {
