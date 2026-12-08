@@ -23,6 +23,8 @@ import { closingActor, QUESTION_ANSWERED, runNote, type ClosingActor } from './r
 import { liveAskRoundOpen, ownerAnswerStop } from './live-ask-round.ts';
 import type { PendingPrompt } from './run-store.ts';
 import type { ContextLimitEnd } from '../../core/process-engine/values/index.ts';
+import { turnFollowUp } from '../../core/process-engine/operators/index.ts';
+import { type ReachedLimit, reachedLimitOf, turnEndOf } from '../../actor-launch/outcome-turn-ends.ts';
 import { contextLimitLine, handOffQuestion } from '../../processes/spec-flow/values/index.ts';
 import { freshSessionPrompt } from '../../processes/spec-flow/io/index.ts';
 import { interruptedInstruction, OWNER_INTERRUPTED, OWNER_WORDS_DETAIL, resumedStep } from './owner-interrupt.ts';
@@ -61,6 +63,8 @@ type LaunchEnd = Exclude<ActorOutcome, { kind: 'interrupted' }>;
 
 type AfterLimit = { kind: 'again'; step: ActorStep } | { kind: 'outcome'; outcome: LaunchEnd };
 
+type TurnText = { sessionId: string; text: string };
+
 type LeftAgentAnswers = { kind: 'moved'; result: EngineResult | undefined } | { kind: 'stayed' };
 
 const STAYED: LeftAgentAnswers = { kind: 'stayed' };
@@ -74,6 +78,14 @@ const GO_ON_PROMPT = 'Go on with your step from where you stopped. The run raise
 function freshStep(step: ActorStep, prompt: string): ActorStep {
   const { resumeSession: _resumeSession, ...fresh } = step;
   return { ...fresh, prompt, contextStart: 'fresh' };
+}
+
+function outcomeText(outcome: ActorOutcome): string {
+  return outcome.kind === 'failed' ? '' : outcome.text;
+}
+
+function launchEnd(outcome: ActorOutcome): LaunchEnd {
+  return outcome.kind === 'interrupted' ? { kind: 'ended', sessionId: outcome.sessionId, text: outcome.text } : outcome;
 }
 
 function criticAgain(step: ActorStep): ActorStep {
@@ -336,14 +348,7 @@ export class SpecRunEngine {
       let current = step;
       for (;;) {
         const outcome = await this.#launchChecked(current);
-        if (outcome.kind === 'interrupted') {
-          const after = await this.#afterInterrupt(current, outcome);
-          if (after.kind === 'outcome') return after.outcome;
-          current = after.step;
-          continue;
-        }
-        if (outcome.kind !== 'ended' || outcome.contextLimit === undefined || outcome.contextLimit.kind === 'none') return outcome;
-        const after = await this.#afterContextLimit(current, outcome, outcome.contextLimit);
+        const after = await this.#afterTurn(current, outcome);
         if (after.kind === 'outcome') return after.outcome;
         current = after.step;
       }
@@ -352,8 +357,17 @@ export class SpecRunEngine {
     }
   }
 
-  async #afterInterrupt(step: ActorStep, outcome: Extract<ActorOutcome, { kind: 'interrupted' }>): Promise<AfterLimit> {
-    const { sessionId, text } = outcome;
+  async #afterTurn(step: ActorStep, outcome: ActorOutcome): Promise<AfterLimit> {
+    const followUp = turnFollowUp(turnEndOf(outcome));
+    const turn: TurnText = { sessionId: outcome.sessionId, text: outcomeText(outcome) };
+    if (followUp.kind === 'asks-words') return this.#afterInterrupt(step, turn);
+    const limit = reachedLimitOf(outcome);
+    if (followUp.kind === 'meets-limit' && limit !== undefined) return this.#afterContextLimit(step, turn, limit);
+    return { kind: 'outcome', outcome: launchEnd(outcome) };
+  }
+
+  async #afterInterrupt(step: ActorStep, turn: TurnText): Promise<AfterLimit> {
+    const { sessionId, text } = turn;
     await this.#control.own.noteLog(step.noteActor, OWNER_INTERRUPTED);
     const asked = await this.#control.askWords({ owner: step.owner, sessionId }, step.noteActor);
     if (this.#control.hangingUp()) return { kind: 'outcome', outcome: { kind: 'failed', sessionId, reason: HUNG_UP_REASON } };
@@ -364,8 +378,8 @@ export class SpecRunEngine {
     return { kind: 'again', step: resumedStep(step, sessionId, await this.#prompt(interruptedInstruction(words))) };
   }
 
-  #limitOutcome(outcome: Extract<ActorOutcome, { kind: 'ended' }>, result: EngineResult): AfterLimit {
-    const { sessionId, text } = outcome;
+  #limitOutcome(turn: TurnText, result: EngineResult): AfterLimit {
+    const { sessionId, text } = turn;
     const suspension = this.#control.suspended();
     if (suspension) return { kind: 'outcome', outcome: { kind: 'suspended', sessionId, suspension, text } };
     if (result.status === 'continue') return { kind: 'outcome', outcome: { kind: 'ended', sessionId, text } };
@@ -373,7 +387,7 @@ export class SpecRunEngine {
     return { kind: 'outcome', outcome: { kind: 'failed', sessionId, reason } };
   }
 
-  async #afterContextLimit(step: ActorStep, outcome: Extract<ActorOutcome, { kind: 'ended' }>, end: Exclude<ContextLimitEnd, { kind: 'none' }>): Promise<AfterLimit> {
+  async #afterContextLimit(step: ActorStep, outcome: TurnText, end: ReachedLimit): Promise<AfterLimit> {
     const own = this.#control.own;
     const line = contextLimitLine(end);
     if (line !== undefined) await own.noteLog(step.noteActor, line);

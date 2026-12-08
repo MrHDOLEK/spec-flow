@@ -482,7 +482,7 @@ What the frame gives each lane. Every exclusion file named here sits in `src/imp
 
 ### Slice 6 — tasks, files owned, proofs, Must not
 
-Frame commit: not written yet.
+Frame commit: 6da8b27.
 
 The frame gives each lane these ports, constructors and exclusion checks. Nobody edits the runner ports of `E/io` or
 their contract. A lane that needs a change to them reports it to the frame review.

@@ -5,6 +5,8 @@ import { headingBlocks, sectionOf } from '../../../lib/markdown-sections/index.t
 const BLOCK_HEADING = /^#{2,3} /;
 const HIGH_HEADING = /^#{1,3} /m;
 
+export const HAND_OFF_ACCEPTED = 'ok';
+
 export type HandOffWrite = { document: string; name: string; text: string };
 
 export type HandOffForm = { readonly section: string; heading(name: string): string; writtenLine(name: string): string };
@@ -31,5 +33,5 @@ export async function writeHandOff(notes: HandOffNotes, redactor: Redactor, form
     await notes.setSection(write.document, form.section, withHandOff(work, form.heading(write.name), text));
   });
   await notes.noteLog(write.document, form.writtenLine(write.name));
-  return 'ok';
+  return HAND_OFF_ACCEPTED;
 }

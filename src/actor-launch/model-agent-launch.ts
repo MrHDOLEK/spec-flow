@@ -1,13 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';
-import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import { type LaunchPlan, type LaunchPolicy, type ProfileStep, stepProfile } from '../actor-profiles/launch-plan.ts';
 import type { RunnerStep } from '../core/process-engine/io/index.ts';
-import { type ActorProfile, BROWSER_SERVER_NAME, type RunnerEvent } from '../core/process-engine/values/index.ts';
+import { type ActorProfile, BROWSER_SERVER_NAME, type RunnerEvent, type TurnStop } from '../core/process-engine/values/index.ts';
 import { FLOW_SERVER_NAME } from '../processes/spec-flow/values/index.ts';
 import type { Suspension } from '../run-stops/named-stops.ts';
 import type { Redactor } from '../lib/secret-redaction/index.ts';
-import { agentStateFolder, agentTmpFolder, mastraAgentRunner } from '../adapters/model-agent/index.ts';
+import { agentStateFolder, agentTmpFolder, type ListedServer, mastraAgentRunner } from '../adapters/model-agent/index.ts';
 import { actorEnvironment, StallTimer, stalledSuspension, type StreamEvent } from '../adapters/coding-agent/index.ts';
 import { type ActorOutcome, type ActorStep, actorServerContext, type LaunchRun, promptedPlan, REVIEWED_ACTORS, reviewsBuilder } from './actor-launch.ts';
 import { type LaunchLimit, launchLimit, limitEnding } from './launch-context-limit.ts';
@@ -15,6 +14,9 @@ import { type LaunchLimit, launchLimit, limitEnding } from './launch-context-lim
 export const BUILDERS_REFUSED = 'the Mastra agent runner does not run the developer, its slices, qa or their critics';
 
 const STALL_MARK_LIMIT = 160;
+const EXECUTION_STOP: TurnStop = { kind: 'abort', by: 'execution-stop' };
+const STALL: TurnStop = { kind: 'abort', by: 'stall' };
+const INTERRUPT: TurnStop = { kind: 'interrupt' };
 
 function streamEventOf(event: RunnerEvent, sessionId: string): StreamEvent | undefined {
   if (event.kind === 'tool-call') return { type: 'assistant', message: { content: [{ type: 'tool_use', id: event.id, name: event.name, input: event.input }] }, parent_tool_use_id: null, session_id: sessionId };
@@ -22,8 +24,8 @@ function streamEventOf(event: RunnerEvent, sessionId: string): StreamEvent | und
   return undefined;
 }
 
-function servedServers(run: LaunchRun, profile: ActorProfile, flowServer: McpServerConfig, browser: McpServerConfig | undefined): Record<string, McpServerConfig> | string {
-  const chosen: Record<string, McpServerConfig> = { [FLOW_SERVER_NAME]: flowServer };
+function servedServers(run: LaunchRun, profile: ActorProfile, flowServer: ListedServer, browser: ListedServer | undefined): Record<string, ListedServer> | string {
+  const chosen: Record<string, ListedServer> = { [FLOW_SERVER_NAME]: flowServer };
   for (const name of profile.mcpServers.filter((listed) => listed !== FLOW_SERVER_NAME)) {
     const config = name === BROWSER_SERVER_NAME && browser ? browser : run.policy.servers[name];
     if (config === undefined) return `the profile names the MCP server ${name}, and the run has no configuration for it`;
@@ -63,7 +65,7 @@ async function launchMastraAgentIn(run: LaunchRun, step: ActorStep, policy: Laun
   let limit: LaunchLimit | undefined;
   const flowServer = run.actorServer(actorServerContext(run, step, () => sessionId, () => {
     stoppedHere = true;
-    abort.abort();
+    abort.abort(EXECUTION_STOP);
   }, () => limit));
   const placed = { ...step, specId: run.specId };
   const profile = stepProfile(policy, placed);
@@ -91,7 +93,7 @@ type PlannedAgent = {
   abort: AbortController;
   plan: LaunchPlan;
   profile: ActorProfile;
-  flowServer: McpServerConfig;
+  flowServer: ListedServer;
   placed: ProfileStep;
 };
 
@@ -106,7 +108,7 @@ async function launchPlannedAgent(run: LaunchRun, step: ActorStep, planned: Plan
   if (typeof servers === 'string') return refuse(servers);
   const env = actorEnvironment(run.env, run.specId, { names: profile.environment });
   const systemPrompt = plan.options.systemPrompt;
-  const limit = launchLimit(run, step, { account: profile.account, model: profile.model }, () => abort.abort());
+  const limit = launchLimit(run, step, { account: profile.account, model: profile.model }, () => abort.abort(EXECUTION_STOP));
   marks.setLimit(limit);
   const runner = mastraAgentRunner({
     run,
@@ -122,13 +124,13 @@ async function launchPlannedAgent(run: LaunchRun, step: ActorStep, planned: Plan
   });
   const stall = new StallTimer(run.stallMinutes, (lastToolCall) => {
     watched ??= stalledSuspension(lastToolCall);
-    abort.abort();
+    abort.abort(STALL);
   }, run.redactor, run.taskMinutes);
   run.stallTimers.set(step.owner, stall);
   let interrupted = false;
   run.interrupts?.set(step.owner, () => {
     interrupted = true;
-    abort.abort();
+    abort.abort(INTERRUPT);
   });
   run.sessionStarted(step.owner, sessionId);
   run.launchLog.launched({ specId: run.specId, owner: `${step.owner} runner=mastra-agent`, runPid: process.pid, pid: process.pid, args: [`model=${profile.model ?? 'none'}`, `sandbox=${profile.sandbox.kind}`] }, sessionId);
@@ -137,7 +139,7 @@ async function launchPlannedAgent(run: LaunchRun, step: ActorStep, planned: Plan
     if (streamed) run.observeStream(step.owner, streamed);
     stall.touch(stallMark(event, run.redactor));
     limit?.meter.runner(event);
-    if (event.kind === 'tool-call' && run.suspended()) abort.abort();
+    if (event.kind === 'tool-call' && run.suspended()) abort.abort(EXECUTION_STOP);
   };
   const runnerStep: RunnerStep = { ...step, resumeSession: sessionId, profile };
   stall.start();

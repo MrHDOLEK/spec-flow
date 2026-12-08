@@ -3,10 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const STUB = String.raw`#!/usr/bin/env node
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 const log = process.env.STUB_LOG;
 const mode = process.env.STUB_MODE ?? 'plain';
+const text = process.env.STUB_TEXT ?? 'done';
 const note = (entry) => { if (log) appendFileSync(log, JSON.stringify(entry) + '\n'); };
 const write = (entry) => process.stdout.write(JSON.stringify(entry) + '\n');
 const resumed = process.argv.find((word) => word.startsWith('--resume='));
@@ -20,7 +21,28 @@ const ask = (request) => {
   write({ type: 'control_request', request_id: id, request });
   return new Promise((resolve) => pending.set(id, resolve));
 };
+const replay = async () => {
+  for (const line of readFileSync(process.env.STUB_REPLAY, 'utf8').split('\n')) {
+    if (line.trim() === '') continue;
+    const entry = JSON.parse(line);
+    if (entry.type === 'control_response') continue;
+    if (entry.type === 'control_request') await ask(entry.request);
+    else write(entry);
+  }
+};
+const toolInput = JSON.parse(process.env.STUB_INPUT ?? '{}');
+const call = async (tool, judgedTwice) => {
+  write({ type: 'assistant', message: { id: 'm0', role: 'assistant', model: 'stub', content: [{ type: 'tool_use', id: 't1', name: tool, input: toolInput }], usage: { input_tokens: 1, output_tokens: 1 } }, parent_tool_use_id: null, session_id: session, uuid: 'u-call' });
+  await ask({ subtype: 'hook_callback', callback_id: 'hook_0', tool_use_id: 't1', input: { hook_event_name: 'PreToolUse', session_id: session, transcript_path: '', cwd: process.cwd(), permission_mode: 'default', tool_name: tool, tool_input: toolInput, tool_use_id: 't1' } });
+  if (judgedTwice) {
+    const answer = await ask({ subtype: 'can_use_tool', tool_name: tool, input: toolInput, tool_use_id: 't1' });
+    note({ permission: answer.response ?? answer });
+  }
+  write({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: [{ type: 'text', text: 'called' }], is_error: false }] }, parent_tool_use_id: null, session_id: session, uuid: 'u-called' });
+};
 const turn = async () => {
+  if (mode === 'breaks') process.exit(1);
+  if (mode === 'replay') return replay();
   write({ type: 'system', subtype: 'init', session_id: session, cwd: process.cwd(), tools: [], mcp_servers: mode === 'unlisted-server' ? [{ name: 'spec-run', status: 'connected' }, { name: 'stranger', status: 'connected' }] : [], model: 'stub', permissionMode: 'auto', apiKeySource: 'none', slash_commands: [], output_style: 'default', uuid: 'u-init' });
   if (mode === 'permission') {
     write({ type: 'assistant', message: { id: 'm0', role: 'assistant', model: 'stub', content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'git tag zz-built' } }], usage: { input_tokens: 1, output_tokens: 1 } }, parent_tool_use_id: null, session_id: session, uuid: 'u-tool' });
@@ -32,8 +54,9 @@ const turn = async () => {
     await new Promise(() => {});
   }
   if (mode === 'silent' || mode === 'unlisted-server') await new Promise(() => {});
-  write({ type: 'assistant', message: { id: 'm1', role: 'assistant', model: 'stub', content: [{ type: 'text', text: 'done' }], usage: { input_tokens: 1, output_tokens: 1 } }, parent_tool_use_id: null, session_id: session, uuid: 'u-text' });
-  write({ type: 'result', subtype: 'success', is_error: false, result: 'done', num_turns: 1, duration_ms: 1, duration_api_ms: 1, total_cost_usd: 0.0123, usage: { input_tokens: 1, output_tokens: 1 }, modelUsage: {}, permission_denials: [], session_id: session, uuid: 'u-result' });
+  if (mode === 'calls' || mode === 'judged-twice') await call(process.env.STUB_TOOL, mode === 'judged-twice');
+  write({ type: 'assistant', message: { id: 'm1', role: 'assistant', model: 'stub', content: [{ type: 'text', text }], usage: { input_tokens: 1, output_tokens: 1 } }, parent_tool_use_id: null, session_id: session, uuid: 'u-text' });
+  write({ type: 'result', subtype: 'success', is_error: false, result: text, num_turns: 1, duration_ms: 1, duration_api_ms: 1, total_cost_usd: 0.0123, usage: { input_tokens: 1, output_tokens: 1 }, modelUsage: {}, permission_denials: [], session_id: session, uuid: 'u-result' });
 };
 const lines = createInterface({ input: process.stdin });
 lines.on('line', (line) => {
@@ -44,7 +67,7 @@ lines.on('line', (line) => {
   }
   if (message.type === 'control_request') {
     const initialize = message.request?.subtype === 'initialize';
-    if (initialize) note({ sdkMcpServers: message.request.sdkMcpServers ?? null });
+    if (initialize) note({ sdkMcpServers: message.request.sdkMcpServers ?? null, skills: message.request.skills ?? null });
     const response = initialize ? { hook_on_failure_supported: true, managed_settings_applied: true, settings_applied: true, disallowed_tools_applied: true } : {};
     write({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response } });
     return;

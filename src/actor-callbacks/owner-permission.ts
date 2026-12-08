@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { ActorRole } from '../core/process-engine/values/index.ts';
+import { type ActorRole, shownInput } from '../core/process-engine/values/index.ts';
 import type { Redactor } from '../lib/secret-redaction/index.ts';
 import type { PermissionOutcome, PromptQueue } from '../owner-prompts/prompt-queue.ts';
 import type { Suspension } from '../run-stops/named-stops.ts';
@@ -18,8 +18,6 @@ export const ASK_REFUSALS: Record<ActorRole, string> = {
   close: ASK_AT_CLOSE_STOPPED,
   postmortem: ASK_IN_ENTRY,
 };
-
-const SHOWN_INPUT = 120;
 
 export interface PermissionGateRun {
   readonly queue: PermissionAsker;
@@ -43,13 +41,8 @@ export function inputHash(input: Record<string, unknown>): string {
   return createHash('sha256').update(JSON.stringify(hashed)).digest('hex').slice(0, 12);
 }
 
-function shownText(text: string, redactor: Redactor): string {
-  return redactor.redact(text).replace(/\s+/g, ' ').trim().slice(0, SHOWN_INPUT);
-}
-
 export function inputText(input: Record<string, unknown>, redactor: Redactor): string {
-  const named = [input.command, input.file_path, input.url, input.pattern].find((value) => typeof value === 'string');
-  return shownText(typeof named === 'string' ? named : JSON.stringify(input), redactor);
+  return shownInput(input, redactor);
 }
 
 export function permissionDetail(tool: string, input: Record<string, unknown>, sessionId: string, redactor: Redactor): string {

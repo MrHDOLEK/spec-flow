@@ -233,7 +233,8 @@ More rules and the check that holds each:
 A place with a violation today stays out of the checks its exclusion file names, whole. One JSON file per place under
 `src/import-guard/place-exclusions/` names the place, the checks, the slice that ends it and the reason. The test
 `place exclusions` refuses a file that names no mapped place or no slice, so an exclusion never names a single import.
-The slice that ends a place deletes its file, and the reviewer holds this rule.
+The slice that ends a place deletes its file, and the reviewer holds this rule. A slice that ends one check of a place
+removes that check and its reason sentence from the file. This change only narrows an exclusion, so it needs no ADR.
 
 A place whose exclusion file names check 8 also stays out of the folder cycle rule `check-8-folder-cycle`
 ([ADR_0004](docs/ADR/ADR_0004.md)).

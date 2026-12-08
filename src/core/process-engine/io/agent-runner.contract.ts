@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { ActorProfile, TurnStop } from '../values/index.ts';
+import type { ActorProfile, CallVerdict, TurnStop } from '../values/index.ts';
 import type { RunnerParts, RunnerVerdict, TurnRequest } from './index.ts';
 import { RecordingTurnHost, type TurnScript } from './agent-runner.fixture.ts';
 
 const INTERRUPT: TurnStop = { kind: 'interrupt' };
 const HANG_UP: TurnStop = { kind: 'abort', by: 'hang-up' };
+const ASK: CallVerdict = { kind: 'ask', source: 'rule' };
 const SITUATIONS = ['ready', 'outdated', 'missing'] as const;
 const NON_EMPTY = /\S/;
 
@@ -43,6 +44,15 @@ export function agentRunnerContract(name: string, setUp: RunnerSetUp, request: (
       await host.recordEnd(runner.start(request(), host, new AbortController().signal));
 
       expect(host.events).toEqual(['call: shell', 'end: ended']);
+    });
+
+    it('a call the host answers with ask goes to the human once', async () => {
+      const { runner } = await setUp.build({ kind: 'calls', call: 'shell', text: 'done' }, 'ready');
+      const host = new RecordingTurnHost({ verdict: ASK });
+
+      await runner.start(request(), host, new AbortController().signal);
+
+      expect(host.asked.map((questions) => questions.length)).toEqual([1]);
     });
 
     it('an interrupt ends the turn interrupted, in its session', async () => {

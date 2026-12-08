@@ -50,7 +50,7 @@ type Harness = {
 
 function harness(
   record: FakeFlowRecord,
-  options: { store?: RunStore; terminal?: OwnerTerminal; snapshot?: RunSnapshot; script?: Script; folder?: string; kept?: KeptSlice[] } = {},
+  options: { store?: RunStore; terminal?: OwnerTerminal; snapshot?: RunSnapshot; script?: Script; folder?: string; kept?: KeptSlice[]; waitFor?: readonly string[] } = {},
 ): Harness {
   const folder = options.folder ?? scratch();
   const store = options.store ?? new MemoryRunStore();
@@ -70,6 +70,7 @@ function harness(
       stallMinutes: 30,
       today: () => '2026-12-03',
       ...standInRunDeps(folder),
+      waitFor: options.waitFor,
     },
     snapshot,
   );
@@ -560,6 +561,25 @@ describe('run engine', () => {
     expect(logs.indexOf('fresh session: analyst')).toBeGreaterThan(logs.indexOf('hand-off written: analyst'));
     expect(logs).toContain('critic restarted: context-limit');
     expect(logs.filter((text) => text.startsWith('critic started'))).toHaveLength(1);
+  });
+
+  it.each([
+    { waitFor: ['context-hand-off'], offered: [['fresh', 'go-on']], assumed: [] },
+    { waitFor: [], offered: [], assumed: ['analyst context-hand-off: fresh, assumed — auto, 2026-12-03'] },
+  ])('context hand-off: under auto, the hand-off question waits for the owner only when auto.waitFor is $waitFor', async ({ waitFor, offered, assumed }) => {
+    let handedOff = false;
+    const script: Script = async (act) => {
+      if (act.step.noteActor !== 'analyst' || act.step.role !== 'actor' || act.step.step !== 'work' || handedOff) return undefined;
+      handedOff = true;
+      return { kind: 'ended', sessionId: '', text: '', contextLimit: { kind: 'hand-off', name: 'analyst', written: true, next: 'ask' } };
+    };
+    const terminal = new OfferedTerminal([{ key: 'fresh', words: '' }]);
+    const h = harness(fakeFlowRecord('ZZ-1'), { terminal, script, snapshot: newSnapshot('ZZ-1', true), waitFor });
+    await started(h);
+
+    await h.engine.runUntil('analyst');
+
+    expect({ offered: terminal.offered, assumed: h.record.decisions.filter((line) => line.includes('context-hand-off')) }).toEqual({ offered, assumed });
   });
 
   it('run: a fix spec enters at the developer, and opens no analyst note', async () => {

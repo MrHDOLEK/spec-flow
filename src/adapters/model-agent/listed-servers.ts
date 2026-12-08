@@ -1,13 +1,24 @@
-import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import type { ToolsInput } from '@mastra/core/agent';
 import { createTool } from '@mastra/core/tools';
 import { MCPClient } from '@mastra/mcp';
 import type { MastraMCPServerDefinition } from '@mastra/mcp';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
+import type { AgentToolServer } from '../../core/process-engine/io/index.ts';
 import { LISTED_TOOL_PREFIX } from './agent-tool-rules.ts';
 
 export type ListedTools = { tools: ToolsInput; close(): Promise<void> };
+
+type ConnectedServer = { connect(transport: Transport): Promise<void> };
+
+type InProcessServer = AgentToolServer<ConnectedServer>;
+
+type CommandServer = { readonly type?: 'stdio'; readonly command: string; readonly args?: readonly string[]; readonly env?: Readonly<Record<string, string>> };
+
+type Addressed<Kind extends 'http' | 'sse'> = { readonly type: Kind; readonly url: string; readonly headers?: Readonly<Record<string, string>> };
+
+export type ListedServer = InProcessServer | CommandServer | Addressed<'http'> | Addressed<'sse'>;
 
 type ContentPart = { type: string; text?: string };
 
@@ -21,7 +32,7 @@ function resultText(result: { content?: unknown; isError?: unknown }): string {
   return result.isError === true ? `error: ${text}` : text;
 }
 
-async function inProcessTools(server: string, config: Extract<McpServerConfig, { type: 'sdk' }>): Promise<ListedTools> {
+async function inProcessTools(server: string, config: InProcessServer): Promise<ListedTools> {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await config.instance.connect(serverSide);
   const client = new Client({ name: 'spec-run-mastra-agent', version: '0.1.0' });
@@ -41,10 +52,10 @@ async function inProcessTools(server: string, config: Extract<McpServerConfig, {
   return { tools: wrapped, close: () => client.close() };
 }
 
-function definition(config: McpServerConfig): MastraMCPServerDefinition | undefined {
+function definition(config: ListedServer): MastraMCPServerDefinition | undefined {
   if (config.type === 'sdk') return undefined;
-  if (config.type === 'http' || config.type === 'sse') return { url: new URL(config.url), ...(config.headers ? { requestInit: { headers: config.headers } } : {}) };
-  return { command: config.command, args: config.args ?? [], env: config.env ?? {} };
+  if (config.type === 'http' || config.type === 'sse') return { url: new URL(config.url), ...(config.headers ? { requestInit: { headers: { ...config.headers } } } : {}) };
+  return { command: config.command, args: [...(config.args ?? [])], env: { ...config.env } };
 }
 
 async function processTools(servers: Record<string, MastraMCPServerDefinition>): Promise<ListedTools> {
@@ -57,7 +68,7 @@ async function processTools(servers: Record<string, MastraMCPServerDefinition>):
   return { tools, close: () => client.disconnect() };
 }
 
-export async function listedServerTools(listed: Readonly<Record<string, McpServerConfig>>): Promise<ListedTools> {
+export async function listedServerTools(listed: Readonly<Record<string, ListedServer>>): Promise<ListedTools> {
   const opened: ListedTools[] = [];
   const processServers: Record<string, MastraMCPServerDefinition> = {};
   try {

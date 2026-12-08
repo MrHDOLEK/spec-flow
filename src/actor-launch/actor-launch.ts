@@ -6,7 +6,7 @@ import { type LaunchPlan, type LaunchPolicy, launchPlan, type PlanInput, type Pr
 import type { TakingInbox } from '../actor-callbacks/told-words.ts';
 import type { ActorServerContext, ActorServerFactory as ServerFactory } from '../core/process-engine/io/index.ts';
 import type { ActorRole, AskedQuestion, AskOwnerResult, ContextLimitEnd, ModeName, SessionStart } from '../core/process-engine/values/index.ts';
-import { writeHandOff } from '../core/process-engine/operators/index.ts';
+import { handedOff, writeHandOff } from '../core/process-engine/operators/index.ts';
 import { HAND_OFF_FORM } from '../processes/spec-flow/values/index.ts';
 import { actorSystemPrompt } from '../actor-prompts/system-prompt.ts';
 import type { Suspension } from '../run-stops/named-stops.ts';
@@ -96,11 +96,7 @@ export function reviewsBuilder(step: Pick<ActorStep, 'role' | 'noteActor'>): boo
 function handOffWriter(run: LaunchRun, step: ActorStep, limit: () => LaunchLimit | undefined): Pick<ActorServerContext, 'writeHandOff'> {
   if (step.role !== 'actor' && step.role !== 'slice') return {};
   return {
-    writeHandOff: async (text, notes) => {
-      const reply = await writeHandOff(notes, run.redactor, HAND_OFF_FORM, { document: step.noteActor, name: step.owner, text });
-      if (reply === 'ok') limit()?.guard.wrote();
-      return reply;
-    },
+    writeHandOff: (text, notes) => handedOff(limit()?.guard, () => writeHandOff(notes, run.redactor, HAND_OFF_FORM, { document: step.noteActor, name: step.owner, text })),
   };
 }
 

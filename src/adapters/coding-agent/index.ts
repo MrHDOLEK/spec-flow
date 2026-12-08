@@ -6,6 +6,8 @@ export { transcriptEvents } from './actor-transcript.ts';
 export { missedLine } from './callback-watch.ts';
 export { checkInstalledCli, compareCliVersion, installedCliPath, parseCliVersion, sdkExpectedCliVersion } from './cli-version.ts';
 export { actorModel, actorSdkOptions, launchCodingAgent } from './coding-agent-launch.ts';
+export type { ContextWatch } from './coding-agent-runner.ts';
+export { CodingAgentCheck } from './coding-agent-runner.ts';
 export type { CallLists } from './launch-callbacks.ts';
 export { launchCallbacks } from './launch-callbacks.ts';
 export { permissionGate } from './permission-gate.ts';

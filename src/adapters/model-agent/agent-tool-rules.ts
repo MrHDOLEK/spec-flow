@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { WORKSPACE_TOOLS } from '@mastra/core/workspace';
 import { expandHome } from '../../actor-callbacks/input-paths.ts';
+import type { ToolCallKind } from '../../core/process-engine/values/index.ts';
 
 export type RuleForm = { tool: string; input: Record<string, unknown>; shellCwd?: string; written?: string };
 
@@ -20,6 +21,15 @@ const WRITE_FORMS: ReadonlyMap<string, string> = new Map([
   [FILESYSTEM.EDIT_FILE, 'Edit'],
   [FILESYSTEM.DELETE, 'Write'],
   [FILESYSTEM.MKDIR, 'Write'],
+]);
+
+const CALL_KINDS: ReadonlyMap<string, ToolCallKind> = new Map([
+  ['Read', 'read'],
+  ['Glob', 'read'],
+  ['Grep', 'read'],
+  ['Write', 'write'],
+  ['Edit', 'write'],
+  ['Bash', 'shell'],
 ]);
 
 export const LISTED_TOOL_PREFIX = 'mcp__';
@@ -65,4 +75,9 @@ export function ruleForm(toolName: string, args: Record<string, unknown>, places
   const write = WRITE_FORMS.get(toolName);
   if (write !== undefined) return { tool: write, input: { file_path: placed(path, places) }, written: placed(path, places) };
   return undefined;
+}
+
+export function toolCallKind(tool: string): ToolCallKind {
+  if (tool.startsWith(LISTED_TOOL_PREFIX)) return 'agent-tool';
+  return CALL_KINDS.get(tool) ?? 'other';
 }

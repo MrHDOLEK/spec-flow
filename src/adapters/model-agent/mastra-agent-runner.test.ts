@@ -1,14 +1,12 @@
-import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { LocalSandbox, WORKSPACE_TOOLS } from '@mastra/core/workspace';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { callbackRun, callPolicy, inboxOf } from '../../actor-callbacks/callback-run.fixture.ts';
-import { developerProfile } from '../../actor-profiles/launch-policy.fixture.ts';
+import { inboxOf } from '../../actor-callbacks/callback-run.fixture.ts';
 import type { ActorProfile, RunnerEvent } from '../../core/process-engine/values/index.ts';
 import type { RunnerStep } from '../../core/process-engine/io/index.ts';
 import { FLOW_SERVER_NAME } from '../../processes/spec-flow/values/index.ts';
@@ -16,8 +14,9 @@ import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
 import { placedProfile } from '../../actor-profiles/profile-places.ts';
 import { stallMark } from '../../actor-launch/model-agent-launch.ts';
 import { dockerMounts, dockerProbeRefusal, PROBE_PREFIX } from './docker-agent-sandbox.ts';
-import { ACCEPTED_RISK_LINE, agentTmpFolder, claudeTmpRoot, RUN_TMP_FOLDER } from './local-agent-sandbox.ts';
-import { MAIN_CHECKOUT_REFUSAL, type MastraAgentHost, type MastraAgentLaunch, mastraAgentRunner, modelInputChecked } from './mastra-agent-runner.ts';
+import { agentRun, git, profileOf, type Spot, type SpotLaunchOptions, spotLaunch, spotOf } from './agent-spot.fixture.ts';
+import { ACCEPTED_RISK_LINE, claudeTmpRoot, RUN_TMP_FOLDER } from './local-agent-sandbox.ts';
+import { MAIN_CHECKOUT_REFUSAL, mastraAgentRunner, modelInputChecked } from './mastra-agent-runner.ts';
 import { NO_HOOKS, runSideOutput, runSideRefusal } from './run-side-git.ts';
 import { KEYCHAIN_SERVICES, runSeatbeltProfile } from './seatbelt-profile.ts';
 import { type ScriptedPart, type ScriptedTurn, type StandInUsage, standInModel } from './stand-in-model.fixture.ts';
@@ -26,73 +25,27 @@ const { FILESYSTEM, SANDBOX } = WORKSPACE_TOOLS;
 const MASTRA_MARKER = '; mastra-generated-profile (regenerated on every start)';
 const AGENT_TEST_MS = 60_000;
 
-type Spot = { root: string; home: string; main: string; worktree: string; state: string; tmp: string; notes: string };
-
 const cleanups: (() => void)[] = [];
 
 afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
 
-function git(spot: Spot, cwd: string, ...args: string[]): string {
-  return execFileSync('git', args, { cwd, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: spot.home, GIT_CONFIG_NOSYSTEM: '1' } });
-}
-
-function spotOf(): Spot {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'spec-run-mastra-')));
-  cleanups.push(() => rmSync(root, { recursive: true, force: true }));
-  const spot = {
-    root,
-    home: join(root, 'home'),
-    main: join(root, 'repo'),
-    worktree: join(root, 'repo-ZZ-1'),
-    state: join(root, 'state'),
-    tmp: join(root, 'tmp'),
-    notes: join(root, 'notes'),
-  };
-  for (const folder of [spot.home, spot.main, spot.state, spot.tmp, spot.notes]) mkdirSync(folder, { recursive: true });
-  writeFileSync(join(spot.home, '.gitconfig'), '[user]\n\tname = Stand In\n\temail = stand-in@example.com\n[init]\n\tdefaultBranch = main\n');
-  git(spot, spot.main, 'init', '-q');
-  git(spot, spot.main, 'commit', '-q', '--allow-empty', '-m', 'chore: start');
-  git(spot, spot.main, 'worktree', 'add', '-q', '-b', 'ZZ-1', spot.worktree);
-  return spot;
-}
-
-function profileOf(kind: 'local' | 'docker' = 'local'): ActorProfile {
-  const profile = developerProfile();
-  return { ...profile, actor: 'researcher', runner: 'mastra-agent', sandbox: { ...profile.sandbox, kind } };
-}
-
-function agentRun(redactor = new SecretRedactor(), inbox = inboxOf({})) {
-  return { ...callbackRun('allow'), specId: 'ZZ-1', redactor, inbox, suspended: () => undefined };
-}
-
 type Agent = { run: ReturnType<typeof agentRun>; prompts: unknown[]; events: RunnerEvent[]; go: (profile?: ActorProfile) => ReturnType<ReturnType<typeof mastraAgentRunner>['run']> };
 
-type AgentOptions = { run?: ReturnType<typeof agentRun>; host?: MastraAgentHost; servers?: MastraAgentLaunch['servers']; worktree?: string; usage?: StandInUsage };
+type AgentOptions = SpotLaunchOptions & { usage?: StandInUsage };
 
 function agentOf(spot: Spot, turns: readonly ScriptedTurn[], options: AgentOptions = {}): Agent {
   const standIn = standInModel(turns, options.usage);
-  const run = options.run ?? agentRun();
+  const launch = spotLaunch(spot, standIn.model, options);
   const events: RunnerEvent[] = [];
-  const tmp = agentTmpFolder(spot.state, 'ZZ-1', 'researcher');
-  const launch: MastraAgentLaunch = {
-    run,
-    home: spot.home,
-    env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: spot.home, KEPT: 'kept' },
-    places: { '{tmp}': tmp, '{worktree}': options.worktree ?? spot.worktree, '{git}': join(spot.main, '.git'), '{repository}': spot.main, '{notes}': spot.notes },
-    callPolicy: callPolicy({ home: spot.home, worktree: spot.worktree, repository: spot.main, tmp, notes: spot.notes }),
-    systemPrompt: 'You are a stand-in.',
-    servers: options.servers ?? {},
-    host: { model: () => standIn.model, stateFolder: spot.state, ...options.host },
-  };
   const runner = mastraAgentRunner(launch);
   const go = (profile = profileOf()) => {
     const placed = placedProfile(profile, launch.places, spot.home);
     const step: RunnerStep = { owner: 'researcher', noteActor: 'researcher', role: 'actor', step: 'work', cwd: spot.worktree, prompt: 'Do the work.', profile: placed };
     return runner.run(step, (event) => events.push(event), new AbortController().signal);
   };
-  return { run, prompts: standIn.prompts, events, go };
+  return { run: launch.run, prompts: standIn.prompts, events, go };
 }
 
 function seen(prompts: unknown[]): string {

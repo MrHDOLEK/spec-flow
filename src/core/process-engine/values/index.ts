@@ -3,6 +3,7 @@ export type { ActorProfile, ActorSandbox, PathPlaces } from './actor-profile.ts'
 export { PATH_TOKENS } from './actor-profile.ts';
 export type { ActorRole } from './actor-roles.ts';
 export { BROWSER_SERVER_NAME } from './browser-server.ts';
+export { CALL_NOT_ALLOWED, callQuestion, humanAllows, shownInput } from './call-questions.ts';
 export type { ContextLimitEnd, SessionStart } from './context-limits.ts';
 export { WRITE_HAND_OFF } from './context-limits.ts';
 export type { DecisionKind } from './decision-kinds.ts';

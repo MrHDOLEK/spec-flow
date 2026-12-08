@@ -2,7 +2,7 @@ import type { MastraModelConfig } from '@mastra/core/llm';
 
 export type ScriptedPart = { text: string } | { tool: string; input: Record<string, unknown> };
 
-export type ScriptedTurn = readonly ScriptedPart[] | (() => readonly ScriptedPart[]);
+export type ScriptedTurn = readonly ScriptedPart[] | (() => readonly ScriptedPart[]) | 'holds' | 'breaks';
 
 export type StandInUsage = { inputTokens: number; outputTokens: number; totalTokens: number; cachedInputTokens?: number };
 
@@ -24,9 +24,29 @@ function streamParts(turn: readonly ScriptedPart[], at: number, usage: StandInUs
   return [{ type: 'stream-start', warnings: [] }, ...parts, { type: 'finish', finishReason: calls ? 'tool-calls' : 'stop', usage }];
 }
 
-function scripted(turn: ScriptedTurn | undefined): readonly ScriptedPart[] {
+type StreamOptions = { prompt: unknown; abortSignal?: AbortSignal };
+
+function scripted(turn: Exclude<ScriptedTurn, 'holds' | 'breaks'> | undefined): readonly ScriptedPart[] {
   if (turn === undefined) return [{ text: 'done' }];
   return typeof turn === 'function' ? turn() : turn;
+}
+
+function heldStream(signal: AbortSignal | undefined): ReadableStream<unknown> {
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue({ type: 'stream-start', warnings: [] });
+      signal?.addEventListener('abort', () => controller.error(signal.reason), { once: true });
+    },
+  });
+}
+
+function scriptedStream(parts: readonly unknown[]): ReadableStream<unknown> {
+  return new ReadableStream({
+    start(controller) {
+      for (const part of parts) controller.enqueue(part);
+      controller.close();
+    },
+  });
 }
 
 export function standInModel(turns: readonly ScriptedTurn[], usage: StandInUsage = TURN_USAGE): StandInModel {
@@ -40,18 +60,13 @@ export function standInModel(turns: readonly ScriptedTurn[], usage: StandInUsage
     doGenerate: async () => {
       throw new Error('the stand-in model only streams');
     },
-    doStream: async (options: { prompt: unknown }) => {
+    doStream: async (options: StreamOptions) => {
       prompts.push(options.prompt);
-      const parts = streamParts(scripted(turns[at]), at, usage);
+      const turn = turns[at];
+      if (turn === 'breaks') throw new Error('the stand-in model broke');
       at += 1;
-      return {
-        stream: new ReadableStream({
-          start(controller) {
-            for (const part of parts) controller.enqueue(part);
-            controller.close();
-          },
-        }),
-      };
+      if (turn === 'holds') return { stream: heldStream(options.abortSignal) };
+      return { stream: scriptedStream(streamParts(scripted(turn), at - 1, usage)) };
     },
   };
   return { model: model as unknown as MastraModelConfig, prompts };

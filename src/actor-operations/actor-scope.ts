@@ -4,7 +4,7 @@ import type { Redactor } from '../lib/secret-redaction/index.ts';
 import type { HandOffNotes } from '../core/process-engine/io/index.ts';
 import type { RecordedWrite } from '../core/process-engine/storage/index.ts';
 import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
-import { alignFileTables } from '../processes/spec-flow/values/index.ts';
+import { alignFileTables, HAND_OFF_TOOL_DESCRIPTION } from '../processes/spec-flow/values/index.ts';
 import { NodeTextFiles } from '../lib/text-files/index.ts';
 import { isActor, sectionLines } from '../flow-record/note-format.ts';
 import { lockedNote, notePath } from '../flow-record/notes.ts';
@@ -193,7 +193,7 @@ export const actorOperations: ActorOperation[] = [
   ),
   actorOperation(
     'write_hand_off',
-    'At the context limit: write your hand-off into ## Work of your note, under ### Hand-off: <your name>. A fresh session goes on from it.',
+    HAND_OFF_TOOL_DESCRIPTION,
     async (context, args) => (context.writeHandOff ? context.writeHandOff(args.text, handOffNotes(context)) : 'refused: this session has no hand-off'),
     writesHandOff,
   ),

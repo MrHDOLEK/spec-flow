@@ -1,4 +1,4 @@
-import type { AskedQuestion, AskOwnerResult, CallVerdict, ToolCall, ToolCallKind, TurnEnd } from '../values/index.ts';
+import type { AskedQuestion, AskOwnerResult, CallMoment, CallVerdict, ToolCall, ToolCallKind, TurnEnd } from '../values/index.ts';
 import { turnStopOf } from '../values/index.ts';
 import type { AgentRunner, RunnerAbilities, RunnerCheck, RunnerVerdict, SpanParent, TurnHost, TurnRequest } from './index.ts';
 
@@ -34,7 +34,8 @@ export class ScriptedRunner implements AgentRunner {
     if (script.kind === 'breaks') return { kind: 'failed', session, reason: 'the scripted runner broke' };
     if (script.kind === 'answers') return { kind: 'ended', session, text: script.text };
     if (script.kind === 'calls') {
-      await host.decideCall({ kind: script.call, name: script.call, moment: 'before-call', input: {} });
+      const verdict = await host.decideCall({ kind: script.call, name: script.call, moment: 'before-call', input: {} });
+      if (verdict.kind === 'ask') await host.askHuman([{ id: script.call, options: [], recommended: '' }]);
       return { kind: 'ended', session, text: script.text };
     }
     await stopped(signal);
@@ -55,7 +56,11 @@ export class FixedRunnerCheck implements RunnerCheck {
   }
 }
 
-export type TurnHostChoices = { readonly verdict?: CallVerdict; readonly onSession?: (session: string) => void };
+export type TurnHostChoices = {
+  readonly verdict?: CallVerdict;
+  readonly verdicts?: Readonly<Partial<Record<CallMoment, CallVerdict>>>;
+  readonly onSession?: (session: string) => void;
+};
 
 export class RecordingTurnHost implements TurnHost {
   readonly sessions: string[] = [];
@@ -63,6 +68,7 @@ export class RecordingTurnHost implements TurnHost {
   readonly appended: string[] = [];
   readonly stops: string[] = [];
   readonly handOffs: string[] = [];
+  readonly asked: (readonly AskedQuestion[])[] = [];
   readonly #choices: TurnHostChoices;
 
   constructor(choices: TurnHostChoices = {}) {
@@ -85,12 +91,13 @@ export class RecordingTurnHost implements TurnHost {
   }
 
   async askHuman(questions: readonly AskedQuestion[]): Promise<AskOwnerResult> {
+    this.asked.push(questions);
     return { kind: 'away', ids: questions.map((question) => question.id), reply: 'nobody answers a recording host' };
   }
 
   async decideCall(call: ToolCall): Promise<CallVerdict> {
     this.events.push(`call: ${call.kind}`);
-    return this.#choices.verdict ?? PASS;
+    return this.#choices.verdicts?.[call.moment] ?? this.#choices.verdict ?? PASS;
   }
 
   async stopRequested(stop: string, line: string, entry?: string): Promise<string> {

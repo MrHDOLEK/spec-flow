@@ -26,6 +26,9 @@ export const CLARIFY_SECTION = 'Clarify';
 
 export const HAND_OFF_FORM = { section: WORK_SECTION, heading: handOffHeading, writtenLine: handOffWrittenLine } as const;
 
+export const HAND_OFF_TOOL_DESCRIPTION = `At the context limit: write your hand-off into ## ${WORK_SECTION} of your note, under ### Hand-off: <your name>. A fresh session goes on from it.`;
+export const HAND_OFF_TEXT_DESCRIPTION = 'the hand-off: the key findings, the decisions, the open items and the next step, with #### for its parts';
+
 export const FRESH_SESSION_OPENING =
   'A fresh session after the context limit. Go on with your step from these parts of your note. Read more of it with note_read only where they are not enough.';
 export const FRESH_SESSION_WITHOUT_HAND_OFF = `No hand-off was written. Go on from the latest entry of your ## ${WORK_SECTION}.`;

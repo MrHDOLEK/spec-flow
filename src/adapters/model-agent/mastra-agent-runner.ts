@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
+import type { ToolsInput } from '@mastra/core/agent';
 import { createCodingAgent } from '@mastra/core/coding-agent';
 import type { MastraModelConfig } from '@mastra/core/llm';
 import type { TracingContext } from '@mastra/core/observability';
@@ -10,15 +10,15 @@ import type { PermissionGateRun } from '../../actor-callbacks/owner-permission.t
 import { type TakingInbox, toldWordsTaker } from '../../actor-callbacks/told-words.ts';
 import { errorText } from '../../lib/error-text/index.ts';
 import type { Environment } from '../../lib/child-environment/index.ts';
-import type { ActorProfile, PathPlaces, RunnerEvent, TokenUsage } from '../../core/process-engine/values/index.ts';
+import { type ActorProfile, type PathPlaces, type RunnerEvent, type TokenUsage, type TurnStop, turnStopOf } from '../../core/process-engine/values/index.ts';
 import type { ActorRunner, RunnerOutcome, RunnerStep } from '../../core/process-engine/io/index.ts';
 import type { Redactor } from '../../lib/secret-redaction/index.ts';
-import { type AgentApproval, agentApproval } from './agent-approval.ts';
+import { type AgentApproval, agentApproval, type SandboxRules } from './agent-approval.ts';
 import type { HandOffGuard } from '../../core/process-engine/operators/index.ts';
 import { handOffApproval, handOffProcessor } from './mastra-hand-off.ts';
 import { ModelInputCheck, OutputRedaction, ToldWordsProcessor } from './agent-processors.ts';
 import { containerProbe, dockerAgentSandbox, dockerConnection, dockerProbeRefusal, type WorktreeProbe } from './docker-agent-sandbox.ts';
-import { listedServerTools } from './listed-servers.ts';
+import { type ListedServer, listedServerTools } from './listed-servers.ts';
 import { ACCEPTED_RISK_LINE, type AgentPlaces, localAgentSandbox, localWriteDenies } from './local-agent-sandbox.ts';
 import { configuredRemotes, globalHooksPath, type RunSideGit, recordedGitDir, runSideRefusal, runSideTools } from './run-side-git.ts';
 import { agentTracingOptions } from '../../run-telemetry/span-meter.ts';
@@ -30,6 +30,7 @@ export const MAIN_CHECKOUT_REFUSAL = 'the Mastra agent runner works in the spec 
 const MAX_STEPS = 1000;
 const { FILESYSTEM, SANDBOX } = WORKSPACE_TOOLS;
 const CLOSED_WORKSPACE_TOOLS = [FILESYSTEM.AST_EDIT, FILESYSTEM.APPLY_PATCH, SANDBOX.GET_PROCESS_OUTPUT, SANDBOX.KILL_PROCESS];
+const EXECUTION_STOP: TurnStop = { kind: 'abort', by: 'execution-stop' };
 
 export type MastraAgentHost = {
   model?: ((profile: ActorProfile) => MastraModelConfig) | undefined;
@@ -54,11 +55,22 @@ export type MastraAgentLaunch = {
   places: PathPlaces;
   callPolicy: CallPolicy;
   systemPrompt: string;
-  servers: Readonly<Record<string, McpServerConfig>>;
+  servers: Readonly<Record<string, ListedServer>>;
   host: MastraAgentHost;
   handOff?: HandOffGuard | undefined;
   tracingContext?: TracingContext | undefined;
 };
+
+export type TurnStep = Pick<RunnerStep, 'owner' | 'noteActor' | 'step' | 'prompt' | 'profile'>;
+
+export type TurnWiring = {
+  session: string;
+  approval(rules: SandboxRules): AgentApproval;
+  tools: ToolsInput;
+  event(event: RunnerEvent): void;
+};
+
+export type StreamedTurn = { kind: 'ended'; text: string } | { kind: 'stopped'; stop: TurnStop; detail: string; text: string } | { kind: 'failed'; reason: string };
 
 type Sandboxed = { sandbox: WorkspaceSandbox; writeDenies: string[]; allowedPaths: string[]; close(): Promise<void> };
 
@@ -72,7 +84,7 @@ export function modelInputChecked(host: MastraAgentHost): boolean {
   return host.checkModelInput ?? true;
 }
 
-function agentPlaces(launch: MastraAgentLaunch, step: RunnerStep): AgentPlaces {
+function agentPlaces(launch: MastraAgentLaunch, step: TurnStep): AgentPlaces {
   const stateFolder = agentStateFolder(launch.host, launch.home);
   return {
     worktree: launch.places['{worktree}'],
@@ -87,7 +99,7 @@ function agentPlaces(launch: MastraAgentLaunch, step: RunnerStep): AgentPlaces {
   };
 }
 
-async function sandboxed(launch: MastraAgentLaunch, step: RunnerStep, places: AgentPlaces): Promise<Sandboxed | { refused: string }> {
+async function sandboxed(launch: MastraAgentLaunch, step: TurnStep, places: AgentPlaces): Promise<Sandboxed | { refused: string }> {
   if (step.profile.sandbox.kind === 'local') {
     const local = localAgentSandbox(places, launch.env);
     if (local.readsHostFiles) await launch.run.noteLog(step.noteActor, ACCEPTED_RISK_LINE);
@@ -102,7 +114,7 @@ async function sandboxed(launch: MastraAgentLaunch, step: RunnerStep, places: Ag
   return { sandbox: dockerAgentSandbox(places, launch.env, connection), writeDenies: localWriteDenies(places), allowedPaths: [], close: async () => {} };
 }
 
-async function prepared(launch: MastraAgentLaunch, step: RunnerStep): Promise<Prepared> {
+async function prepared(launch: MastraAgentLaunch, step: TurnStep): Promise<Prepared> {
   const places = agentPlaces(launch, step);
   if (places.worktree === launch.places['{repository}']) return { refused: `${MAIN_CHECKOUT_REFUSAL} ${places.worktree}` };
   const gitDir = recordedGitDir(places.worktree, places.gitFolder);
@@ -149,22 +161,27 @@ function hooksOf(approve: AgentApproval, stop: AbortController, run: AgentRun) {
     beforeToolCall: async (context: { toolName: string; input: unknown }) => {
       const verdict = await approve(context.toolName, context.input);
       if (verdict.allowed) return undefined;
-      if (verdict.away) stop.abort();
+      if (verdict.away) stop.abort(EXECUTION_STOP);
       return { proceed: false as const, output: verdict.message };
     },
     afterToolCall: async () => {
-      if (run.suspended()) stop.abort();
+      if (run.suspended()) stop.abort(EXECUTION_STOP);
     },
   };
 }
 
-async function streamed(launch: MastraAgentLaunch, step: RunnerStep, ready: Exclude<Prepared, { refused: string }>, event: (event: RunnerEvent) => void, signal: AbortSignal): Promise<RunnerOutcome> {
-  const sessionId = step.resumeSession ?? randomUUID();
-  const model = launch.host.model?.(step.profile) ?? step.profile.model;
-  if (model === undefined) return { kind: 'failed', sessionId, reason: 'the profile names no model for the Mastra agent runner' };
+function stopFollowing(signal: AbortSignal): { stop: AbortController; release(): void } {
   const stop = new AbortController();
-  const ended = () => stop.abort();
-  signal.addEventListener('abort', ended, { once: true });
+  const follow = () => stop.abort(turnStopOf(signal));
+  if (signal.aborted) follow();
+  else signal.addEventListener('abort', follow, { once: true });
+  return { stop, release: () => signal.removeEventListener('abort', follow) };
+}
+
+async function streamed(launch: MastraAgentLaunch, step: TurnStep, ready: Exclude<Prepared, { refused: string }>, wiring: TurnWiring, signal: AbortSignal): Promise<StreamedTurn> {
+  const model = launch.host.model?.(step.profile) ?? step.profile.model;
+  if (model === undefined) return { kind: 'failed', reason: 'the profile names no model for the Mastra agent runner' };
+  const { stop, release } = stopFollowing(signal);
   const listed = await listedServerTools(launch.servers);
   const redactor = launch.run.redactor;
   const git: RunSideGit = {
@@ -175,16 +192,7 @@ async function streamed(launch: MastraAgentLaunch, step: RunnerStep, ready: Excl
     remotes: configuredRemotes(ready.places.worktree),
     redact: (text) => redactor.redact(text),
   };
-  const approveCall = agentApproval({
-    run: launch.run,
-    owner: step.owner,
-    noteActor: step.noteActor,
-    sessionId: () => sessionId,
-    policy: launch.callPolicy,
-    writeDenies: ready.writeDenies,
-    tools: step.profile.tools,
-    runSideRefusal: (name, args) => runSideRefusal(git, name, args),
-  });
+  const approveCall = wiring.approval({ writeDenies: ready.writeDenies, runSideRefusal: (name, args) => runSideRefusal(git, name, args) });
   const approve: AgentApproval = launch.handOff ? handOffApproval(launch.handOff, approveCall) : approveCall;
   const workspace = new Workspace({
     filesystem: new LocalFilesystem({ basePath: ready.places.worktree, contained: true, allowedPaths: ready.allowedPaths }),
@@ -197,7 +205,7 @@ async function streamed(launch: MastraAgentLaunch, step: RunnerStep, ready: Excl
     instructions: launch.systemPrompt,
     model,
     workspace,
-    tools: { ...listed.tools, ...runSideTools(git) },
+    tools: { ...listed.tools, ...runSideTools(git), ...wiring.tools },
     hooks: hooksOf(approve, stop, launch.run),
     inputProcessors: [
       new ToldWordsProcessor(toldWordsTaker(launch.run.inbox, step.owner)),
@@ -214,35 +222,52 @@ async function streamed(launch: MastraAgentLaunch, step: RunnerStep, ready: Excl
       tracingOptions: agentTracingOptions(launch.run.specId),
       ...(launch.tracingContext ? { tracingContext: launch.tracingContext } : {}),
     });
-    for await (const chunk of stream.fullStream as AsyncIterable<Chunk>) for (const each of chunkEvents(chunk, modelName)) event(each);
+    const broken: unknown[] = [];
+    for await (const chunk of stream.fullStream as AsyncIterable<Chunk>) {
+      if (chunk.type === 'error') broken.push(chunk.payload?.error);
+      for (const each of chunkEvents(chunk, modelName)) wiring.event(each);
+    }
     const text = launch.run.redactor.redact(await stream.text);
-    event({ kind: 'result', sessionId, isError: false, windows: {} });
-    return stop.signal.aborted ? { kind: 'suspended', sessionId, stop: 'aborted', detail: '', text } : { kind: 'ended', sessionId, text };
+    wiring.event({ kind: 'result', sessionId: wiring.session, isError: broken.length > 0, windows: {} });
+    if (stop.signal.aborted) return { kind: 'stopped', stop: turnStopOf(stop.signal), detail: '', text };
+    return broken.length > 0 ? { kind: 'failed', reason: redactor.redact(errorText(broken[0])) } : { kind: 'ended', text };
   } catch (error) {
-    return stop.signal.aborted ? { kind: 'suspended', sessionId, stop: 'aborted', detail: errorText(error), text: '' } : { kind: 'failed', sessionId, reason: errorText(error) };
+    return stop.signal.aborted ? { kind: 'stopped', stop: turnStopOf(stop.signal), detail: errorText(error), text: '' } : { kind: 'failed', reason: errorText(error) };
   } finally {
-    signal.removeEventListener('abort', ended);
+    release();
     await listed.close();
     await ready.sandbox.destroy?.();
   }
+}
+
+export async function preparedTurn(launch: MastraAgentLaunch, step: TurnStep, wiring: TurnWiring, signal: AbortSignal): Promise<StreamedTurn> {
+  const ready = await prepared(launch, step);
+  if ('refused' in ready) {
+    await launch.run.noteLog(step.noteActor, `run refused: launch: ${ready.refused}`);
+    return { kind: 'failed', reason: ready.refused };
+  }
+  try {
+    return await streamed(launch, step, ready, wiring, signal);
+  } catch (error) {
+    return { kind: 'failed', reason: errorText(error) };
+  } finally {
+    await ready.close();
+  }
+}
+
+function outcomeOf(turn: StreamedTurn, sessionId: string): RunnerOutcome {
+  if (turn.kind === 'stopped') return { kind: 'suspended', sessionId, stop: 'aborted', detail: turn.detail, text: turn.text };
+  return turn.kind === 'ended' ? { kind: 'ended', sessionId, text: turn.text } : { kind: 'failed', sessionId, reason: turn.reason };
 }
 
 export function mastraAgentRunner(launch: MastraAgentLaunch): ActorRunner {
   return {
     runner: 'mastra-agent',
     run: async (step, event, signal) => {
-      const ready = await prepared(launch, step);
-      if ('refused' in ready) {
-        await launch.run.noteLog(step.noteActor, `run refused: launch: ${ready.refused}`);
-        return { kind: 'failed', sessionId: step.resumeSession ?? '', reason: ready.refused };
-      }
-      try {
-        return await streamed(launch, step, ready, event, signal);
-      } catch (error) {
-        return { kind: 'failed', sessionId: step.resumeSession ?? '', reason: errorText(error) };
-      } finally {
-        await ready.close();
-      }
+      const sessionId = step.resumeSession ?? randomUUID();
+      const approval = (rules: SandboxRules) =>
+        agentApproval({ ...rules, run: launch.run, owner: step.owner, noteActor: step.noteActor, sessionId: () => sessionId, policy: launch.callPolicy, tools: step.profile.tools });
+      return outcomeOf(await preparedTurn(launch, step, { session: sessionId, approval, tools: {}, event }, signal), sessionId);
     },
   };
 }

@@ -83,12 +83,12 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 
 ### Slice 6, a frame step and three lanes
 
-- [ ] 25. Frame: the runner folders moved and split, `context-hand-off/` by its row, the runner ports with one contract suite, `pidAlive` to `spawned-programs` as `alive(pid)` — design slice 6, L2 · proved by the verification command whole, `agent runner contract`
+- [x] 25. Frame: the runner folders moved and split, `context-hand-off/` by its row, the runner ports with one contract suite, `pidAlive` to `spawned-programs` as `alive(pid)` — design slice 6, L2 · proved by the verification command whole, `agent runner contract`
   - From the slice 4 review: the test `launch: a hangup ends every child and leaves none` (`src/actor-launch/actor-launch.test.ts:244`) also waits until `processes.children()` is empty, because `spawned-programs` forgets a child only on its `exit` event · proved by the test passing 20 runs in a row under the full suite
   - From the slice 5 frame review: `src/adapters/agent-browser/browser-server.ts:4` and `:21` take the server type from the port `AgentToolServer` of `E/io`, not `McpSdkServerConfigWithInstance` of the coding agent package. An import of `A/coding-agent` would need a declared adapter edge (check 9) · proved by `npm run lint` with `src-adapters-agent-browser.json` gone
-- [ ] 26. Lane: `A/coding-agent` — design slice 6 · proved by `agent runner contract`, `raw stream`
-- [ ] 27. Lane: `A/model-agent` with its hand-off — design slice 6 · proved by `agent runner contract`, `context hand-off`
-- [ ] 28. Lane: the engine side, O2, `interrupted`, the skills decision, the hand-off guard — design slice 6, L2 · proved by `skills decision`, `interrupted turn end`, `context hand-off`
+- [x] 26. Lane: `A/coding-agent` — design slice 6 · proved by `agent runner contract`, `raw stream`
+- [x] 27. Lane: `A/model-agent` with its hand-off — design slice 6 · proved by `agent runner contract`, `context hand-off`
+- [x] 28. Lane: the engine side, O2, `interrupted`, the skills decision, the hand-off guard — design slice 6, L2 · proved by `skills decision`, `interrupted turn end`, `context hand-off`
 
 ### Slice 7, one agent
 
@@ -137,6 +137,15 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 
 - [ ] 44. 13a: `RoutedSteps` and `DecidedLoop`, its flag at `engine` in its slice-end commit — D6, Done 21 · proved by `replay 13a`
 - [ ] 45. 13b: `AgentTurn`, `SecondOpinion`, `TaskStep`, E2 — D6, Done 21 · proved by `replay 13b`, `E2 scenario`
+  - From the slice 6 review: `CodingAgentRunner` applies the profile's limits before `AgentTurn` uses it, as `actorSdkOptions` does today · proved by a test that a denied tool and a denied path are refused. The limits are:
+    - `tools`, `allow`, `deny` and `ask`
+    - `sandbox`
+    - `mcpServers`, with the flow server and `write_hand_off`
+    - `plugins`
+    - the environment, filtered by `profile.environment`
+  - From the slice 6 review: the `TurnHost` of `AgentTurn` treats an `away` answer of `askHuman` as `owner-permission.ts:65-66` does today. It suspends at `permission-prompt` and aborts the turn, and it logs a `withdrawn` answer · proved by a test
+  - From the slice 6 review: `mastraTurnRunner` starts a new session for a `fresh` request, as `CodingAgentRunner` does, and the contract holds it · proved by `agent runner contract`
+  - From the slice 6 review: one `handOffMarkOf(limit)` and one refusal text in `E/values` replace the three copies in `outcome-turn-ends.ts`, `coding-agent-runner.ts` and `mastra-turn-runner.ts`, and in `turn-calls.ts` and `agent-approval.ts` · proved by `agent runner contract`
 - [ ] 46. 13c: `ParallelSteps` — D6, Done 21 · proved by `replay 13c`
 - [ ] 47. 13d: `HumanGate` with today's forced suspends — D6, D24, Done 21 · proved by `replay 13d`
 

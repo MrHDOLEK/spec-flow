@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { DECISION_KINDS } from '../core/process-engine/values/index.ts';
 import { ACTORS } from '../flow-record/note-format.ts';
 import { NAMED_STOPS } from '../run-stops/named-stops.ts';
-import { specIdSchema } from '../processes/spec-flow/values/index.ts';
+import { HAND_OFF_TEXT_DESCRIPTION, specIdSchema } from '../processes/spec-flow/values/index.ts';
 import { SPEC_KINDS } from '../worktrees/spec-opening.ts';
 
 const specId = specIdSchema.describe('the spec ID, such as AG-8');
@@ -60,7 +60,7 @@ export const actorShapes = {
   knowledge_topics: {},
   knowledge_write: { page: z.string().describe('the whole knowledge page, frontmatter included') },
   final_review: { body },
-  write_hand_off: { text: z.string().describe('the hand-off: the key findings, the decisions, the open items and the next step, with #### for its parts') },
+  write_hand_off: { text: z.string().describe(HAND_OFF_TEXT_DESCRIPTION) },
   vault_page_read: { path: z.string().describe('a vault path under Tickets/ or Knowledge/, such as Knowledge/Tickets/AG-3.md') },
   spec_align: {},
 } satisfies Record<string, z.ZodRawShape>;
