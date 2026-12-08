@@ -2,8 +2,10 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { StreamEvent } from '../actor-stream/actor-stream.ts';
+import type { StreamEvent } from '../adapters/coding-agent/index.ts';
 import type { MeterEvent } from '../core/process-engine/values/index.ts';
+import { HAND_OFF_MESSAGE, HandOffGuard, type HandOffSettings } from '../core/process-engine/operators/index.ts';
+import { WRITE_HAND_OFF } from '../core/process-engine/values/index.ts';
 import { ContextMeter, type MeterSettings } from './context-meter.ts';
 import { contextWindowsPath, FileModelWindows, type ModelWindows } from './model-windows.ts';
 
@@ -103,5 +105,49 @@ describe('meter', () => {
     mastra.runner({ kind: 'usage', model: 'openai/gpt-5', usage: { uncachedInputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheCreationTokens: 0 } });
     mastra.runner({ kind: 'result', sessionId: 's', isError: false, windows: { 'openai/gpt-5': 400_000 } });
     expect(meter({ model: 'openai/gpt-5', windows }).meter.limitTokens).toBe(320_000);
+  });
+});
+
+function handOffGuard(settings: Partial<HandOffSettings> = {}): HandOffGuard {
+  return new HandOffGuard({ name: 'writer', tools: new Set([WRITE_HAND_OFF]), graceCalls: 3, start: 'first', raiser: { raise: () => undefined }, ...settings });
+}
+
+function metered(start: HandOffSettings['start']): { meter: ContextMeter; guard: HandOffGuard } {
+  const made: { guard?: HandOffGuard } = {};
+  const meter = new ContextMeter({
+    owner: 'writer',
+    actor: 'writer',
+    limitTokens: 500_000,
+    windowTokens: 200_000,
+    windows: { window: () => undefined, record: () => undefined },
+    raised: start === 'go-on',
+    sink: (event) => made.guard?.metered(event),
+  });
+  made.guard = handOffGuard({ start, raiser: meter });
+  return { meter, guard: made.guard };
+}
+
+function used(tokens: number) {
+  return { type: 'assistant', message: { id: `msg_${tokens}`, model: 'claude-opus-4-5', usage: { input_tokens: tokens } } };
+}
+
+describe('hand-off', () => {
+  it('hand-off: go on does not re-fire', () => {
+    const wentOn = metered('go-on');
+    wentOn.meter.stream(used(170_000));
+    expect(wentOn.guard.message()).toBeUndefined();
+    wentOn.meter.stream(used(185_000));
+    expect(wentOn.guard.message()).toBeUndefined();
+    wentOn.meter.stream(used(190_000));
+    expect(wentOn.guard.message()).toBe(HAND_OFF_MESSAGE);
+    wentOn.guard.wrote();
+    expect(wentOn.guard.ending()).toEqual({ kind: 'hand-off', name: 'writer', written: true, next: 'fresh' });
+
+    const fresh = metered('fresh');
+    fresh.meter.stream(used(165_000));
+    expect(fresh.meter.limitTokens).toBe(190_000);
+    expect(fresh.guard.message()).toBeUndefined();
+    fresh.meter.stream(used(191_000));
+    expect(fresh.guard.message()).toBe(HAND_OFF_MESSAGE);
   });
 });

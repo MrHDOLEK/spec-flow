@@ -6,6 +6,21 @@ export { AGENTS_ANSWER_UNTIL, AUTONOMY, LISTED_STOP, OWNER_ONLY_KINDS, REQUEST_K
 export type { BoardColumn } from './board-columns.ts';
 export { FLOW_SERVER_NAME } from './flow-server-name.ts';
 export { CRITIC_RESTARTED, HAND_OFF_MISSING, HAND_OFF_WRITTEN, handOffHeading } from './hand-off-lines.ts';
+export {
+  answeredQuestionsPart,
+  CLARIFY_SECTION,
+  contextLimitLine,
+  FRESH_SESSION_OPENING,
+  FRESH_SESSION_WITHOUT_HAND_OFF,
+  HAND_OFF_FORM,
+  HAND_OFF_TOOLS,
+  handOffMissingLine,
+  handOffName,
+  handOffQuestion,
+  handOffWrittenLine,
+  latestWorkPart,
+  WORK_SECTION,
+} from './hand-off-texts.ts';
 export { BOUNDARY_AS_ROOT, isModeSwitchLine, modeSwitchLine } from './permission-mode-texts.ts';
 export type { ActionOutcome, RowResult } from './record-results.ts';
 export type { BumpStatus, SpecFacts } from './spec-facts.ts';

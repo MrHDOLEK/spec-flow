@@ -484,6 +484,92 @@ What the frame gives each lane. Every exclusion file named here sits in `src/imp
 
 Frame commit: not written yet.
 
+The frame gives each lane these ports, constructors and exclusion checks. Nobody edits the runner ports of `E/io` or
+their contract. A lane that needs a change to them reports it to the frame review.
+
+| Lane | Ports it uses                                                                                                                                                                               | Constructors it keeps                                                                                                                                                        | What it builds                                                                                                                                                                                                            | Exclusion checks it clears                 |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| L1   | `AgentRunner`, `TurnHost`, `RunnerCheck` and `RunnerAbilities` of `E/io`, with `agentRunnerContract`. `TurnEnd`, `TurnStop`, `SessionStart`, `LaunchLevel` and `ToolCallKind` of `E/values` | `launchCodingAgent(run, step)` and `new ActorProcesses(…)` in `A/coding-agent`, `launchActor(run, step)` in `src/actor-launch/runner-choice.ts`                              | the coding agent runner on `AgentRunner` and `RunnerCheck`, with the `LaunchLevel` and `ToolCallKind` maps, the skills of each turn, `restart` and `SessionStart`, and the tests `agent runner contract` and `raw stream` | none                                       |
+| L2   | `AgentRunner`, `TurnHost` with `handOff`, `RunnerCheck`, `AgentToolServer` and `SpanParent` of `E/io`, with `agentRunnerContract`. `HandOffGuard` of `E/operators`                          | `mastraAgentRunner(launch)` in `A/model-agent`, `launchModelAgent(run, step, profile)` in `src/actor-launch/model-agent-launch.ts`, `new HandOffGuard(settings)`             | the model runner on `AgentRunner` and `RunnerCheck`, with its hand-off through `TurnHost.handOff`, and the tests `agent runner contract` and `context hand-off`                                                           | check 5 of `src-adapters-model-agent.json` |
+| L3   | `TurnEnd`, `TurnStop`, `turnStopOf`, `SessionStart` and `ContextLimitEnd` of `E/values`. `TurnHost` of `E/io`, as the engine side of a turn                                                 | `new HandOffGuard(settings)` and `writeHandOff(notes, redactor, form, write)` in `E/operators`, `launchActor(run, step)`, `HAND_OFF_FORM` and `HAND_OFF_TOOLS` in `P/values` | O2, the turn end `interrupted`, the skills decision in the turn launcher, the hand-off guard with `write_hand_off`, and `auto.waitFor` for `context-hand-off`                                                             | none                                       |
+
+- The lanes own these files, and no file has two owners:
+  - L1 owns `A/coding-agent/**`, with the test `coding-agent-launch.test.ts`.
+  - L2 owns `A/model-agent/**`, `src/actor-launch/model-agent-launch.ts` and
+    `src/actor-launch/model-agent-launch.test.ts`.
+  - L3 owns `src/mastra/workflows/run-engine.ts`, `E/operators`, `src/actor-operations/actor-scope.ts`,
+    `src/run-stops/owner-waits.ts`, the other files of `src/actor-launch/`, `P/values/hand-off-texts.ts` and
+    `P/io/fresh-session.ts`, with their tests `hand-off-texts.test.ts` and `fresh-session.test.ts`.
+  - The other files of `src/actor-launch/` include the test set-up `launch-run.fixture.ts`.
+  - A lane can add a line for its own new export to `P/values/index.ts` or `P/io/index.ts`, because check 4 lets
+    `run-engine.ts` reach a process file only through its `index.ts`.
+- The frame split `src/actor-launch/actor-launch.test.ts` by subject.
+  - 22 coding agent cases moved to `A/coding-agent/coding-agent-launch.test.ts`, with their bodies unchanged.
+  - 4 model agent cases moved to `src/actor-launch/model-agent-launch.test.ts`, with their bodies unchanged.
+  - 3 process cases moved to `A/coding-agent/actor-processes.test.ts`: the process group, the hangup and the vault key.
+    The hangup case also waits until `processes.children()` is empty, as task 25 asks.
+  - No case tested the runner choice alone, so the old file is gone. L3 writes its runner choice tests in a new file.
+- Every export of these files stays as it is:
+  - `A/coding-agent/index.ts` and `A/coding-agent/stub-claude.fixture.ts`
+  - `A/model-agent/index.ts` and `src/actor-launch/model-agent-launch.ts`
+  - `E/operators/index.ts`, `P/values/hand-off-texts.ts` and `P/io/fresh-session.ts`
+  - `src/actor-launch/actor-launch.ts`, `src/actor-launch/launch-context-limit.ts`,
+    `src/actor-launch/runner-choice.ts` and `src/actor-launch/launch-run.fixture.ts`
+  - `src/mastra/workflows/run-engine.ts`, `src/actor-operations/actor-scope.ts` and `src/run-stops/owner-waits.ts`
+- The rule covers the members of an exported class, such as `HandOffGuard.message()` and `messageSent`.
+- Another lane or a file that no lane owns imports each of these files. The importer can be a production file or a test.
+- A lane can add an export. A lane that must change or remove an export stops and reports it to the frame review.
+- `agentRunnerContract` takes a set-up with `build(script, situation)` and `verdicts`. The situation is `ready`,
+  `outdated` or `missing`. `verdicts` names the verdict kind that the runner check gives in each situation.
+- The case of the runner check asserts that kind, and a message that is not empty for a kind other than `ok`. L1
+  arranges a fake `claude` path or version for `checkInstalledCli`, and L2 arranges its own situations.
+- L2 clears check 5 in its own files. `listed-servers.ts:1` and `mastra-agent-runner.ts:3` take a server type of
+  `A/model-agent` or `AgentToolServer`, not `McpServerConfig`. Its callers pass the same objects.
+- L1 clears no check, for these reasons:
+  - Check 2 of `A/coding-agent` needs the folders of today gone. `coding-agent-launch.ts`, `launch-callbacks.ts`,
+    `permission-gate.ts` and `step-watch.ts` import `actor-callbacks`, `actor-profiles`, `actor-launch`,
+    `owner-prompts`, `run-stops`, `run-telemetry` and `context-meter`. Slice 13b turns the launch into `AgentTurn`, and
+    slice 13 deletes these folders.
+  - Check 8 of `A/coding-agent` runs back through these folders and `P/io`, until slice 13.
+  - Check 9 of `A/coding-agent` needs `C/start-up` to pass the account folder, in slice 9.
+    `coding-agent-launch.ts:13` imports `CLAUDE_FOLDER` and `accountSecretFiles` of `A/agent-accounts` until then.
+- L2 leaves checks 2 and 8 of `A/model-agent` to slice 13, for the same reasons as L1.
+- L3 clears no check. Check 11 of `src-core-process-engine-operators.json` names `ActorInbox`, which slice 7 replaces
+  with the human requests.
+- The frame moved these places and added their exclusion files: `src-adapters-coding-agent.json` with checks 2, 8 and
+  9, and `src-adapters-model-agent.json` with checks 2, 5 and 8. Both end in slice 13. It removed
+  `src-adapters-agent-browser.json`.
+- The frame left `src/actor-launch/` as a folder of today. It holds the shared launch types, the choice of runner
+  and the glue of each runner, until `AgentTurn` in slice 13b.
+- The entries of `src/actor-stream`, `src/actor-transcript`, `src/mastra-agent-runner` and `src/context-hand-off` stay
+  in `LEGACY_UNITS` (`src/import-guard/boundary-map.ts:213-228`). The map is frozen, so these entries name folders
+  that no longer exist, as the entry of `src/spec-id` did after slice 5.
+- `pidAlive` moved to `spawned-programs` as `alive(pid)`. `folder-lock` cannot import `spawned-programs`, because the
+  map declares no such edge. So `systemLocks` left `folder-lock`, and each caller builds its own `FolderLocks` with
+  `alive`: `src/board/board-lock.ts`, `src/mastra/workflows/run-claim.ts` and
+  `src/adapters/note-write-lock/note-lock.ts`.
+- The runner ports differ from the layer sketch
+  `src/import-guard/layer-sketches/src/core/process-engine/io/agent-runner.ts`. The lanes and slices 7 and 8 build
+  against the ports:
+  - `decideCall` gives `Promise<CallVerdict>`.
+  - `stopRequested(stop, line, entry?)` gives `Promise<string>`. `entry` carries the post-mortem entry of the stop
+    `postmortem-actions`, as `src/mastra/workflows/run-control.ts:551` takes it today.
+  - `handOff` gives `Promise<string>`.
+  - `TurnRequest` names `launch`, not `level`. It holds `step` as a string, `cwd`, `prompt`, `profile`, `start` and
+    `spanParent`, not `AgentStepSettings` and `context`.
+  - `SpanParent` is an opaque brand, not the `{ spanId }` of the sketch `telemetry.ts`.
+  - `appendClaimed(document, line)` gives `Promise<void>`.
+  - `askHuman(questions)` gives `Promise<AskOwnerResult>`, not `askHuman(request)` with `Promise<string>`.
+- `TurnEnd` at `src/core/process-engine/values/turn-ends.ts:7-14` differs from the layer sketch
+  `src/import-guard/layer-sketches/src/core/process-engine/values/turn-ends.ts:1-8`:
+  - Every kind carries `session`.
+  - `ended` carries `text`.
+  - `context-limit.handOff` adds `'restart'`.
+  - `aborted.by` is the named type `AbortCause`.
+- An abort with no `TurnStop` reason reads as `hang-up`, so L1 and L2 pass a reason on every abort.
+- `turnStopOf` also reads a cause outside `ABORT_CAUSES` as `hang-up`. The check is at
+  `src/core/process-engine/values/turn-ends.ts:18-30`.
+
 - **Task 25, frame.** The frame does seven things:
   - moves and splits `actor-launch/`, `actor-stream/`, `actor-transcript/` and `mastra-agent-runner/`
   - moves `context-hand-off/` by its row: the guard to `E/operators`, `mastra-hand-off.ts` to `A/model-agent`,
@@ -493,7 +579,7 @@ Frame commit: not written yet.
     `RunnerAbilities.loadsSkills`, with one contract suite and a stand-in
   - adds `SpanParent`, check 11 for runner words, and the `AGENTS.md` lines
   - moves `pidAlive` from `folder-lock` to `spawned-programs` as `alive(pid)`, with its callers
-  - gives `A/agent-browser` the server type of the port `AgentToolServer` at `browser-server.ts:4` and `:21`
+  - gives `A/agent-browser` the server type of the port `AgentToolServer` at `browser-server.ts:8` and `:21`
   - Proofs: the verification command whole, `agent runner contract`.
 - **Task 26, lane L1.** Owns `A/coding-agent/**`. The `LaunchLevel` and `ToolCallKind` maps. The raw stream test.
   Each turn chooses the skills it loads. `restart` and `SessionStart` in the launch. The author-marks probe.

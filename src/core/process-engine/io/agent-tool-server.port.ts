@@ -18,3 +18,5 @@ export type ActorServerContext<Traits = unknown> = {
 };
 
 export type ActorServerFactory<Server> = (context: ActorServerContext) => Server;
+
+export type AgentToolServer<Instance = unknown> = { readonly type: 'sdk'; readonly name: string; readonly instance: Instance };

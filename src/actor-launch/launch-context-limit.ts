@@ -1,8 +1,8 @@
-import type { ActorRole, MeterEvent } from '../core/process-engine/values/index.ts';
+import type { ActorRole, ContextLimitEnd, MeterEvent, SessionStart } from '../core/process-engine/values/index.ts';
 import { ContextMeter } from '../context-meter/context-meter.ts';
 import type { ModelWindows } from '../context-meter/model-windows.ts';
-import { type ContextLimitEnd, HandOffGuard, type SessionStart } from '../context-hand-off/hand-off-guard.ts';
-import { handOffName } from '../context-hand-off/hand-off-note.ts';
+import { HandOffGuard } from '../core/process-engine/operators/index.ts';
+import { HAND_OFF_TOOLS, handOffName } from '../processes/spec-flow/values/index.ts';
 
 export type ContextLimitPlace = {
   limitTokens: number;
@@ -29,6 +29,7 @@ export function launchLimit(run: LimitedRun, step: LimitedStep, model: { account
   const raised: { meter?: ContextMeter } = {};
   const guard = new HandOffGuard({
     name: handOffName(step),
+    tools: HAND_OFF_TOOLS,
     graceCalls: place.graceCalls,
     start,
     raiser: { raise: () => raised.meter?.raise() },

@@ -1,4 +1,18 @@
-import type { ActorProfile, ActorRole, Runner, RunnerEvent } from '../values/index.ts';
+import type {
+  ActorProfile,
+  ActorRole,
+  AskedQuestion,
+  AskOwnerResult,
+  CallVerdict,
+  LaunchLevel,
+  Runner,
+  RunnerEvent,
+  SessionStart,
+  ToolCall,
+  TurnEnd,
+} from '../values/index.ts';
+import type { SpanParent } from './span-parent.port.ts';
+
 export type RunnerStep = {
   owner: string;
   noteActor: string;
@@ -19,3 +33,46 @@ export interface ActorRunner {
   readonly runner: Runner;
   run(step: RunnerStep, event: (event: RunnerEvent) => void, signal: AbortSignal): Promise<RunnerOutcome>;
 }
+
+export type RunnerAbilities = {
+  readonly holdsEndUntilRecorded: boolean;
+  readonly rewritesToolInput: boolean;
+  readonly resumesSessions: boolean;
+  readonly writesFiles: boolean;
+  readonly judgesCalls: boolean;
+  readonly loadsSkills: boolean;
+};
+
+export type TurnRequest = {
+  readonly step: string;
+  readonly cwd: string;
+  readonly prompt: string;
+  readonly profile: ActorProfile;
+  readonly launch: LaunchLevel;
+  readonly skills: readonly string[];
+  readonly start: SessionStart;
+  readonly session?: string | undefined;
+  readonly spanParent?: SpanParent | undefined;
+};
+
+export interface TurnHost {
+  sessionStarted(session: string): void;
+  appendClaimed(document: string, line: string): Promise<void>;
+  askHuman(questions: readonly AskedQuestion[]): Promise<AskOwnerResult>;
+  decideCall(call: ToolCall): Promise<CallVerdict>;
+  stopRequested(stop: string, line: string, entry?: string): Promise<string>;
+  handOff(text: string): Promise<string>;
+}
+
+export interface AgentRunner {
+  readonly abilities: RunnerAbilities;
+  start(request: TurnRequest, host: TurnHost, signal: AbortSignal): Promise<TurnEnd>;
+}
+
+export type RunnerVerdict = { readonly kind: 'ok' } | { readonly kind: 'warning'; readonly message: string } | { readonly kind: 'refused'; readonly message: string };
+
+export interface RunnerCheck {
+  check(): Promise<RunnerVerdict>;
+}
+
+export type RunnerParts = { readonly runner: AgentRunner; readonly check: RunnerCheck };

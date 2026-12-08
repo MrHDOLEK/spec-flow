@@ -175,7 +175,7 @@ async function processDeps(command: string | undefined): Promise<ProcessDeps> {
       return serveSessionOverStdio({ warn: (line) => process.stderr.write(`${line}\n`) });
     },
     runSpec: async (request) => {
-      const { checkInstalledCli } = await import('./actor-launch/cli-version.ts');
+      const { checkInstalledCli } = await import('./adapters/coding-agent/index.ts');
       const verdict = await checkInstalledCli(wiring().claudePath);
       if (verdict.kind === 'refused') return { status: 'refused', message: verdict.message };
       if (verdict.kind === 'warning') process.stderr.write(`${verdict.message}\n`);

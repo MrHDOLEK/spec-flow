@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { type LockPolicy, systemLocks } from '../lib/folder-lock/index.ts';
+import { FolderLocks, type LockPolicy } from '../lib/folder-lock/index.ts';
+import { SystemClock } from '../lib/clock/index.ts';
+import { alive } from '../lib/spawned-programs/index.ts';
 import { type BoardLockSettings, FlowFailure } from '../processes/spec-flow/values/index.ts';
+
+const boardLocks = new FolderLocks({ clock: new SystemClock(), alive, ownPid: process.pid });
 
 function boardPolicy(settings: BoardLockSettings): LockPolicy {
   const staleMs = settings.staleMinutes * 60_000;
@@ -17,5 +21,5 @@ function boardPolicy(settings: BoardLockSettings): LockPolicy {
 
 export function underBoardLock<T>(settings: BoardLockSettings, work: () => Promise<T>): Promise<T> {
   const token = randomUUID();
-  return systemLocks.hold(settings.path, boardPolicy(settings), token, work);
+  return boardLocks.hold(settings.path, boardPolicy(settings), token, work);
 }

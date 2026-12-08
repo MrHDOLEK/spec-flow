@@ -1,4 +1,4 @@
-import type { StreamEvent } from '../actor-stream/actor-stream.ts';
+import type { StreamEvent } from '../adapters/coding-agent/index.ts';
 import type { RunnerEvent, TokenUsage, MeterEvent } from '../core/process-engine/values/index.ts';
 import type { MeterSink } from '../core/process-engine/io/index.ts';
 import type { ModelWindows } from './model-windows.ts';

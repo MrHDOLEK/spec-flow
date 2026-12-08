@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { ActorProcesses } from '../actor-launch/actor-processes.ts';
+import { ActorProcesses } from '../adapters/coding-agent/index.ts';
 import type { ProgressEvent, AnswerResult, RunRow, OpenPrompt, PromptAnswer, ViewEvent } from '../core/process-engine/values/index.ts';
 import type { ProgressSink } from '../core/process-engine/io/index.ts';
 import type { RunSshAgents } from '../mastra/workflows/run-control.ts';

@@ -5,7 +5,7 @@ async function serve(deps: CliDeps): Promise<number> {
   const home = deps.env.HOME || homedir();
   const { loadConfiguration } = await import('../adapters/settings-files/index.ts');
   const { configuredSecretSource } = await import('../adapters/secret-store/index.ts');
-  const { checkInstalledCli } = await import('../actor-launch/cli-version.ts');
+  const { checkInstalledCli } = await import('../adapters/coding-agent/index.ts');
   const { ActorSshAgents } = await import('../adapters/key-agent/index.ts');
   const { absentTerminal } = await import('../owner-prompts/owner-terminal.ts');
   const { installHangup, serveHangup } = await import('../owner-prompts/hangup.ts');

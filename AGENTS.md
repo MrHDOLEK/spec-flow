@@ -92,35 +92,45 @@ An engine or process layer imports a library not on its list only with `import t
 (check 3). Rules 3, 4, 12, 13, 14 and 19 and the `noReExportAll` row in *Rules and their checks* hold the other
 layer rules.
 
+The engine's `io` layer holds the ports of an agent runner:
+
+- `AgentRunner`, with its `RunnerAbilities` and one `start(request, host, signal)` per turn
+- `TurnHost`, the engine side of a turn, with its `handOff` member
+- `RunnerCheck`, `AgentToolServer` and `SpanParent`
+
+Every runner joins the test `agent runner contract`, which holds it to these ports. Today only `ScriptedRunner` in
+`agent-runner.fixture.ts` runs it. Check 11 refuses a runner word such as `claude`, `mastra` or `mcp` in an engine
+name. Until slice 13, check 11 skips the engine's `io`, `values` and `operators` through their place exclusions.
+
 ## Libraries
 
 The map holds 22 libraries, and all of them exist in `src/lib/`. Each library holds one concept. The reviewer holds this
 rule.
 
-| Library             | Pure | Where it is, or who builds it                                                                                                                                                                               |
-| ------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pipeline`          | yes  | in `src/lib/`                                                                                                                                                                                               |
-| `write-sequence`    | yes  | in `src/lib/`                                                                                                                                                                                               |
-| `regex-literal`     | yes  | in `src/lib/`                                                                                                                                                                                               |
-| `shell-words`       | yes  | in `src/lib/`                                                                                                                                                                                               |
-| `markdown-sections` | yes  | in `src/lib/`: `sectionOf(markdown, name)` and `setSection(markdown, name, body)`                                                                                                                           |
-| `similar-names`     | yes  | in `src/lib/`                                                                                                                                                                                               |
-| `layered-settings`  | yes  | in `src/lib/`: `mergeLayers<T>(layers, policy, parse)`, with joined paths, narrow-only layers and the origin of each value                                                                                  |
-| `error-text`        | yes  | in `src/lib/`                                                                                                                                                                                               |
-| `version-order`     | yes  | in `src/lib/`: `versionText(text)`, `parseVersion(text)`, `compareVersions(have: Version, want: Version): VersionDifference \| undefined`                                                                   |
-| `secret-redaction`  | yes  | in `src/lib/`                                                                                                                                                                                               |
-| `command-contract`  | no   | in `src/lib/`                                                                                                                                                                                               |
-| `command-help`      | no   | in `src/lib/`                                                                                                                                                                                               |
-| `scope-registry`    | no   | in `src/lib/`                                                                                                                                                                                               |
-| `deadline-waits`    | no   | in `src/lib/`. It withdraws a wait through the `AbortSignal` of `Clock.after`                                                                                                                               |
-| `resource-scope`    | no   | in `src/lib/`                                                                                                                                                                                               |
-| `child-environment` | no   | in `src/lib/`                                                                                                                                                                                               |
-| `install-root`      | no   | in `src/lib/`                                                                                                                                                                                               |
-| `clock`             | no   | in `src/lib/`: the port `Clock` with `now()` and `after(ms, signal?)`, and `ManualClock.openWaits()`, the stand-in's count of open waits                                                                    |
-| `spawned-programs`  | no   | in `src/lib/`                                                                                                                                                                                               |
-| `git-commands`      | no   | in `src/lib/`: the port `GitCommands` with `run(args, place?)`, and `SpawnedGit` on `spawned-programs`                                                                                                      |
-| `folder-lock`       | no   | in `src/lib/`: the port `Locks` with `tryTake(name, policy, token)`, `release(name, token)` and `hold(name, policy, token, work)`, held by the test `locks contract`. Slice 6, task 25 moves `pidAlive` out |
-| `text-files`        | no   | in `src/lib/`: the port `TextFiles` with `read(path)` and `write(path, text)`, and `NodeTextFiles`                                                                                                          |
+| Library             | Pure | Where it is, or who builds it                                                                                                                                                                        |
+| ------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pipeline`          | yes  | in `src/lib/`                                                                                                                                                                                        |
+| `write-sequence`    | yes  | in `src/lib/`                                                                                                                                                                                        |
+| `regex-literal`     | yes  | in `src/lib/`                                                                                                                                                                                        |
+| `shell-words`       | yes  | in `src/lib/`                                                                                                                                                                                        |
+| `markdown-sections` | yes  | in `src/lib/`: `sectionOf(markdown, name)`, `setSection(markdown, name, body)` and `headingBlocks(lines, heading)`                                                                                   |
+| `similar-names`     | yes  | in `src/lib/`                                                                                                                                                                                        |
+| `layered-settings`  | yes  | in `src/lib/`: `mergeLayers<T>(layers, policy, parse)`, with joined paths, narrow-only layers and the origin of each value                                                                           |
+| `error-text`        | yes  | in `src/lib/`                                                                                                                                                                                        |
+| `version-order`     | yes  | in `src/lib/`: `versionText(text)`, `parseVersion(text)`, `compareVersions(have: Version, want: Version): VersionDifference \| undefined`                                                            |
+| `secret-redaction`  | yes  | in `src/lib/`                                                                                                                                                                                        |
+| `command-contract`  | no   | in `src/lib/`                                                                                                                                                                                        |
+| `command-help`      | no   | in `src/lib/`                                                                                                                                                                                        |
+| `scope-registry`    | no   | in `src/lib/`                                                                                                                                                                                        |
+| `deadline-waits`    | no   | in `src/lib/`. It withdraws a wait through the `AbortSignal` of `Clock.after`                                                                                                                        |
+| `resource-scope`    | no   | in `src/lib/`                                                                                                                                                                                        |
+| `child-environment` | no   | in `src/lib/`                                                                                                                                                                                        |
+| `install-root`      | no   | in `src/lib/`                                                                                                                                                                                        |
+| `clock`             | no   | in `src/lib/`: the port `Clock` with `now()` and `after(ms, signal?)`, and `ManualClock.openWaits()`, the stand-in's count of open waits                                                             |
+| `spawned-programs`  | no   | in `src/lib/`: the port `SpawnedPrograms`, `programGroups()` and `alive(pid)`                                                                                                                        |
+| `git-commands`      | no   | in `src/lib/`: the port `GitCommands` with `run(args, place?)`, and `SpawnedGit` on `spawned-programs`                                                                                               |
+| `folder-lock`       | no   | in `src/lib/`: the port `Locks` with `tryTake(name, policy, token)`, `release(name, token)` and `hold(name, policy, token, work)`, held by the test `locks contract`. Its caller passes `alive(pid)` |
+| `text-files`        | no   | in `src/lib/`: the port `TextFiles` with `read(path)` and `write(path, text)`, and `NodeTextFiles`                                                                                                   |
 
 `ManualClock.advance` lets continuations run only through promise steps between two waits. A continuation that waits
 on real I/O, `setImmediate` or `setTimeout` between waits needs a test that advances one step at a time.
@@ -159,7 +169,8 @@ Two libraries meet only by one of these declared edges (check 9):
 
 The design dropped check 18. Checks 2, 3, 5, 6 and 9 apply to production files only, not to the `*.test.ts`,
 `*.fixture.ts`, `*.setup.ts` and `*.contract.ts` files. Check 19 sees a receiver only through its type annotation.
-The reviewer holds the other calls of `AgentRunner.start`.
+The reviewer holds the other calls of `AgentRunner.start`. The contract suite `agentRunnerContract` makes such
+calls.
 
 Check 7 has two parts. The Biome plugin refuses five forms: `Date.now()`, `Math.random()`, `new Date()`,
 `setTimeout(…)` and `setInterval(…)`. The reviewer holds other ways to reach a clock, randomness or timers, for example

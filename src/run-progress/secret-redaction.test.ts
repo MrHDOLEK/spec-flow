@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LaunchLog } from '../actor-launch/step-watch.ts';
+import { LaunchLog } from '../adapters/coding-agent/index.ts';
 import { ProgressPrinter } from './progress-printer.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 

@@ -23,6 +23,16 @@ function groupAlive(pid: number): boolean {
   }
 }
 
+export function alive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
 export function programGroups(): NodeSpawnedPrograms<ChildProcess> {
   return new NodeSpawnedPrograms({ spawn: spawnInGroup, signalGroup, groupAlive, clock: new SystemClock() });
 }

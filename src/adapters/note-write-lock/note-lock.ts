@@ -2,7 +2,11 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { type LockPolicy, systemLocks } from '../../lib/folder-lock/index.ts';
+import { FolderLocks, type LockPolicy } from '../../lib/folder-lock/index.ts';
+import { SystemClock } from '../../lib/clock/index.ts';
+import { alive } from '../../lib/spawned-programs/index.ts';
+
+const noteLocks = new FolderLocks({ clock: new SystemClock(), alive, ownPid: process.pid });
 
 export type NoteLockPlace = {
   folder: string;
@@ -46,5 +50,5 @@ export async function withNoteLock<T>(place: NoteLockPlace, path: string, work: 
   const lock = noteLockPath(place, path);
   const outer = held.getStore() ?? new Set<string>();
   if (outer.has(lock)) return work();
-  return systemLocks.hold(lock, notePolicy(place), randomUUID(), () => held.run(new Set([...outer, lock]), work));
+  return noteLocks.hold(lock, notePolicy(place), randomUUID(), () => held.run(new Set([...outer, lock]), work));
 }

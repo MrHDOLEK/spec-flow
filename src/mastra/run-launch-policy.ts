@@ -2,7 +2,7 @@ import { chmodSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync } fr
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { startCommitRules } from '../actor-callbacks/commit-check.ts';
-import { CLAUDE_HOME_NAME } from '../actor-launch/actor-environment.ts';
+import { CLAUDE_HOME_NAME } from '../adapters/coding-agent/index.ts';
 import { gitRead } from '../actor-callbacks/git-read.ts';
 import type { LaunchPolicy, ProfileChoice, ProfileStep } from '../actor-profiles/launch-plan.ts';
 import type { Environment } from '../lib/child-environment/index.ts';

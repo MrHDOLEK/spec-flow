@@ -1,6 +1,6 @@
 import type { ProgressEvent } from '../core/process-engine/values/index.ts';
 import { localTime } from '../lib/clock/index.ts';
-import { type StreamEvent, toolCalls } from '../actor-stream/actor-stream.ts';
+import { type StreamEvent, toolCalls } from '../adapters/coding-agent/index.ts';
 
 export const TOOL_CALL_CHARACTERS = 80;
 

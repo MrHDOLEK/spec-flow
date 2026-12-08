@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { type Clock, SystemClock } from '../clock/index.ts';
+import type { Clock } from '../clock/index.ts';
 
 const PID_FILE = 'pid';
 const TOKEN_FILE = 'owner';
@@ -34,16 +34,6 @@ type Holder = { readonly pid: number | undefined; readonly token: string };
 type FoundLock = { readonly identity: bigint; readonly madeAt: number; readonly holder: Holder };
 
 const UNKNOWN_HOLDER: Holder = { pid: undefined, token: '' };
-
-export function pidAlive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM';
-  }
-}
 
 function knownPid(text: string): number | undefined {
   const pid = Number(text.trim());
@@ -226,5 +216,3 @@ export class FolderLocks implements Locks {
     return undefined;
   }
 }
-
-export const systemLocks: Locks = new FolderLocks({ clock: new SystemClock(), alive: pidAlive, ownPid: process.pid });

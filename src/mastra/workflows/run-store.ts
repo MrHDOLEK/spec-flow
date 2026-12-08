@@ -2,7 +2,7 @@ import { createClient, type Client } from '@libsql/client';
 import type { AskedQuestion } from '../../owner-prompts/ask-owner.ts';
 import type { NotesBackendKind } from '../../core/process-engine/io/index.ts';
 import type { NamedStop } from '../../run-stops/named-stops.ts';
-import { pidAlive } from '../../lib/folder-lock/index.ts';
+import { alive } from '../../lib/spawned-programs/index.ts';
 import type { RunStatus } from '../../core/process-engine/values/index.ts';
 import type { Redactor } from '../../lib/secret-redaction/index.ts';
 
@@ -108,7 +108,7 @@ export const LIVE_RUNS = new LiveRuns();
 export function readStatus(snapshot: RunSnapshot): RunStatus {
   if (snapshot.status !== 'running') return snapshot.status;
   if (snapshot.pid === process.pid) return LIVE_RUNS.has(snapshot.runId) ? 'running' : 'interrupted';
-  return pidAlive(snapshot.pid) ? 'running' : 'interrupted';
+  return alive(snapshot.pid) ? 'running' : 'interrupted';
 }
 
 export function statusLine(snapshot: RunSnapshot): string {

@@ -1,11 +1,11 @@
 import type { Environment } from '../../lib/child-environment/index.ts';
-import type { StreamEvent } from '../../actor-stream/actor-stream.ts';
+import type { StreamEvent } from '../../adapters/coding-agent/index.ts';
 import { plainBody, plainLine } from '../../actor-operations/text-rules.ts';
 import type { ActorServerFactory, LaunchRun, RunObservation } from '../../actor-launch/actor-launch.ts';
-import type { ActorProcesses } from '../../actor-launch/actor-processes.ts';
+import type { ActorProcesses } from '../../adapters/coding-agent/index.ts';
 import type { PermissionAsker } from '../../actor-callbacks/owner-permission.ts';
 import type { LaunchPolicy } from '../../actor-profiles/launch-plan.ts';
-import { type LaunchLog, type StallTimer, compactedLine } from '../../actor-launch/step-watch.ts';
+import { type LaunchLog, type StallTimer, compactedLine } from '../../adapters/coding-agent/index.ts';
 import type { ActionOutcome } from '../../flow-record/spec-progress.ts';
 import { askOwner, type AskedQuestion, type AskOwnerResult } from '../../owner-prompts/ask-owner.ts';
 import type { HangupDecided, HangupExit, HangupSignal, HangupSteps } from '../../owner-prompts/hangup.ts';
@@ -54,11 +54,11 @@ import { type PendingPrompt, type RunSnapshot, type RunStore, statusLine, type W
 import { errorText } from '../../lib/error-text/index.ts';
 import type { ContextLimitPlace } from '../../actor-launch/launch-context-limit.ts';
 import type { ClaudeAccounts } from '../../adapters/agent-accounts/index.ts';
-import type { MastraAgentHost } from '../../mastra-agent-runner/mastra-agent-runner.ts';
+import type { MastraAgentHost } from '../../adapters/model-agent/index.ts';
 import { contextWhat, costText, ENDED } from '../../run-progress/progress-line.ts';
 import { type ProgressRows, rowText } from '../../run-view/progress-rows.ts';
 import type { LivenessRow } from '../../run-telemetry/collector-export.ts';
-import { transcriptEvents } from '../../actor-transcript/actor-transcript.ts';
+import { transcriptEvents } from '../../adapters/coding-agent/index.ts';
 
 function plainOutcome(outcome: ActionOutcome, line: (text: string) => string): ActionOutcome {
   if ('written' in outcome) return { written: line(outcome.written) };

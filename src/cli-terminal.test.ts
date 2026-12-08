@@ -4,7 +4,7 @@ import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { sdkExpectedCliVersion } from './actor-launch/cli-version.ts';
+import { sdkExpectedCliVersion } from './adapters/coding-agent/index.ts';
 import { progressLine } from './run-progress/progress-line.ts';
 import { progressLogPath } from './run-progress/progress-log.ts';
 

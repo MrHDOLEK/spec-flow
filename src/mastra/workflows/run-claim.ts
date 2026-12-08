@@ -1,7 +1,11 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { type LockPolicy, systemLocks } from '../../lib/folder-lock/index.ts';
+import { FolderLocks, type LockPolicy } from '../../lib/folder-lock/index.ts';
+import { SystemClock } from '../../lib/clock/index.ts';
+import { alive } from '../../lib/spawned-programs/index.ts';
 import { LIVE_RUNS, newRunId, readStatus, type RunSnapshot, type RunStatus, type RunStore } from './run-store.ts';
+
+const claimLocks = new FolderLocks({ clock: new SystemClock(), alive, ownPid: process.pid });
 
 export type ClaimKind = 'start' | 'resume';
 
@@ -30,14 +34,14 @@ export function madeRunLockFolder(stateFolder: string, specId: string): string {
 }
 
 export function runLockTaken(folder: string, token: string): boolean {
-  if (LIVE_RUNS.holds(folder) || !systemLocks.tryTake(folder, claimPolicy, token)) return false;
+  if (LIVE_RUNS.holds(folder) || !claimLocks.tryTake(folder, claimPolicy, token)) return false;
   LIVE_RUNS.add(folder, token);
   return true;
 }
 
 export function runLockReleased(folder: string, token: string): void {
   LIVE_RUNS.remove(folder, token);
-  systemLocks.release(folder, token);
+  claimLocks.release(folder, token);
 }
 
 function sameRow(seen: RunSnapshot | undefined, now: RunSnapshot | undefined): boolean {

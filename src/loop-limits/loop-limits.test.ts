@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CRITIC_RESTARTED } from '../processes/spec-flow/values/index.ts';
 import { extensionLine, limitVerdict, LOOP_LIMITS } from './loop-limits.ts';
 
 function log(...lines: string[]): string {
@@ -39,5 +40,29 @@ describe('limit', () => {
   it('limit: the boundary critics stay outside the critics limit', () => {
     const entry = log('work started', 'critic started', 'boundary critic started: scale', 'boundary critic started: losing-option');
     expect(limitVerdict(entry, 'critics')).toEqual({ kind: 'within', count: 1, allowed: 2 });
+  });
+});
+
+describe('hand-off', () => {
+  it('hand-off: a third ends the step', () => {
+    const two = log('work started', 'hand-off written: analyst', 'hand-off missing: analyst', 'hand-off written: S1');
+    expect(limitVerdict(two, 'handOffs', 'analyst')).toEqual({ kind: 'within', count: 2, allowed: 2 });
+    expect(limitVerdict(two, 'handOffs', 'S1')).toEqual({ kind: 'within', count: 1, allowed: 2 });
+    const third = `${two}\n- 2026-12-06 11:00 — hand-off written: analyst`;
+    expect(limitVerdict(third, 'handOffs', 'analyst')).toEqual({ kind: 'reached', count: 3, allowed: 2 });
+    expect(limitVerdict(`${third}\n- 2026-12-06 11:01 — work started: again`, 'handOffs', 'analyst').kind).toBe('within');
+  });
+
+  it('hand-off: a critic restart counts in its own limit', () => {
+    const restarts = log('work started', 'critic started', `${CRITIC_RESTARTED}`, `${CRITIC_RESTARTED}`);
+    expect(limitVerdict(restarts, 'criticRestarts')).toEqual({ kind: 'within', count: 2, allowed: 2 });
+    expect(limitVerdict(`${restarts}\n- 2026-12-06 11:00 — ${CRITIC_RESTARTED}`, 'criticRestarts').kind).toBe('reached');
+    expect(limitVerdict(`${restarts}\n- 2026-12-06 11:00 — critic started`, 'criticRestarts').count).toBe(0);
+    expect(limitVerdict(restarts, 'critics')).toEqual({ kind: 'within', count: 1, allowed: 2 });
+
+    const reviewer = log('work started', CRITIC_RESTARTED, CRITIC_RESTARTED, 'round 1: 2 findings fixed', CRITIC_RESTARTED);
+    expect(limitVerdict(reviewer, 'criticRestarts')).toEqual({ kind: 'within', count: 1, allowed: 2 });
+    const boundary = log('critic started', CRITIC_RESTARTED, CRITIC_RESTARTED, 'boundary critic started: S1', CRITIC_RESTARTED);
+    expect(limitVerdict(boundary, 'criticRestarts').count).toBe(1);
   });
 });

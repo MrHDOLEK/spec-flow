@@ -22,8 +22,9 @@ import { feedbackFirstLine, feedbackLines } from './note-feedback.ts';
 import { closingActor, QUESTION_ANSWERED, runNote, type ClosingActor } from './run-note.ts';
 import { liveAskRoundOpen, ownerAnswerStop } from './live-ask-round.ts';
 import type { PendingPrompt } from './run-store.ts';
-import type { ContextLimitEnd } from '../../context-hand-off/hand-off-guard.ts';
-import { contextLimitLine, freshSessionPrompt, handOffQuestion } from '../../context-hand-off/hand-off-note.ts';
+import type { ContextLimitEnd } from '../../core/process-engine/values/index.ts';
+import { contextLimitLine, handOffQuestion } from '../../processes/spec-flow/values/index.ts';
+import { freshSessionPrompt } from '../../processes/spec-flow/io/index.ts';
 import { interruptedInstruction, OWNER_INTERRUPTED, OWNER_WORDS_DETAIL, resumedStep } from './owner-interrupt.ts';
 
 export type EngineDeps = {
@@ -376,7 +377,7 @@ export class SpecRunEngine {
     const own = this.#control.own;
     const line = contextLimitLine(end);
     if (line !== undefined) await own.noteLog(step.noteActor, line);
-    if (end.kind === 'critic-restart') {
+    if (end.kind === 'restart') {
       const restarted = await this.#guard(step.noteActor, () => checkLoop(own, step.noteActor, 'criticRestarts'));
       return restarted === 'passed' ? { kind: 'again', step: criticAgain(step) } : this.#limitOutcome(outcome, restarted);
     }

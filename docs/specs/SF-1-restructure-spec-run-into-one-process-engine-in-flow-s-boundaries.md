@@ -227,3 +227,4 @@ Places: this Mac, with Obsidian open on the vault `Manager` and the plugin on `1
 - 2026-12-07 17:31 — owner: Podnieś do 120
 - 2026-12-08 04:06 — slice 5 frame: check 8 folder cycles ignore place exclusions; the check change waits on the owner
 - 2026-12-08 08:19 — answered: check 8 folder cycles honour place exclusions (owner)
+- 2026-12-08 10:35 — slice 5 done at ae5b06b; slice 6 frame next

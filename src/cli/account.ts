@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseDocument } from 'yaml';
-import { CLAUDE_HOME_NAME } from '../actor-launch/actor-environment.ts';
+import { CLAUDE_HOME_NAME } from '../adapters/coding-agent/index.ts';
 import { type AccountPlaces, accountHome, accountNames, addAccountHome, CLAUDE_FOLDER, claudeAccounts, removeAccountHome } from '../adapters/agent-accounts/index.ts';
 import { ACTOR_MARKER_NAME } from '../core/process-engine/values/index.ts';
 import { type ConfigurationPlaces, loadConfiguration, userFile, editUserFile, setUserValue, ConfigurationError } from '../adapters/settings-files/index.ts';

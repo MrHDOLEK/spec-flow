@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { errorText } from '../../lib/error-text/index.ts';
-import { pidAlive } from '../../lib/folder-lock/index.ts';
+import { alive } from '../../lib/spawned-programs/index.ts';
 
 const run = promisify(execFile);
 
@@ -51,7 +51,7 @@ function readRecord(path: string): AgentRecord {
 }
 
 async function gone(pid: number): Promise<void> {
-  for (let waited = 0; waited < STOP_WAIT_MS && pidAlive(pid); waited += 25) await new Promise((resolve) => setTimeout(resolve, 25));
+  for (let waited = 0; waited < STOP_WAIT_MS && alive(pid); waited += 25) await new Promise((resolve) => setTimeout(resolve, 25));
 }
 
 function listening(child: ChildProcess): Promise<void> {
@@ -168,7 +168,7 @@ export class ActorSshAgents {
     const pid = readRecord(record).agent;
     if (child) {
       await this.#stopChild(child);
-    } else if (pidAlive(pid) && (await commandOf(pid)).includes(`-a ${socket}`)) {
+    } else if (alive(pid) && (await commandOf(pid)).includes(`-a ${socket}`)) {
       process.kill(pid, 'SIGTERM');
       await gone(pid);
     }
@@ -199,7 +199,7 @@ export class ActorSshAgents {
   }
 
   async #runGone(entry: { name: string; runPid: number }): Promise<boolean> {
-    if (!pidAlive(entry.runPid)) return true;
+    if (!alive(entry.runPid)) return true;
     return (await startTimeOf(entry.runPid)) !== readRecord(this.#record(entry.name)).runStarted;
   }
 

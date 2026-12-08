@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import type { ActorProfile, TurnStop } from '../values/index.ts';
+import type { RunnerParts, RunnerVerdict, TurnRequest } from './index.ts';
+import { RecordingTurnHost, type TurnScript } from './agent-runner.fixture.ts';
+
+const INTERRUPT: TurnStop = { kind: 'interrupt' };
+const HANG_UP: TurnStop = { kind: 'abort', by: 'hang-up' };
+const SITUATIONS = ['ready', 'outdated', 'missing'] as const;
+const NON_EMPTY = /\S/;
+
+export function turnRequest(cwd: string, profile: ActorProfile): TurnRequest {
+  return { step: 'answer', cwd, prompt: 'Say done.', profile, launch: 'judged', skills: [], start: 'first' };
+}
+
+export type CheckSituation = (typeof SITUATIONS)[number];
+
+export type CheckVerdictKinds = Readonly<Record<CheckSituation, RunnerVerdict['kind']>>;
+
+export type RunnerSetUp = {
+  readonly build: (script: TurnScript, situation: CheckSituation) => RunnerParts | Promise<RunnerParts>;
+  readonly verdicts: CheckVerdictKinds;
+};
+
+function expectedVerdict(kind: RunnerVerdict['kind']): unknown {
+  return kind === 'ok' ? { kind } : { kind, message: expect.stringMatching(NON_EMPTY) };
+}
+
+export function agentRunnerContract(name: string, setUp: RunnerSetUp, request: () => TurnRequest): void {
+  describe(`agent runner contract: ${name}`, () => {
+    it('a turn that answers ends with the answer, in the session it started', async () => {
+      const { runner } = await setUp.build({ kind: 'answers', text: 'done' }, 'ready');
+      const host = new RecordingTurnHost();
+
+      const end = await runner.start(request(), host, new AbortController().signal);
+
+      expect(end).toEqual({ kind: 'ended', session: host.sessions[0], text: 'done' });
+    });
+
+    it('a tool call reaches the host by its kind before the turn ends', async () => {
+      const { runner } = await setUp.build({ kind: 'calls', call: 'shell', text: 'done' }, 'ready');
+      const host = new RecordingTurnHost();
+
+      await host.recordEnd(runner.start(request(), host, new AbortController().signal));
+
+      expect(host.events).toEqual(['call: shell', 'end: ended']);
+    });
+
+    it('an interrupt ends the turn interrupted, in its session', async () => {
+      const { runner } = await setUp.build({ kind: 'works' }, 'ready');
+      const controller = new AbortController();
+      const host = new RecordingTurnHost({ onSession: () => controller.abort(INTERRUPT) });
+
+      const end = await runner.start(request(), host, controller.signal);
+
+      expect(end).toEqual({ kind: 'interrupted', session: host.sessions[0] });
+    });
+
+    it('a hang-up ends the turn aborted by the hang-up', async () => {
+      const { runner } = await setUp.build({ kind: 'works' }, 'ready');
+      const controller = new AbortController();
+      const host = new RecordingTurnHost({ onSession: () => controller.abort(HANG_UP) });
+
+      const end = await runner.start(request(), host, controller.signal);
+
+      expect(end).toEqual({ kind: 'aborted', session: host.sessions[0], by: 'hang-up' });
+    });
+
+    it('a runner that breaks ends the turn failed', async () => {
+      const { runner } = await setUp.build({ kind: 'breaks' }, 'ready');
+
+      const end = await runner.start(request(), new RecordingTurnHost(), new AbortController().signal);
+
+      expect(end.kind).toBe('failed');
+    });
+
+    it.each(SITUATIONS)('the runner check gives the verdict kind its set-up names for the situation %s, with a message unless ok', async (situation) => {
+      const { check } = await setUp.build({ kind: 'answers', text: 'done' }, situation);
+
+      const verdict = await check.check();
+
+      expect(verdict).toEqual(expectedVerdict(setUp.verdicts[situation]));
+    });
+  });
+}

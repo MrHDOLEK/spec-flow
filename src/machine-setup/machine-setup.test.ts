@@ -8,7 +8,7 @@ import { command as installCommand } from '../cli/install.ts';
 import { loadConfiguration } from '../adapters/settings-files/index.ts';
 import { TOOL_APM_FOLDER } from './apm-install.ts';
 import { CODEX_SKILL_FOLDER, CODEX_COPY_MARKER } from './codex-skill.ts';
-import { sdkExpectedCliVersion } from '../actor-launch/cli-version.ts';
+import { sdkExpectedCliVersion } from '../adapters/coding-agent/index.ts';
 import { type MachineContext, processMachineContext } from './machine-context.ts';
 import { installMachine } from './machine-setup.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';

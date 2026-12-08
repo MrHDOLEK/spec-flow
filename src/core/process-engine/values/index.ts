@@ -3,6 +3,8 @@ export type { ActorProfile, ActorSandbox, PathPlaces } from './actor-profile.ts'
 export { PATH_TOKENS } from './actor-profile.ts';
 export type { ActorRole } from './actor-roles.ts';
 export { BROWSER_SERVER_NAME } from './browser-server.ts';
+export type { ContextLimitEnd, SessionStart } from './context-limits.ts';
+export { WRITE_HAND_OFF } from './context-limits.ts';
 export type { DecisionKind } from './decision-kinds.ts';
 export type { Answerer, HumanRequest, PolicyFacts } from './human-requests.ts';
 export type { LaunchLevel, MachineFacts } from './launch-levels.ts';
@@ -23,6 +25,8 @@ export { EFFORTS, RUNNERS } from './runner-events.ts';
 export { SANDBOX_KINDS } from './runner-sandbox.ts';
 export type { CallFacts, CallMoment, CallVerdict, ToolCall, ToolCallKind } from './tool-calls.ts';
 export type { ToldWords } from './told-words.ts';
+export type { TurnEnd, TurnStop } from './turn-ends.ts';
+export { turnStopOf } from './turn-ends.ts';
 export type { OpenPrompt, PromptAnswer, TranscriptEvent, ViewEvent, ViewRow } from './view-events.ts';
 export type { SettingsShape } from './settings-parts.ts';
 export { ENGINE_SETTINGS, placedPaths, positiveWhole, settingNames } from './settings-parts.ts';

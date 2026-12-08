@@ -6,10 +6,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { type ActorOutcome, type ActorStep, actorServerContext } from '../../actor-launch/actor-launch.ts';
 import { actorOperations } from '../../actor-operations/actor-scope.ts';
 import { actorContextFor } from '../../processes/spec-flow/api/index.ts';
-import { ActorProcesses } from '../../actor-launch/actor-processes.ts';
+import { ActorProcesses } from '../../adapters/coding-agent/index.ts';
 import { resultLines } from '../../cli/start.ts';
-import { permissionGate } from '../../actor-launch/permission-gate.ts';
-import { LaunchLog } from '../../actor-launch/step-watch.ts';
+import { permissionGate } from '../../adapters/coding-agent/index.ts';
+import { LaunchLog } from '../../adapters/coding-agent/index.ts';
 import { hangupHandler } from '../../owner-prompts/hangup.ts';
 import type { ChosenAnswer, OwnerTerminal, PermissionAnswer, ShownQuestion } from '../../owner-prompts/prompt-queue.ts';
 import { ended, ScriptedTerminal, scriptedLaunch, type Script } from './actor-script.fixture.ts';
@@ -545,7 +545,7 @@ describe('run engine', () => {
       }
       if (handedOff.has(key)) return undefined;
       handedOff.add(key);
-      if (step.role === 'critic') return { kind: 'ended', sessionId: '', text: '', contextLimit: { kind: 'critic-restart' } };
+      if (step.role === 'critic') return { kind: 'ended', sessionId: '', text: '', contextLimit: { kind: 'restart' } };
       await act.log('hand-off written: analyst');
       return { kind: 'ended', sessionId: '', text: '', contextLimit: { kind: 'hand-off', name: 'analyst', written: true, next: 'fresh' } };
     };

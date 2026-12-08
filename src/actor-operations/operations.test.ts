@@ -18,7 +18,8 @@ import { ACTOR_NAMES } from '../adapters/settings-files/index.ts';
 import type { OwnerQuestion } from './operation-schemas.ts';
 import { type SessionContext, sessionOperations } from './session-scope.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
-import { writeHandOff } from '../context-hand-off/hand-off-note.ts';
+import { writeHandOff } from '../core/process-engine/operators/index.ts';
+import { HAND_OFF_FORM } from '../processes/spec-flow/values/index.ts';
 import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 
 const SPEC_TEXT =
@@ -217,7 +218,7 @@ describe('operations', () => {
     const slice = (name: string): ActorContext => ({
       ...actorContext(flow, spec, 'analyst', recorded),
       role: 'slice',
-      writeHandOff: (text, notes) => writeHandOff(notes, new SecretRedactor(), { actor: 'analyst', name, text }),
+      writeHandOff: (text, notes) => writeHandOff(notes, new SecretRedactor(), HAND_OFF_FORM, { document: 'analyst', name, text }),
     });
     const written = await Promise.all(['S1', 'S2', 'S3'].map((name) => call(slice(name), 'write_hand_off', { text: `The hand-off of ${name}.` })));
     expect(written).toEqual(['ok', 'ok', 'ok']);

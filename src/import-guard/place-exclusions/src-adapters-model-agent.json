@@ -1,0 +1,6 @@
+{
+  "place": "src/adapters/model-agent",
+  "checks": [2, 5, 8],
+  "endsInSlice": "13",
+  "reason": "check 2: agent-approval.ts:1-4, agent-processors.ts:3, agent-tool-rules.ts:3, mastra-agent-runner.ts:8-10 and :24 and run-side-git.ts:5-6 import the folders of today actor-callbacks, owner-prompts and run-telemetry, until slice 13 deletes them. Check 5: listed-servers.ts:1 and mastra-agent-runner.ts:3 take McpServerConfig of the coding agent package, until lane L2 of slice 6 types them with a server type of its own or AgentToolServer of E/io. Check 8: the folder cycles run back through src/actor-launch and the legacy engine, until slice 13"
+}

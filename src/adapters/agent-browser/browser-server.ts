@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import type { McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
 import type { AgentBrowser } from '@mastra/agent-browser';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CallToolRequestSchema, type CallToolResult, ListToolsRequestSchema, type Tool } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
+import type { AgentToolServer } from '../../core/process-engine/io/index.ts';
 import { BROWSER_SERVER_NAME } from '../../core/process-engine/values/index.ts';
 import { errorText } from '../../lib/error-text/index.ts';
 import { BROWSER_TOOL_PREFIX, browserUrlRefusal } from './browser-hosts.ts';
@@ -18,7 +18,7 @@ const SERVER_VERSION = '1.0.0';
 
 export type BrowserServerInput = { hosts: readonly string[]; profileFolder: string; evaluate: boolean };
 
-export type BrowserServer = { config: McpSdkServerConfigWithInstance; profileFolder: string; close(): Promise<void> };
+export type BrowserServer = { config: AgentToolServer<McpServer>; profileFolder: string; close(): Promise<void> };
 
 type BrowserTool = ReturnType<AgentBrowser['getTools']>[string];
 type PageContext = NonNullable<ReturnType<Awaited<ReturnType<AgentBrowser['getManagerForThread']>>['getContext']>>;

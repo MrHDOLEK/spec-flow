@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { sdkExpectedCliVersion } from './actor-launch/cli-version.ts';
+import { sdkExpectedCliVersion } from './adapters/coding-agent/index.ts';
 import { observabilityFileBeside, specRunMastra } from './mastra/spec-run-mastra.ts';
 import { storeUrl } from './mastra/store-path.ts';
 
