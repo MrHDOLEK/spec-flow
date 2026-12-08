@@ -65,7 +65,7 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 - [x] 17. `CallDecision`, the call floor, the modes — D3 · proved by `call decision`
 - [x] 18. The answer policies, `PolicyFloor`, the counted limit, the stop policy, the lists-only composer — D3 · proved by `answer policies`
 - [x] 19. `agentAnswersAt`, the leaving round, `StartInput` with `autonomy`, `HumanRequest.tags` — D3, D5 · proved by `auto-until-architect`
-- [ ] 20. The fourth-mode probe and ADR_0003, E1 and E6 — D20, Done 1, 2, 16 · proved by `fourth permission mode`, `E1 scenario`, `E6 scenario`
+- [x] 20. The fourth-mode probe and ADR_0003, E1 and E6 — D20, Done 1, 2, 16 · proved by `fourth permission mode`, `E1 scenario`, `E6 scenario`
 
 ### Slice 5, a frame step and three lanes
 
@@ -150,6 +150,7 @@ The developer writes one line per slice here, `- slice <n> ends at <hash>`, afte
 - slice 1 ends at 6db8f00
 - slice 2 ends at b2ad05a
 - slice 3 ends at 09f2555
+- slice 4 ends at e75b834; the after probe of ADR_0003 sits on it
 
 ### Gate
 
