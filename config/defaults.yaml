@@ -99,7 +99,7 @@ serve:
   answerWaitMinutes: 30
 engine:
   operators:
-    routedSteps: legacy
+    routedSteps: engine
 actors:
   analyst:
     runner: claude-code
