@@ -12,14 +12,13 @@ import { EXIT } from '../cli.ts';
 import { prepareStateFolder, storeUrl } from '../mastra/store-path.ts';
 import { ScriptedTerminal } from '../mastra/workflows/actor-script.fixture.ts';
 import { LibsqlRunStore, newSnapshot } from '../mastra/workflows/run-store.ts';
-import { STAND_IN_KEY, startPluginStandIn } from '../vault-client/plugin-stand-in.fixture.ts';
-import type { ToolAct } from '../vault-flow/tool-launch.fixture.ts';
-import { type VaultScene, vaultScene } from '../vault-flow/vault-scene.fixture.ts';
+import { STAND_IN_KEY, startPluginStandIn } from '../adapters/notes-vault-plugin/plugin-stand-in.fixture.ts';
+import type { ToolAct } from '../mastra/workflows/tool-launch.fixture.ts';
+import { type VaultScene, vaultScene } from '../mastra/workflows/vault-scene.fixture.ts';
 import { sessionProcessCommands } from './session-process.ts';
 import { INSIDE_A_RUN, sessionContext, sessionServer, sessionVaultCommands } from './session-server.ts';
 import { VAULT_KEY_NAME } from '../core/process-engine/values/index.ts';
-import { configureFilePath, secretSource } from '../secret-source/secret-source.ts';
-import { keyFilePath, vaultKeyReader } from '../secret-source/vault-key.ts';
+import { configureFilePath, secretSource, keyFilePath, vaultKeyReader } from '../adapters/secret-store/index.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { installPath } from '../lib/install-root/index.ts';
 

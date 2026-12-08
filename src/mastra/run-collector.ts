@@ -1,5 +1,5 @@
 import type { Redactor } from '../lib/secret-redaction/index.ts';
-import type { RunConfiguration } from '../run-configuration/configuration-schema.ts';
+import type { RunConfiguration } from '../adapters/settings-files/index.ts';
 import { type CollectorExporter, type CollectorSecrets, collectorExporter } from '../run-telemetry/collector-export.ts';
 import { openRunLiveness, specRun } from './workflows/spec-run.ts';
 

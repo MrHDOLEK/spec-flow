@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ProfileStep } from '../actor-profiles/launch-plan.ts';
-import { loadConfiguration } from '../run-configuration/run-configuration.ts';
+import { loadConfiguration } from '../adapters/settings-files/index.ts';
 import { runLaunchPolicy } from './run-launch-policy.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 

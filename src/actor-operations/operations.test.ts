@@ -7,14 +7,14 @@ import { z } from 'zod';
 import { markdownTable } from '../lib/markdown-sections/index.ts';
 import { notePath, openNote } from '../flow-record/notes.ts';
 import { type ScratchFlow, scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
-import { type Spec, resolveSpec } from '../flow-record/spec-resolution.ts';
+import { type Spec, resolveSpec } from '../adapters/spec-files/index.ts';
 import { type ActorContext, actorOperations, actorOperationsFor } from './actor-scope.ts';
-import { actorContextFor } from '../vault-flow/actor-context.ts';
+import { actorContextFor } from '../processes/spec-flow/api/index.ts';
 import { actorServer } from './actor-server.ts';
 import type { ActorRole } from '../actor-launch/actor-launch.ts';
 import { ASK_REFUSALS } from '../actor-callbacks/owner-permission.ts';
 import { BRIEFS_FOLDER, briefPath, namedTools } from './brief-files.ts';
-import { ACTOR_NAMES } from '../run-configuration/configuration-schema.ts';
+import { ACTOR_NAMES } from '../adapters/settings-files/index.ts';
 import type { OwnerQuestion } from './operation-schemas.ts';
 import { type SessionContext, sessionOperations } from './session-scope.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
@@ -30,21 +30,21 @@ async function operationsFlow(): Promise<{ flow: ScratchFlow; spec: Spec }> {
   const flow = scratchFlow();
   writeFileSync(join(flow.specRoot, 'ZZ-1-a-test.md'), SPEC_TEXT);
   writeFileSync(join(flow.specRoot, 'README.md'), '# Specs\n\n## Project hook\n\n- **ID prefix:** ZZ\n');
-  flow.ctx.place.branch = 'feature-x';
-  const spec = await resolveSpec(flow.ctx, 'ZZ-1');
+  flow.ports.place.branch = 'feature-x';
+  const spec = await resolveSpec(flow.ports, 'ZZ-1');
   for (const [actor, critic] of [
     ['analyst', 'hard'],
     ['researcher', 'hard'],
     ['qa', 'none'],
   ] as const) {
-    await openNote(flow.ctx, spec, actor, critic, actor);
+    await openNote(flow.ports, spec, actor, critic, actor);
   }
   return { flow, spec };
 }
 
 function actorContext(flow: ScratchFlow, spec: Spec, actor: string, recorded: Recorded): ActorContext {
   return {
-    flow: flow.ctx,
+    flow: flow.ports,
     spec,
     actor,
     step: 'work',
@@ -150,7 +150,7 @@ describe('operations', () => {
           writing: (_actor, write) => write(async () => {}),
           wrote: () => {},
         },
-        flow.ctx,
+        flow.ports,
         spec,
       );
       expect(actorOperationsFor(context).map((operation) => operation.name)).toEqual(role === 'slice' ? [...reads.slice(0, 4), 'write_hand_off', 'vault_page_read'] : reads);
@@ -175,7 +175,7 @@ describe('operations', () => {
           writing: (_actor, write) => write(async () => {}),
           wrote: () => {},
         },
-        flow.ctx,
+        flow.ports,
         spec,
       );
       const served = actorOperationsFor(context).some((operation) => operation.name === 'ask_owner');
@@ -368,7 +368,7 @@ describe('operations', () => {
 
     beforeEach(() => {
       held = true;
-      session = { flow: flow.ctx, runHolds: async () => held, runStatus: async () => 'suspended: clarify' };
+      session = { flow: flow.ports, runHolds: async () => held, runStatus: async () => 'suspended: clarify' };
     });
 
     it('operations: a session write to a spec a run holds lands and adds a session line', async () => {

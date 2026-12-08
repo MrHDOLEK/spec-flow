@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_VAULT_NAME, type FlowContext } from '../flow-record/flow-context.ts';
+import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
+import { DEFAULT_VAULT_NAME } from '../adapters/notes-vault-plugin/index.ts';
 
 const GUARDRAIL_FILES = ['CLAUDE.md', 'AGENT.md', 'AGENTS.md', 'CONTRIBUTING.md'];
 
@@ -39,8 +40,8 @@ export function idPrefixOf(repoName: string): string {
   return repoName.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase().padEnd(2, 'X');
 }
 
-export function projectHookText(ctx: FlowContext): string {
-  const { repo, repoName } = ctx.place;
+export function projectHookText(ports: SpecFlowPorts): string {
+  const { repo, repoName } = ports.place;
   const guardrails = GUARDRAIL_FILES.filter((name) => existsSync(join(repo, name)));
   return [
     '# Specs',
@@ -57,15 +58,15 @@ export function projectHookText(ctx: FlowContext): string {
     `- **Gate places:** ${askOwner('where the product runs, and which places the owner starts because they cost money or are shared')}`,
     `- **Commit:** ${askOwner('where the hooks and the message rule are')}`,
     `- **Contract regeneration:** ${askOwner('the command that regenerates anything generated, or none')}`,
-    ...(ctx.vaultName === DEFAULT_VAULT_NAME ? [] : [`- **Vault:** ${ctx.vaultName}`]),
+    ...(ports.vaultName === DEFAULT_VAULT_NAME ? [] : [`- **Vault:** ${ports.vaultName}`]),
     '',
   ].join('\n');
 }
 
-export function writeProjectHook(ctx: FlowContext): string | undefined {
-  const path = hookPath(ctx.place.specRoot);
+export function writeProjectHook(ports: SpecFlowPorts): string | undefined {
+  const path = hookPath(ports.place.specRoot);
   if (existsSync(path)) return undefined;
-  mkdirSync(ctx.place.specRoot, { recursive: true });
-  writeFileSync(path, projectHookText(ctx));
-  return `project hook written: ${path}, with the ID prefix ${idPrefixOf(ctx.place.repoName)} from the repository's name.`;
+  mkdirSync(ports.place.specRoot, { recursive: true });
+  writeFileSync(path, projectHookText(ports));
+  return `project hook written: ${path}, with the ID prefix ${idPrefixOf(ports.place.repoName)} from the repository's name.`;
 }

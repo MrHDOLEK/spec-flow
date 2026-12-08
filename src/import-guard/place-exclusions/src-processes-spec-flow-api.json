@@ -1,0 +1,6 @@
+{
+  "place": "src/processes/spec-flow/api",
+  "checks": [2, 8, 12],
+  "endsInSlice": "9",
+  "reason": "check 2: actor-context.ts:2 imports src/actor-operations, and actor-context.ts:4 imports A/spec-files. Check 8: src/actor-operations/operations.test.ts:12 imports P/api back. A/spec-files reaches P/api only over P/io, src/board, A/notes-vault-plugin, A/settings-files and src/actor-operations. P/io, which actor-context.ts:3 imports, reaches P/api over src/board, src/worktrees and run-engine.test.ts:8 of the legacy engine. Check 12: actor-context.ts:8 holds the words close and postmortem. Slice 9 rebuilds P/api"
+}

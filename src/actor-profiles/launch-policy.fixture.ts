@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { claudeHome } from './claude-home.fixture.ts';
 import type { LaunchPolicy } from './launch-plan.ts';
 import type { ActorProfile } from '../core/process-engine/values/index.ts';
-import { actorProfile, loadConfiguration } from '../run-configuration/run-configuration.ts';
+import { actorProfile, loadConfiguration } from '../adapters/settings-files/index.ts';
 import { COMMIT_CHECK, type PolicyPlace } from '../actor-callbacks/callback-run.fixture.ts';
 import { startCommitRules } from '../actor-callbacks/commit-check.ts';
 import { INSTALL_ROOT } from '../lib/install-root/index.ts';

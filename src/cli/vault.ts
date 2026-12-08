@@ -1,12 +1,11 @@
 import { resolve } from 'node:path';
 import { parsedArguments } from '../lib/command-help/index.ts';
 import { holdsSpec, type RunSnapshot, type RunStore } from '../mastra/workflows/run-store.ts';
-import { loadConfiguration } from '../run-configuration/run-configuration.ts';
-import { lazySecretSource } from '../secret-source/configured-secrets.ts';
-import { vaultKeyReader } from '../secret-source/vault-key.ts';
-import { type ConfiguredNotes, configuredNotes, homeOf, NotesSettingsError } from '../vault-client/notes-backends.ts';
-import { NotesIndexFailure } from '../notes-index/notes-index.ts';
-import { exportNotes, importNotes, TransferRefused } from '../vault-client/vault-transfer.ts';
+import { loadConfiguration } from '../adapters/settings-files/index.ts';
+import { lazySecretSource, vaultKeyReader } from '../adapters/secret-store/index.ts';
+import { type ConfiguredNotes, configuredNotes, homeOf, NotesSettingsError } from '../adapters/notes-vault-plugin/index.ts';
+import { NotesIndexFailure } from '../adapters/notes-search-index/index.ts';
+import { exportNotes, importNotes, TransferRefused } from '../machine-upkeep/notes-maintenance/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 
 const ACTIONS = ['reindex', 'search', 'export', 'import'] as const;

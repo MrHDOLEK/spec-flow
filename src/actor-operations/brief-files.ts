@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { FLOW_SERVER_NAME } from '../processes/spec-flow/values/index.ts';
-import type { ActorName } from '../run-configuration/configuration-schema.ts';
+import type { ActorName } from '../adapters/settings-files/index.ts';
 
 export const PROMPTS_FOLDER = 'prompts';
 export const BRIEFS_FOLDER = `${PROMPTS_FOLDER}/briefs`;

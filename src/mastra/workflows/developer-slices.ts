@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { guardedGit } from '../../flow-record/guarded-git.ts';
+import { guardedGit } from '../../adapters/version-history/index.ts';
 
 export type PlannedSlice = { name: string; title: string };
 

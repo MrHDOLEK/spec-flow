@@ -1,0 +1,6 @@
+{
+  "place": "src/session-server",
+  "checks": [10],
+  "endsInSlice": "9",
+  "reason": "session-server.ts builds its ports with specFlowPorts of C/start-up until slice 9 moves it into B/agent-tool-server"
+}

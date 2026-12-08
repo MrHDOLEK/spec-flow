@@ -510,7 +510,7 @@ The merge rules:
 - Only the user file and the environment can set `boundary`. `permissions.start` must not be above
   `permissions.highest`.
 - The run refuses a layer with YAML anchors, aliases, merge keys or custom tags.
-- The zod schema is in `src/run-configuration/configuration-schema.ts`. `npm run config-schema` writes
+- The zod schema is in `src/adapters/settings-files/configuration-schema.ts`. `npm run config-schema` writes
   `config/schema.json` from it. If that file is stale, a test fails.
 
 Edit the user file with `spec-run config set <path> <value>` or `spec-run config edit`. Each checks the result before
@@ -620,7 +620,7 @@ In Herdr, the run reads `HC_TERMINAL_ID`. It labels the terminal with `spec=`, `
 background panel per actor. The template `~/.config/herdr-core/templates/spec-run.md` starts a run from Herdr.
 
 The panels show the progress log. The full trace of each actor, with its spans and tool calls, is in Studio. The code is
-in `src/terminal-hosts/terminal-hosts.ts`.
+in `src/adapters/terminal-panels/terminal-hosts.ts`.
 
 ## The server and Studio
 

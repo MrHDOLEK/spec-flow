@@ -1,14 +1,12 @@
 import { readFileSync } from 'node:fs';
 import type { z } from 'zod';
 import { boardInit, boardShow, boardSync } from '../board/board-cards.ts';
-import type { FlowContext } from '../flow-record/flow-context.ts';
-import { repoPlace } from '../flow-record/repo-place.ts';
+import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
+import { repoPlace } from '../adapters/version-history/index.ts';
 import { ACTORS, type Actor, LOG_LINE } from '../flow-record/note-format.ts';
 import { LOG_MARKER, noteExists, noteLog, notePath } from '../flow-record/notes.ts';
-import { fieldOf } from '../flow-record/spec-file.ts';
-import { type Spec, resolveSpec } from '../flow-record/spec-resolution.ts';
-import { knowledgeTopics } from '../knowledge/knowledge-names.ts';
-import { knowledge } from '../knowledge/knowledge-pages.ts';
+import { fieldOf, type Spec, resolveSpec } from '../adapters/spec-files/index.ts';
+import { knowledgeTopics, knowledge } from '../adapters/vault-knowledge/index.ts';
 import { specNew } from '../worktrees/spec-opening.ts';
 import {
   answered,
@@ -23,7 +21,7 @@ import { type ArgsOf, type SessionOperationName, sessionShapes } from './operati
 import { SUMMARY_OWNERS, specNewRefusal } from './text-rules.ts';
 
 export type SessionContext = {
-  flow: FlowContext;
+  flow: SpecFlowPorts;
   runHolds(specId: string): Promise<boolean>;
   runStatus(specId: string): Promise<string>;
 };
@@ -48,7 +46,7 @@ function sessionOperation<N extends SessionOperationName>(
   };
 }
 
-export function withCurrentBranch(flow: FlowContext): FlowContext {
+export function withCurrentBranch(flow: SpecFlowPorts): SpecFlowPorts {
   return { ...flow, place: repoPlace(flow.place.repo, flow.place.specRootOverride) };
 }
 
@@ -76,7 +74,7 @@ async function runHistory(context: SessionContext, spec: Spec): Promise<string> 
   for (const actor of ACTORS) {
     const path = notePath(spec.ticketFolder, actor);
     if (!(await noteExists(context.flow, path))) continue;
-    const note = await context.flow.vault.read(path, LOG_MARKER);
+    const note = await context.flow.documents.read(path, LOG_MARKER);
     const log = note.slice(note.search(LOG_MARKER));
     for (const line of log.split('\n')) if (LOG_LINE.test(line)) lines.push(`${actor}: ${line}`);
   }

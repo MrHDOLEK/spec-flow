@@ -1,8 +1,13 @@
-import type { AnswerPolicy, FloorCase, HumanFloor, PermissionMode, ToolCallRule } from '../rules/index.ts';
-import type { CallFacts } from '../values/index.ts';
+import { type AnswerPolicy, type FloorCase, type HumanFloor, type PermissionMode, permissionSettings, type ToolCallRule } from '../rules/index.ts';
+import { type CallFacts, ENGINE_SETTINGS, type SettingsShape } from '../values/index.ts';
 
-export type ProcessDefinition<Place, Traits> = {
+type EngineSettings = typeof ENGINE_SETTINGS;
+
+type PermissionSettings = { readonly permissions: ReturnType<typeof permissionSettings> };
+
+export type ProcessDefinition<Place, Traits, Settings extends SettingsShape = SettingsShape> = {
   readonly name: string;
+  readonly settings: Settings;
   readonly rules: readonly ToolCallRule<CallFacts>[];
   readonly permissions: readonly PermissionMode[];
   readonly answers: readonly AnswerPolicy<Place, Traits>[];
@@ -12,37 +17,44 @@ export type ProcessDefinition<Place, Traits> = {
 
 const NO_FLOOR = (): boolean => false;
 
-export class ProcessComposer<Place, Traits> {
-  readonly #parts: ProcessDefinition<Place, Traits>;
+export class ProcessComposer<Place, Traits, Settings extends SettingsShape = EngineSettings> {
+  readonly #parts: ProcessDefinition<Place, Traits, Settings>;
 
-  private constructor(parts: ProcessDefinition<Place, Traits>) {
+  private constructor(parts: ProcessDefinition<Place, Traits, Settings>) {
     this.#parts = parts;
   }
 
   static named<Place, Traits>(name: string): ProcessComposer<Place, Traits> {
-    return new ProcessComposer<Place, Traits>({ name, rules: [], permissions: [], answers: [], floor: NO_FLOOR, floorCases: [] });
+    return new ProcessComposer<Place, Traits>({ name, settings: ENGINE_SETTINGS, rules: [], permissions: [], answers: [], floor: NO_FLOOR, floorCases: [] });
   }
 
-  rules(...rules: readonly ToolCallRule<CallFacts>[]): ProcessComposer<Place, Traits> {
+  settings<Added extends SettingsShape>(added: Added): ProcessComposer<Place, Traits, Settings & Added> {
+    const taken = Object.keys(added).filter((key) => key in this.#parts.settings || key === 'permissions');
+    if (taken.length > 0) throw new Error(`settings part ${taken.join(', ')} is listed twice`);
+    return new ProcessComposer<Place, Traits, Settings & Added>({ ...this.#parts, settings: { ...this.#parts.settings, ...added } });
+  }
+
+  rules(...rules: readonly ToolCallRule<CallFacts>[]): ProcessComposer<Place, Traits, Settings> {
     return new ProcessComposer({ ...this.#parts, rules: [...this.#parts.rules, ...rules] });
   }
 
-  permissions(...modes: readonly PermissionMode[]): ProcessComposer<Place, Traits> {
+  permissions(...modes: readonly PermissionMode[]): ProcessComposer<Place, Traits, Settings> {
     return new ProcessComposer({ ...this.#parts, permissions: [...this.#parts.permissions, ...modes] });
   }
 
-  answers(...policies: readonly AnswerPolicy<Place, Traits>[]): ProcessComposer<Place, Traits> {
+  answers(...policies: readonly AnswerPolicy<Place, Traits>[]): ProcessComposer<Place, Traits, Settings> {
     return new ProcessComposer({ ...this.#parts, answers: [...this.#parts.answers, ...policies] });
   }
 
-  floor(floor: HumanFloor<Place>, cases: readonly FloorCase<Place>[]): ProcessComposer<Place, Traits> {
+  floor(floor: HumanFloor<Place>, cases: readonly FloorCase<Place>[]): ProcessComposer<Place, Traits, Settings> {
     return new ProcessComposer({ ...this.#parts, floor, floorCases: cases });
   }
 
-  compose(): ProcessDefinition<Place, Traits> {
-    const { rules, permissions, answers, floorCases } = this.#parts;
+  compose(): ProcessDefinition<Place, Traits, Settings & PermissionSettings> {
+    const { settings, rules, permissions, answers, floorCases } = this.#parts;
     return Object.freeze({
       ...this.#parts,
+      settings: Object.freeze({ ...settings, permissions: permissionSettings(permissions) }),
       rules: Object.freeze([...rules]),
       permissions: Object.freeze([...permissions]),
       answers: Object.freeze([...answers]),

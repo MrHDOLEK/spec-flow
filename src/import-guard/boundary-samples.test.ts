@@ -12,6 +12,9 @@ type Edge = { readonly to: string; readonly kind?: 'type' | 'dynamic' };
 type Sample = { readonly name: string; readonly refusedBy?: string; readonly files: Readonly<Record<string, readonly Edge[]>>; readonly violator?: string };
 
 const OWN_EXCLUSION = { place: 'src/flow-order', checks: [2 as const], endsInSlice: 'never', reason: 'a sample of a whole excluded place' };
+const FOLDER_CYCLE_EXCLUSION = { place: 'src/lib/markdown-sections', checks: [8 as const], endsInSlice: 'never', reason: 'a sample of a place out of check 8' };
+const OTHER_CHECKS_EXCLUSION = { place: 'src/lib/version-order', checks: [2 as const, 9 as const], endsInSlice: 'never', reason: 'a sample of a place out of checks other than 8' };
+const SAMPLE_EXCLUSIONS = [OWN_EXCLUSION, FOLDER_CYCLE_EXCLUSION, OTHER_CHECKS_EXCLUSION];
 const NPM = 'npm:';
 const CORE = 'node:';
 
@@ -38,6 +41,12 @@ function legacySamples(): Sample[] {
     }
     return { name: `legacy ${unit.path}`, refusedBy: legacyRuleName(unit.path), files };
   });
+}
+
+function folderCycle(one: string, other: string): Record<string, Edge[]> {
+  const oneFile = `${one}/to-${slugOf(other)}.ts`;
+  const otherFile = `${other}/to-${slugOf(one)}.ts`;
+  return { [oneFile]: [{ to: otherFile, kind: 'type' }], [otherFile]: [{ to: oneFile, kind: 'type' }] };
 }
 
 const E = 'src/core/process-engine';
@@ -73,12 +82,20 @@ const HAND_SAMPLES: readonly Sample[] = [
   { name: 'engine rules import engine values', files: { [`${E}/rules/to-values.ts`]: [{ to: `${E}/values/sample-target.ts` }] } },
   { name: 'process values import engine rules', refusedBy: 'check-3-process-values-imports-above', files: { [`${P}/spec-flow/values/to-rules.ts`]: [{ to: `${E}/rules/index.ts` }] } },
   { name: 'adapter values import engine rules', refusedBy: 'check-3-adapter-values-imports-above', files: { 'src/adapters/spec-files/values/to-rules.ts': [{ to: `${E}/rules/index.ts` }] } },
+  { name: 'an adapter layer imports a higher layer of its own adapter', refusedBy: 'check-3-adapter-values-imports-above', files: { 'src/adapters/spec-files/values/to-own-io.ts': [{ to: 'src/adapters/spec-files/io/sample-target.ts' }] } },
+  { name: 'an adapter layer imports a lower layer of its own adapter', files: { 'src/adapters/spec-files/io/to-own-values.ts': [{ to: 'src/adapters/spec-files/values/sample-target.ts' }] } },
+  { name: 'an adapter layer imports a higher layer of a declared adapter', files: { 'src/adapters/notes-folder/values/to-lock-io.ts': [{ to: 'src/adapters/note-write-lock/io/index.ts' }] } },
   { name: 'engine values take a port library', refusedBy: 'check-3-values-library-permits', files: { [`${E}/values/to-clock.ts`]: [{ to: 'src/lib/clock/index.ts' }] } },
   { name: 'engine values take a port library type', files: { [`${E}/values/clock-type.ts`]: [{ to: 'src/lib/clock/index.ts', kind: 'type' }] } },
   { name: 'engine io takes a port library', files: { [`${E}/io/to-clock.ts`]: [{ to: 'src/lib/clock/index.ts' }] } },
   { name: 'a folder of today imports a library inside', refusedBy: 'check-4-outside-import-through-index', files: { 'src/board/to-clock-inside.ts': [{ to: 'src/lib/clock/clock.ts' }] } },
   { name: 'a folder of today imports a library index', files: { 'src/board/to-clock-index.ts': [{ to: 'src/lib/clock/index.ts' }] } },
   { name: 'a library imports a declared library inside', refusedBy: 'check-4-package-import-through-index', files: { 'src/lib/folder-lock/to-clock-inside.ts': [{ to: 'src/lib/clock/clock.ts' }] } },
+  { name: 'an adapter imports an upkeep port', files: { 'src/adapters/agent-accounts/to-upkeep-port.ts': [{ to: 'src/machine-upkeep/agent-accounts/agent-accounts.port.ts' }] } },
+  { name: 'an adapter imports an upkeep file inside', refusedBy: 'check-4-adapter-import-through-index', files: { 'src/adapters/agent-accounts/to-upkeep-inside.ts': [{ to: 'src/machine-upkeep/agent-accounts/account-files.ts' }] } },
+  { name: 'an adapter imports a port deeper in an upkeep service', refusedBy: 'check-4-adapter-import-through-index', files: { 'src/adapters/agent-accounts/to-upkeep-deep-port.ts': [{ to: 'src/machine-upkeep/agent-accounts/inner/deep.port.ts' }] } },
+  { name: 'the command line imports an upkeep port', refusedBy: 'check-4-package-import-through-index', files: { 'src/command-line/commands/to-upkeep-port.ts': [{ to: 'src/machine-upkeep/agent-accounts/agent-accounts.port.ts' }] } },
+  { name: 'a folder of today imports an upkeep port', refusedBy: 'check-4-outside-import-through-index', files: { 'src/board/to-upkeep-port.ts': [{ to: 'src/machine-upkeep/agent-accounts/agent-accounts.port.ts' }] } },
   { name: 'a test imports a stand-in inside the engine', files: { 'src/run-continuity/stand-in.test.ts': [{ to: `${E}/io/documents.fixture.ts` }] } },
   { name: 'engine values use zod', files: { [`${E}/values/zod.ts`]: [{ to: `${NPM}zod` }] } },
   { name: 'a library uses zod', refusedBy: 'check-5-npm-off-row', files: { 'src/lib/clock/zod.ts': [{ to: `${NPM}zod` }] } },
@@ -95,6 +112,10 @@ const HAND_SAMPLES: readonly Sample[] = [
     files: { 'src/adapters/coding-agent/one/a.ts': [{ to: 'src/adapters/coding-agent/two/b.ts', kind: 'type' }], 'src/adapters/coding-agent/two/b.ts': [{ to: 'src/adapters/coding-agent/one/a.ts', kind: 'type' }] },
     violator: 'src/adapters/coding-agent/one',
   },
+  { name: 'a place in a folder cycle with no exclusion', refusedBy: 'check-8-folder-cycle', files: folderCycle('src/lib/shell-words', 'src/lib/regex-literal'), violator: 'src/lib/shell-words' },
+  { name: 'a place out of check 8 in a folder cycle', files: folderCycle(FOLDER_CYCLE_EXCLUSION.place, 'src/lib/similar-names'), violator: FOLDER_CYCLE_EXCLUSION.place },
+  { name: 'the other end of a folder cycle with a place out of check 8', refusedBy: 'check-8-folder-cycle', files: folderCycle('src/lib/write-sequence', FOLDER_CYCLE_EXCLUSION.place), violator: 'src/lib/write-sequence' },
+  { name: 'a place out of other checks in a folder cycle', refusedBy: 'check-8-folder-cycle', files: folderCycle(OTHER_CHECKS_EXCLUSION.place, 'src/lib/secret-redaction'), violator: OTHER_CHECKS_EXCLUSION.place },
   { name: 'actor callbacks import actor profiles', refusedBy: T4_RULE, files: { 'src/actor-callbacks/to-profiles.ts': [{ to: 'src/actor-profiles/sample-target.ts' }] } },
   { name: 'a library imports a declared library', files: { 'src/lib/folder-lock/to-clock.ts': [{ to: 'src/lib/clock/index.ts' }] } },
   { name: 'a library with edges imports an undeclared library', refusedBy: 'check-9-lib-folder-lock-edge', files: { 'src/lib/folder-lock/to-pipeline.ts': [{ to: 'src/lib/pipeline/index.ts' }] } },
@@ -150,7 +171,7 @@ describe('boundary samples', () => {
   beforeAll(async () => {
     const root = mkdtempSync(join(tmpdir(), 'boundary-samples-'));
     sampleTree(root);
-    const ruleSet = cruiserRuleSet([OWN_EXCLUSION]);
+    const ruleSet = cruiserRuleSet(SAMPLE_EXCLUSIONS);
     const { output } = await cruise(['src', 'bin'], { ...cruiserOptions(), baseDir: root, validate: true, ruleSet }, { modules: [join(INSTALL_ROOT, 'node_modules')] });
     violations = (output as ICruiseResult).summary.violations;
   });

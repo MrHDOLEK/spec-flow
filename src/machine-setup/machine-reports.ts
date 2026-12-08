@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { compareCliVersion, installedCliPath, parseCliVersion, sdkExpectedCliVersion } from '../actor-launch/cli-version.ts';
-import { loadConfiguration } from '../run-configuration/run-configuration.ts';
-import { configureFilePath } from '../secret-source/secret-source.ts';
+import { loadConfiguration } from '../adapters/settings-files/index.ts';
+import { configureFilePath } from '../adapters/secret-store/index.ts';
 import { type MachineContext, onPath, runTool, toolProject } from './machine-context.ts';
 import { done, type PartState, type SetupPart, wanting } from './setup-part.ts';
 

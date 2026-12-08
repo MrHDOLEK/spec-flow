@@ -9,7 +9,7 @@ branch: SF-1
 repo: spec-flow
 vault: Tickets/SF-1-restructure-spec-run-into-one-process-engine-in-flow-s-boundaries
 created: 2026-12-07
-updated: 2026-12-07
+updated: 2026-12-08
 tags: [spec/SF-1, step/developer, branch/SF-1, status/doing]
 ---
 <!-- spec-card -->
@@ -72,7 +72,7 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 - [ ] 21. Frame: the `E/io` ports, `FlowContext` out, the adapters' moves, the wiring in `C/start-up`, `studio:smoke`, the libraries `layered-settings`, `git-commands` and `text-files` with their callers on them — design slice 5, D31 · proved by the verification command whole, `<port> contract`, `layered-settings isolation`, `git-commands contract`, `text-files contract`, `studio:smoke`
   - From the slice 3 review: check 3 covers the ranks inside an adapter, as architecture part 2 says · proved by `an adapter layer imports a higher layer of its own adapter`
   - From the slice 3 review: check 4 accepts a `.port.ts` file at the top of a machine upkeep service · proved by `an adapter imports an upkeep port`
-  - From the slice 4 review: the composer gains its `settings` list, which the adapter schema parts read (D37) · proved by `layered-settings isolation`
+  - From the slice 4 review: the composer gains its `settings` list, which the adapter schema parts read (D37) · proved by the two `process composer` tests in `src/core/process-engine/api/process-composer.test.ts:28-42`
 - [ ] 22. Lane: `A/spec-files` and `P/io`, `sectionOf` and `setSection` in `markdown-sections` — design slice 5, D31 · proved by `spec records contract`, `sectionOf and setSection isolation`
 - [ ] 23. Lane: `A/execution-store-database` — design slice 5 · proved by `execution store contract`
   - From the slice 3 review: the database store keeps a save sequence, so `latest` and `every` follow save order even within one millisecond · proved by `execution store contract`
@@ -83,6 +83,7 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 
 - [ ] 25. Frame: the runner folders moved and split, `context-hand-off/` by its row, the runner ports with one contract suite, `pidAlive` to `spawned-programs` as `alive(pid)` — design slice 6, L2 · proved by the verification command whole, `agent runner contract`
   - From the slice 4 review: the test `launch: a hangup ends every child and leaves none` (`src/actor-launch/actor-launch.test.ts:244`) also waits until `processes.children()` is empty, because `spawned-programs` forgets a child only on its `exit` event · proved by the test passing 20 runs in a row under the full suite
+  - From the slice 5 frame review: `src/adapters/agent-browser/browser-server.ts:4` and `:21` take the server type from the port `AgentToolServer` of `E/io`, not `McpSdkServerConfigWithInstance` of the coding agent package. An import of `A/coding-agent` would need a declared adapter edge (check 9) · proved by `npm run lint` with `src-adapters-agent-browser.json` gone
 - [ ] 26. Lane: `A/coding-agent` — design slice 6 · proved by `agent runner contract`, `raw stream`
 - [ ] 27. Lane: `A/model-agent` with its hand-off — design slice 6 · proved by `agent runner contract`, `context hand-off`
 - [ ] 28. Lane: the engine side, O2, `interrupted`, the skills decision, the hand-off guard — design slice 6, L2 · proved by `skills decision`, `interrupted turn end`, `context hand-off`
@@ -101,13 +102,21 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 ### Slice 9, one agent
 
 - [ ] 33. The command chain, knip's entry, checks 10 and 16 — design slice 9 · proved by `help lists every command`
+  - From the slice 5 frame review: `C/start-up` builds the notes backends and passes the configuration to `A/secret-store`, so `notes-backends.ts:5-8`, `configured-secrets.ts:3` and `secret-names.ts:2` import no other adapter. `spec-flow-parts.ts` reaches its adapters through `import()`, and `src/cli` moves into the command line. This also ends the cycles of `spec-flow-parts.ts:2` and `:14` through `src/cli/cli-command.ts` (D43). Task 35 ends checks 2 and 5 of `C/start-up` · proved by `npm run lint` with `src-adapters-notes-vault-plugin.json` and `src-adapters-secret-store.json` gone, and `/usr/bin/grep -rlF "from '../../adapters/" src/command-line/start-up --exclude='*.test.ts' --exclude='*.fixture.ts'` prints nothing
 - [ ] 34. The route table and the agent tool server — design slice 9 · proved by `route table`
   - From the slice 4 review: the composer gains its `subjectForm`, which the root passes with the route table (D37) · proved by `route table`
 - [ ] 35. `E/api`, `P/api`, `machine-upkeep`, the knowledge tools, E3 — design slice 9 · proved by `E3 scenario`
+  - From the slice 5 frame review: the board cards, the spec progress, spec opening and `src/actor-operations` move into `P/api`. The text forms of `gate-rows.ts` and `note-format.ts` move into `P/values`, so `P/io` imports no folder of today (D43) · proved by `npm run lint` with `src-adapters-vault-knowledge.json` gone
+  - From the slice 5 frame review: `src/adapters/spec-files/spec-location.ts` reads through `SpecFlowPorts.history`, not `git` and `repoPlace` of `A/version-history` (`:5`). It reads the checkouts of line 21 with `workingCopies` and builds the repository place of line 53 from `placeOf`. Three new `VersionHistory` members read lines 14, 39 and 43: `branches(folder)`, `filesAt(folder, branch, path)` and `fileAt(folder, branch, path)`. `MemoryVersionHistory`, `GitVersionHistory` and `versionHistoryContract` gain them. `src/cli/start.ts:3` stops importing `A/spec-files` · proved by `version history contract`, and `npm run lint` with check 9 out of `src-adapters-spec-files.json`
+  - From the slice 5 frame review: with task 33's `import()` wiring and task 34's agent tool server, `src/command-line/start-up/spec-flow-parts.ts` imports no folder of today. Lines 3 and 14 reach `P/api`, and line 2 reaches `B/agent-tool-server` through `import()`. Lines 6 to 8 take `ActorServerFactory`, `NotesBackend` and `DocumentCommands` through `E/api`, and `FlowRecord`, `SpecFlowPorts`, `vaultSpecRecord` and `boardLockPath` through `P/api`. Line 1 takes the server type of the port `AgentToolServer` of `E/io` (task 25) through `E/api`, not `McpServerConfig` of the coding agent package · proved by `npm run lint` with checks 2 and 5 out of `src-command-line-start-up.json`
+  - From the slice 5 frame review: `C/start-up` passes the definition to `A/settings-files`, so `configuration-schema.ts:4`, `layer-merge.ts:16` and `run-configuration.ts:6` import no `P/dsl`. `brief-files.ts:3` and `operations.test.ts:17` take `ActorName` and `ACTOR_NAMES` from `P/values`, which ends the cycle of `profile-briefs.test.ts:5` · proved by `npm run lint` with `src-adapters-settings-files.json` gone
+  - From the slice 5 frame review: `M/notes-maintenance` takes the folder and lock functions of `vault-transfer.ts:4-6` through its ports, which `C/start-up` fills. The cases of `vault-transfer.test.ts` that run the command line move beside `src/cli/vault.ts`, so lines 5 to 7 go: `src/cli.ts`, `src/cli/vault.ts` and `run-store.ts` of the legacy engine · proved by `npm run lint` with `src-machine-upkeep-notes-maintenance.json` gone
 
 ### Slice 10, one agent
 
 - [ ] 36. O5 and O6: `CheckedSequence`, `sequences`, the close saga — Done 20 · proved by `close resumes after kill`
+  - From the slice 5 frame review: the close saga takes `pullRequestTitle` and the close members of the record (`spec-record.ts:42-45`, `:114-131`) out of `P/io`, with their calls into `A/version-history`. `P/io` reads and writes the spec file through `SpecRecords` and imports no adapter. The literals of `spec-record.ts:38`, `:57`, `:93` and `:95` move into `P/values`. Without `spec-record.ts:17`, the direct check 8 cycle of `A/spec-files` and `P/io` ends (D43) · proved by `npm run lint` with `src-processes-spec-flow-io.json` and `src-adapters-spec-files.json` gone
+  - From the slice 5 frame review: once `P/io` imports no adapter, `alignFileTables` moves from `P/values/markdown-table-file.ts` into `P/io`, because `P/values` holds plain data. Its caller `src/cli/align.ts:1` sits in `C/commands` after slice 9, where List C refuses `P/io`, so it reaches `alignFileTables` through `P/api` · proved by `markdown table file`, and `/usr/bin/grep -rn alignFileTables src/processes/spec-flow/values` prints nothing
 - [ ] 37. The pipelines — design slice 10 · proved by `pipeline corpus`
 - [ ] 38. The stand-in runner and the close kill sweep with its gap check — D28, L5 · proved by `scripted runner writes the notes`, `sweep fails on a gap`
 
@@ -133,6 +142,10 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 
 - [ ] 48. The step graph from the physical plan — D6, Done 18 · proved by `specRun shape`
 - [ ] 49. The legacy files, the flags and `engine.operators` go, checks 11 and 19 on — D10, D22, Done 18 · proved by `specRun shape`, `stored names`
+  - From the slice 5 frame review: `GitVersionHistory` runs on `GitCommands` (Q31). The synchronous git calls of `repoPlace`, `worktree-place.ts`, `pull-request.ts` and `developer-slices.ts:68,77` stay on the `spawnSync` wrappers `git` and `guardedGit` until their callers move: spec opening in slice 9, the close saga in slice 10 and the developer slices here. Each caller then uses `SpecFlowPorts.history`, and the wrapper `git` (`repo-place.ts:7`) goes. The three tests that import it as a setup helper (`developer-slices.test.ts:6`, `flow-record.test.ts:13`, `worktrees.test.ts:12`) take a git fixture · proved by `version history contract`, and `/usr/bin/grep -nE 'export function git\b' src/adapters/version-history/*.ts` prints nothing
+  - From the slice 5 frame review: `guardedGit` stays as the one synchronous reader of guard facts, which the design keeps in `A/version-history` (analyst note `:897`). Its caller `src/actor-callbacks/git-read.ts:4` serves six synchronous callers: `launch-plan.ts:8`, `git-hook-places.ts:4`, `run-side-git.ts:6`, `run-launch-policy.ts:6`, `git-targets.ts:3` and `gh-reach.ts:2`. When the choice per actor of `launch-plan.ts` moves to `P/rules`, its caller collects the guard facts first and passes them in, because check 2 refuses `P/rules` a call into `A/version-history` · proved by `/usr/bin/grep -rlF 'guardedGit(' src` naming only `guarded-git.ts` and `git-read.ts`
+  - From the slice 5 frame review: no unit of `LEGACY_UNITS` sets `importsNoUnit` since `src/spec-id` left the map. The field goes: `src/import-guard/boundary-map.ts:195`, `cruiser-rules.ts:135` and `:138`, and `boundary-samples.test.ts:31`. These are frozen check files, so a new ADR decides the change (*Change a check* in `AGENTS.md`) · proved by `cruiser wiring`, `boundary samples`, and `/usr/bin/grep -rn importsNoUnit src` prints nothing
+  - From the slice 5 frame review: with the legacy engine gone, `notes-backends.test.ts:13` no longer imports `vault-scene.fixture.ts`. This ends the last check 8 cycle of `C/start-up` (D43) · proved by `npm run lint` with `src-command-line-start-up.json` gone
 
 ### Slice 14, a frame step and three lanes
 
@@ -209,3 +222,5 @@ Places: this Mac, with Obsidian open on the vault `Manager` and the plugin on `1
 - 2026-12-07 16:42 — architect done: ADR_0002 proposed, 53 tasks in 19 slices, 33 gate rows
 - 2026-12-07 17:30 — loop limit: developer critics 2 of 2
 - 2026-12-07 17:31 — owner: Podnieś do 120
+- 2026-12-08 04:06 — slice 5 frame: check 8 folder cycles ignore place exclusions; the check change waits on the owner
+- 2026-12-08 08:19 — answered: check 8 folder cycles honour place exclusions (owner)

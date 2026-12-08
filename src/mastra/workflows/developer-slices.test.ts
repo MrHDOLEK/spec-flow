@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { git as runGit } from '../../flow-record/repo-place.ts';
+import { git as runGit } from '../../adapters/version-history/index.ts';
 import { GitSliceWorktrees, keptSliceLines } from './developer-slices.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { REFERENCES_FOLDER } from '../actor-operations/brief-files.ts';
 import type { CliDeps } from '../cli/cli-command.ts';
 import { command as installCommand } from '../cli/install.ts';
-import { loadConfiguration } from '../run-configuration/run-configuration.ts';
+import { loadConfiguration } from '../adapters/settings-files/index.ts';
 import { TOOL_APM_FOLDER } from './apm-install.ts';
 import { CODEX_SKILL_FOLDER, CODEX_COPY_MARKER } from './codex-skill.ts';
 import { sdkExpectedCliVersion } from '../actor-launch/cli-version.ts';

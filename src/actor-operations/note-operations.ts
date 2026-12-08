@@ -1,14 +1,13 @@
 import { readFileSync } from 'node:fs';
 import type { LineRecorder } from '../core/process-engine/storage/index.ts';
-import type { FlowContext } from '../flow-record/flow-context.ts';
+import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
 import { LOG_MARKER, noteLog, notePath, sectionLine, setSection } from '../flow-record/notes.ts';
 import { sectionLines } from '../flow-record/note-format.ts';
 import { refuseFaultyLine } from '../flow-record/note-lint.ts';
-import { fieldOf, linesOf } from '../flow-record/spec-file.ts';
-import { type Spec, hook } from '../flow-record/spec-resolution.ts';
+import { fieldOf, linesOf, type Spec, hook } from '../adapters/spec-files/index.ts';
 import { summaryPath } from '../flow-record/spec-progress.ts';
 import { CONSTRAINTS_LINE } from '../flow-record/summary-parts.ts';
-import { notFound } from '../vault-client/guarded-vault.ts';
+import { notFound } from '../adapters/note-write-lock/index.ts';
 import { sectionRefusal, summaryRefusal, textRefusal } from './text-rules.ts';
 import { errorText } from '../lib/error-text/index.ts';
 
@@ -20,7 +19,7 @@ export async function answered(work: () => Promise<string>): Promise<string> {
   }
 }
 
-export function specContextText(flow: FlowContext, spec: Spec, scope: string[]): string {
+export function specContextText(flow: SpecFlowPorts, spec: Spec, scope: string[]): string {
   const text = readFileSync(spec.path, 'utf8');
   const dedicated = linesOf(text).includes('worktree: dedicated') ? ' (dedicated)' : '';
   return [
@@ -41,15 +40,15 @@ export function specContextText(flow: FlowContext, spec: Spec, scope: string[]):
   ].join('\n');
 }
 
-export async function noteReadText(flow: FlowContext, spec: Spec, actor: string): Promise<string> {
+export async function noteReadText(flow: SpecFlowPorts, spec: Spec, actor: string): Promise<string> {
   const path = notePath(spec.ticketFolder, actor);
-  const first = await flow.vault.run('read', { path });
+  const first = await flow.documents.run('read', { path });
   if (notFound(first)) return first;
-  return flow.vault.read(path, LOG_MARKER);
+  return flow.documents.read(path, LOG_MARKER);
 }
 
 export async function setSectionText(
-  flow: FlowContext,
+  flow: SpecFlowPorts,
   spec: Spec,
   actor: string,
   section: string,
@@ -62,7 +61,7 @@ export async function setSectionText(
 }
 
 export async function sectionLineText(
-  flow: FlowContext,
+  flow: SpecFlowPorts,
   spec: Spec,
   actor: string,
   section: string,
@@ -78,7 +77,7 @@ export async function sectionLineText(
 export type LoggedLine = { note: string; line: string };
 
 export async function noteLogLine(
-  flow: FlowContext,
+  flow: SpecFlowPorts,
   spec: Spec,
   actor: string,
   text: string,
@@ -91,8 +90,8 @@ export async function noteLogLine(
   return { note, line: await noteLog(flow, note, text, recorder) };
 }
 
-async function constraintsBody(flow: FlowContext, spec: Spec, body: string): Promise<string> {
-  const summary = await flow.vault.read(summaryPath(spec), /^## What$/m);
+async function constraintsBody(flow: SpecFlowPorts, spec: Spec, body: string): Promise<string> {
+  const summary = await flow.documents.read(summaryPath(spec), /^## What$/m);
   const what = sectionLines(summary, 'What');
   const cut = what.findIndex((line) => line.startsWith(CONSTRAINTS_LINE));
   const kept = (cut < 0 ? what : what.slice(0, cut)).join('\n').trim();
@@ -100,7 +99,7 @@ async function constraintsBody(flow: FlowContext, spec: Spec, body: string): Pro
 }
 
 export async function summarySectionText(
-  flow: FlowContext,
+  flow: SpecFlowPorts,
   spec: Spec,
   owner: string | undefined,
   section: string,

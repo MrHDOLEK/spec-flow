@@ -1,4 +1,5 @@
-import { alignFileTables } from '../flow-record/markdown-table-file.ts';
+import { alignFileTables } from '../processes/spec-flow/values/index.ts';
+import { NodeTextFiles } from '../lib/text-files/index.ts';
 import { type CliCommand, type CliCommandSpec, EXIT, UsageError } from './cli-command.ts';
 
 const spec: CliCommandSpec = {
@@ -14,8 +15,9 @@ export const command: CliCommand = {
   spec,
   run: async (args, deps) => {
     if (args.length === 0) throw new UsageError('align takes one or more Markdown files');
+    const files = new NodeTextFiles();
     for (const file of args) {
-      const tables = alignFileTables(file);
+      const tables = alignFileTables(files, file);
       deps.print(`${file}: aligned ${tables} ${tables === 1 ? 'table' : 'tables'}`);
     }
     return EXIT.done;

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import { BOARD, type FlowContext } from '../flow-record/flow-context.ts';
-import { fieldOf } from '../flow-record/spec-file.ts';
-import { specCards } from '../flow-record/spec-resolution.ts';
+import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
+import { BOARD } from '../processes/spec-flow/values/index.ts';
+import { fieldOf, specCards } from '../adapters/spec-files/index.ts';
 import { underBoardLock } from './board-lock.ts';
 import { placeholderNotice, writeProjectHook } from './project-hook.ts';
 
@@ -47,15 +47,15 @@ export function columnOf(step: string): string {
   return columns[step] ?? 'Backlog';
 }
 
-async function boardMove(ctx: FlowContext, owner: CardOwner, column: string, box: string): Promise<void> {
+async function boardMove(ports: SpecFlowPorts, owner: CardOwner, column: string, box: string): Promise<void> {
   const card = `- [${box}] [[${owner.ticketFolder}/_index|${owner.id} · ${owner.title}]]`;
-  const board = await ctx.vault.read(BOARD, BACKLOG_MARKER);
+  const board = await ports.documents.read(BOARD, BACKLOG_MARKER);
   const moved = squeeze(placeCard(board.split('\n'), `[[${owner.ticketFolder}/_index`, card, column));
-  await ctx.vault.write(BOARD, moved.join('\n'), DONE_MARKER);
+  await ports.documents.write(BOARD, moved.join('\n'), DONE_MARKER);
 }
 
-export async function moveCard(ctx: FlowContext, owner: CardOwner, column: string, box = ' '): Promise<void> {
-  await underBoardLock(ctx.boardLock, () => boardMove(ctx, owner, column, box));
+export async function moveCard(ports: SpecFlowPorts, owner: CardOwner, column: string, box = ' '): Promise<void> {
+  await underBoardLock(ports.boardLock, () => boardMove(ports, owner, column, box));
 }
 
 const EMPTY_BOARD =
@@ -63,16 +63,16 @@ const EMPTY_BOARD =
   BOARD_COLUMNS.map((column) => `## ${column}\n\n`).join('') +
   '%% kanban:settings\n{"kanban-plugin":"basic"}\n%%';
 
-async function scaffoldBoard(ctx: FlowContext): Promise<string> {
-  if (/^- \[/m.test(await ctx.vault.run('read', { path: BOARD }))) return 'the board has cards; left as it is';
-  await ctx.vault.run('create', { path: BOARD, content: EMPTY_BOARD, overwrite: true });
-  return `board scaffolded in vault ${ctx.vaultName}`;
+async function scaffoldBoard(ports: SpecFlowPorts): Promise<string> {
+  if (/^- \[/m.test(await ports.documents.run('read', { path: BOARD }))) return 'the board has cards; left as it is';
+  await ports.documents.run('create', { path: BOARD, content: EMPTY_BOARD, overwrite: true });
+  return `board scaffolded in vault ${ports.vaultName}`;
 }
 
-export async function boardInit(ctx: FlowContext): Promise<string> {
-  const board = await scaffoldBoard(ctx);
-  const hook = writeProjectHook(ctx);
-  return [board, hook, placeholderNotice(ctx.place.specRoot)].filter((line) => line !== undefined).join('\n');
+export async function boardInit(ports: SpecFlowPorts): Promise<string> {
+  const board = await scaffoldBoard(ports);
+  const hook = writeProjectHook(ports);
+  return [board, hook, placeholderNotice(ports.place.specRoot)].filter((line) => line !== undefined).join('\n');
 }
 
 function versionOrder(a: string, b: string): number {
@@ -99,9 +99,9 @@ export function boardCounts(board: string): string {
   return `${[...counts].map(([name, count]) => `${name} ${count} · `).join('')}`;
 }
 
-export async function boardRebuild(ctx: FlowContext): Promise<string> {
-  let board = (await ctx.vault.read(BOARD, BACKLOG_MARKER)).split('\n');
-  for (const path of specCards(ctx.place.specRoot).sort(versionOrder)) {
+export async function boardRebuild(ports: SpecFlowPorts): Promise<string> {
+  let board = (await ports.documents.read(BOARD, BACKLOG_MARKER)).split('\n');
+  for (const path of specCards(ports.place.specRoot).sort(versionOrder)) {
     const text = readFileSync(path, 'utf8');
     const status = fieldOf(text, 'status');
     const name = basename(path, '.md');
@@ -110,14 +110,14 @@ export async function boardRebuild(ctx: FlowContext): Promise<string> {
     const card = `- [${done ? 'x' : ' '}] [[Tickets/${name}/_index|${fieldOf(text, 'id')} · ${fieldOf(text, 'title')}]]`;
     board = placeCard(board, `[[Tickets/${name}/_index`, card, column);
   }
-  await ctx.vault.write(BOARD, squeeze(board).join('\n'), DONE_MARKER);
-  return boardCounts(await ctx.vault.run('read', { path: BOARD }));
+  await ports.documents.write(BOARD, squeeze(board).join('\n'), DONE_MARKER);
+  return boardCounts(await ports.documents.run('read', { path: BOARD }));
 }
 
-export async function boardSync(ctx: FlowContext): Promise<string> {
-  return underBoardLock(ctx.boardLock, () => boardRebuild(ctx));
+export async function boardSync(ports: SpecFlowPorts): Promise<string> {
+  return underBoardLock(ports.boardLock, () => boardRebuild(ports));
 }
 
-export async function boardShow(ctx: FlowContext): Promise<string> {
-  return ctx.vault.run('read', { path: BOARD });
+export async function boardShow(ports: SpecFlowPorts): Promise<string> {
+  return ports.documents.run('read', { path: BOARD });
 }

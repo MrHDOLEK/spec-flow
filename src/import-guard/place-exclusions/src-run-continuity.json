@@ -1,0 +1,6 @@
+{
+  "place": "src/run-continuity",
+  "checks": [10],
+  "endsInSlice": "13",
+  "reason": "stored-names.test.ts builds its ports with specFlowPorts of C/start-up until the legacy engine leaves"
+}

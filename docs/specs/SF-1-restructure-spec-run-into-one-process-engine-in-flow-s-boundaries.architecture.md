@@ -99,26 +99,26 @@ library comes in with `import type`.
 
 `src/import-guard/boundary-map.ts` is the one map of places and layers. Every check reads it.
 
-| #  | Refuses                                                                                                                                         | Tool                   | On from      |
-| -- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------ |
-| 1  | A file under `src/` or `bin/` in no mapped place                                                                                                | dependency-cruiser     | 1            |
-| 2  | An import the package table forbids                                                                                                             | dependency-cruiser     | 1            |
-| 3  | An import against the layer rank, or a library missing from its layer's list                                                                    | dependency-cruiser     | per module   |
-| 4  | A cross-package import that does not end at an `index.ts`                                                                                       | dependency-cruiser     | per module   |
-| 5  | An npm path not on its package's row, or `vitest` in a production file                                                                          | dependency-cruiser     | 1            |
-| 6  | A `node:` module in the engine or a process, other than `node:path` and `node:crypto`                                                           | dependency-cruiser     | per module   |
-| 7  | `process`, `Date.now`, `Math.random`, `setTimeout`, `setInterval`, `new Date()` in the engine, a process or a pure library                      | Biome plugin, own test | per module   |
-| 8  | A cycle: file level without type-only edges, folder level over the seven new roots with them, and the edge `actor-callbacks` → `actor-profiles` | dependency-cruiser     | 1            |
-| 9  | An edge between two adapters, bridges or libraries that is not declared                                                                         | dependency-cruiser     | per module   |
-| 10 | An import of `command-line` from a file other than the two entry files                                                                          | dependency-cruiser     | 9            |
-| 11 | A word of the wrong list in a name: process words in the engine and bridges, runner words in the engine, engine and process words in a library  | own test               | 2, 6, 13, 14 |
-| 12 | A process word as a string literal outside that process's `values`                                                                              | Biome plugin           | 3            |
-| 13 | A write to an execution state field outside `reducers`                                                                                          | own test               | 11           |
-| 14 | `extends` of an engine class outside its layer                                                                                                  | own test               | 3            |
-| 15 | `vi.mock` or `vi.doMock`                                                                                                                        | Biome plugin           | 1            |
-| 16 | An `import()` whose path is not a string literal                                                                                                | own test               | 9            |
-| 17 | A missing path that a tool needs, or a `scripts/` file outside `tsconfig.json` or `biome.json`                                                  | own test               | 1            |
-| 19 | A call of `AgentRunner.start` outside `E/operators/agent-turn`                                                                                  | own test               | 13           |
+| #   | Refuses                                                                                                                                         | Tool                   | On from      |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------ |
+| 1   | A file under `src/` or `bin/` in no mapped place                                                                                                | dependency-cruiser     | 1            |
+| 2   | An import the package table forbids                                                                                                             | dependency-cruiser     | 1            |
+| 3   | An import against the layer rank, or a library missing from its layer's list                                                                    | dependency-cruiser     | per module   |
+| 4   | A cross-package import that does not end at an `index.ts`                                                                                       | dependency-cruiser     | per module   |
+| 5   | An npm path not on its package's row, or `vitest` in a production file                                                                          | dependency-cruiser     | 1            |
+| 6   | A `node:` module in the engine or a process, other than `node:path` and `node:crypto`                                                           | dependency-cruiser     | per module   |
+| 7   | `process`, `Date.now`, `Math.random`, `setTimeout`, `setInterval`, `new Date()` in the engine, a process or a pure library                      | Biome plugin, own test | per module   |
+| 8   | A cycle: file level without type-only edges, folder level over the seven new roots with them, and the edge `actor-callbacks` → `actor-profiles` | dependency-cruiser     | 1            |
+| 9   | An edge between two adapters, bridges or libraries that is not declared                                                                         | dependency-cruiser     | per module   |
+| 10  | An import of `command-line` from a file other than the two entry files                                                                          | dependency-cruiser     | 9            |
+| 11  | A word of the wrong list in a name: process words in the engine and bridges, runner words in the engine, engine and process words in a library  | own test               | 2, 6, 13, 14 |
+| 12  | A process word as a string literal outside that process's `values`                                                                              | Biome plugin           | 3            |
+| 13  | A write to an execution state field outside `reducers`                                                                                          | own test               | 11           |
+| 14  | `extends` of an engine class outside its layer                                                                                                  | own test               | 3            |
+| 15  | `vi.mock` or `vi.doMock`                                                                                                                        | Biome plugin           | 1            |
+| 16  | An `import()` whose path is not a string literal                                                                                                | own test               | 9            |
+| 17  | A missing path that a tool needs, or a `scripts/` file outside `tsconfig.json` or `biome.json`                                                  | own test               | 1            |
+| 19  | A call of `AgentRunner.start` outside `E/operators/agent-turn`                                                                                  | own test               | 13           |
 
 Check 18 of the design, the list of single pending imports, is gone: D15 excludes whole places. The own test also
 holds `plugin scopes match the map`: each plugin's `includes` in `biome.json` equals the places of its check.
@@ -137,7 +137,7 @@ commit, and the commit guard refuses it otherwise from slice 14.
 - the run's own checks: `config/notes.markdownlint.yaml`, `commit-check/commit-msg`
 - the six structure tests, at their moved paths: `src/actor-prompts/skill-paths.test.ts`,
   `src/cli/command-metadata.test.ts`, `src/cli/completion.test.ts`, `src/mastra/studio-script.test.ts`,
-  `src/run-configuration/configuration-schema.test.ts`, `src/run-configuration/profile-briefs.test.ts`
+  `src/adapters/settings-files/configuration-schema.test.ts`, `src/adapters/settings-files/profile-briefs.test.ts`
 - `commit-guard/pre-commit`
 
 ## 5. How the agents work
@@ -217,10 +217,10 @@ The board lock folder holds no file. Its holder file sits beside it as `board-Ma
 the pid, the folder's inode and the holder's token. `Locks` takes a dead holder's lock over at once. It takes a lock
 older than 5 minutes over as `flow.sh` does. A failed takeover counts as a try.
 
-A release of a lock whose holder file sits beside the folder renames the folder to a private path, checks its inode,
-forgets the holder file and then removes the folder. The release and the takeover both forget the holder file while
-the folder still holds its inode. A release of a folder with files in it, or of a folder that it cannot read, stops
-before the rename and keeps the folder and the holder file. A release or a takeover that finds another inode after the
+When the holder file sits beside the folder, a release renames the folder to a private path and checks its inode.
+Then it forgets the holder file and removes the folder. The release and the takeover both forget the holder file while
+the folder still holds its inode. A release stops before the rename if the folder holds files or if it cannot read the
+folder. It then keeps the folder and the holder file. A release or a takeover that finds another inode after the
 rename puts that folder back. If the put-back fails, the moved folder stays under its unique name.
 
 `AGENTS.md`, *Libraries*, names the members of `Locks`. `hold` tries to take the lock up to `policy.tries` times, with
@@ -322,8 +322,8 @@ facts of `Clock.after(Infinity)` and `SystemClock`.
   - Proofs: the verification command whole, `clock contract`.
 - **Task 9, lane L1.** These libraries get isolation tests: `regex-literal`, `shell-words`, `markdown-sections`,
   `similar-names`, `error-text`, `version-order`, `secret-redaction`, `command-help`, `install-root` and
-  `child-environment`. Part 12 gives them no contract suite. The lane moves the library-only cases of the two tests the
-  frame moved out of the libraries into the library tests, and keeps only their integration cases. Once its
+  `child-environment`. Part 12 gives them no contract suite. The frame moved two tests out of the libraries. The lane
+  moves their library-only cases into the library tests and leaves only their integration cases in the two tests. Once its
   `version-order isolation` test uses the types `Version` and `VersionDifference`, it removes their annotations in
   `src/actor-launch/cli-version.ts:21-22,27`.
   - Owns: the test files of those libraries, `src/actor-launch/cli-version.ts`,
@@ -407,33 +407,84 @@ Frame commit: not written yet.
   - `layered-settings` as `mergeLayers<T>`, with `run-configuration/layer-merge.ts` and `A/settings-files` on it, and
     its isolation test (D31)
   - `git-commands` on `spawned-programs`, with the git calls of `A/version-history` on it (D31)
-  - `text-files`, with `alignFileTables` of `src/flow-record/markdown-table-file.ts` and its three callers on it (D31)
+  - `text-files`, with `alignFileTables` and its three callers on it (D31). `alignFileTables` moves to
+    `P/values/markdown-table-file.ts`
   - `FlowContext` out of its 23 files in 8 folders
   - the adapters' folders moved into `A/`
   - `vault-flow/vault-flow-parts.ts` moved to `C/start-up/`, where it builds each adapter by the constructor the frame
     names
   - the adapter parts of `configuration-schema.ts`
-  - `scripts/studio-smoke.ts`, the scripts `studio:smoke` and `config-schema`, `docs/specs/README.md:26-27`, and the
+  - `scripts/studio-smoke.ts`, the scripts `studio:smoke` and `config-schema`, `docs/specs/README.md:26-28`, and the
     `AGENTS.md` lines
   - Proofs: the verification command whole, `<port> contract`, `layered-settings isolation`, `git-commands contract`,
     `text-files contract`, and `studio:smoke`, seen red once.
 - **Task 22, lane L1.** Owns `A/spec-files/**` and `P/io/**`. It builds `sectionOf` and `setSection` in
-  `markdown-sections` from the section edit of `src/flow-record/notes.ts:61-83`, and `P/io` writes notes through them.
-  - Owns: `src/lib/markdown-sections/`.
+  `markdown-sections` from two sources: the section edit of `src/flow-record/notes.ts:61-83`, and `sectionLines` and
+  `sectionBody` of `src/flow-record/note-format.ts:20-31`. Both files then call the library, so `P/io` writes notes
+  through it and holds no copy of the section edit.
+  - Owns: `src/lib/markdown-sections/`, `src/flow-record/notes.ts`, `src/flow-record/note-format.ts`. No other slice 5
+    lane owns these two files.
   - Proofs: `spec records contract`, `sectionOf and setSection isolation`.
 - **Task 23, lane L2.** Owns `A/execution-store-database/**`. It keeps a save sequence and redacts the whole encoded
   data with `secret-redaction`, wider than the legacy store on purpose.
   - Proofs: `execution store contract`, `stored data holds no secret`, `resumes the owner copies`.
 - **Task 24, lane L3.** Owns the other slice 5 adapters under `A/`, and `A/vault-knowledge/**`.
   - Proof: `<port> contract`.
-- **Must not.** A lane keeps the frame's constructors as they are. Each lane deletes only its own place exclusion files.
+- **Must not.** A lane keeps the frame's constructors as they are. A lane changes an exclusion file only to remove the
+  check its row clears, with the sentence of the reason that names that check.
 - **Check 11.** The frame writes a check 11 exclusion file for each new bridge place that holds a refused word.
+
+What the frame gives each lane. Every exclusion file named here sits in `src/import-guard/place-exclusions/`.
+
+| Lane | Ports it uses                                                                                                                   | Constructors it keeps                                                                                                                                             | What it builds                                                                                                                                                                              | Exclusion checks it clears                     |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| L1   | `Documents` and `VersionHistory` of `E/io`, in the record `SpecFlowPorts` of `P/io`. The frame provides `SpecFlowPorts.history` | `specFlowPorts(options)` and `flowOnBackend` in `C/start-up/spec-flow-parts.ts`, `guardedVault(options)` in `A/note-write-lock`                                   | `sectionOf` and `setSection` in `markdown-sections`, with `notes.ts` and `note-format.ts` of `src/flow-record` on them, the note writes of `P/io` through them, and `spec records contract` | none                                           |
+| L2   | `ExecutionStore` of `E/storage`, with `executionStoreContract`                                                                  | none from the frame                                                                                                                                               | the database store with its save sequence and its redaction, on `executionStoreContract`                                                                                                    | none                                           |
+| L3   | `Documents`, `VersionHistory` and `ContextSource` of `E/io`. The frame provides `SpecFlowPorts.history`                         | `new GitVersionHistory(git)` and `new GuardedGit(git, environment)` in `A/version-history`, `folderBackend(options)` in `A/notes-folder`, `guardedVault(options)` | the contract suites of the other slice 5 adapters, `contextSourceContract` on `A/vault-knowledge`, and `knowledgeRepoName` (`knowledge-names.ts:34-37`) on `ports.history.commonFolder`     | check 9 of `src-adapters-vault-knowledge.json` |
+
+- A lane clears an exclusion check only when its own files hold the fix (D43). A check that needs a change outside the
+  lane ends in the slice that owns that change. The plan names each such end in a line *From the slice 5 frame review*
+  under the task of that slice.
+- L1 clears no check, for these reasons:
+  - Check 2 of `P/io` needs the close saga of slice 10. `spec-record.ts:114-131` calls `openPullRequest`,
+    `commitClosedSpec`, `mainCheckoutOf` and `worktreeClose` of `A/version-history`, and the port has no pull request
+    method (Q38). The imports of `src/board` and `src/flow-record` at `spec-record.ts:2-3` and `:6-30` leave in slice 9.
+  - Check 12 of `P/io` needs the literals of `spec-record.ts:38, 43, 44, 57, 93, 95` in `P/values`, which L1 does not
+    own. The plugin of check 12 also flags `spec-record.ts:117`, although its text holds no process word. The plugin is
+    frozen, so L1 does not change it and leaves check 12 to slice 10, which takes line 117 out with the close saga.
+  - Check 8 of `A/spec-files` is a direct cycle with `P/io`. `spec-record.ts:17` imports `A/spec-files`, and
+    `spec-location.ts:3` and `spec-resolution.ts:3` take the type `SpecFlowPorts` of `P/io` back. It ends in slice 10,
+    when `P/io` imports no adapter.
+  - Check 9 of `A/spec-files` needs the branches, the checkouts, the files at a branch and the repository place on a
+    port (`spec-location.ts:14, 21, 39, 43, 53`). `src/cli/start.ts:3` calls these functions. It ends in slice 9.
+- L3 clears only check 9 of `A/vault-knowledge`, for these reasons:
+  - Check 9 of `A/notes-vault-plugin` (`notes-backends.ts:5-8`) and of `A/secret-store` (`configured-secrets.ts:3`)
+    needs their callers in `C/start-up` and `src/cli` changed, in slice 9. Their check 8 cycles run through
+    `A/settings-files` until then.
+  - Check 8 of `A/vault-knowledge` ends only when spec opening and `src/actor-operations` move into `P/api` and `P/io`
+    imports no folder of today, in slice 9.
+- Each port has a contract suite and a stand-in in `E/io`: `documentsContract` with `MemoryDocuments`,
+  `versionHistoryContract` with `MemoryVersionHistory`, and `contextSourceContract` with `MemoryContextSource`.
+- Lane L3 runs `contextSourceContract` on `A/vault-knowledge`. The frame runs the other two contracts on their adapters.
+- The `GitCommands` of `GuardedGit` comes from `new SpawnedGit(programGroups(), environment)`. The frame builds this
+  `VersionHistory` in `specFlowPorts` as `SpecFlowPorts.history`.
+- The frame moves `src/spec-id/spec-id-form.ts` and `alignFileTables` into `P/values`, and takes `src/spec-id` out of
+  the map. It moves two tests beside their subjects: `src/cli/account.test.ts` and
+  `src/actor-profiles/browser-launch.test.ts`. It moves the `spec-run watch` cases of `terminal-hosts.test.ts` to
+  `src/cli/watch.test.ts`. So `A/version-history` and `A/terminal-panels` need no exclusion, and `A/agent-browser`
+  leaves check 8.
+- `A/agent-accounts` needs no exclusion either: `claude-accounts.ts:3` imports `agent-accounts.port.ts` of
+  `M/agent-accounts`, not its `index.ts`.
+- Every other exclusion file names the slice of its last check: 6, 9, 10 or 13. A slice that ends an earlier check
+  removes that check from the file.
+- The folder cycle rule of check 8 reads the exclusion files: a place whose file names check 8 stays out of it (D42,
+  [ADR_0004](../ADR/ADR_0004.md)).
 
 ### Slice 6 — tasks, files owned, proofs, Must not
 
 Frame commit: not written yet.
 
-- **Task 25, frame.** The frame does six things:
+- **Task 25, frame.** The frame does seven things:
   - moves and splits `actor-launch/`, `actor-stream/`, `actor-transcript/` and `mastra-agent-runner/`
   - moves `context-hand-off/` by its row: the guard to `E/operators`, `mastra-hand-off.ts` to `A/model-agent`,
     `freshSessionPrompt` to `P/io`, the texts to `P/values`
@@ -442,6 +493,7 @@ Frame commit: not written yet.
     `RunnerAbilities.loadsSkills`, with one contract suite and a stand-in
   - adds `SpanParent`, check 11 for runner words, and the `AGENTS.md` lines
   - moves `pidAlive` from `folder-lock` to `spawned-programs` as `alive(pid)`, with its callers
+  - gives `A/agent-browser` the server type of the port `AgentToolServer` at `browser-server.ts:4` and `:21`
   - Proofs: the verification command whole, `agent runner contract`.
 - **Task 26, lane L1.** Owns `A/coding-agent/**`. The `LaunchLevel` and `ToolCallKind` maps. The raw stream test.
   Each turn chooses the skills it loads. `restart` and `SessionStart` in the launch. The author-marks probe.
@@ -488,6 +540,8 @@ One agent. It owns these files:
 - `run-server/` into `C/run-server-routes`, and `session-server/` into `B/agent-tool-server`
 - `E/api`, `P/api`, `M/` and `knip.json`
 - root edges 1, 2, 5 and 7 to 10
+- the files that the lines *From the slice 5 frame review* under tasks 33 and 35 name. Among them are `C/start-up`,
+  `A/spec-files`, `A/version-history`, and the port `VersionHistory` of `E/io` with its stand-in and its contract suite.
 
 Tasks:
 

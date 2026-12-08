@@ -3,14 +3,14 @@ import type { ActorRole } from '../core/process-engine/values/index.ts';
 import type { Redactor } from '../lib/secret-redaction/index.ts';
 import type { HandOffNotes } from '../core/process-engine/io/index.ts';
 import type { RecordedWrite } from '../core/process-engine/storage/index.ts';
-import type { FlowContext } from '../flow-record/flow-context.ts';
-import { alignFileTables } from '../flow-record/markdown-table-file.ts';
+import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
+import { alignFileTables } from '../processes/spec-flow/values/index.ts';
+import { NodeTextFiles } from '../lib/text-files/index.ts';
 import { isActor, sectionLines } from '../flow-record/note-format.ts';
 import { lockedNote, notePath } from '../flow-record/notes.ts';
-import type { Spec } from '../flow-record/spec-resolution.ts';
+import type { Spec } from '../adapters/spec-files/index.ts';
 import { FINAL_REVIEW_WAITS, POSTMORTEM_ENTRY_HEADING, writeFinalReview } from '../flow-record/spec-progress.ts';
-import { knowledgeTopics } from '../knowledge/knowledge-names.ts';
-import { knowledge, knowledgeWrite } from '../knowledge/knowledge-pages.ts';
+import { knowledgeTopics, knowledge, knowledgeWrite } from '../adapters/vault-knowledge/index.ts';
 import {
   answered,
   noteLogLine,
@@ -26,7 +26,7 @@ import { escapeRefusal, textRefusal, vaultPageRefusal } from './text-rules.ts';
 import { escapeRegex } from '../lib/regex-literal/index.ts';
 
 export type ActorContext = {
-  flow: FlowContext;
+  flow: SpecFlowPorts;
   spec: Spec;
   actor: string;
   role?: ActorRole;
@@ -200,10 +200,10 @@ export const actorOperations: ActorOperation[] = [
   actorOperation('vault_page_read', "Read one vault page under Tickets/ or Knowledge/, such as another ticket's note.", async (context, args) => {
     const refusal = vaultPageRefusal(args.path);
     if (refusal) return refusal;
-    return context.flow.vault.read(args.path, /\S/);
+    return context.flow.documents.read(args.path, /\S/);
   }),
   actorOperation('spec_align', "Pad the columns of the spec's tables. Call it after you edit a table in the spec.", async (context) => {
-    const count = alignFileTables(context.spec.path);
+    const count = alignFileTables(new NodeTextFiles(), context.spec.path);
     return `aligned: ${count} ${count === 1 ? 'table' : 'tables'}`;
   }),
 ];

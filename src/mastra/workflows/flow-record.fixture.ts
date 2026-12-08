@@ -17,7 +17,7 @@ export type FakeFlowRecord = FlowRecord & {
 
 export function fakeFlowRecord(id: string, spec: Record<string, string> = {}): FakeFlowRecord {
   const folder = folderRecord({ id, title: `test ${id}`, branch: id, mode: 'run', auto: 'false', step: 'analyst', status: 'todo', ...spec });
-  const { ctx } = folder;
+  const { ports } = folder;
   const path = (actor: string): string => notePath(folder.spec.ticketFolder, actor);
   const cards: BoardColumn[] = [];
   const decisions: string[] = [];
@@ -32,9 +32,9 @@ export function fakeFlowRecord(id: string, spec: Record<string, string> = {}): F
     cards,
     decisions,
     acts,
-    setSection: (actor, section, body) => setSection(ctx, path(actor), section, body),
+    setSection: (actor, section, body) => setSection(ports, path(actor), section, body),
     async outsideLog(actor, line) {
-      await noteLog(ctx, path(actor), line);
+      await noteLog(ports, path(actor), line);
     },
     specText: folder.specText,
     writeSpecSection(section, body) {

@@ -1,19 +1,16 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TextClock } from '../lib/clock/index.ts';
-import type { FlowContext } from '../flow-record/flow-context.ts';
+import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
 import { notePath } from '../flow-record/notes.ts';
 import { scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
-import { fieldOf } from '../flow-record/spec-file.ts';
-import { type Spec, specOf } from '../flow-record/spec-resolution.ts';
-import type { FlowRecord } from '../processes/spec-flow/io/index.ts';
-import { vaultSpecRecord } from '../vault-flow/spec-record.ts';
-
+import { fieldOf, type Spec, specOf } from '../adapters/spec-files/index.ts';
+import { type FlowRecord, vaultSpecRecord } from '../processes/spec-flow/io/index.ts';
 export type FolderRecord = Pick<FlowRecord, 'noteText' | 'noteLog' | 'bump'> & {
   record: FlowRecord;
   folder: string;
   specPath: string;
-  ctx: FlowContext;
+  ports: SpecFlowPorts;
   spec: Spec;
   notePath(actor: string): string;
   openNote(actor: string): Promise<void>;
@@ -34,22 +31,22 @@ const COUNTING_CLOCK: TextClock = {
 
 export function folderRecord(specFrontmatter: Record<string, string>): FolderRecord {
   const id = specFrontmatter.id ?? 'ZZ-1';
-  const { folder, vaultFolder, specRoot, ctx } = scratchFlow({ clock: COUNTING_CLOCK });
-  ctx.place = { ...ctx.place, branch: id, branchTag: id };
+  const { folder, vaultFolder, specRoot, ports } = scratchFlow({ clock: COUNTING_CLOCK });
+  ports.place = { ...ports.place, branch: id, branchTag: id };
   const specPath = join(specRoot, `${id}-a-test.md`);
   const frontmatter = ['---', ...Object.entries(specFrontmatter).map(([key, value]) => `${key}: ${value}`), '---'];
   writeFileSync(specPath, [...frontmatter, '<!-- spec-card -->', '', '## Log', ''].join('\n'));
-  const spec = specOf(ctx, specPath, readFileSync(specPath, 'utf8'));
+  const spec = specOf(ports, specPath, readFileSync(specPath, 'utf8'));
   mkdirSync(join(vaultFolder, spec.ticketFolder), { recursive: true });
   writeFileSync(join(vaultFolder, spec.index), `${frontmatter.join('\n')}\n`);
   const specText = (): string => readFileSync(specPath, 'utf8');
-  const record = vaultSpecRecord(ctx, spec);
+  const record = vaultSpecRecord(ports, spec);
 
   return {
     record,
     folder,
     specPath,
-    ctx,
+    ports,
     spec,
     notePath: (actor) => join(vaultFolder, notePath(spec.ticketFolder, actor)),
     openNote: (actor) => record.openNote(actor, 'hard', actor),

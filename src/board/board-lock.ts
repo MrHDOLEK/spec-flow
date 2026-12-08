@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { type LockPolicy, systemLocks } from '../lib/folder-lock/index.ts';
-import type { BoardLockSettings } from '../flow-record/flow-context.ts';
-import { FlowFailure } from '../flow-record/flow-failure.ts';
+import { type BoardLockSettings, FlowFailure } from '../processes/spec-flow/values/index.ts';
 
 function boardPolicy(settings: BoardLockSettings): LockPolicy {
   const staleMs = settings.staleMinutes * 60_000;

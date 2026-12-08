@@ -5,7 +5,7 @@ import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import { afterEach, describe, expect, it } from 'vitest';
 import { type ActorOutcome, type ActorStep, actorServerContext } from '../../actor-launch/actor-launch.ts';
 import { actorOperations } from '../../actor-operations/actor-scope.ts';
-import { actorContextFor } from '../../vault-flow/actor-context.ts';
+import { actorContextFor } from '../../processes/spec-flow/api/index.ts';
 import { ActorProcesses } from '../../actor-launch/actor-processes.ts';
 import { resultLines } from '../../cli/start.ts';
 import { permissionGate } from '../../actor-launch/permission-gate.ts';
@@ -169,7 +169,7 @@ function resumed(h: Harness, snapshot: RunSnapshot, options: { terminal?: Script
 async function mcpCall(h: Harness, actor: string, name: string, args: Record<string, string>): Promise<string> {
   const step: ActorStep = { owner: actor, noteActor: actor, role: 'actor', step: 'work', cwd: '', prompt: '' };
   const server = actorServerContext(h.control, step, () => `session-${actor}`, () => {});
-  const context = actorContextFor(server, h.record.folder.ctx, h.record.folder.spec);
+  const context = actorContextFor(server, h.record.folder.ports, h.record.folder.spec);
   const operation = actorOperations.find((candidate) => candidate.name === name);
   if (operation === undefined) throw new Error(`${name} is not served`);
   return operation.run(context, args);
@@ -182,7 +182,7 @@ function mcpNoteLog(h: Harness, actor: string, line: string): Promise<string> {
 type HeldWrite = { reached: Promise<void>; release(landed: boolean): void };
 
 function heldVault(h: Harness, command: 'append' | 'create' | 'write'): HeldWrite {
-  const vault = h.record.folder.ctx.vault;
+  const vault = h.record.folder.ports.documents;
   const { run, write } = vault;
   let reach = (): void => {};
   let open = (_landed: boolean): void => {};

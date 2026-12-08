@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { BoardLockSettings } from '../flow-record/flow-context.ts';
+import { type BoardLockSettings } from '../processes/spec-flow/values/index.ts';
 import { underBoardLock } from './board-lock.ts';
 
 const BOARD_LOCK_MODULE = new URL('./board-lock.ts', import.meta.url).href;

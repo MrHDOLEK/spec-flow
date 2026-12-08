@@ -23,8 +23,8 @@ export type AttachPlace = { specId: string; url?: string | undefined; start?: Ru
 
 export async function attachTo(place: AttachPlace, deps: CliDeps, view: ViewChoice = shownView): Promise<number> {
   const home = deps.env.HOME || homedir();
-  const { loadConfiguration } = await import('../run-configuration/run-configuration.ts');
-  const { configuredSecretSource } = await import('../secret-source/configured-secrets.ts');
+  const { loadConfiguration } = await import('../adapters/settings-files/index.ts');
+  const { configuredSecretSource } = await import('../adapters/secret-store/index.ts');
   const { SecretRedactor } = await import('../lib/secret-redaction/index.ts');
   const { SERVE_TOKEN_NAME } = await import('../run-server/run-server.ts');
   const { serverUrl } = await import('../run-server/local-hosts.ts');

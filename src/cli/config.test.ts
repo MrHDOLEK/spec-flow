@@ -5,8 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { EXIT, main, type CliDeps } from '../cli.ts';
 import { BOUNDARY_AS_ROOT } from '../processes/spec-flow/values/index.ts';
 import { MemoryRunStore, newSnapshot } from '../mastra/workflows/run-store.ts';
-import { actorProfile, loadConfiguration } from '../run-configuration/run-configuration.ts';
-import { SCHEMA_FILE, schemaText } from '../run-configuration/schema-file.ts';
+import { actorProfile, loadConfiguration, SCHEMA_FILE, schemaText } from '../adapters/settings-files/index.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 
 type Scene = { home: string; repo: string; userFile: string; repoFile: string; out: string[]; err: string[]; store: MemoryRunStore; deps: CliDeps };
@@ -276,7 +275,7 @@ describe('config', { timeout: PROCESS_TEST_MS }, () => {
   });
 
   it('config: schema.json is current', () => {
-    expect(existsSync(SCHEMA_FILE), 'run: node src/run-configuration/schema-file.ts').toBe(true);
-    expect(readFileSync(SCHEMA_FILE, 'utf8'), 'run: node src/run-configuration/schema-file.ts').toBe(schemaText());
+    expect(existsSync(SCHEMA_FILE), 'run: npm run config-schema').toBe(true);
+    expect(readFileSync(SCHEMA_FILE, 'utf8'), 'run: npm run config-schema').toBe(schemaText());
   });
 });

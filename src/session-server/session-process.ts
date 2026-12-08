@@ -3,8 +3,7 @@ import type { Readable } from 'node:stream';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { ACTOR_MARKER_NAME } from '../core/process-engine/values/index.ts';
 import type { NotesBackend } from '../core/process-engine/io/index.ts';
-import { lazySecretSource } from '../secret-source/configured-secrets.ts';
-import { vaultKeyReader } from '../secret-source/vault-key.ts';
+import { lazySecretSource, vaultKeyReader } from '../adapters/secret-store/index.ts';
 import { INSIDE_A_RUN, sessionContext, sessionServer, sessionVaultCommands } from './session-server.ts';
 
 export type SessionProcessOptions = {

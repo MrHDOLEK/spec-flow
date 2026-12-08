@@ -3,9 +3,9 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, wr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { configureFilePath } from '../secret-source/secret-source.ts';
+import { configureFilePath } from '../adapters/secret-store/index.ts';
 import { VAULT_KEY_NAME } from '../core/process-engine/values/index.ts';
-import { STAND_IN_KEY, type PluginStandIn, startPluginStandIn } from '../vault-client/plugin-stand-in.fixture.ts';
+import { STAND_IN_KEY, type PluginStandIn, startPluginStandIn } from '../adapters/notes-vault-plugin/plugin-stand-in.fixture.ts';
 import { processFlowParts, processWiring, runTerminal } from './run-wiring.ts';
 import { LineTerminal, ViewTerminal } from '../owner-prompts/owner-terminal.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';

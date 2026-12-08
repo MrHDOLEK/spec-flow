@@ -8,7 +8,7 @@ import { decideCall } from '../actor-callbacks/call-decision.ts';
 import { COMMIT_CHECK, policyPlace } from '../actor-callbacks/callback-run.fixture.ts';
 import { startCommitRules } from '../actor-callbacks/commit-check.ts';
 import { FLOW_SERVER_NAME } from '../processes/spec-flow/values/index.ts';
-import { actorProfile, loadConfiguration } from '../run-configuration/run-configuration.ts';
+import { actorProfile, loadConfiguration } from '../adapters/settings-files/index.ts';
 import { claudeHome } from './claude-home.fixture.ts';
 import { gitRead } from '../actor-callbacks/git-read.ts';
 import { type LaunchPolicy, launchPlan, stepProfile } from './launch-plan.ts';

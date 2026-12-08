@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { DECISION_KINDS } from '../core/process-engine/values/index.ts';
 import { ACTORS } from '../flow-record/note-format.ts';
 import { NAMED_STOPS } from '../run-stops/named-stops.ts';
-import { specIdSchema } from '../spec-id/spec-id-form.ts';
+import { specIdSchema } from '../processes/spec-flow/values/index.ts';
 import { SPEC_KINDS } from '../worktrees/spec-opening.ts';
 
 const specId = specIdSchema.describe('the spec ID, such as AG-8');

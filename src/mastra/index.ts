@@ -1,8 +1,7 @@
 import { homedir } from 'node:os';
-import { loadConfiguration } from '../run-configuration/run-configuration.ts';
+import { loadConfiguration } from '../adapters/settings-files/index.ts';
 import { SpanMeter } from '../run-telemetry/span-meter.ts';
-import { configuredSecretSource } from '../secret-source/configured-secrets.ts';
-import { STUDIO_TOKEN_NAME, secretNames } from '../secret-source/secret-names.ts';
+import { configuredSecretSource, STUDIO_TOKEN_NAME, secretNames } from '../adapters/secret-store/index.ts';
 import { runCollector } from './run-collector.ts';
 import { repositoryPath } from './run-wiring.ts';
 import { observabilityFileBeside, specRunMastra, studioServer } from './spec-run-mastra.ts';

@@ -1,0 +1,6 @@
+{
+  "place": "src/adapters/agent-browser",
+  "checks": [5],
+  "endsInSlice": "6",
+  "reason": "check 5: browser-server.ts:4 takes the server type of the coding agent package, until slice 6 builds A/coding-agent"
+}

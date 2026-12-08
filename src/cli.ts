@@ -202,7 +202,7 @@ async function processDeps(command: string | undefined): Promise<ProcessDeps> {
 async function runMastra(wiring: ProcessWiring, meter: SpanMeter): Promise<{ mastra: Mastra; collector: CollectorExporter | undefined }> {
   const { observabilityFileBeside, specRunMastra } = await import('./mastra/spec-run-mastra.ts');
   const { runCollector } = await import('./mastra/run-collector.ts');
-  const { configuredSecretSource } = await import('./secret-source/configured-secrets.ts');
+  const { configuredSecretSource } = await import('./adapters/secret-store/index.ts');
   const secrets = configuredSecretSource({ env: process.env, cwd: process.cwd() });
   const collector = await runCollector(wiring.configuration.telemetry, wiring.redactor, secrets);
   const mastra = specRunMastra(wiring.storeUrl, undefined, {

@@ -1,0 +1,6 @@
+{
+  "place": "src/adapters/notes-vault-plugin",
+  "checks": [8, 9],
+  "endsInSlice": "9",
+  "reason": "check 9: notes-backends.ts:5-8 imports A/notes-search-index, A/settings-files, A/notes-folder and A/note-write-lock, until slice 9 builds the notes backends in C/start-up. Check 8: notes-backends.ts:6 opens a folder cycle over A/settings-files, src/actor-operations, A/spec-files, P/io and src/board, whose project-hook.ts:4 imports this adapter, until slice 9 removes notes-backends.ts:6"
+}

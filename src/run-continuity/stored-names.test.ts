@@ -16,11 +16,10 @@ import { handOffMissingLine, handOffWrittenLine } from '../context-hand-off/hand
 import { OWNER_TOLD_DELIVERED, FLOW_SERVER_NAME } from '../processes/spec-flow/values/index.ts';
 import { RUNNERS, type RunStatus } from '../core/process-engine/values/index.ts';
 import { underBoardLock } from '../board/board-lock.ts';
-import { flowContext } from '../flow-record/flow-context.ts';
+import { specFlowPorts } from '../command-line/start-up/index.ts';
 import { ACTORS, LOG_LINE, lineText, logLines } from '../flow-record/note-format.ts';
 import { scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
-import { fieldOf, withFlags } from '../flow-record/spec-file.ts';
-import { specOf } from '../flow-record/spec-resolution.ts';
+import { fieldOf, withFlags, specOf } from '../adapters/spec-files/index.ts';
 import { extensionLine, limitReason, type LimitKind } from '../loop-limits/loop-limits.ts';
 import { ACCEPTED_RISK_LINE } from '../mastra-agent-runner/local-agent-sandbox.ts';
 import { observabilityPath, storePath, storeUrl } from '../mastra/store-path.ts';
@@ -36,15 +35,14 @@ import { specRun, useRunWiring } from '../mastra/workflows/spec-run.ts';
 import { toldHash, toldLine } from '../owner-prompts/actor-inbox.ts';
 import { progressLine, readProgressLine } from '../run-progress/progress-line.ts';
 import { progressLogPath } from '../run-progress/progress-log.ts';
-import { actorSettingsSchema, configurationSchema } from '../run-configuration/configuration-schema.ts';
-import { environmentValues, REPOSITORY_FILE_NAME, userFile } from '../run-configuration/run-configuration.ts';
+import { actorSettingsSchema, configurationSchema, environmentValues, REPOSITORY_FILE_NAME, userFile } from '../adapters/settings-files/index.ts';
 import { decideStop, suspendLine } from '../run-stops/named-stops.ts';
 import { HEARTBEAT, lastEventName, RUN_EVENT_METADATA } from '../run-telemetry/collector-export.ts';
 import { AGENT_ID_PREFIX, agentTracingOptions, CONTEXT_ATTRIBUTES, CONTEXT_METRIC } from '../run-telemetry/span-meter.ts';
 import { specTraceId } from '../run-telemetry/spec-trace.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { SESSION_SERVER_NAME } from '../session-server/session-server.ts';
-import { noteLockPath } from '../vault-client/note-lock.ts';
+import { noteLockPath } from '../adapters/note-write-lock/index.ts';
 import type { RowCopy } from './open-row-copies/row-redaction.ts';
 
 const CORPORA = join(import.meta.dirname, 'corpora');
@@ -358,8 +356,8 @@ describe('stored names', () => {
   it('the board lock: an empty folder board-<vault>.lock in SPEC_LOCK_DIR or ~/.cache/spec-flow, beside the note locks', async () => {
     const folder = scratchFolder();
     const commands = { run: async () => '' };
-    const placed = flowContext({ commands, cwd: folder, env: { SPEC_LOCK_DIR: folder, SPEC_VAULT: 'Work' } });
-    const homed = flowContext({ commands, cwd: folder, env: { HOME: STAND_IN_HOME } });
+    const placed = specFlowPorts({ commands, cwd: folder, env: { SPEC_LOCK_DIR: folder, SPEC_VAULT: 'Work' } });
+    const homed = specFlowPorts({ commands, cwd: folder, env: { HOME: STAND_IN_HOME } });
 
     const inside = await underBoardLock(placed.boardLock, async () => readdirSync(placed.boardLock.path));
 
@@ -543,13 +541,13 @@ describe('stored names', () => {
   });
 
   it('the front matter line auto: true, written after mode and read back', () => {
-    const { folder, ctx, specRoot } = scratchFlow();
+    const { folder, ports, specRoot } = scratchFlow();
     folders.push(folder);
     const lines = withFlags(['---', 'id: ZZ-1', 'mode: session', '---'], 'run', true);
     const path = join(specRoot, 'ZZ-1-a-test.md');
     writeFileSync(path, `${lines.join('\n')}\n`);
 
-    const spec = specOf(ctx, path, readFileSync(path, 'utf8'));
+    const spec = specOf(ports, path, readFileSync(path, 'utf8'));
 
     expect(lines).toEqual(['---', 'id: ZZ-1', 'mode: run', 'auto: true', '---']);
     expect(spec.auto).toBe(true);

@@ -9,9 +9,8 @@ import type { Environment } from '../lib/child-environment/index.ts';
 import type { PathPlaces } from '../core/process-engine/values/index.ts';
 import { TOOL_APM_FOLDER } from '../machine-setup/apm-install.ts';
 import { obsidianVaultFolder } from '../machine-setup/obsidian-vault.ts';
-import { ACTOR_NAMES, type ActorName, type RunConfiguration } from '../run-configuration/configuration-schema.ts';
-import { actorProfile } from '../run-configuration/run-configuration.ts';
-import { notesFolderOf } from '../vault-client/notes-backends.ts';
+import { ACTOR_NAMES, type ActorName, type RunConfiguration, actorProfile } from '../adapters/settings-files/index.ts';
+import { notesFolderOf } from '../adapters/notes-vault-plugin/index.ts';
 
 const PRIVATE_FOLDER = 0o700;
 const GROUP_OR_OTHERS = 0o077;

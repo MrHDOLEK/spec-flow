@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BRIEFS_FOLDER, REFERENCES_FOLDER } from '../actor-operations/brief-files.ts';
-import { ACTOR_NAMES } from '../run-configuration/configuration-schema.ts';
+import { ACTOR_NAMES } from '../adapters/settings-files/index.ts';
 import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 
 const REPOSITORY = INSTALL_ROOT;

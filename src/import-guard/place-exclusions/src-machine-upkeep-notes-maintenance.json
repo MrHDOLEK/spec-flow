@@ -1,0 +1,6 @@
+{
+  "place": "src/machine-upkeep/notes-maintenance",
+  "checks": [2, 8],
+  "endsInSlice": "9",
+  "reason": "check 2: vault-transfer.ts:4-6 imports A/notes-folder and A/note-write-lock, until slice 9 gives machine upkeep its ports. Check 8: vault-transfer.test.ts:6 imports src/cli/vault.ts, and vault-transfer.test.ts:7 imports run-store.ts of the legacy engine, which reaches src/cli. src/cli/vault.ts:8 imports this service, until slice 9 moves src/cli into the command line"
+}

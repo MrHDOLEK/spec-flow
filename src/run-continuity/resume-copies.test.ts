@@ -13,8 +13,8 @@ import { ScriptedTerminal } from '../mastra/workflows/actor-script.fixture.ts';
 import { SPEC_LOG } from '../mastra/workflows/flow-record-port.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
-import { cleanScenes, scene } from '../vault-flow/join-scene.fixture.ts';
-import { quietGit, SCENE_HOOK, type VaultScene } from '../vault-flow/vault-scene.fixture.ts';
+import { cleanScenes, scene } from '../mastra/workflows/join-scene.fixture.ts';
+import { quietGit, SCENE_HOOK, type VaultScene } from '../mastra/workflows/vault-scene.fixture.ts';
 import {
   NOTES_FOLDER_MARK,
   namesIn,

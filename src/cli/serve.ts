@@ -3,10 +3,10 @@ import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } 
 
 async function serve(deps: CliDeps): Promise<number> {
   const home = deps.env.HOME || homedir();
-  const { loadConfiguration } = await import('../run-configuration/run-configuration.ts');
-  const { configuredSecretSource } = await import('../secret-source/configured-secrets.ts');
+  const { loadConfiguration } = await import('../adapters/settings-files/index.ts');
+  const { configuredSecretSource } = await import('../adapters/secret-store/index.ts');
   const { checkInstalledCli } = await import('../actor-launch/cli-version.ts');
-  const { ActorSshAgents } = await import('../actor-ssh-agent/actor-ssh-agent.ts');
+  const { ActorSshAgents } = await import('../adapters/key-agent/index.ts');
   const { absentTerminal } = await import('../owner-prompts/owner-terminal.ts');
   const { installHangup, serveHangup } = await import('../owner-prompts/hangup.ts');
   const { processWiring } = await import('../mastra/run-wiring.ts');

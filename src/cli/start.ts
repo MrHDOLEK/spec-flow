@@ -1,10 +1,9 @@
 import { type ParsedArguments, parsedArguments, type OptionShape } from '../lib/command-help/index.ts';
-import { repoPlace } from '../flow-record/repo-place.ts';
-import { specFileIn } from '../flow-record/spec-resolution.ts';
+import { repoPlace } from '../adapters/version-history/index.ts';
+import { specFileIn, checkoutHolding, closedSpecOnBranch } from '../adapters/spec-files/index.ts';
 import { type EngineResult, INTERRUPTED } from '../mastra/workflows/run-engine.ts';
 import type { RunRequest } from '../mastra/workflows/run-session.ts';
-import { checkoutHolding, closedSpecOnBranch } from '../vault-flow/spec-location.ts';
-import { isSpecId } from '../spec-id/spec-id-form.ts';
+import { isSpecId } from '../processes/spec-flow/values/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
 import { specFlow } from '../processes/spec-flow/dsl/index.ts';

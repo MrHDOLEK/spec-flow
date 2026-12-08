@@ -24,5 +24,6 @@ lives in the Obsidian vault `Manager`, not here. The process is the skill `skill
 - **Commit:** the global git hooks of the machine. The message rule is the skill `writing-commits-and-prs`.
 - **CI:** none. A push to `main` deploys nothing by itself.
 - **Contract regeneration:** `npm run config-schema` after a change of
-  `src/run-configuration/configuration-schema.ts`.
+  `src/adapters/settings-files/configuration-schema.ts`, of a settings part in `E/values` or `P/values`, or of
+  `E/rules/permission-settings.ts`.
 - **Diagrams:** `docs/architecture/`, as `.drawio.svg`.

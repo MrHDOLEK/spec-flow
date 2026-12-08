@@ -18,7 +18,7 @@ import type { Environment } from '../lib/child-environment/index.ts';
 import type { RecordedWrite } from '../core/process-engine/storage/index.ts';
 import type { Redactor } from '../lib/secret-redaction/index.ts';
 import { type ClaudeAccount, DEFAULT_ACCOUNT } from '../machine-upkeep/agent-accounts/index.ts';
-import { CLAUDE_FOLDER, accountSecretFiles, type AccountChoice, type ClaudeAccounts } from '../claude-accounts/claude-accounts.ts';
+import { CLAUDE_FOLDER, accountSecretFiles, type AccountChoice, type ClaudeAccounts } from '../adapters/agent-accounts/index.ts';
 import { agentStateFolder, type MastraAgentHost, mastraAgentRunner } from '../mastra-agent-runner/mastra-agent-runner.ts';
 import { agentTmpFolder } from '../mastra-agent-runner/local-agent-sandbox.ts';
 import { actorEnvironment } from './actor-environment.ts';

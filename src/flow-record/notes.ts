@@ -1,9 +1,8 @@
 import { dirname } from 'node:path';
-import { notFound } from '../vault-client/guarded-vault.ts';
-import { withNoteLock } from '../vault-client/note-lock.ts';
+import { notFound, withNoteLock } from '../adapters/note-write-lock/index.ts';
 import type { LineRecorder } from '../core/process-engine/storage/index.ts';
-import type { FlowContext } from './flow-context.ts';
-import { FlowFailure } from './flow-failure.ts';
+import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
+import { FlowFailure } from '../processes/spec-flow/values/index.ts';
 import { fixedSection, keptLines, refuseFaultySection } from './note-lint.ts';
 import { ACTORS, type Actor, datedLine, finished as finishedNote, isActor } from './note-format.ts';
 import { escapeRegex } from '../lib/regex-literal/index.ts';
@@ -32,14 +31,14 @@ export function notePath(ticketFolder: string, actor: string): string {
 
 export type CriticLevel = 'hard' | 'balanced' | 'none';
 
-export function lockedNote<T>(ctx: FlowContext, note: string, work: () => Promise<T>): Promise<T> {
-  return withNoteLock({ folder: dirname(ctx.boardLock.path), vault: ctx.vaultName }, note, work);
+export function lockedNote<T>(ports: SpecFlowPorts, note: string, work: () => Promise<T>): Promise<T> {
+  return withNoteLock({ folder: dirname(ports.boardLock.path), vault: ports.vaultName }, note, work);
 }
 
 const OPENED_LINE = 'opened';
 
 export async function openNote(
-  ctx: FlowContext,
+  ports: SpecFlowPorts,
   spec: { id: string; ticketFolder: string },
   actor: string,
   critic: CriticLevel,
@@ -47,25 +46,25 @@ export async function openNote(
   recorder: LineRecorder = async () => {},
 ): Promise<void> {
   const path = notePath(spec.ticketFolder, actor);
-  if (/^actor: /m.test(await ctx.vault.run('read', { path }))) return;
+  if (/^actor: /m.test(await ports.documents.run('read', { path }))) return;
   const critique = critic === 'none' ? '' : '## Critique\n\n';
-  const opened = `- ${ctx.clock.now()} — ${OPENED_LINE}`;
+  const opened = `- ${ports.clock.now()} — ${OPENED_LINE}`;
   const content =
     `---\nticket: ${spec.id}\nactor: ${actor}\ncritic: ${critic}\n---\n` +
     `\`#spec/${spec.id}\` · \`#actor/${actor}\`\n\n# ${title}\n\n## Work\n\n## Clarify\n\n` +
     `${critique}## Feedback\n\n## Log\n\n${opened}`;
   await recorder(opened);
-  await ctx.vault.run('create', { path, content });
+  await ports.documents.run('create', { path, content });
 }
 
-export async function setSection(ctx: FlowContext, note: string, section: string, body: string | undefined): Promise<void> {
+export async function setSection(ports: SpecFlowPorts, note: string, section: string, body: string | undefined): Promise<void> {
   if (body === undefined || !/\S/.test(body)) {
     throw new FlowFailure(`body for ${note} › ${section} is missing or blank: nothing written`);
   }
   const fixed = fixedSection(section, body);
   const marker = headingMarker(section);
-  await lockedNote(ctx, note, async () => {
-    const current = await ctx.vault.read(note, marker);
+  await lockedNote(ports, note, async () => {
+    const current = await ports.documents.read(note, marker);
     const heading = `## ${section}`;
     const out: string[] = [];
     const old: string[] = [];
@@ -81,19 +80,19 @@ export async function setSection(ctx: FlowContext, note: string, section: string
       else out.push(line);
     }
     refuseFaultySection(section, fixed, keptLines(section, old.join('\n')));
-    await ctx.vault.write(note, out.join('\n'), marker);
+    await ports.documents.write(note, out.join('\n'), marker);
   });
 }
 
-export async function sectionLine(ctx: FlowContext, note: string, section: string, text: string): Promise<string> {
-  return lockedNote(ctx, note, () => sectionLineLocked(ctx, note, section, text));
+export async function sectionLine(ports: SpecFlowPorts, note: string, section: string, text: string): Promise<string> {
+  return lockedNote(ports, note, () => sectionLineLocked(ports, note, section, text));
 }
 
-async function sectionLineLocked(ctx: FlowContext, note: string, section: string, text: string): Promise<string> {
+async function sectionLineLocked(ports: SpecFlowPorts, note: string, section: string, text: string): Promise<string> {
   const marker = headingMarker(section);
-  const current = await ctx.vault.read(note, marker);
+  const current = await ports.documents.read(note, marker);
   const heading = `## ${section}`;
-  const line = `- ${ctx.clock.now()} — ${text.trimEnd()}`;
+  const line = `- ${ports.clock.now()} — ${text.trimEnd()}`;
   const out: string[] = [];
   let inside = false;
   let items = 0;
@@ -129,40 +128,40 @@ async function sectionLineLocked(ctx: FlowContext, note: string, section: string
     out.push(existing);
   }
   if (inside) add();
-  await ctx.vault.write(note, out.join('\n'), marker);
+  await ports.documents.write(note, out.join('\n'), marker);
   return line;
 }
 
-export async function noteLog(ctx: FlowContext, note: string, text: string, recorder: LineRecorder = async () => {}): Promise<string> {
-  return lockedNote(ctx, note, async () => {
-    await ctx.vault.read(note, LOG_MARKER);
-    const line = `- ${ctx.clock.now()} — ${text.trimEnd()}`;
+export async function noteLog(ports: SpecFlowPorts, note: string, text: string, recorder: LineRecorder = async () => {}): Promise<string> {
+  return lockedNote(ports, note, async () => {
+    await ports.documents.read(note, LOG_MARKER);
+    const line = `- ${ports.clock.now()} — ${text.trimEnd()}`;
     await recorder(line);
-    await ctx.vault.run('append', { path: note, content: line });
+    await ports.documents.run('append', { path: note, content: line });
     return line;
   });
 }
 
-export async function finished(ctx: FlowContext, spec: { ticketFolder: string }, actor: string): Promise<boolean> {
+export async function finished(ports: SpecFlowPorts, spec: { ticketFolder: string }, actor: string): Promise<boolean> {
   try {
-    return finishedNote(await ctx.vault.read(notePath(spec.ticketFolder, actor), LOG_MARKER));
+    return finishedNote(await ports.documents.read(notePath(spec.ticketFolder, actor), LOG_MARKER));
   } catch {
     return false;
   }
 }
 
-export async function noteExists(ctx: FlowContext, path: string): Promise<boolean> {
-  return !notFound(await ctx.vault.run('read', { path }));
+export async function noteExists(ports: SpecFlowPorts, path: string): Promise<boolean> {
+  return !notFound(await ports.documents.run('read', { path }));
 }
 
 const LEFT_AUTO = datedLine('leaving auto: ');
 
-export async function autoAnswers(ctx: FlowContext, spec: { ticketFolder: string }): Promise<string> {
+export async function autoAnswers(ports: SpecFlowPorts, spec: { ticketFolder: string }): Promise<string> {
   const found: string[] = [];
   for (const actor of ACTORS) {
     const path = notePath(spec.ticketFolder, actor);
-    if (!(await noteExists(ctx, path))) continue;
-    const lines = (await ctx.vault.read(path, LOG_MARKER)).split('\n');
+    if (!(await noteExists(ports, path))) continue;
+    const lines = (await ports.documents.read(path, LOG_MARKER)).split('\n');
     const lastLeaving = lines.findLastIndex((line) => LEFT_AUTO.test(line));
     for (const line of lines.slice(lastLeaving + 1)) {
       if (line.includes('**Answer:** assumed — auto')) found.push(`${actor}: ${line}`);

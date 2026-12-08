@@ -12,7 +12,7 @@ import { BriefDuckDBAccess } from '../run-telemetry/brief-duckdb-access.ts';
 import { LogRedactingStorageExporter } from '../run-telemetry/log-redaction.ts';
 import type { SpanMeter } from '../run-telemetry/span-meter.ts';
 import { SpanRedaction } from '../run-telemetry/span-redaction.ts';
-import { FIXED_SECRET_NAMES } from '../secret-source/secret-names.ts';
+import { FIXED_SECRET_NAMES } from '../adapters/secret-store/index.ts';
 import { observabilityPath } from './store-path.ts';
 import { specRun } from './workflows/spec-run.ts';
 

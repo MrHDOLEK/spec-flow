@@ -1,5 +1,5 @@
 import type { Context, MiddlewareHandler } from 'hono';
-import { badSpecId, isSpecId } from '../spec-id/spec-id-form.ts';
+import { badSpecId, isSpecId } from '../processes/spec-flow/values/index.ts';
 import { HEALTH_PATH, RUNS_PATH } from './run-routes.ts';
 import type { EngineResult } from '../mastra/workflows/run-engine.ts';
 import type { ServedRuns } from './served-runs.ts';

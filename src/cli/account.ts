@@ -3,11 +3,9 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseDocument } from 'yaml';
 import { CLAUDE_HOME_NAME } from '../actor-launch/actor-environment.ts';
-import { type AccountPlaces, accountHome, accountNames, addAccountHome, CLAUDE_FOLDER, claudeAccounts, removeAccountHome } from '../claude-accounts/claude-accounts.ts';
+import { type AccountPlaces, accountHome, accountNames, addAccountHome, CLAUDE_FOLDER, claudeAccounts, removeAccountHome } from '../adapters/agent-accounts/index.ts';
 import { ACTOR_MARKER_NAME } from '../core/process-engine/values/index.ts';
-import { type ConfigurationPlaces, loadConfiguration, userFile } from '../run-configuration/run-configuration.ts';
-import { editUserFile, setUserValue } from '../run-configuration/user-file-edit.ts';
-import { ConfigurationError } from '../run-configuration/yaml-layer.ts';
+import { type ConfigurationPlaces, loadConfiguration, userFile, editUserFile, setUserValue, ConfigurationError } from '../adapters/settings-files/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 
 const ACTIONS = ['add', 'list', 'remove'] as const;

@@ -1,4 +1,4 @@
-import { guardedGit } from '../flow-record/guarded-git.ts';
+import { guardedGit } from '../adapters/version-history/index.ts';
 
 export function gitRead(cwd: string, args: readonly string[], overrides: Readonly<Record<string, string>> = {}): string | undefined {
   const answer = guardedGit(cwd, args, overrides);

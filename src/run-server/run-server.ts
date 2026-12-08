@@ -10,7 +10,7 @@ import { observabilityFileBeside, shutdownWithin, specRunMastra } from '../mastr
 import type { RunWiring } from '../mastra/workflows/run-session.ts';
 import type { RunStore } from '../mastra/workflows/run-store.ts';
 import { specRun, useRunWiring } from '../mastra/workflows/spec-run.ts';
-import type { RunConfiguration } from '../run-configuration/configuration-schema.ts';
+import type { RunConfiguration } from '../adapters/settings-files/index.ts';
 import type { CollectorSecrets, RunOutcome } from '../run-telemetry/collector-export.ts';
 import { SpanMeter } from '../run-telemetry/span-meter.ts';
 import { isLocalHost, notLocal, serverUrl } from './local-hosts.ts';

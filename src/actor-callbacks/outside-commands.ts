@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { gitWords } from '../flow-record/guarded-git.ts';
+import { gitWords } from '../adapters/version-history/index.ts';
 import { ghJudgement } from './gh-reach.ts';
 import { gitJudgement } from './git-targets.ts';
 import { refuse } from './refusal.ts';

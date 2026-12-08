@@ -2,7 +2,7 @@ import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import type { CallPolicy, UrlTargets } from '../actor-callbacks/call-decision.ts';
 import type { CommitRules } from '../actor-callbacks/commit-check.ts';
 import { skillRule } from '../actor-callbacks/permission-rules.ts';
-import { type BrowserServer, browserProfileFolder, browserServer, listsEvaluate } from '../actor-browser/browser-server.ts';
+import { type BrowserServer, browserProfileFolder, browserServer, listsEvaluate } from '../adapters/agent-browser/index.ts';
 import { type ActorProfile, type PathPlaces, type ActorRole, BROWSER_SERVER_NAME, type LanguageSettings, type ModeName } from '../core/process-engine/values/index.ts';
 import { gitHookPlaces } from './git-hook-places.ts';
 import { gitRead } from '../actor-callbacks/git-read.ts';

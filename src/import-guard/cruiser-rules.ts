@@ -23,7 +23,7 @@ import {
   TEST_RUNNER_PACKAGE,
 } from './boundary-map.ts';
 import { excludedPlaces, type PlaceExclusion } from './place-exclusions.ts';
-import { escaped, mappedPlaces, placePattern, treePattern } from './place-paths.ts';
+import { escaped, isFilePlace, mappedPlaces, placePattern, treePattern } from './place-paths.ts';
 
 type Restriction = { path?: string | string[]; pathNot?: string | string[] };
 
@@ -37,6 +37,7 @@ const UNIT_INDEXES = [
 ];
 const UNIT_OWNER = '^(src/lib/[^/]+|src/core/process-engine|src/processes/[^/]+|src/machine-upkeep/[^/]+|src/adapters/[^/]+|src/bridges/[^/]+|src/command-line)/';
 const TEST_SUPPORT = '\\.(fixture|contract)\\.ts$';
+const UPKEEP_PORT = `^${escaped(ROOTS.upkeep)}/[^/]+/[^/]+\\.port\\.ts$`;
 const NEW_ROOTS = Object.values(ROOTS);
 const NEW_ROOT_PATTERN = `^(${NEW_ROOTS.map(escaped).join('|')})/`;
 const TYPE_ONLY = 'type-only';
@@ -106,8 +107,15 @@ class RuleBook {
     this.rules.push({ name, severity: 'error', comment: `check ${check}: ${comment}`, from: this.#from(check, from, production), to });
   }
 
+  #excludedFolders(check: CheckId): string[] {
+    return excludedPlaces(check, this.#exclusions)
+      .filter((place) => !isFilePlace(place))
+      .map((place) => `^${escaped(place)}$`);
+  }
+
   addFolderCycle(name: string, comment: string): void {
-    this.rules.push({ name, severity: 'error', comment: `check 8: ${comment}`, scope: 'folder', from: this.#from(8, { path: NEW_ROOT_PATTERN }, false), to: { circular: true } });
+    const from = this.#from(8, { path: NEW_ROOT_PATTERN, pathNot: this.#excludedFolders(8) }, false);
+    this.rules.push({ name, severity: 'error', comment: `check 8: ${comment}`, scope: 'folder', from, to: { circular: true } });
   }
 
   addUnmapped(): void {
@@ -146,7 +154,7 @@ function packageTableRules(book: RuleBook): void {
   const processRest = LAYERS.filter((layer) => layer !== 'values' && layer !== 'io').map(processLayer);
   book.add(2, 'check-2-adapter-imports', packageRule('adapter', 'it imports libraries, engine layers but dsl, a process values and io, and an upkeep port'), { path: under(ROOTS.adapter) }, {
     path: anyOf([layerOf(ROOTS.engine, 'dsl'), ...processRest, under(ROOTS.upkeep), under(ROOTS.bridge), under(ROOTS.commandLine), legacy]),
-    pathNot: `^${escaped(ROOTS.upkeep)}/[^/]+/[^/]+\\.port\\.ts$`,
+    pathNot: UPKEEP_PORT,
   });
   book.add(2, 'check-2-bridge-imports', packageRule('bridge', 'it imports libraries, the engine runtime and below, and the engine api'), { path: under(ROOTS.bridge) }, {
     path: anyOf([layerOf(ROOTS.engine, 'dsl'), ...[ROOTS.process, ROOTS.upkeep, ROOTS.adapter, ROOTS.commandLine].map(under), legacy]),
@@ -170,7 +178,9 @@ function rankRules(book: RuleBook): void {
     if (above.length > 0) {
       book.add(3, `check-3-engine-${layer}-imports-above`, `engine layer ${layer} imports only its own layer and lower ones`, { path: layerOf(ROOTS.engine, layer) }, { path: anyOf(above.map((other) => layerOf(ROOTS.engine, other))) });
       book.add(3, `check-3-process-${layer}-imports-above`, `process layer ${layer} imports engine and process layers of its rank or lower`, { path: processLayer(layer) }, { path: anyOf(above.flatMap((other) => [layerOf(ROOTS.engine, other), processLayer(other)])) });
-      book.add(3, `check-3-adapter-${layer}-imports-above`, `adapter layer ${layer} imports engine layers of its rank or lower`, { path: `^${escaped(ROOTS.adapter)}/[^/]+/${layer}/` }, { path: anyOf(above.map((other) => layerOf(ROOTS.engine, other))) });
+      book.add(3, `check-3-adapter-${layer}-imports-above`, `adapter layer ${layer} imports engine layers and layers of its own adapter of its rank or lower`, { path: `^${escaped(ROOTS.adapter)}/([^/]+)/${layer}/` }, {
+        path: anyOf(above.flatMap((other) => [layerOf(ROOTS.engine, other), `^${escaped(ROOTS.adapter)}/$1/${other}/`])),
+      });
     }
     const permitted = LAYER_LIBRARY_PERMITS[layer];
     const refused = GENERIC_LIBRARIES.filter((library) => !permitted.includes(library));
@@ -184,7 +194,11 @@ function rankRules(book: RuleBook): void {
 }
 
 function indexRules(book: RuleBook): void {
-  book.add(4, 'check-4-package-import-through-index', 'another package is imported only at its index.ts', { path: UNIT_OWNER }, { path: UNIT_INTERNAL, pathNot: ['^$1/', ...UNIT_INDEXES, TEST_SUPPORT] }, false);
+  book.add(4, 'check-4-package-import-through-index', 'another package is imported only at its index.ts', { path: UNIT_OWNER, pathNot: under(ROOTS.adapter) }, { path: UNIT_INTERNAL, pathNot: ['^$1/', ...UNIT_INDEXES, TEST_SUPPORT] }, false);
+  book.add(4, 'check-4-adapter-import-through-index', 'an adapter imports another package only at its index.ts, or an upkeep service also at a port file at its top', { path: `^(${escaped(ROOTS.adapter)}/[^/]+)/` }, {
+    path: UNIT_INTERNAL,
+    pathNot: ['^$1/', ...UNIT_INDEXES, TEST_SUPPORT, UPKEEP_PORT],
+  }, false);
   book.add(4, 'check-4-outside-import-through-index', 'a package is imported only at its index.ts', { path: SCANNED, pathNot: NEW_ROOT_PATTERN }, { path: UNIT_INTERNAL, pathNot: [...UNIT_INDEXES, TEST_SUPPORT] }, false);
 }
 

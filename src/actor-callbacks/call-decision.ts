@@ -1,7 +1,7 @@
 import { basename } from 'node:path';
-import { BROWSER_TOOL_PREFIX, browserUrlRefusal } from '../actor-browser/browser-hosts.ts';
+import { BROWSER_TOOL_PREFIX, browserUrlRefusal } from '../adapters/agent-browser/index.ts';
 import { closedToolFolders } from './home-tool-reads.ts';
-import { ACTOR_MARKER_NAME } from '../core/process-engine/values/index.ts';
+import { ACTOR_MARKER_NAME, type CallFacts, type ToolCallKind } from '../core/process-engine/values/index.ts';
 import { FLOW_SERVER_NAME } from '../processes/spec-flow/values/index.ts';
 import { type CommitOutcome, type CommitRules, commitDecision } from './commit-check.ts';
 import { inputPath, pathInside, placeHolds, placeHoldsReal } from './input-paths.ts';
@@ -11,8 +11,6 @@ import { commandWords, PS_ENVIRONMENT } from './read-only-commands.ts';
 import { refuse } from './refusal.ts';
 import type { Segment } from '../lib/shell-words/index.ts';
 import type { RuleVerdict, ToolCallRule } from '../core/process-engine/rules/index.ts';
-import type { CallFacts, ToolCallKind } from '../core/process-engine/values/index.ts';
-
 export type { UrlTargets } from './outside-commands.ts';
 
 export type CallPolicy = {

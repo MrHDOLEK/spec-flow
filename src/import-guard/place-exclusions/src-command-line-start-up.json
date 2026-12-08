@@ -1,0 +1,6 @@
+{
+  "place": "src/command-line/start-up",
+  "checks": [2, 5, 8],
+  "endsInSlice": "13",
+  "reason": "checks 2 and 5: spec-flow-parts.ts:1-15 imports adapters, folders of today, E/io, P/io, P/values and the type McpServerConfig of the coding agent package, until slice 9 wires the adapters through import() and passes the types through E/api and P/api. Check 8: spec-flow-parts.ts:2 and spec-flow-parts.ts:14 open production cycles back through src/cli/cli-command.ts:2, until slice 9 moves src/cli. notes-backends.test.ts:12 imports src/session-server/session-server.ts, whose lines 6 and 11 import this place, until slice 9 moves src/session-server. notes-backends.test.ts:13 imports vault-scene.fixture.ts of the legacy engine, whose line 15 imports this place, until slice 13 removes the legacy engine"
+}

@@ -2,12 +2,9 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { parsedArguments } from '../lib/command-help/index.ts';
-import { ACTOR_NAMES, type ActorName } from '../run-configuration/configuration-schema.ts';
-import { dotted, leaves, type Origin } from '../run-configuration/layer-merge.ts';
+import { dotted, leaves } from '../lib/layered-settings/index.ts';
+import { ACTOR_NAMES, type ActorName, type Origin, type ConfigurationPlaces, loadConfiguration, userFile, editUserFile, setUserValue, ConfigurationError } from '../adapters/settings-files/index.ts';
 import { ACTOR_MARKER_NAME } from '../core/process-engine/values/index.ts';
-import { type ConfigurationPlaces, loadConfiguration, userFile } from '../run-configuration/run-configuration.ts';
-import { editUserFile, setUserValue } from '../run-configuration/user-file-edit.ts';
-import { ConfigurationError } from '../run-configuration/yaml-layer.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { heldRuns, notesChangeRefusal, notesInUse, openRuns } from './vault.ts';
 

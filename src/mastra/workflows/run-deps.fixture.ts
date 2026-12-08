@@ -1,4 +1,4 @@
-import { loadConfiguration } from '../../run-configuration/run-configuration.ts';
+import { loadConfiguration } from '../../adapters/settings-files/index.ts';
 import { runLaunchPolicy } from '../run-launch-policy.ts';
 import type { RunControlDeps, RunSshAgents } from './run-control.ts';
 import { SecretRedactor } from '../../lib/secret-redaction/index.ts';

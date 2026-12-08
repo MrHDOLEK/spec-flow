@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { applyFixes, type Configuration, type LintError } from 'markdownlint';
 import { lint } from 'markdownlint/sync';
 import { parse } from 'yaml';
-import { FlowFailure } from './flow-failure.ts';
+import { FlowFailure } from '../processes/spec-flow/values/index.ts';
 import { alignTables } from '../lib/markdown-sections/index.ts';
 import { SUMMARY_PART_LINES } from './summary-parts.ts';
 import { installPath } from '../lib/install-root/index.ts';

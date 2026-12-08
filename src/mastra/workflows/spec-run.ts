@@ -7,7 +7,7 @@ import { beginRun, driveRun, endRun, openRun, type OpenedRun, type RunRequest, t
 import { errorText } from '../../lib/error-text/index.ts';
 import type { LivenessRow } from '../../run-telemetry/collector-export.ts';
 import { startInSpecTrace } from '../../run-telemetry/spec-trace.ts';
-import { specIdSchema } from '../../spec-id/spec-id-form.ts';
+import { specIdSchema } from '../../processes/spec-flow/values/index.ts';
 
 const requestSchema = z.object({
   specId: specIdSchema,

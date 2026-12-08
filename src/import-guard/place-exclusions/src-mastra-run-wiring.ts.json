@@ -1,0 +1,6 @@
+{
+  "place": "src/mastra/run-wiring.ts",
+  "checks": [10],
+  "endsInSlice": "13",
+  "reason": "run-wiring.ts builds the flow parts through C/start-up until slice 13 removes the legacy engine"
+}

@@ -11,7 +11,7 @@ import type { ProgressEvent, TranscriptEvent } from '../../core/process-engine/v
 import type { ProgressSink } from '../../core/process-engine/io/index.ts';
 import { ownerCommand } from '../../owner-prompts/owner-commands.ts';
 import type { OwnerControls, OwnerTerminal } from '../../owner-prompts/prompt-queue.ts';
-import type { StepPlace, TerminalHosts } from '../../terminal-hosts/terminal-hosts.ts';
+import type { StepPlace, TerminalHosts } from '../../adapters/terminal-panels/index.ts';
 import { fakeFlowRecord, type FakeFlowRecord } from './flow-record.fixture.ts';
 import { RunControl, type RunControlDeps } from './run-control.ts';
 import { standInRunDeps } from './run-deps.fixture.ts';

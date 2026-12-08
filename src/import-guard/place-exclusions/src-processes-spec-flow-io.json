@@ -1,0 +1,6 @@
+{
+  "place": "src/processes/spec-flow/io",
+  "checks": [2, 6, 8, 12],
+  "endsInSlice": "10",
+  "reason": "check 2: spec-record.ts:2-31 imports src/board, src/flow-record and three adapters. Slice 9 ends the imports of folders of today. Slice 10 ends the adapter imports of spec-record.ts:17, :18 and :31 with the close saga and SpecRecords. Check 8: spec-record.ts:2-30 opens folder cycles with src/board and src/flow-record, until slice 9, and spec-record.ts:17 a direct cycle with A/spec-files, until slice 10. Check 6: spec-record.ts:1 reads node:fs, until slice 10 moves the spec file reads and writes behind SpecRecords. Check 12: spec-record.ts:38-117 holds process words in literals, until slice 10"
+}
