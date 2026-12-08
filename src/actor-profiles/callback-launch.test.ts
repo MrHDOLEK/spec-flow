@@ -127,7 +127,7 @@ describe('callback launch', { timeout: PROCESS_TEST_MS }, () => {
     const started = stand.entries().find((entry) => 'argv' in entry) as { argv: string[] };
     expect(started.argv).toEqual(expect.arrayContaining(['--permission-mode=auto']));
     const hook = stand.entries().find((entry) => 'hook' in entry)?.hook as { hookSpecificOutput?: { permissionDecisionReason?: string } } | undefined;
-    expect(hook?.hookSpecificOutput?.permissionDecisionReason).toBe('The run refused this call: the no-shell mode runs no command.');
+    expect(hook?.hookSpecificOutput?.permissionDecisionReason).toBe('The engine refused this call: the no-shell mode runs no command.');
   }, PROCESS_TEST_MS);
 
   it('profile: the launch sends the profile options and hooks, the environment list only, and the actor ssh agent socket', async () => {

@@ -1,6 +1,6 @@
 import { type Options, query, type SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { AgentRunner, RunnerAbilities, RunnerCheck, RunnerVerdict, TurnHost, TurnRequest } from '../../core/process-engine/io/index.ts';
-import { type ContextLimitEnd, type SessionStart, type TurnEnd, type TurnStop, turnStopOf } from '../../core/process-engine/values/index.ts';
+import { type ContextLimitEnd, handOffMarkOf, type SessionStart, type TurnEnd, type TurnStop, turnStopOf } from '../../core/process-engine/values/index.ts';
 import type { Environment } from '../../lib/child-environment/index.ts';
 import { errorText } from '../../lib/error-text/index.ts';
 import type { Redactor } from '../../lib/secret-redaction/index.ts';
@@ -52,11 +52,6 @@ function resumedSession(request: TurnRequest): string | undefined {
 
 function stoppedEnd(session: string, stop: TurnStop): TurnEnd {
   return stop.kind === 'interrupt' ? { kind: 'interrupted', session } : { kind: 'aborted', session, by: stop.by };
-}
-
-function handOffOf(limit: Exclude<ContextLimitEnd, { kind: 'none' }>): 'written' | 'missing' | 'restart' {
-  if (limit.kind === 'restart') return 'restart';
-  return limit.written ? 'written' : 'missing';
 }
 
 function isInit(event: StreamEvent): boolean {
@@ -168,7 +163,7 @@ class CodingAgentTurn {
     if (this.#failure !== undefined) return { kind: 'failed', session, reason: this.#failure };
     if (this.#signal.aborted) return stoppedEnd(session, turnStopOf(this.#signal));
     const limit = this.#context?.ending() ?? NO_LIMIT;
-    if (limit.kind !== 'none') return { kind: 'context-limit', session, handOff: handOffOf(limit) };
+    if (limit.kind !== 'none') return { kind: 'context-limit', session, handOff: handOffMarkOf(limit) };
     if (this.#ownStop !== undefined) return stoppedEnd(session, this.#ownStop);
     if ('error' in outcome) return { kind: 'failed', session, reason: outcome.error };
     return { kind: 'ended', session, text: outcome.text };

@@ -9,6 +9,7 @@ export const ENGINE_PATH: OperatorPath = 'engine';
 export const operatorFlags = z
   .object({
     routedSteps: z.enum(OPERATOR_PATHS),
+    agentTurn: z.enum(OPERATOR_PATHS),
   })
   .strict();
 

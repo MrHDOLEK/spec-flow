@@ -23,7 +23,7 @@ describe('E1 scenario', () => {
     const refused = await ruled.decide('Bash', { command: 'npm publish' });
 
     expect(left).toEqual({});
-    expect(refused).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: 'The run refused this call: no package publish.' } });
+    expect(refused).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: 'The engine refused this call: no package publish.' } });
     expect(ruled.run.lines).toEqual(['developer: run refused: Bash: no package publish']);
   });
 });

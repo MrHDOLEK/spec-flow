@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { noteLog, setSection } from '../../processes/spec-flow/io/index.ts';
 import { notePath } from '../../processes/spec-flow/values/index.ts';
 import { folderRecord, type FolderRecord } from '../../loop-limits/folder-record.fixture.ts';
+import type { RecordLocks } from '../../processes/spec-flow/io/index.ts';
 import type { SpecRunRecord } from '../../processes/spec-flow/operators/index.ts';
 import type { BoardColumn } from '../../processes/spec-flow/values/index.ts';
 
@@ -16,8 +17,8 @@ export type FakeFlowRecord = SpecRunRecord & {
   writeSpecSection(section: string, body: string): void;
 };
 
-export function fakeFlowRecord(id: string, spec: Record<string, string> = {}): FakeFlowRecord {
-  const folder = folderRecord({ id, title: `test ${id}`, branch: id, mode: 'run', auto: 'false', step: 'analyst', status: 'todo', ...spec });
+export function fakeFlowRecord(id: string, spec: Record<string, string> = {}, locks?: RecordLocks): FakeFlowRecord {
+  const folder = folderRecord({ id, title: `test ${id}`, branch: id, mode: 'run', auto: 'false', step: 'analyst', status: 'todo', ...spec }, locks);
   const { ports } = folder;
   const path = (actor: string): string => notePath(folder.spec.ticketFolder, actor);
   const cards: BoardColumn[] = [];

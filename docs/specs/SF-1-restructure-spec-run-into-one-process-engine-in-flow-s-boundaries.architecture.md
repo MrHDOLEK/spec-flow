@@ -1352,6 +1352,64 @@ Decisions of slice 13a:
   Options: a listener parameter in `fakeFlowRecord` and `scriptedLaunch`. The wrap leaves the shared fixtures as
   they are.
 
+What slice 13b built:
+
+- `AgentTurn` (`E/operators/agent-turn/agent-turn.ts:25`) opens a turn, starts its `AgentRunner` with the opened turn,
+  shuts the turn and asks the follow-up. A follow-up `again` runs the next turn. It is the one caller of
+  `AgentRunner.start` (check 19). Its host (`:57`) runs the binding's away part on an away answer of `askHuman` and
+  aborts the turn. It runs the withdrawn part on a withdrawn answer.
+- `SecondOpinion` (`E/operators/agent-turn/second-opinion.ts:11`) asks a fresh turn when it is due and keeps the
+  findings of an ended turn. `TaskStep` (`E/operators/task-step.ts:5`) runs its work parts in order until one ends.
+- The setting `engine.operators.agentTurn` (`E/values/operator-flags.ts:12`, `config/defaults.yaml:103`).
+- With `engine`, `#launch` (`run-engine.ts:424`) runs on `AgentTurn` through `#agentTurn` (`:437`). `#opened` (`:574`)
+  saves the session and the step before each start. `#turnRequest` (`:464`) builds the request from the profile, the
+  permission mode and the skills, and `#turnHost` (`:479`) binds the host to `RunControl`.
+- The critic phase (`:808`) and each boundary critic (`:921`) run on `SecondOpinion` through `#criticOpinion`
+  (`:851`) and `#boundaryOpinion` (`:878`). `#enter` (`:690`) runs the bump and the card move of `#entryWorks`
+  (`:678`) on `TaskStep`.
+- `LaunchedRunner` (`src/actor-launch/launched-runner.ts:43`) runs the legacy launch as an `AgentRunner`. `hostedRun`
+  (`:31`) routes `sessionStarted`, `askOwner` and `stopRequested` of the launch through the `TurnHost`. The test
+  `launched runner` (`src/actor-launch/launched-runner.test.ts:19`) checks the arguments of the three routed calls.
+- `E/operators/index.ts` exports the types `TurnParts`, `TurnFollowing` and `TaskWork`, as it exports `OpinionParts`.
+- `handOffMarkOf` (`E/values/context-limits.ts:12`) and `callRefusalText` (`E/values/tool-calls.ts:20`) replace their
+  copies. `mastraTurnRunner` and `ScriptedRunner` start a new session for a fresh request. The contract case
+  `agent-runner.contract.ts:41` holds it for all three runners.
+- The replay fixture watches the operators that a test names (`operator-replay.fixture.ts:54`). The 17 scenarios of
+  13a moved to `replay-scenarios.fixture.ts:39`. `replay 13b` (`agent-turn-replay.test.ts:66`) replays them and six
+  more (`:11`): a fresh hand-off, a hand-off answered with go-on, a critic restart, an interrupted turn that goes on
+  in its session, a failed work turn, and a critic with no findings text.
+- The replay record takes `MemoryRecordLocks`, which serves the writers of a note first in, first out
+  (`operator-replay.fixture.ts:190`). `fakeFlowRecord`, `folderRecord` and `scratchFlow` pass an optional `locks`
+  (`src/flow-record/scratch-flow.fixture.ts:54`), and every other caller keeps the folder locks.
+- `E2 scenario` (`src/extension-scenarios/e2-model-proxy.scenario.test.ts:66`) defines a model proxy runner. A copy
+  of `specFlow` names it for the analyst's second opinion, and the verdict of the other model becomes the findings.
+
+Decisions of slice 13b:
+
+- Decision: the legacy launch runs as the runner `LaunchedRunner` on the engine path. Options: the real runners
+  `CodingAgentRunner` and `mastraTurnRunner` now, or the legacy launch behind the port. The real runners lack the
+  launch log, the account, the ssh agent, the browser, the stall timers, the interrupts and the flow server of the
+  legacy launch. Slice 13 swaps the runner when it deletes the legacy launch.
+- Decision: `hostedRun` routes three members of the run through the host with a `Proxy`. Options: a proxy, or a host
+  that the legacy launch never calls. The proxy lets the replay catch a broken host binding.
+- Decision: the legacy host refuses `decideCall` and answers `handOff` with a line. The legacy launch judges its own
+  calls and writes its own hand-off, so neither member is reached.
+- Decision: the test `launched runner` holds the three routes of `hostedRun`. The replay reaches
+  `sessionStarted` and `askOwner`, but no scripted act calls `stopRequested`.
+- Decision: the replay takes the FIFO stand-in `MemoryRecordLocks`. Options: a `ManualClock` for the folder note lock,
+  or the stand-in. Two slices write the developer note at once. The folder lock retries every 25 ms on the wall
+  clock, so the slice start line of S2 and its suspend line swapped under load. A manual clock still needs a test
+  that advances it, and the stand-in already passes the record locks contract.
+- Decision: the binding's away and withdrawn parts do nothing on the legacy path. The legacy `askOwner` already
+  suspends and logs, so a second suspend would change the rows. The engine part aborts the turn.
+- Decision: `callRefusalText` says "The engine refused this call". Check 12 refuses the process word `run` in
+  `E/values`, so the text changed in the four tests that quote it.
+- Decision: the run row holds no `operatorFlags`. The operators change no stored state.
+- Decision: the test `profile:` of `B/workflow-host/spec-run.test.ts` spreads the wiring's policy. The engine path
+  builds the turn's profile before the launch, and a policy with only `home` cannot build one.
+- Left: `CodingAgentRunner` does not apply the profile limits yet (task 45, first item). The runner needs the rule
+  matcher of `actor-callbacks`, and a real refusal needs the real CLI. It goes with the runner swap of slice 13.
+
 ### Slice 13 — tasks, files owned, proofs, Must not
 
 One agent. It owns these files:

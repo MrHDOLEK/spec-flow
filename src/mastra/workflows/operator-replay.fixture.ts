@@ -5,12 +5,13 @@ import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import { vi } from 'vitest';
 import type { ActorStep } from '../../actor-launch/actor-launch.ts';
 import { ActorProcesses, LaunchLog } from '../../adapters/coding-agent/index.ts';
-import { DecidedLoop, RoutedSteps } from '../../core/process-engine/operators/index.ts';
+import { AgentTurn, DecidedLoop, RoutedSteps, SecondOpinion, TaskStep } from '../../core/process-engine/operators/index.ts';
 import { ExecutionScope } from '../../core/process-engine/runtime/index.ts';
 import type { OperatorFlags } from '../../core/process-engine/values/index.ts';
 import type { RunStep } from '../../flow-order/actor-order.ts';
 import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
 import type { ChosenAnswer } from '../../owner-prompts/prompt-queue.ts';
+import { MemoryRecordLocks } from '../../processes/spec-flow/io/record-locks.fixture.ts';
 import { ACTORS } from '../../processes/spec-flow/values/index.ts';
 import { type Script, ScriptedTerminal, scriptedLaunch } from './actor-script.fixture.ts';
 import { type FakeFlowRecord, fakeFlowRecord } from './flow-record.fixture.ts';
@@ -50,13 +51,19 @@ type TraceKind = (typeof TRACE_KINDS)[number];
 
 type EventKind = Exclude<TraceKind, 'documents' | 'order'>;
 
-const OPERATORS = ['RoutedSteps', 'DecidedLoop'] as const;
+const OPERATOR_PASSES = {
+  RoutedSteps: () => vi.spyOn(RoutedSteps.prototype, 'steps'),
+  DecidedLoop: () => vi.spyOn(DecidedLoop.prototype, 'loop'),
+  AgentTurn: () => vi.spyOn(AgentTurn.prototype, 'take'),
+  SecondOpinion: () => vi.spyOn(SecondOpinion.prototype, 'opinion'),
+  TaskStep: () => vi.spyOn(TaskStep.prototype, 'run'),
+} as const;
 
-type OperatorName = (typeof OPERATORS)[number];
+export type OperatorName = keyof typeof OPERATOR_PASSES;
 
 export type ReplayTrace = {
   readonly lines: Readonly<Record<TraceKind, readonly string[]>>;
-  readonly operatorPasses: Readonly<Record<OperatorName, number>>;
+  readonly operatorPasses: Readonly<Partial<Record<OperatorName, number>>>;
 };
 
 type Trail = Record<TraceKind, string[]>;
@@ -178,10 +185,10 @@ function heardRecord(trail: Trail, record: FakeFlowRecord): void {
   heard(trail, 'decisions', record.decisions, (line) => line);
 }
 
-export async function replayTrace(scenario: ReplayScenario, operators: OperatorFlags): Promise<ReplayTrace> {
+export async function replayTrace(scenario: ReplayScenario, operators: OperatorFlags, watched: readonly OperatorName[]): Promise<ReplayTrace> {
   const folder = mkdtempSync(join(tmpdir(), 'spec-run-replay-'));
-  const record = fakeFlowRecord(REPLAY_SPEC, scenario.spec);
-  const passes = { RoutedSteps: vi.spyOn(RoutedSteps.prototype, 'steps'), DecidedLoop: vi.spyOn(DecidedLoop.prototype, 'loop') };
+  const record = fakeFlowRecord(REPLAY_SPEC, scenario.spec, new MemoryRecordLocks());
+  const passes = watched.map((operator) => [operator, OPERATOR_PASSES[operator]()] as const);
   try {
     const trail = emptyTrail();
     heardRecord(trail, record);
@@ -189,11 +196,10 @@ export async function replayTrace(scenario: ReplayScenario, operators: OperatorF
     await scenario.notes?.(record);
     await playedCalls(scenario, record, folder, operators, trail);
     trail.documents.push(...(await documentsOf(record)));
-    const operatorPasses = { RoutedSteps: passes.RoutedSteps.mock.calls.length, DecidedLoop: passes.DecidedLoop.mock.calls.length };
+    const operatorPasses = Object.fromEntries(passes.map(([operator, spy]) => [operator, spy.mock.calls.length]));
     return { lines: normalised(trail, [folder, record.folder.folder]), operatorPasses };
   } finally {
-    passes.RoutedSteps.mockRestore();
-    passes.DecidedLoop.mockRestore();
+    for (const [, spy] of passes) spy.mockRestore();
     rmSync(folder, { recursive: true, force: true });
     rmSync(record.folder.folder, { recursive: true, force: true });
   }
@@ -205,9 +211,10 @@ function cut(text: string | undefined): string {
 }
 
 export function shadowLog(recorded: ReplayTrace, replayed: ReplayTrace): string[] {
-  const passes = OPERATORS.flatMap((operator) => [
-    ...(recorded.operatorPasses[operator] === 0 ? [] : [`the recording ran ${recorded.operatorPasses[operator]} ${operator} passes`]),
-    ...(replayed.operatorPasses[operator] > 0 ? [] : [`the replay ran no ${operator} pass`]),
+  const watched = Object.keys(replayed.operatorPasses) as OperatorName[];
+  const passes = watched.flatMap((operator) => [
+    ...((recorded.operatorPasses[operator] ?? 0) === 0 ? [] : [`the recording ran ${recorded.operatorPasses[operator]} ${operator} passes`]),
+    ...((replayed.operatorPasses[operator] ?? 0) > 0 ? [] : [`the replay ran no ${operator} pass`]),
   ]);
   const departures = TRACE_KINDS.flatMap((kind) => {
     const before = recorded.lines[kind];

@@ -27,7 +27,7 @@ export class ScriptedRunner implements AgentRunner {
   }
 
   async start(request: TurnRequest, host: TurnHost, signal: AbortSignal): Promise<TurnEnd> {
-    const session = request.session ?? SCRIPTED_SESSION;
+    const session = (request.start === 'fresh' ? undefined : request.session) ?? SCRIPTED_SESSION;
     this.spanParents.push(request.spanParent);
     host.sessionStarted(session);
     const script = this.#script;

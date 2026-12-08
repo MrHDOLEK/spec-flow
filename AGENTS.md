@@ -136,8 +136,10 @@ The engine's `io` layer holds the ports of an agent runner:
 - `TurnHost`, the engine side of a turn, with its `handOff` member
 - `RunnerCheck`, `AgentToolServer` and `SpanParent`
 
-Every runner joins the test `agent runner contract`, which holds it to these ports. Today only `ScriptedRunner` in
-`agent-runner.fixture.ts` runs it. Check 11 refuses a runner word such as `claude`, `mastra` or `mcp` in an engine
+Every runner joins the test `agent runner contract`, which holds it to these ports. `ScriptedRunner` in
+`agent-runner.fixture.ts`, `CodingAgentRunner` and `mastraTurnRunner` run it. A fresh request starts a new session.
+The engine's `values` layer holds the one hand-off mark `handOffMarkOf` and the one refusal text `callRefusalText`.
+Check 11 refuses a runner word such as `claude`, `mastra` or `mcp` in an engine
 name. Until slice 13, check 11 skips the engine's `io`, `values` and `operators` through their place exclusions.
 
 The engine's `operators` layer holds `CheckedSequence`. It runs named items over `write-sequence` and records each
@@ -171,6 +173,18 @@ A trace holds these kinds:
 
 The shadow log lists each trace line that differs between the two paths. It also lists an operator that the replay did
 not run, and an operator that the recording ran. It must stay empty.
+
+The engine's `operators` layer also holds the three operators of a turn:
+
+- `AgentTurn` in `operators/agent-turn` opens a turn, starts its `AgentRunner` and shuts the turn. Then it asks the
+  follow-up whether to run another turn. An away answer of `askHuman` runs the binding's away part and aborts the turn.
+- `SecondOpinion` asks a fresh turn when it is due and keeps the findings of an ended turn.
+- `TaskStep` runs its work parts in order until one ends the step.
+
+The setting `engine.operators.agentTurn` chooses the path of the legacy engine. With `engine`, each launch runs on
+`AgentTurn`, each critic on `SecondOpinion`, and each entry of a step on `TaskStep`. The legacy launch runs as the
+runner `LaunchedRunner` in `src/actor-launch/launched-runner.ts` until slice 13. The test `replay 13b` compares the two
+paths, as `replay 13a` does.
 
 The engine's `io` layer also holds the port `LiveExecutions`. It lists the keys of the executions that are not over.
 `liveExecutionsOver` of the engine's `api` binds it to `ExecutionStatus.live()` of the engine's `runtime`.
@@ -348,7 +362,7 @@ More rules and the check that holds each:
 | A command is one file `src/command-line/commands/<command>.ts` that exports `command`. `command-loaders.ts` lists it, or `command-table.ts` for `completion`.     | `src/command-line/commands/command-metadata.test.ts` and the test `help lists every command`                               |
 | An import names its `.ts` extension and uses `import type` for a type. The code has no `enum`, no `namespace`, no `import … = require` and no parameter property. | `npm run typecheck`, with `allowImportingTsExtensions`, `verbatimModuleSyntax` and `erasableSyntaxOnly` in `tsconfig.json` |
 | After each change of the configuration schema, `npm run config-schema` writes `config/schema.json` again.                                                         | the test `config: schema.json is current` in `src/command-line/commands/config.test.ts`                                    |
-| On every recorded scenario, an operator path runs each side effect as often as the legacy path does, and in the same order.                                       | the test `replay 13a` in `src/mastra/workflows/routed-steps-replay.test.ts`                                                |
+| On every recorded scenario, an operator path runs each side effect as often as the legacy path does, and in the same order.                                       | the tests `replay 13a` and `replay 13b` in `src/mastra/workflows/`                                                         |
 
 ## Place exclusions
 

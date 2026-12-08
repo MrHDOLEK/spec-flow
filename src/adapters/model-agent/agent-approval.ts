@@ -4,7 +4,7 @@ import { placeHolds } from '../../actor-callbacks/input-paths.ts';
 import { askOwnerPermission, type PermissionGateRun } from '../../actor-callbacks/owner-permission.ts';
 import { OWNER_AWAY_AT_PERMISSION, OWNER_DENIED, OWNER_INTERRUPTED_CALL } from '../../owner-prompts/permission-reply.ts';
 import type { TurnHost } from '../../core/process-engine/io/index.ts';
-import { CALL_NOT_ALLOWED, type CallVerdict, callQuestion, humanAllows, type ToolCall, WRITE_HAND_OFF } from '../../core/process-engine/values/index.ts';
+import { CALL_NOT_ALLOWED, type CallVerdict, callQuestion, callRefusalText, humanAllows, type ToolCall, WRITE_HAND_OFF } from '../../core/process-engine/values/index.ts';
 import type { Redactor } from '../../lib/secret-redaction/index.ts';
 import { LISTED_TOOL_PREFIX, RUN_SIDE_COMMANDS, type RuleForm, type RulePlaces, ruleForm, toolCallKind } from './agent-tool-rules.ts';
 
@@ -68,7 +68,7 @@ function checkedForm(rules: FormRules, toolName: string, args: Record<string, un
 
 async function refusedCall(rules: FormRules, tool: string, reason: string): Promise<ApprovalVerdict> {
   await rules.run.noteLog(rules.noteActor, `run refused: ${tool}: ${reason}`);
-  return { allowed: false, message: `The run refused this call: ${reason}.` };
+  return { allowed: false, message: callRefusalText(reason) };
 }
 
 export function agentApproval(input: AgentApprovalInput): AgentApproval {
@@ -104,7 +104,7 @@ export function hostApproval(input: HostApprovalInput): AgentApproval {
     const call = { kind: toolCallKind(form.tool), name: form.tool, input: form.input };
     const verdict = await hostVerdict(input, call);
     if (verdict.kind === 'pass') return ALLOWED;
-    if (verdict.kind === 'refuse') return { allowed: false, message: `The run refused this call: ${verdict.reason}.` };
+    if (verdict.kind === 'refuse') return { allowed: false, message: callRefusalText(verdict.reason) };
     return humanVerdict(input, { ...call, moment: 'runner-asks' });
   };
 }

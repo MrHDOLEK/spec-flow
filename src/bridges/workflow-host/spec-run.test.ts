@@ -136,7 +136,7 @@ describe('workflow', () => {
   it("profile: the run hands the wiring's launch policy and SSH key reader to every launch", async () => {
     const record = fakeFlowRecord('ZZ-1');
     const { wired } = wiring(record, new MemoryRunStore());
-    const policy = { home: '/stand-in-home' } as LaunchPolicy;
+    const policy: LaunchPolicy = { ...wired.policy, home: '/stand-in-home' };
     wired.policy = policy;
     wired.sshKey = async (name) => `key of ${name}`;
     const scripted = wired.launch;

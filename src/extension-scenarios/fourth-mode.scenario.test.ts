@@ -41,7 +41,7 @@ describe('fourth permission mode', () => {
     const underNoShell = await beforeCall(withFourth, noShellMode.name).decide('Bash', { command: 'ls' });
 
     expect(underAsk).toMatchObject({ hookSpecificOutput: { permissionDecision: 'allow' } });
-    expect(underNoShell).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: 'The run refused this call: the no-shell mode runs no command.' } });
+    expect(underNoShell).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: 'The engine refused this call: the no-shell mode runs no command.' } });
   });
 
   it('a fourth answer policy defined here turns agent answers off at the legacy actor entry', async () => {

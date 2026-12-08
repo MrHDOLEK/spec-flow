@@ -16,3 +16,7 @@ export type CallVerdict =
   | { readonly kind: 'defer' };
 
 export type CallFacts = { readonly cwd: string };
+
+export function callRefusalText(reason: string): string {
+  return `The engine refused this call: ${reason}.`;
+}

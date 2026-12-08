@@ -491,6 +491,7 @@ describe('stored names', () => {
         'rules.ask',
         'rules.denyRead',
         'engine.operators.routedSteps',
+        'engine.operators.agentTurn',
       ],
       actors: ['analyst', 'researcher', 'architect', 'developer', 'qa', 'critic', 'close', 'postmortem'],
       actor: [

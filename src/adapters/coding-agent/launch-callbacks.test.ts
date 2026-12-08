@@ -120,7 +120,7 @@ describe('callbacks', () => {
     const read = await hook(callbacks, 'PreToolUse')(preToolUse('Read', { file_path: '/tmp/today.sh' }), 'toolu-1', SIGNAL);
 
     expect(read).toMatchObject({
-      hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: `The run refused this call: unlisted is no permission mode of spec-flow: use one of ${specFlow.permissions.map((mode) => mode.name).join(', ')}.` },
+      hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: `The engine refused this call: unlisted is no permission mode of spec-flow: use one of ${specFlow.permissions.map((mode) => mode.name).join(', ')}.` },
     });
   });
 

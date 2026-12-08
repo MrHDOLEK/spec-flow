@@ -4,8 +4,8 @@ export { PATH_TOKENS } from './actor-profile.ts';
 export type { ActorRole } from './actor-roles.ts';
 export { BROWSER_SERVER_NAME } from './browser-server.ts';
 export { CALL_NOT_ALLOWED, callQuestion, humanAllows, shownInput } from './call-questions.ts';
-export type { ContextLimitEnd, SessionStart } from './context-limits.ts';
-export { WRITE_HAND_OFF } from './context-limits.ts';
+export type { ContextLimitEnd, ReachedLimit, SessionStart } from './context-limits.ts';
+export { handOffMarkOf, WRITE_HAND_OFF } from './context-limits.ts';
 export type { DecisionKind } from './decision-kinds.ts';
 export type { BranchFacts, GuardVerdict, OpeningFacts } from './guard-verdicts.ts';
 export type { Answerer, AskedKind, AskedRequest, AwayReason, HumanRequest, PermissionOutcome, PolicyFacts, QuestionsOutcome, RequestOutcome, WordsOutcome } from './human-requests.ts';
@@ -31,6 +31,7 @@ export type { Effort, Runner, RunnerEvent, TokenUsage } from './runner-events.ts
 export { EFFORTS, RUNNERS } from './runner-events.ts';
 export { SANDBOX_KINDS } from './runner-sandbox.ts';
 export type { CallFacts, CallMoment, CallVerdict, ToolCall, ToolCallKind } from './tool-calls.ts';
+export { callRefusalText } from './tool-calls.ts';
 export type { ToldWords } from './told-words.ts';
 export type { TurnEnd, TurnStop } from './turn-ends.ts';
 export { checkWords } from './typed-words.ts';

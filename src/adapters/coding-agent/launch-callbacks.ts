@@ -1,5 +1,5 @@
 import type { HookCallback, HookCallbackMatcher, HookEvent, HookInput, SyncHookJSONOutput } from '@anthropic-ai/claude-agent-sdk';
-import type { ActorRole, CallMoment, CallVerdict, ModeName } from '../../core/process-engine/values/index.ts';
+import { type ActorRole, type CallMoment, type CallVerdict, callRefusalText, type ModeName } from '../../core/process-engine/values/index.ts';
 import { callDecision, modeNamed, unknownMode } from '../../core/process-engine/rules/index.ts';
 import type { ProcessDefinition } from '../../core/process-engine/api/index.ts';
 import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
@@ -81,7 +81,7 @@ async function settle(
   const { run, step } = callbacks;
   if (call.verdict.kind === 'refuse') {
     await run.noteLog(step.noteActor, `run refused: ${call.tool}: ${call.verdict.reason}`);
-    return decided(event, 'deny', `The run refused this call: ${call.verdict.reason}.`);
+    return decided(event, 'deny', callRefusalText(call.verdict.reason));
   }
   if (call.verdict.kind === 'pass') return decided(event, 'allow');
   if (call.verdict.kind === 'defer') return NO_DECISION;

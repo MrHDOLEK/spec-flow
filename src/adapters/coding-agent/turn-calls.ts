@@ -1,6 +1,6 @@
 import type { CanUseTool, HookCallback, HookCallbackMatcher, HookEvent, HookInput, PermissionResult, SyncHookJSONOutput } from '@anthropic-ai/claude-agent-sdk';
 import type { TurnHost } from '../../core/process-engine/io/index.ts';
-import { CALL_NOT_ALLOWED, type CallMoment, type CallVerdict, callQuestion, humanAllows, type ToolCall } from '../../core/process-engine/values/index.ts';
+import { CALL_NOT_ALLOWED, type CallMoment, type CallVerdict, callQuestion, callRefusalText, humanAllows, type ToolCall } from '../../core/process-engine/values/index.ts';
 import type { Redactor } from '../../lib/secret-redaction/index.ts';
 import { toolCallKindOf } from './tool-call-kinds.ts';
 
@@ -19,10 +19,6 @@ export type TurnCallsInput = {
 type Answer = 'allow' | 'deny';
 
 const CALL_WAIT_SECONDS = 24 * 60 * 60;
-
-function refusalText(reason: string): string {
-  return `The run refused this call: ${reason}.`;
-}
 
 function record(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
@@ -50,7 +46,7 @@ function preToolUseOutput(decision: Answer, reason?: string): SyncHookJSONOutput
 const NO_DECISION: SyncHookJSONOutput = {};
 
 async function beforeCall(input: TurnCallsInput, verdict: CallVerdict, id: string, call: ToolCall): Promise<SyncHookJSONOutput> {
-  if (verdict.kind === 'refuse') return preToolUseOutput('deny', refusalText(verdict.reason));
+  if (verdict.kind === 'refuse') return preToolUseOutput('deny', callRefusalText(verdict.reason));
   if (verdict.kind === 'pass') return preToolUseOutput('allow');
   if (verdict.kind === 'defer') return NO_DECISION;
   const answer = await humanAnswer(input, id, call);
@@ -89,7 +85,7 @@ export function turnPermissions(input: TurnCallsInput): CanUseTool {
   return async (tool, toolInput, options): Promise<PermissionResult> => {
     const call = toolCall(tool, toolInput, 'runner-asks');
     const verdict = await input.host.decideCall(call);
-    if (verdict.kind === 'refuse') return { behavior: 'deny', message: refusalText(verdict.reason) };
+    if (verdict.kind === 'refuse') return { behavior: 'deny', message: callRefusalText(verdict.reason) };
     const answer = verdict.kind === 'pass' ? 'allow' : await humanAnswer(input, options.toolUseID, call);
     return answer === 'allow' ? { behavior: 'allow', updatedInput: toolInput } : { behavior: 'deny', message: CALL_NOT_ALLOWED };
   };

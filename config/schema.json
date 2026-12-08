@@ -2065,10 +2065,18 @@
                 "legacy",
                 "engine"
               ]
+            },
+            "agentTurn": {
+              "type": "string",
+              "enum": [
+                "legacy",
+                "engine"
+              ]
             }
           },
           "required": [
-            "routedSteps"
+            "routedSteps",
+            "agentTurn"
           ],
           "additionalProperties": false
         }

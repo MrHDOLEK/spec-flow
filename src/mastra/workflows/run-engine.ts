@@ -20,10 +20,22 @@ import { feedbackFirstLine, feedbackLines } from './note-feedback.ts';
 import { closingActor, QUESTION_ANSWERED, runNote, type ClosingActor } from './run-note.ts';
 import { liveAskRoundOpen, ownerAnswerStop } from './live-ask-round.ts';
 import type { PendingPrompt } from './run-store.ts';
-import { type ActionAttachment, type ActionReport, type ContextLimitEnd, type DeepReadonly, ENGINE_PATH, NO_PROGRESS, type SequenceFacts } from '../../core/process-engine/values/index.ts';
+import {
+  type ActionAttachment,
+  type ActionReport,
+  type CallVerdict,
+  type ContextLimitEnd,
+  type DeepReadonly,
+  ENGINE_PATH,
+  type LaunchLevel,
+  NO_PROGRESS,
+  type SequenceFacts,
+  type TurnEnd,
+} from '../../core/process-engine/values/index.ts';
 import {
   type ActionItemParts,
   actionReportLine,
+  AgentTurn,
   type BranchEnd,
   contextText,
   type Decided,
@@ -31,16 +43,28 @@ import {
   ItemStopped,
   type LoopBranches,
   ONWARD,
+  type OpinionParts,
   RoutedSteps,
+  SecondOpinion,
   type SequenceRecord,
   type StepRoutes,
   stepContext,
+  TaskStep,
+  type TaskWork,
+  TURN_DONE,
+  type TurnFollowing,
   turnFollowUp,
+  type TurnParts,
+  turnSkills,
   withActionItems,
 } from '../../core/process-engine/operators/index.ts';
 import { CLOSE_STEP_ITEMS, type CloseWork, closeSaga } from '../../processes/spec-flow/operators/index.ts';
 import { ARCHIVE_FACT, ARCHIVE_QUESTION, ARCHIVE_YES, archiveDecisionLine, archiveSkippedLine, chosenArchivePlace, CLOSE_SEQUENCE, LOOP_BRANCH, loopBranchName, SPEC_KIT } from '../../processes/spec-flow/values/index.ts';
 import { type ReachedLimit, reachedLimitOf, turnEndOf } from '../../actor-launch/outcome-turn-ends.ts';
+import { LaunchedRunner } from '../../actor-launch/launched-runner.ts';
+import { stepProfile } from '../../actor-profiles/launch-plan.ts';
+import type { TurnHost, TurnRequest } from '../../core/process-engine/io/index.ts';
+import { modeNamed } from '../../core/process-engine/rules/index.ts';
 import { contextLimitLine, handOffQuestion } from '../../processes/spec-flow/values/index.ts';
 import { freshSessionPrompt } from '../../processes/spec-flow/io/index.ts';
 import { interruptedInstruction, OWNER_INTERRUPTED, OWNER_WORDS_DETAIL, resumedStep } from './owner-interrupt.ts';
@@ -97,6 +121,12 @@ export const INTERRUPTED = 'interrupted';
 
 const GO_ON_PROMPT = 'Go on with your step from where you stopped. The run raised your context limit to 95 % of the window.';
 
+const ASKED_EACH: LaunchLevel = 'ask-each';
+
+const LAUNCH_JUDGES_CALLS: CallVerdict = { kind: 'refuse', reason: 'the launch of this turn judges its own calls' };
+
+const LAUNCH_WRITES_HAND_OFF = 'the launch of this turn writes its own hand-off';
+
 function freshStep(step: ActorStep, prompt: string): ActorStep {
   const { resumeSession: _resumeSession, ...fresh } = step;
   return { ...fresh, prompt, contextStart: 'fresh' };
@@ -108,6 +138,10 @@ function outcomeText(outcome: ActorOutcome): string {
 
 function launchEnd(outcome: ActorOutcome): LaunchEnd {
   return outcome.kind === 'interrupted' ? { kind: 'ended', sessionId: outcome.sessionId, text: outcome.text } : outcome;
+}
+
+function endedText(outcome: LaunchEnd): string | undefined {
+  return outcome.kind === 'ended' ? outcome.text : undefined;
 }
 
 function criticAgain(step: ActorStep): ActorStep {
@@ -387,10 +421,11 @@ export class SpecRunEngine {
     }
     this.#inFlight += 1;
     try {
+      if (this.#control.operators.agentTurn === ENGINE_PATH) return await this.#agentTurn(step);
       let current = step;
       for (;;) {
         const outcome = await this.#launchChecked(current);
-        const after = await this.#afterTurn(current, outcome);
+        const after = await this.#afterTurn(current, turnEndOf(outcome), outcome);
         if (after.kind === 'outcome') return after.outcome;
         current = after.step;
       }
@@ -399,8 +434,69 @@ export class SpecRunEngine {
     }
   }
 
-  async #afterTurn(step: ActorStep, outcome: ActorOutcome): Promise<AfterLimit> {
-    const followUp = turnFollowUp(turnEndOf(outcome));
+  async #agentTurn(step: ActorStep): Promise<LaunchEnd> {
+    let launched: LaunchedRunner | undefined;
+    let ended: LaunchEnd | undefined;
+    const parts: TurnParts<ActorStep> = {
+      opening: (turn) => this.#opened(turn),
+      runner: (turn) => {
+        launched = new LaunchedRunner(this.#deps.launch, this.#control, turn);
+        return launched;
+      },
+      request: (turn) => this.#turnRequest(turn),
+      host: (turn) => this.#turnHost(turn),
+      away: async () => {},
+      withdrawn: async () => {},
+      closing: (turn) => this.#closed(turn),
+      following: async (turn, end): Promise<TurnFollowing<ActorStep>> => {
+        if (launched === undefined) throw new Error(`the turn of ${turn.owner} ran no launch`);
+        const after = await this.#afterTurn(turn, end, launched.outcome());
+        if (after.kind === 'again') return { kind: 'again', turn: after.step };
+        ended = after.outcome;
+        return TURN_DONE;
+      },
+    };
+    await new AgentTurn(parts).take(step, new AbortController().signal);
+    if (ended === undefined) throw new Error(`the turn of ${step.owner} ended with no outcome`);
+    return ended;
+  }
+
+  #turnRequest(step: ActorStep): TurnRequest {
+    const control = this.#control;
+    const profile = stepProfile(control.policy, { ...step, specId: control.specId });
+    return {
+      step: step.step,
+      cwd: step.cwd,
+      prompt: step.prompt,
+      profile,
+      launch: modeNamed(control.definition.permissions, control.permissionMode())?.launch ?? ASKED_EACH,
+      skills: turnSkills({ loadsSkills: true }, profile.skills).inRequest,
+      start: step.contextStart ?? 'first',
+      session: step.resumeSession,
+    };
+  }
+
+  #turnHost(step: ActorStep): TurnHost {
+    const control = this.#control;
+    let session = step.resumeSession ?? '';
+    return {
+      sessionStarted: (started) => {
+        session = started;
+        control.sessionStarted(step.owner, started);
+      },
+      appendClaimed: async (document, line) => {
+        await control.writing(document, (recorder) => control.record.noteLog(document, line, recorder));
+        control.wrote(document, line);
+      },
+      askHuman: (questions) => control.askOwner({ owner: step.owner, sessionId: session }, step.noteActor, [...questions]),
+      decideCall: async () => LAUNCH_JUDGES_CALLS,
+      stopRequested: (stop, line, entry) => control.stopRequested(step.noteActor, stop, line, entry),
+      handOff: async () => LAUNCH_WRITES_HAND_OFF,
+    };
+  }
+
+  async #afterTurn(step: ActorStep, end: TurnEnd, outcome: ActorOutcome): Promise<AfterLimit> {
+    const followUp = turnFollowUp(end);
     const turn: TurnText = { sessionId: outcome.sessionId, text: outcomeText(outcome) };
     if (followUp.kind === 'asks-words') return this.#afterInterrupt(step, turn);
     const limit = reachedLimitOf(outcome);
@@ -467,6 +563,15 @@ export class SpecRunEngine {
   }
 
   async #launchChecked(step: ActorStep): Promise<ActorOutcome> {
+    const opened = await this.#opened(step);
+    try {
+      return await this.#deps.launch(this.#control, opened);
+    } finally {
+      await this.#closed(opened);
+    }
+  }
+
+  async #opened(step: ActorStep): Promise<ActorStep> {
     const facts = await this.#control.record.spec();
     const known = this.#control.snapshot.sessions[step.owner];
     this.#control.apply({
@@ -477,12 +582,12 @@ export class SpecRunEngine {
     });
     this.#control.apply({ kind: 'fields-set', fields: { step: step.step } });
     await this.#control.save();
-    try {
-      return await this.#deps.launch(this.#control, { ...step, cwd: step.cwd || facts.repo });
-    } finally {
-      this.#control.sessionClosed(step.owner);
-      await this.#control.settled();
-    }
+    return { ...step, cwd: step.cwd || facts.repo };
+  }
+
+  async #closed(step: ActorStep): Promise<void> {
+    this.#control.sessionClosed(step.owner);
+    await this.#control.settled();
   }
 
   async #guard(actor: string, attempt: () => Promise<GuardResult>): Promise<EngineResult | 'passed'> {
@@ -570,7 +675,22 @@ export class SpecRunEngine {
     return 'critic';
   }
 
+  #entryWorks(actor: Actor, line: string): readonly TaskWork<EngineResult | undefined>[] {
+    return [
+      { run: async () => this.#guardEnd(await this.#guard(actor, () => bumpActor(this.#control.own, actor, 'doing', line))) },
+      {
+        run: async () => {
+          await this.#control.own.moveCard(COLUMNS[actor]);
+          return ONWARD;
+        },
+      },
+    ];
+  }
+
   async #enter(actor: Actor, line: string): Promise<EngineResult | undefined> {
+    if (this.#control.operators.agentTurn === ENGINE_PATH) {
+      return new TaskStep<EngineResult | undefined>(this.#entryWorks(actor, line), undefined).run();
+    }
     const entered = await this.#guard(actor, () => bumpActor(this.#control.own, actor, 'doing', line));
     if (entered !== 'passed' && entered.status === 'suspended') return entered;
     if (entered !== 'passed') return entered.status === 'continue' ? undefined : entered;
@@ -593,6 +713,11 @@ export class SpecRunEngine {
       await this.#control.own.openNote(next, CRITIC_LEVELS[next], TITLES[next]);
     }
     return this.#cycle(next);
+  }
+
+  #guardEnd(guarded: EngineResult | 'passed'): BranchEnd<EngineResult | undefined> {
+    if (guarded === 'passed') return ONWARD;
+    return { kind: 'ended', end: guarded.status === 'continue' ? undefined : guarded };
   }
 
   async #turnAnswering(): Promise<EngineResult | undefined> {
@@ -680,6 +805,7 @@ export class SpecRunEngine {
     if (phase === 'slices') return this.#slicesOutside ? SLICES_DUE : this.#slices(actor);
     if (phase === 'boundary') return this.#boundaryCritics(actor);
     if (phase === 'control') return this.#joinSlices(actor, session);
+    if (phase === 'critic' && this.#control.operators.agentTurn === ENGINE_PATH) return new SecondOpinion(this.#criticOpinion(actor)).opinion();
     if (phase === 'critic') {
       const kind = actor === 'developer' ? 'rounds' : 'critics';
       const guarded = await this.#guard(actor, () => checkLoop(this.#control.own, actor, kind));
@@ -722,6 +848,62 @@ export class SpecRunEngine {
     );
   }
 
+  #criticOpinion(actor: Actor): OpinionParts<LaunchEnd, EngineResult | undefined> {
+    return {
+      due: async () => {
+        const guarded = await this.#guard(actor, () => checkLoop(this.#control.own, actor, actor === 'developer' ? 'rounds' : 'critics'));
+        return guarded === 'passed' ? ONWARD : { kind: 'ended', end: guarded };
+      },
+      asked: async () => {
+        const level = criticLevel(actor, await this.#control.record.noteText(actor));
+        return this.#launch({
+          owner: `${actor}-critic`,
+          noteActor: actor,
+          role: 'critic',
+          step: 'critique',
+          cwd: '',
+          prompt: await this.#prompt(`Level: ${level}. The actor: ${actor}. Read its note with note_read.`),
+        });
+      },
+      findings: endedText,
+      keep: async (findings) => {
+        this.#control.apply({ kind: 'entry-set', field: 'findings', key: actor, entry: findings });
+        await this.#control.save();
+        return undefined;
+      },
+      unheard: (outcome) => this.#outcome(actor, outcome),
+    };
+  }
+
+  #boundaryOpinion(actor: Actor, critic: BoundaryCritic): OpinionParts<LaunchEnd, BranchEnd<EngineResult | undefined>> {
+    const owner = boundaryOwner(critic);
+    return {
+      due: async () => {
+        await this.#control.own.noteLog(actor, `${BOUNDARY_CRITIC_STARTED}: ${critic.name}`);
+        return ONWARD;
+      },
+      asked: async () =>
+        this.#launch({
+          owner,
+          noteActor: actor,
+          role: 'critic',
+          step: 'critique',
+          cwd: '',
+          prompt: await this.#prompt(
+            `Level: hard. The actor: ${actor}. Its feedback names a boundary move. Read its note with note_read, then the spec's ## Plan and the ADR. Your one task: ${critic.task}`,
+          ),
+        }),
+      findings: endedText,
+      keep: async (findings) => {
+        await this.#keepFindings(owner, actor, findings);
+        if (!dueBoundaryCritics(actor, await this.#control.record.noteText(actor)).includes(critic)) return ONWARD;
+        await this.#control.suspend(actor, { stop: 'blocks', detail: `boundary critic ${critic.name} logged no end` });
+        return { kind: 'ended', end: await this.#finishSuspend() };
+      },
+      unheard: async (outcome) => ({ kind: 'ended', end: await this.#outcome(actor, outcome) }),
+    };
+  }
+
   async #keepFindings(owner: string, actor: string, text: string): Promise<void> {
     const critic = BOUNDARY_CRITICS.find((boundary) => boundaryOwner(boundary) === owner);
     if (!critic) {
@@ -736,6 +918,13 @@ export class SpecRunEngine {
 
   async #boundaryCritics(actor: Actor): Promise<EngineResult | undefined> {
     const note = await this.#control.record.noteText(actor);
+    if (this.#control.operators.agentTurn === ENGINE_PATH) {
+      for (const critic of dueBoundaryCritics(actor, note)) {
+        const opinion = await new SecondOpinion(this.#boundaryOpinion(actor, critic)).opinion();
+        if (opinion.kind === 'ended') return opinion.end;
+      }
+      return undefined;
+    }
     for (const critic of dueBoundaryCritics(actor, note)) {
       await this.#control.own.noteLog(actor, `${BOUNDARY_CRITIC_STARTED}: ${critic.name}`);
       const owner = boundaryOwner(critic);

@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TextClock } from '../lib/clock/index.ts';
-import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
+import type { RecordLocks, SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
 import { fieldOf, notePath, type Spec } from '../processes/spec-flow/values/index.ts';
 import { scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
 import { specOf } from '../adapters/spec-files/index.ts';
@@ -29,9 +29,9 @@ const COUNTING_CLOCK: TextClock = {
   today: () => '2026-12-03',
 };
 
-export function folderRecord(specFrontmatter: Record<string, string>): FolderRecord {
+export function folderRecord(specFrontmatter: Record<string, string>, locks?: RecordLocks): FolderRecord {
   const id = specFrontmatter.id ?? 'ZZ-1';
-  const { folder, vaultFolder, specRoot, ports } = scratchFlow({ clock: COUNTING_CLOCK });
+  const { folder, vaultFolder, specRoot, ports } = scratchFlow({ clock: COUNTING_CLOCK, locks });
   ports.place = { ...ports.place, branch: id, branchTag: id };
   const specPath = join(specRoot, `${id}-a-test.md`);
   const frontmatter = ['---', ...Object.entries(specFrontmatter).map(([key, value]) => `${key}: ${value}`), '---'];

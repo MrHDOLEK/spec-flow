@@ -10,7 +10,7 @@ import { gitBranches, gitSpecClosing } from '../adapters/version-history/index.t
 import { KnowledgeSource, vaultKnowledgeRecord } from '../adapters/vault-knowledge/index.ts';
 import { MemoryVersionHistory } from '../core/process-engine/io/version-history.fixture.ts';
 import type { TextClock } from '../lib/clock/index.ts';
-import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
+import type { RecordLocks, SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
 import { BOARD, type BoardLockSettings, boardLockPath, branchTagOf } from '../processes/spec-flow/values/index.ts';
 
 export const SCRATCH_CLOCK: TextClock = {
@@ -28,7 +28,7 @@ export type ScratchFlow = {
 
 export const SMALL_BOARD = '---\nkanban-plugin: basic\n---\n\n## Backlog\n\n## Developer\n\n## QA\n\n## Done\n';
 
-export function scratchFlow(options: { clock?: TextClock; board?: string } = {}): ScratchFlow {
+export function scratchFlow(options: { clock?: TextClock; board?: string; locks?: RecordLocks | undefined } = {}): ScratchFlow {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'spec-run-flow-')));
   const vaultFolder = join(folder, 'vault');
   const specRoot = join(folder, 'specs');
@@ -51,7 +51,7 @@ export function scratchFlow(options: { clock?: TextClock; board?: string } = {})
     },
     clock: options.clock ?? SCRATCH_CLOCK,
     files: new DiskRepositoryFiles(),
-    locks: recordLocks('Manager', boardLock),
+    locks: options.locks ?? recordLocks('Manager', boardLock),
     noteRules: new MarkdownNoteRules(parse(readFileSync(NOTES_LINT_FILE, 'utf8'))),
     specFiles: diskSpecFiles,
     branches: gitBranches,

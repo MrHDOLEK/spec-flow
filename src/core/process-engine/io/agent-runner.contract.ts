@@ -8,6 +8,7 @@ const HANG_UP: TurnStop = { kind: 'abort', by: 'hang-up' };
 const ASK: CallVerdict = { kind: 'ask', source: 'rule' };
 const SITUATIONS = ['ready', 'outdated', 'missing'] as const;
 const NON_EMPTY = /\S/;
+const EARLIER_SESSION = 'earlier-session';
 
 export function turnRequest(cwd: string, profile: ActorProfile): TurnRequest {
   return { step: 'answer', cwd, prompt: 'Say done.', profile, launch: 'judged', skills: [], start: 'first' };
@@ -35,6 +36,15 @@ export function agentRunnerContract(name: string, setUp: RunnerSetUp, request: (
       const end = await runner.start(request(), host, new AbortController().signal);
 
       expect(end).toEqual({ kind: 'ended', session: host.sessions[0], text: 'done' });
+    });
+
+    it('a fresh request starts a new session, not the session it names', async () => {
+      const { runner } = await setUp.build({ kind: 'answers', text: 'done' }, 'ready');
+      const host = new RecordingTurnHost();
+
+      const end = await runner.start({ ...request(), session: EARLIER_SESSION, start: 'fresh' }, host, new AbortController().signal);
+
+      expect([end.session, ...host.sessions]).not.toContain(EARLIER_SESSION);
     });
 
     it('a tool call reaches the host by its kind before the turn ends', async () => {
