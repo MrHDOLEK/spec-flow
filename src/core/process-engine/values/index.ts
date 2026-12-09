@@ -56,3 +56,4 @@ export type { DocumentLine, DocumentLogs } from './document-lines.ts';
 export { resumedTurn } from './resumed-turn.ts';
 export type { WaitingQuestion } from './waiting-question.ts';
 export type { EngineResult } from './engine-result.ts';
+export type { ProgramState } from './program-state.ts';

@@ -1,4 +1,4 @@
-import type { ChosenAnswer, ModeName, PermissionAnswer, ShownPermission, ShownQuestion, TranscriptEvent } from '../values/index.ts';
+import type { ChosenAnswer, ModeName, PermissionAnswer, ProgramState, ShownPermission, ShownQuestion, TranscriptEvent } from '../values/index.ts';
 
 export type HumanControls = { interrupt(asker: string): string; switchMode(): string };
 
@@ -12,6 +12,7 @@ export interface HumanChannel {
   words?(asker: string, signal: AbortSignal): Promise<string>;
   control?(controls: HumanControls): void;
   showMode?(mode: ModeName): void;
+  showState?(state: ProgramState): void;
   close(): void;
   listen?(idle: IdleLine): void;
   print?(line: string): void;

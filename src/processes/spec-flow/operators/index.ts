@@ -9,6 +9,7 @@ export type { RunPlace } from './owner-commands.ts';
 export { ownerCommand } from './owner-commands.ts';
 export type { QueueSuspension } from './prompt-queue.ts';
 export { PromptQueue } from './prompt-queue.ts';
+export { StatusSigns } from './status-signs.ts';
 export type { ProcessRules, RunControlDeps } from './run-control.ts';
 export { RunControl } from './run-control.ts';
 export type { SliceRun } from './spec-run-engine.ts';

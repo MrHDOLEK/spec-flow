@@ -417,6 +417,13 @@ The run opens panels by itself. It needs no configuration.
 
 The panels show the progress log. The full trace of each actor, with its spans and tool calls, is in Studio.
 
+The run also reports its state to the terminal in the OSC 7501 report that Herdr and Rex read. It reports `working`
+while it works and `blocked` while a question or a permission prompt waits. It reports `done` when an actor or a slice
+ends, and `error` when the run fails. The terminal shows the state and plays its own sound, and the run plays none. The
+run sends a report only to a terminal that answers the OSC 7501 query, and never without a TTY or under `serve`.
+`PI_PROGRAM_STATUS=1` sends the reports with no query, and `PI_PROGRAM_STATUS=0` sends none. At its end, the run keeps
+its last state for 2 s before it exits.
+
 ### The server and Studio
 
 `spec-run serve` is a Mastra server on `serve.host` and `serve.port`, by default `127.0.0.1:4112`. It listens on a

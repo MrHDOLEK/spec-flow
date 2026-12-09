@@ -1,4 +1,5 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { createInterface } from 'node:readline';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,7 +9,7 @@ import { installPath } from '#lib/install-root';
 import { ACTORS, notePath } from '#processes/spec-flow/values';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { ACTOR_NAMES, actorProfile, loadConfiguration } from '#adapters/settings-files';
-import { scriptedClaude } from './scripted-claude.fixture.ts';
+import { SIGNS_COMMAND, SIGNS_QUESTION, scriptedClaude } from './scripted-claude.fixture.ts';
 import { COMMIT_IDENTITY } from '#lib/git-commands/commit-identity.fixture.ts';
 
 const CLI = installPath('src', 'cli.ts');
@@ -55,7 +56,53 @@ function specRun(place: StandInPlace, args: string[]): number | null {
   return spawnSync(process.execPath, [CLI, ...args], { cwd: place.repo, env: place.env, stdio: 'ignore', timeout: PROCESS_TEST_MS }).status;
 }
 
+type PlayedCall = { kind: 'tool'; name: string; questions: string[] } | { kind: 'bash'; command: string };
+
+function playedStep(program: string, actor: string): Promise<PlayedCall[]> {
+  const child = spawn(process.execPath, [program], { stdio: ['pipe', 'pipe', 'ignore'] });
+  const played: PlayedCall[] = [];
+  const send = (entry: unknown) => child.stdin.write(`${JSON.stringify(entry)}\n`);
+  const reply = (id: string, response: unknown) => send({ type: 'control_response', response: { subtype: 'success', request_id: id, response } });
+  send({ type: 'control_request', request_id: 'init', request: { subtype: 'initialize', hooks: { PreToolUse: [{ hookCallbackIds: ['hook_0'] }] } } });
+  send({ type: 'user', message: { role: 'user', content: "Run your step from your note's log." } });
+  return new Promise((done) => {
+    createInterface({ input: child.stdout }).on('line', (line) => {
+      const entry = JSON.parse(line);
+      if (entry.type === 'result') {
+        child.stdin.end();
+        done(played);
+        return;
+      }
+      if (entry.type !== 'control_request') return;
+      const request = entry.request;
+      if (request.subtype === 'hook_callback') {
+        played.push({ kind: 'bash', command: request.input.tool_input.command });
+        reply(entry.request_id, { continue: true, hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } });
+        return;
+      }
+      const params = request.message?.params ?? {};
+      if (params.name !== 'spec_context') played.push({ kind: 'tool', name: params.name, questions: (params.arguments?.questions ?? []).map((question: { id: string }) => question.id) });
+      const text = params.name === 'spec_context' ? `actor: ${actor}` : 'ok';
+      reply(entry.request_id, { mcp_response: { result: { content: [{ type: 'text', text }] } } });
+    });
+  });
+}
+
 describe('scripted claude', { timeout: PROCESS_TEST_MS }, () => {
+  it('scripted claude: the signs option asks one question and one Bash call', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'spec-run-signs-'));
+    folders.push(root);
+    const signs = scriptedClaude(join(root, 'signs'), { signs: true });
+    const plain = scriptedClaude(join(root, 'plain'));
+
+    const played = await Promise.all([signs, plain].flatMap((program) => ['analyst', 'researcher'].map((actor) => playedStep(program, actor))));
+
+    const asks = played.map((calls) => calls.filter((call) => call.kind === 'tool' && call.name === 'ask_owner'));
+    const bashes = played.map((calls) => calls.filter((call) => call.kind === 'bash'));
+    expect(asks).toEqual([[{ kind: 'tool', name: 'ask_owner', questions: [SIGNS_QUESTION] }], [], [], []]);
+    expect(bashes).toEqual([[], [{ kind: 'bash', command: SIGNS_COMMAND }], [], []]);
+  });
+
   it('scripted runner writes the notes', () => {
     const place = standInPlace();
     specRun(place, ['board', 'init']);

@@ -1,6 +1,6 @@
 import { type Component, ProcessTerminal, Spacer, type Terminal, Text, TuiMainScreen } from '@earendil-works/pi-tui';
 import type { ExecutionView, ExecutionViewFactory, ViewPrompts } from '#engine/io';
-import { type ModeName, rowWho, type ViewEvent, type ViewRow } from '#engine/values';
+import { type ModeName, type ProgramState, rowWho, type ViewEvent, type ViewRow } from '#engine/values';
 import type { Redactor } from '#lib/secret-redaction';
 import { FixedLine } from './fixed-line.ts';
 import { LiveTranscript } from './live-transcript.ts';
@@ -19,6 +19,7 @@ export type TerminalViewOptions = {
   interrupt?: () => void;
   redactor: Redactor;
   lineOrigin: LineOriginReader;
+  app?: string;
 };
 
 const TICK_MS = 1000;
@@ -118,6 +119,17 @@ class TerminalView implements ExecutionView {
       this.#transcript.take(event);
     }
     this.#tui.requestRender();
+  }
+
+  showState(state: ProgramState): void {
+    if (this.#closed) return;
+    const { app } = this.#options;
+    this.#tui.terminal.setProgramStatus({
+      state: state.state,
+      ...(state.kind ? { kind: state.kind } : {}),
+      ...(app ? { app } : {}),
+      message: this.#redactor.redact(state.text),
+    });
   }
 
   close(): void {

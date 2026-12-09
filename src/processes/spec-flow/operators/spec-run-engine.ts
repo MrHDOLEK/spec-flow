@@ -442,10 +442,12 @@ export class SpecRunEngine<Machine extends RunMachine = RunMachine, Tracing = un
       return { kind: 'suspended', sessionId: '', suspension, text: '' };
     }
     this.#inFlight += 1;
+    this.#control.signs.launchStarted();
     try {
       return await this.#agentTurn(step);
     } finally {
       this.#inFlight -= 1;
+      this.#control.signs.launchEnded();
     }
   }
 
@@ -971,6 +973,7 @@ export class SpecRunEngine<Machine extends RunMachine = RunMachine, Tracing = un
       ...(tracingContext ? { tracingContext } : {}),
     });
     if (outcome.kind === 'ended') {
+      this.#control.signs.finished(slice.name);
       this.#control.apply({ kind: 'entry-changed', field: 'sessions', key: slice.name, changes: { done: true } });
       this.#control.apply({ kind: 'entry-dropped', field: 'findings', key: slice.name });
       this.#control.apply({ kind: 'fields-set', fields: { slicesJoined: false } });
@@ -1065,8 +1068,8 @@ export class SpecRunEngine<Machine extends RunMachine = RunMachine, Tracing = un
     const note = await this.#control.record.noteText(actor);
     const first = feedbackFirstLine(note);
     const own = this.#control.own;
-    if (actor === ACTOR.developer && first.startsWith(NOT_A_FIX)) return this.#enter(ACTOR.architect, first);
-    if (actor === ACTOR.qa && FIX_ROW.test(await this.#deps.specText())) return this.#enter(ACTOR.developer, QA_RED_LINE);
+    if (actor === ACTOR.developer && first.startsWith(NOT_A_FIX)) return this.#handedOn(actor, () => this.#enter(ACTOR.architect, first));
+    if (actor === ACTOR.qa && FIX_ROW.test(await this.#deps.specText())) return this.#handedOn(actor, () => this.#enter(ACTOR.developer, QA_RED_LINE));
     const question = actor === ACTOR.analyst && first.startsWith(QUESTION_ANSWERED);
     if (question || actor === ACTOR.qa) {
       const { reviewsAtEnd } = this.#control.answerPolicy.traits;
@@ -1081,6 +1084,7 @@ export class SpecRunEngine<Machine extends RunMachine = RunMachine, Tracing = un
       const paused = await this.#settlePausedRows(actor);
       if (paused) return paused;
     }
+    this.#control.signs.finished(actor);
     if (question) {
       await own.bump('done', 'doing', first.slice(QUESTION_ANSWERED.length).trim());
       return undefined;
@@ -1091,6 +1095,11 @@ export class SpecRunEngine<Machine extends RunMachine = RunMachine, Tracing = un
       return undefined;
     }
     return this.#enter(after, doneLine(actor, first));
+  }
+
+  #handedOn(actor: Actor, next: () => Promise<EngineResult | undefined>): Promise<EngineResult | undefined> {
+    this.#control.signs.finished(actor);
+    return next();
   }
 
   async #close(): Promise<EngineResult | undefined> {
@@ -1152,6 +1161,7 @@ export class SpecRunEngine<Machine extends RunMachine = RunMachine, Tracing = un
     if (outcome.kind === 'refused') return this.#fail('done', `${outcome.item}: ${outcome.reason}`);
     this.#control.apply({ kind: 'fields-set', fields: { postmortem: step === CLOSING_STEP.close ? 'none' : 'done' } });
     await this.#control.save();
+    this.#control.signs.finished(step);
     return undefined;
   }
 

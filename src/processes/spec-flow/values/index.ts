@@ -31,6 +31,17 @@ export { PROCESS_NAME } from './process-name.ts';
 export { OWNER_KEY_MARK, OWNER_TOLD, OWNER_TOLD_DELIVERED, TOLD_INTRO, toldHash, toldLine } from './told-lines.ts';
 export type { PromptOwner, QueuedPrompt, QueueStop } from './queued-prompts.ts';
 export { QUEUE_STOPS } from './queued-prompts.ts';
+export {
+  END_STATE_HOLD_MS,
+  finishedSign,
+  permissionWaitingSign,
+  questionsWaitingSign,
+  runDoneSign,
+  runFailedSign,
+  runSuspendedSign,
+  wordsWaitingSign,
+  workingSign,
+} from './program-state-texts.ts';
 export { OWNER_AWAY_AT_PERMISSION, OWNER_DENIED, OWNER_INTERRUPTED_CALL, permissionAnswerLine, permissionAskedLine } from './permission-answer-texts.ts';
 export type { BoardLockSettings } from './board-lock.ts';
 export { BOARD, boardLockPath } from './board-lock.ts';
