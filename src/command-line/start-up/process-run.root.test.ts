@@ -67,6 +67,11 @@ function hookedRead(folder: string, path: string) {
   return { type: 'control_request', request: { subtype: 'hook_callback', callback_id: 'hook_0', tool_use_id: 't-read', input } };
 }
 
+function hookedCall(folder: string, tool: string, toolInput: Record<string, unknown>, id: string) {
+  const input = { hook_event_name: 'PreToolUse', session_id: REPLAY_SESSION, transcript_path: '', cwd: folder, permission_mode: 'default', tool_name: tool, tool_input: toolInput, tool_use_id: id };
+  return { type: 'control_request', request: { subtype: 'hook_callback', callback_id: 'hook_0', tool_use_id: id, input } };
+}
+
 function researcherReplay(folder: string, calls: readonly unknown[] = []): string {
   const session = REPLAY_SESSION;
   const lines = [
@@ -92,12 +97,17 @@ function standInComputer(home: string, calls: (folder: string) => readonly unkno
   return { HOME: home, PATH: process.env.PATH, SPEC_RUN_CLAUDE_PATH: box.claude, SPEC_RUN_CLAUDE_HOME: claudeHome, STUB_MODE: 'replay', STUB_REPLAY: researcherReplay(box.folder, calls(box.folder)), STUB_LOG: box.log };
 }
 
-function codingAgentHomes(env: NodeJS.ProcessEnv): readonly unknown[] {
-  const entries = readFileSync(String(env.STUB_LOG), 'utf8')
+function stubEntries(env: NodeJS.ProcessEnv): Record<string, unknown>[] {
+  return readFileSync(String(env.STUB_LOG), 'utf8')
     .split('\n')
     .filter((line) => line.startsWith('{'))
     .map((line) => JSON.parse(line) as Record<string, unknown>);
-  return entries.filter((entry) => 'argv' in entry).map((entry) => entry.home);
+}
+
+function codingAgentHomes(env: NodeJS.ProcessEnv): readonly unknown[] {
+  return stubEntries(env)
+    .filter((entry) => 'argv' in entry)
+    .map((entry) => entry.home);
 }
 
 function codingAgentOffers(env: NodeJS.ProcessEnv) {
@@ -409,6 +419,39 @@ describe('runProcess', () => {
         stored: [['research-lock-free-queues', 'success', REPORT]],
         browserChecks: 0,
         codingAgentOffers: { servers: [[FLOW_SERVER_NAME]], browserWords: [] },
+      });
+    },
+    PROCESS_TEST_MS,
+  );
+
+  it(
+    'research: host changes the kind only',
+    async () => {
+      const home = scratchHome();
+      const calls = (folder: string) => [hookedCall(folder, 'Write', { file_path: join(folder, 'written.txt'), content: 'x' }, 't-write'), hookedCall(folder, 'Bash', { command: 'touch touched.txt' }, 't-bash')];
+      const env = standInComputer(home, calls, 'sandbox:\n  kind: host\n');
+      const printed: string[] = [];
+      let localSandboxes = 0;
+      const table = processTable({
+        tmpRoot: join(home, 'tmp'),
+        localSandbox: (places, sandboxEnv) => {
+          localSandboxes += 1;
+          return unisolatedSandbox(places, sandboxEnv);
+        },
+        model: () => standInModel([[{ text: 'accepted' }]]).model,
+      });
+
+      const result = await runProcess('research', TOPIC, runPlace(env, (line) => printed.push(line)), table);
+
+      const logged = stubEntries(env);
+      const sandboxSettings = logged.flatMap((entry) => (entry.argv as string[] | undefined) ?? []).filter((word) => word.includes('"sandbox"')).map((word) => (JSON.parse(word) as { sandbox: unknown }).sandbox);
+      const hookAnswers = logged.flatMap((entry) => ('replayed' in entry ? [entry.replayed as { hookSpecificOutput?: { permissionDecision: string; permissionDecisionReason: string } }] : [])).flatMap((answer) => (answer.hookSpecificOutput === undefined ? [] : [answer.hookSpecificOutput]));
+      expect({ result, sandboxSettings, localSandboxes, hookAnswers, printed }).toEqual({
+        result: { status: 'success' },
+        sandboxSettings: [{ enabled: false }],
+        localSandboxes: 0,
+        hookAnswers: [expect.objectContaining({ permissionDecision: 'deny', permissionDecisionReason: expect.stringContaining('refuses a write call') }), expect.objectContaining({ permissionDecision: 'deny', permissionDecisionReason: expect.stringContaining('refuses a shell call') })],
+        printed: ['researcher: sandbox: host (the machine setting sandbox.kind)', 'second-model: sandbox: host (the machine setting sandbox.kind)'],
       });
     },
     PROCESS_TEST_MS,

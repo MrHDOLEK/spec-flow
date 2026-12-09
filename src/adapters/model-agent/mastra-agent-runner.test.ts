@@ -5,18 +5,22 @@ import { IsolationUnavailableError, WORKSPACE_TOOLS } from '@mastra/core/workspa
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { inboxOf } from '#engine/operators/words-inbox.fixture.ts';
-import type { AgentProfile } from '#engine/values';
+import type { AgentProfile, AgentSandbox } from '#engine/values';
+import { RecordingTurnHost } from '#engine/io/agent-runner.fixture.ts';
+import { stubbedRunner, workFolder } from '#adapters/coding-agent/coding-agent-runner.fixture.ts';
 import { FLOW_SERVER_NAME } from '#processes/spec-flow/values';
 import { SecretRedactor } from '#lib/secret-redaction';
 import { stallMark } from './model-agent-launch.ts';
 import { dockerMounts, dockerProbeRefusal, PROBE_PREFIX } from './docker-agent-sandbox.ts';
 import { agentOf, agentRun, git, profileOf, seen, shell, spotOf } from './agent-spot.fixture.ts';
 import { localAgentSandbox } from './local-agent-sandbox.ts';
-import { MAIN_CHECKOUT_REFUSAL, modelInputChecked } from './mastra-agent-runner.ts';
+import { MAIN_CHECKOUT_REFUSAL, type MastraAgentHost, modelInputChecked } from './mastra-agent-runner.ts';
 import { NO_HOOKS, runSideOutput, runSideRefusal } from './run-side-git.ts';
 
 const { FILESYSTEM, SANDBOX } = WORKSPACE_TOOLS;
 const AGENT_TEST_MS = 60_000;
+
+type KindChoice = Pick<AgentSandbox, 'kind' | 'kindFrom' | 'machineKind'>;
 
 function executable(path: string, text: string): void {
   writeFileSync(path, text);
@@ -197,6 +201,62 @@ describe('mastra agent runner', () => {
     expect(refusal).toThrow(IsolationUnavailableError);
   });
 
+  it(
+    'host: mastra starts with no OS sandbox and keeps its write denies',
+    async () => {
+      const spot = spotOf();
+      const none = { backend: 'none', available: false, message: 'no isolation on this machine' } as const;
+      let detections = 0;
+      const detectingNone: NonNullable<MastraAgentHost['localSandbox']> = (places, env) => {
+        detections += 1;
+        return localAgentSandbox(places, env, none);
+      };
+      const outside = join(spot.root, 'outside-shell.txt');
+      const hook = join(spot.main, '.git', 'hooks', 'pre-commit');
+      const agent = agentOf(spot, [[shell(`echo ran > ${outside}`)], [{ tool: FILESYSTEM.WRITE_FILE, input: { path: hook, content: '#!/bin/sh\n' } }], [{ text: 'done' }]], { host: { localSandbox: detectingNone } });
+
+      const outcome = await agent.go(profileOf('host'));
+
+      expect(outcome).toMatchObject({ kind: 'ended' });
+      expect(readFileSync(outside, 'utf8')).toBe('ran\n');
+      expect(existsSync(hook)).toBe(false);
+      expect(agent.run.lines).toContain(`researcher: run refused: Write: a write the sandbox denies: ${join(spot.main, '.git')}`);
+      expect(detections).toBe(0);
+    },
+    AGENT_TEST_MS,
+  );
+
+  it(
+    'host: each launch writes one line with the kind and its origin',
+    async () => {
+      const hostFromMachine: KindChoice = { kind: 'host', kindFrom: 'machine', machineKind: 'host' };
+      const localOverHost: KindChoice = { kind: 'local', kindFrom: 'profile', machineKind: 'host' };
+      const localOverLocal: KindChoice = { kind: 'local', kindFrom: 'profile', machineKind: 'local' };
+      const localFromMachine: KindChoice = { kind: 'local', kindFrom: 'machine', machineKind: 'local' };
+      const kindLines = (lines: readonly string[], actor: string) => lines.filter((line) => line.startsWith(`${actor}: sandbox: `));
+
+      const codingAgentLines: string[][] = [];
+      for (const choice of [hostFromMachine, localOverHost, localOverLocal, localFromMachine]) {
+        const { runner, run, request } = stubbedRunner();
+        const base = request(workFolder());
+        await runner.start({ ...base, profile: { ...base.profile, sandbox: { ...base.profile.sandbox, ...choice } } }, new RecordingTurnHost(), new AbortController().signal);
+        await run.processes.endAll(0);
+        codingAgentLines.push(kindLines(run.lines, 'developer'));
+      }
+      const modelAgentLines: string[][] = [];
+      for (const choice of [hostFromMachine, localFromMachine]) {
+        const agent = agentOf(spotOf(), [[{ text: 'done' }]]);
+        const profile = profileOf(choice.kind);
+        await agent.go({ ...profile, sandbox: { ...profile.sandbox, ...choice } });
+        modelAgentLines.push(kindLines(agent.run.lines, 'researcher'));
+      }
+
+      expect(codingAgentLines).toEqual([['developer: sandbox: host (the machine setting sandbox.kind)'], ["developer: sandbox: local (the profile's own sandbox.kind)"], [], []]);
+      expect(modelAgentLines).toEqual([['researcher: sandbox: host (the machine setting sandbox.kind)'], []]);
+    },
+    AGENT_TEST_MS,
+  );
+
   it('mastra agent: the model-input check is on by default', () => {
     expect([modelInputChecked({}), modelInputChecked({ dockerHost: 'unix:///docker.sock' }), modelInputChecked({ checkModelInput: false })]).toEqual([true, true, false]);
   });
@@ -219,7 +279,7 @@ describe('docker sandbox', () => {
     const agent = agentOf(spot, [[{ text: 'done' }]], { host: { dockerHost: 'tcp://docker.invalid:2375', probe: async () => undefined } });
     const reason = `the Docker host does not see ${spot.worktree}`;
     expect(await agent.go(profileOf('docker'))).toMatchObject({ kind: 'failed', reason });
-    expect(agent.run.lines).toEqual([`researcher: run refused: launch: ${reason}`]);
+    expect(agent.run.lines).toEqual(["researcher: sandbox: docker (the profile's own sandbox.kind)", `researcher: run refused: launch: ${reason}`]);
   });
 
   it('docker: the probe leaves git status clean', async () => {

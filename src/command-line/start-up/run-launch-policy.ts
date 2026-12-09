@@ -50,6 +50,6 @@ export function runLaunchPolicy(input: PolicyInput, adapters: WiringAdapters): R
     servers: {},
     languages: configuration.language,
     facts: callTargetFacts.systemCallFacts(versionHistory.gitRead),
-    planner: launchPlanner(adapters),
+    planner: launchPlanner(adapters, env),
   };
 }

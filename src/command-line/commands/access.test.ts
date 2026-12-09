@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { type CliDeps, EXIT, main } from '../../cli.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { SecretRedactor } from '#lib/secret-redaction';
+import { INSTALL_ROOT } from '#lib/install-root';
 import { memoryRunStore } from '#processes/spec-flow/storage/run-store.fixture.ts';
 import { standInClaims } from '../../run-continuity/run-claims.fixture.ts';
 
@@ -92,5 +93,27 @@ describe('access', { timeout: PROCESS_TEST_MS }, () => {
     const listed = JSON.parse(scene.out.join('\n'));
     expect(listed.account).toBe('work');
     expect(listed.settingsDeny).toEqual([{ file: join(scene.home, '.claude-work', 'settings.json'), deny: ['Bash(wget *)'] }]);
+  });
+
+  it('access: names the sandbox kind and its origin', async () => {
+    const scene = accessScene();
+    const userFile = join(scene.home, '.config', 'spec-run', 'config.yaml');
+    const shown = async (actor: string) => {
+      scene.out.length = 0;
+      expect(await main(['access', actor], scene.deps)).toBe(EXIT.done);
+      return scene.out.filter((line) => line.startsWith('sandbox: '));
+    };
+
+    const defaults = await shown('analyst');
+    writeFileSync(userFile, ['sandbox:', '  kind: host', 'actors:', '  developer:', '    sandbox:', '      kind: local', ''].join('\n'));
+    const [machine, profile] = [await shown('analyst'), await shown('developer')];
+    scene.out.length = 0;
+    await main(['access', 'analyst', '--json'], scene.deps);
+    const listed = JSON.parse(scene.out.join('\n'));
+
+    const lineOf = (text: string) => text.replace(/:\d+\)?$/, (end) => end.replace(/\d+/, 'N'));
+    expect(defaults.map(lineOf)).toEqual([`sandbox: local (the machine setting sandbox.kind in ${join(INSTALL_ROOT, 'config', 'defaults.yaml')}:N)`]);
+    expect([...machine, ...profile]).toEqual([`sandbox: host (the machine setting sandbox.kind in ${userFile}:2)`, `sandbox: local (the profile's own sandbox.kind in ${userFile}:6)`]);
+    expect({ sandbox: listed.sandbox, sandboxOrigin: listed.sandboxOrigin }).toEqual({ sandbox: 'host', sandboxOrigin: `the machine setting sandbox.kind in ${userFile}:2` });
   });
 });

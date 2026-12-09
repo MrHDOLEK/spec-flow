@@ -1,7 +1,6 @@
 import type { PermissionMode } from '#engine/rules';
 import { BOUNDARY_AS_ROOT } from '../values/index.ts';
-
-const ROOT_UID = 0;
+import { ROOT_UID } from './sandbox-kind-refusal.ts';
 
 export const boundaryMode: PermissionMode = {
   name: 'boundary',

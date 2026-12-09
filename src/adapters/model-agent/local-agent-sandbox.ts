@@ -72,3 +72,8 @@ export function localAgentSandbox(places: AgentPlaces, env: Environment, detecte
   });
   return { sandbox, writeDenies: [...writeDenies, profilePath], readsHostFiles: detected.backend === 'seatbelt' };
 }
+
+export function hostAgentSandbox(places: AgentPlaces, env: Environment): LocalSandboxChoice {
+  const sandbox = new LocalSandbox({ workingDirectory: places.worktree, isolation: 'none', env: { ...env, TMPDIR: places.tmp } });
+  return { sandbox, writeDenies: localWriteDenies(places), readsHostFiles: false };
+}

@@ -19,7 +19,7 @@ export type RunLaunchPolicy = LaunchPolicy<BrowserConfig>;
 
 const launchPlanner = launchPlannerOf<BrowserConfig>({
   definition: specFlow,
-  uid: () => process.getuid?.(),
+  machine: () => ({ uid: process.getuid?.() }),
   facts: (policy, step, places, plugins) => {
     const git = launchGitFacts(step.cwd, policy.home);
     return {

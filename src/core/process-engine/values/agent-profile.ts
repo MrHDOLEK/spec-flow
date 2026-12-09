@@ -1,9 +1,9 @@
 import type { Effort, Runner } from './runner-events.ts';
-import type { SandboxKind } from './runner-sandbox.ts';
+import type { MachineSandboxKind, SandboxKind, SandboxKindOrigin } from './runner-sandbox.ts';
 
 export type AgentPrompt = { brief: string; references: string[] };
 
-export type AgentSandbox = { kind: SandboxKind; write: string[]; read: string[]; denyRead: string[]; denyWrite: string[]; domains: string[] };
+export type AgentSandbox = { kind: SandboxKind; kindFrom: SandboxKindOrigin; machineKind: MachineSandboxKind; write: string[]; read: string[]; denyRead: string[]; denyWrite: string[]; domains: string[] };
 
 export type AgentCredentials = { sshKey?: string; ghLogin?: string };
 

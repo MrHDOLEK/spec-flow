@@ -81,6 +81,8 @@ rules:
 accounts:
   default: {}
 docker: {}
+sandbox:
+  kind: local
 auto:
   waitFor:
     - "scope"
@@ -132,7 +134,6 @@ actors:
     deny: []
     ask: []
     sandbox:
-      kind: local
       write:
         - "{worktree}/docs/specs"
       read:
@@ -188,7 +189,6 @@ actors:
     deny: []
     ask: []
     sandbox:
-      kind: local
       write:
         - "{tmp}"
       read:
@@ -266,7 +266,6 @@ actors:
     deny: []
     ask: []
     sandbox:
-      kind: local
       write:
         - "{worktree}/docs/specs"
         - "{worktree}/docs/ADR"
@@ -359,7 +358,6 @@ actors:
     deny: []
     ask: []
     sandbox:
-      kind: local
       write:
         - "{worktree}"
         - "{git}"
@@ -436,7 +434,6 @@ actors:
     deny: []
     ask: []
     sandbox:
-      kind: local
       write:
         - "{worktree}/docs/specs"
         - "{tmp}"
@@ -498,7 +495,6 @@ actors:
     deny: []
     ask: []
     sandbox:
-      kind: local
       write:
         - "{tmp}"
       read:
@@ -553,7 +549,6 @@ actors:
     deny: []
     ask: []
     sandbox:
-      kind: local
       write:
         - "{worktree}"
         - "{repository}"
@@ -605,7 +600,6 @@ actors:
     deny: []
     ask: []
     sandbox:
-      kind: local
       write:
         - "{repository}"
         - "{git}"

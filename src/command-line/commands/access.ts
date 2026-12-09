@@ -18,7 +18,7 @@ function textLines(list: AccessList): string[] {
     `account: ${list.account}`,
     ...(list.model === undefined ? [] : [`model: ${list.model}`]),
     ...(list.effort === undefined ? [] : [`effort: ${list.effort}`]),
-    `sandbox: ${list.sandbox}`,
+    `sandbox: ${list.sandbox} (${list.sandboxOrigin})`,
     `permission mode: ${list.permissionMode}`,
     ...(list.refused === undefined ? [] : [`refused at launch: ${list.refused}`]),
     listText('tools', list.tools),

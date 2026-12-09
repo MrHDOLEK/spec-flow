@@ -1,4 +1,4 @@
-import type { AgentProfile, ModeName } from '#engine/values';
+import type { AgentProfile, MachineFacts, ModeName } from '#engine/values';
 import type { LanguageSettings } from '../values/index.ts';
 import type { PermissionMode } from '#engine/rules';
 import type { ModeLists, PlannedLaunch, PlanPolicy, ProfilePolicy, ProfileStep } from '../values/index.ts';
@@ -11,7 +11,7 @@ export type PlanRequest = {
   profile: AgentProfile;
   sshAgentSocket?: string | undefined;
   permissionMode?: ModeName | undefined;
-  uid?: number | undefined;
+  machine?: MachineFacts | undefined;
   definition?: ModeLists<PermissionMode> | undefined;
 };
 

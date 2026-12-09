@@ -77,7 +77,10 @@ function sdkServers(planned: PlannedOptions['servers'], servers: SdkServers): Re
   return chosen;
 }
 
+const SANDBOX_OFF: SandboxSettings = { enabled: false };
+
 export function sdkSandbox(sandbox: PlannedOptions['sandbox']): SandboxSettings {
+  if (sandbox.kind === 'host') return { ...SANDBOX_OFF };
   return {
     enabled: true,
     failIfUnavailable: true,

@@ -25,6 +25,7 @@ export {
   WORK_SECTION,
 } from './hand-off-texts.ts';
 export { BOUNDARY_AS_ROOT, isModeSwitchLine, modeSwitchLine } from './permission-mode-texts.ts';
+export { dockerOnRunner, HOST_AS_ROOT } from './sandbox-kind-texts.ts';
 export type { ActionOutcome, RowResult } from './record-results.ts';
 export type { BumpStatus, SpecFacts } from './spec-facts.ts';
 export { PROCESS_NAME } from './process-name.ts';

@@ -35,6 +35,8 @@ export type { SubjectForm } from './subject-form.ts';
 export type { Effort, Runner, RunnerEvent, TokenUsage } from './runner-events.ts';
 export { EFFORTS, RUNNERS } from './runner-events.ts';
 export { SANDBOX_KINDS } from './runner-sandbox.ts';
+export type { MachineSandboxKind, SandboxKind } from './runner-sandbox.ts';
+export { sandboxKindLine, sandboxKindOrigin } from './sandbox-kind-lines.ts';
 export type { CallFacts, CallMoment, CallVerdict, ToolCall, ToolCallKind } from './tool-calls.ts';
 export { callRefusalText } from './tool-calls.ts';
 export type { ToldWords } from './told-words.ts';

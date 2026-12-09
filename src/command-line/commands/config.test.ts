@@ -77,7 +77,8 @@ describe('config', { timeout: PROCESS_TEST_MS }, () => {
     expect(configuration.serve).toEqual({ host: '127.0.0.1', port: 4112, answerWaitMinutes: 30 });
     expect(configuration.docker).toEqual({});
     const analyst = actorProfile(configuration, 'analyst');
-    expect([analyst.runner, analyst.account, analyst.sandbox.kind, analyst.model, analyst.effort, analyst.browser.hosts]).toEqual(['claude-code', 'default', 'local', undefined, undefined, []]);
+    expect([analyst.runner, analyst.account, analyst.sandbox.kind, analyst.model, analyst.effort, analyst.browser.hosts]).toEqual(['claude-code', 'default', undefined, undefined, undefined, []]);
+    expect(configuration.sandbox).toEqual({ kind: 'local' });
     const developer = actorProfile(configuration, 'developer');
     expect([developer.model, developer.effort]).toEqual(['opus', 'high']);
   });

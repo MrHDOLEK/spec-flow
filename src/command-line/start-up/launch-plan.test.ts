@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
@@ -7,26 +7,36 @@ import { describe, expect, it } from 'vitest';
 import { decideCall } from '#processes/spec-flow/rules';
 import { COMMIT_CHECK, policyPlace, SYSTEM_CALL_FACTS } from '#adapters/call-target-facts/call-policy.fixture.ts';
 import { startCommitRules } from '#adapters/call-target-facts';
-import { FLOW_SERVER_NAME } from '#processes/spec-flow/values';
+import { dockerOnRunner, FLOW_SERVER_NAME, HOST_AS_ROOT } from '#processes/spec-flow/values';
+import { research } from '#processes/research/dsl';
+import { BROWSING_ROLE, MODEL_RUNNER, RESEARCH_ROLES, RESEARCH_RUNNERS } from '#processes/research/api';
+import type { AgentProfile, MachineFacts } from '#engine/values';
 import { agentProfile, loadConfiguration } from '#adapters/settings-files';
 import { claudeHome } from '#adapters/coding-agent/claude-home.fixture.ts';
 import { gitRead } from '#adapters/version-history';
 import { INSTALL_ROOT } from '#lib/install-root';
-import { planOptions } from '#adapters/coding-agent';
+import { launchCallbacks, planOptions } from '#adapters/coding-agent';
+import { callbackRun } from '#processes/spec-flow/operators/callback-run.fixture.ts';
+import { specFlow } from '#processes/spec-flow/dsl';
+import type { ModeName } from '#engine/values';
 import { launchPlanner, type RunLaunchPolicy } from './launch-planner.ts';
 import { wiringAdapters } from './wiring-adapters.ts';
+import { researchProfiles } from './research-launch.ts';
 
 const REPOSITORY = INSTALL_ROOT;
 
 const ADAPTERS = await wiringAdapters();
 
-function plannedClose(actor: 'close' | 'critic' | 'qa' | 'analyst' = 'close', prepare: (place: ReturnType<typeof policyPlace>) => void = () => {}) {
+type Configuration = ReturnType<typeof loadConfiguration>['configuration'];
+
+type Planned = { profile: AgentProfile; configuration: Configuration; planner?: RunLaunchPolicy['planner'] | undefined; machine?: MachineFacts | undefined; role?: 'actor' | 'critic' | 'close' };
+
+function plannedLaunch({ profile, configuration, planner = launchPlanner(ADAPTERS, {}), machine, role = 'actor' }: Planned, prepare: (place: ReturnType<typeof policyPlace>) => void = () => {}) {
   const place = policyPlace();
   prepare(place);
-  const { configuration } = loadConfiguration({ home: join(REPOSITORY, 'no-home'), cwd: '/', env: {} });
-  const home = claudeHome(agentProfile(configuration, actor).plugins.map((name) => ({ name, enabled: true })));
+  const home = claudeHome(profile.plugins.map((name) => ({ name, enabled: true })));
   const policy: RunLaunchPolicy = {
-    profile: () => agentProfile(configuration, actor),
+    profile: () => profile,
     places: () => ({ '{tmp}': place.tmp, '{worktree}': place.worktree, '{git}': join(place.repository, '.git'), '{repository}': place.repository, '{notes}': place.notes }),
     removeTmp: () => {},
     home: place.home,
@@ -39,10 +49,17 @@ function plannedClose(actor: 'close' | 'critic' | 'qa' | 'analyst' = 'close', pr
     servers: {},
     languages: configuration.language,
     facts: SYSTEM_CALL_FACTS,
-    planner: launchPlanner(ADAPTERS),
+    planner,
   };
-  const step = actor === 'critic' ? { specId: 'ZZ-1', owner: 'developer', noteActor: 'developer', role: 'critic' as const, cwd: place.worktree } : { specId: 'ZZ-1', owner: actor, noteActor: actor, role: actor === 'close' ? ('close' as const) : ('actor' as const), cwd: place.worktree };
-  const plan = policy.planner.plan(policy, step, { profile: policy.planner.profile(policy, step) });
+  const step = role === 'critic' ? { specId: 'ZZ-1', owner: 'developer', noteActor: 'developer', role, cwd: place.worktree } : { specId: 'ZZ-1', owner: profile.name, noteActor: profile.name, role, cwd: place.worktree };
+  const plan = policy.planner.plan(policy, step, { profile: policy.planner.profile(policy, step), ...(machine === undefined ? {} : { machine }) });
+  return { place, home, policy, plan };
+}
+
+function plannedClose(actor: 'close' | 'critic' | 'qa' | 'analyst' = 'close', prepare: (place: ReturnType<typeof policyPlace>) => void = () => {}) {
+  const { configuration } = loadConfiguration({ home: join(REPOSITORY, 'no-home'), cwd: '/', env: {} });
+  const role = actor === 'critic' ? 'critic' : actor === 'close' ? 'close' : 'actor';
+  const { place, home, policy, plan } = plannedLaunch({ profile: agentProfile(configuration, actor), configuration, role }, prepare);
   if ('refused' in plan) throw new Error(plan.refused);
   return { place, home, plan, options: planOptions(plan, createSdkMcpServer({ name: FLOW_SERVER_NAME, tools: [] }), policy.servers) };
 }
@@ -110,5 +127,120 @@ describe('profile: launch plan', () => {
     expect(gitRead(join(repository, 'docs'), ['rev-parse', '--show-toplevel'])).toMatch(/spec-run-planted-/);
     execFileSync('git', ['-C', repository, 'status', '--porcelain'], { stdio: 'ignore' });
     expect(existsSync(marker)).toBe(true);
+  });
+});
+
+const RESEARCH_NAMES = { runners: RESEARCH_RUNNERS, roles: RESEARCH_ROLES, modelRunner: MODEL_RUNNER, browsingRole: BROWSING_ROLE };
+
+function userConfiguration(userText: string): Configuration {
+  return loadConfiguration({ home: join(REPOSITORY, 'no-home'), cwd: '/', env: {} }, { userText }).configuration;
+}
+
+function refusalOf(planned: Planned): string | undefined {
+  const { plan } = plannedLaunch(planned);
+  return 'refused' in plan ? plan.refused : undefined;
+}
+
+describe('sandbox kind: launch refusals', () => {
+  it('host: refuses as root or under sudo before the first turn', () => {
+    const configuration = userConfiguration('sandbox:\n  kind: host\n');
+    const developer = agentProfile(configuration, 'developer');
+    const researchPlanner = launchPlanner(ADAPTERS, {}, { definition: research, systemPrompt: () => '', browserFolder: () => undefined });
+    const launches = [
+      { profile: developer, configuration },
+      { profile: { ...developer, runner: 'mastra-agent' as const }, configuration },
+      ...researchProfiles(configuration, RESEARCH_NAMES).map(({ profile }) => ({ profile, configuration, planner: researchPlanner })),
+    ];
+
+    const refusals = launches.map((launch) => [{ uid: 0 }, { uid: 501, sudoUser: 'owner' }, { uid: 501 }].map((machine) => refusalOf({ ...launch, machine })));
+    const underSudo = refusalOf({ profile: developer, configuration, planner: launchPlanner(ADAPTERS, { SUDO_USER: 'owner' }) });
+
+    expect(refusals).toEqual(launches.map(() => [HOST_AS_ROOT, HOST_AS_ROOT, undefined]));
+    expect(underSudo).toBe(HOST_AS_ROOT);
+  });
+
+  it('sandbox kind: docker on claude-code refuses before the first turn', () => {
+    const configuration = userConfiguration('actors:\n  developer:\n    sandbox:\n      kind: docker\n');
+    const developer = agentProfile(configuration, 'developer');
+
+    const refusals = [developer, { ...developer, runner: 'mastra-agent' as const }].map((profile) => refusalOf({ profile, configuration, machine: { uid: 501 } }));
+
+    expect(refusals).toEqual([dockerOnRunner('developer', 'claude-code'), undefined]);
+    expect(refusals[0]).toMatch(/developer.*claude-code/);
+  });
+});
+
+const OUTSIDE_FILE = 'sf4-outside.txt';
+
+function withRules(profile: AgentProfile, kind: AgentProfile['sandbox']['kind'], allow: readonly string[], deny: readonly string[] = []): AgentProfile {
+  return { ...profile, allow: [...profile.allow, ...allow], deny: [...profile.deny, ...deny], sandbox: { ...profile.sandbox, kind } };
+}
+
+function linkedHome(place: ReturnType<typeof policyPlace>) {
+  symlinkSync(place.home, join(place.worktree, 'link'));
+}
+
+function plannedCalls(profile: AgentProfile, configuration: Configuration) {
+  const { place, plan } = plannedLaunch({ profile, configuration, machine: { uid: 501 } }, linkedHome);
+  if ('refused' in plan) throw new Error(plan.refused);
+  return { place, plan };
+}
+
+async function ownerSees(plan: { calls: Parameters<typeof launchCallbacks>[0]['policy'] }, mode: ModeName, tool: string, input: Record<string, unknown>): Promise<string> {
+  const run = callbackRun('allow');
+  const callbacks = launchCallbacks({ run, step: { owner: 'developer', noteActor: 'developer', role: 'actor', step: 'work' }, policy: plan.calls, sessionId: () => 's-1', permissionMinutes: 10, mode, definition: specFlow, written: () => [] });
+  const pre = callbacks.hooks.PreToolUse?.[0]?.hooks[0];
+  if (pre === undefined) throw new Error('no PreToolUse callback');
+  const output = await pre({ session_id: 's-1', transcript_path: '/tmp/t.jsonl', cwd: '/tmp', tool_use_id: 'toolu-1', hook_event_name: 'PreToolUse', tool_name: tool, tool_input: input }, 'toolu-1', { signal: new AbortController().signal });
+  const decision = (output as { hookSpecificOutput?: { permissionDecision?: string } }).hookSpecificOutput?.permissionDecision ?? 'none';
+  return run.lines.some((line) => line.includes('permission asked')) ? `${decision} asked` : decision;
+}
+
+describe('sandbox kind: host write guard', () => {
+  it("host: a write tool outside the run's folder asks the owner in every mode", async () => {
+    const configuration = userConfiguration('sandbox:\n  kind: host\n');
+    const { place, plan } = plannedCalls(withRules(agentProfile(configuration, 'developer'), 'host', ['Write(~/**)']), configuration);
+    const writes = [
+      ['Write', { file_path: join(place.home, OUTSIDE_FILE), content: 'x' }],
+      ['Write', { file_path: join(place.worktree, 'link', OUTSIDE_FILE), content: 'x' }],
+    ] as const;
+
+    const seen: string[] = [];
+    for (const mode of ['ask', 'auto', 'boundary'] as const) for (const [tool, input] of writes) seen.push(await ownerSees(plan, mode, tool, input));
+
+    expect(decideCall('Write', writes[0][1], plan.callPolicy)).toEqual({ kind: 'ask', source: 'rule' });
+    expect(seen).toEqual(Array(6).fill('allow asked'));
+  });
+
+  it("host: a write inside the run's folder keeps the allow list verdict", () => {
+    const configuration = userConfiguration('sandbox:\n  kind: host\n');
+    const developer = agentProfile(configuration, 'developer');
+    const verdicts = (['host', 'local'] as const).map((kind) => {
+      const { place, plan } = plannedCalls(withRules(developer, kind, ['Edit({worktree}/**)']), configuration);
+      return [decideCall('Edit', { file_path: join(place.worktree, 'src', 'a.ts'), old_string: 'a', new_string: 'b' }, plan.callPolicy), decideCall('Write', { file_path: join(place.home, OUTSIDE_FILE), content: 'x' }, plan.callPolicy), plan.callPolicy.host] as const;
+    });
+
+    expect(verdicts.map(([inside]) => inside)).toEqual([{ kind: 'pass' }, { kind: 'pass' }]);
+    expect(verdicts[1]).toEqual([{ kind: 'pass' }, { kind: 'ask', source: 'unlisted' }, undefined]);
+  });
+
+  it('host: deny, denyRead and denyWrite still refuse', () => {
+    const repository = mkdtempSync(join(tmpdir(), 'spec-run-host-deny-'));
+    mkdirSync(join(repository, '.git'));
+    writeFileSync(join(repository, '.spec-run.yaml'), 'actors:\n  developer:\n    sandbox:\n      denyWrite:\n        - "{worktree}/vendor"\n');
+    const configuration = loadConfiguration({ home: join(REPOSITORY, 'no-home'), cwd: repository, env: {} }, { userText: 'sandbox:\n  kind: host\n' }).configuration;
+    const { place, plan } = plannedCalls(withRules(agentProfile(configuration, 'developer'), 'host', ['Write({worktree}/**)', 'Edit({worktree}/**)', 'Read(~/**)'], ['Write({worktree}/denied.txt)']), configuration);
+    mkdirSync(join(place.worktree, 'vendor'));
+    symlinkSync(join(place.worktree, 'vendor'), join(place.worktree, 'linked'));
+
+    const verdicts = [
+      decideCall('Write', { file_path: join(place.worktree, 'denied.txt'), content: 'x' }, plan.callPolicy),
+      decideCall('Read', { file_path: join(place.home, '.ssh', 'id_ed25519') }, plan.callPolicy),
+      decideCall('Edit', { file_path: join(place.worktree, 'vendor', 'a.ts'), old_string: 'a', new_string: 'b' }, plan.callPolicy),
+      decideCall('Edit', { file_path: join(place.worktree, 'linked', 'a.ts'), old_string: 'a', new_string: 'b' }, plan.callPolicy),
+    ];
+
+    expect(verdicts.map((verdict) => verdict.kind)).toEqual(['refuse', 'refuse', 'refuse', 'refuse']);
+    expect(verdicts.slice(2)).toEqual(Array(2).fill(expect.objectContaining({ kind: 'refuse', reason: expect.stringContaining(`a denyWrite path: ${join(place.worktree, 'vendor')}`) })));
   });
 });

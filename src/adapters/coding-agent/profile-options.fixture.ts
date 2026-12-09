@@ -1,6 +1,6 @@
 import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import type { PermissionMode } from '#engine/rules';
-import type { AgentProfile, ModeName } from '#engine/values';
+import type { AgentProfile, MachineFacts, ModeName } from '#engine/values';
 import { specFlow } from '#processes/spec-flow/dsl';
 import { plannedOptions } from '#processes/spec-flow/rules';
 import type { ConfiguredServer, ModeLists } from '#processes/spec-flow/values';
@@ -18,7 +18,7 @@ export type ProfileLaunch = {
   servers: Readonly<Record<string, ConfiguredServer>>;
   sshAgentSocket?: string | undefined;
   permissionMode?: ModeName | undefined;
-  uid?: number | undefined;
+  machine?: MachineFacts | undefined;
   definition?: ModeLists<PermissionMode> | undefined;
 };
 
@@ -39,7 +39,7 @@ export function launchedProfileOptions(launch: ProfileLaunch): { options: Profil
     definition: launch.definition ?? specFlow,
     sshAgentSocket: launch.sshAgentSocket,
     permissionMode: launch.permissionMode,
-    uid: launch.uid ?? process.getuid?.(),
+    machine: launch.machine ?? { uid: process.getuid?.() },
   });
   if ('refused' in planned) return planned;
   const plan = { profile: launch.profile, options: planned, additionalDirectories: [], systemPrompt: '', browser: browserHandle(launch.browserServer) };

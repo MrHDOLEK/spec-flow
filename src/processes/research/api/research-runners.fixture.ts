@@ -19,7 +19,7 @@ function standInProfile(name: string): AgentProfile {
     allow: [],
     deny: [],
     ask: [],
-    sandbox: { kind: 'local', write: [], read: [], denyRead: [], denyWrite: [], domains: [] },
+    sandbox: { kind: 'local', kindFrom: 'machine', machineKind: 'local', write: [], read: [], denyRead: [], denyWrite: [], domains: [] },
     browser: { hosts: [] },
     toolServers: [],
     plugins: [],
