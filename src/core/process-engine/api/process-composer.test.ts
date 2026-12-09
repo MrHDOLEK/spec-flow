@@ -49,7 +49,7 @@ describe('process composer', () => {
 
     const definition = composer.compose();
 
-    expect(Object.keys(definition.settings)).toEqual(['auto', 'context', 'language', 'environment', 'rules', 'probe', 'permissions']);
+    expect(Object.keys(definition.settings)).toEqual(['auto', 'context', 'language', 'environment', 'sandbox', 'rules', 'probe', 'permissions']);
   });
 
   it('a settings part listed twice is refused', () => {

@@ -1,12 +1,12 @@
 import { errorText } from '#lib/error-text';
-import type { AgentProfile, PathPlaces } from '#engine/values';
+import type { AgentProfile, MachineFacts, PathPlaces } from '#engine/values';
 import type { LanguageSettings, LaunchFacts, PlannedLaunch, ProfileStep } from '../values/index.ts';
 import { launchPlan, stepProfile } from '../rules/index.ts';
 import type { BrowserHandle, LaunchPlan, LaunchPlanner, LaunchPolicy, PlanRequest } from './launch-planner.port.ts';
 
 export type PlannerParts<Browser> = {
   readonly definition: NonNullable<PlanRequest['definition']>;
-  uid(): number | undefined;
+  machine(): MachineFacts;
   facts(policy: LaunchPolicy<Browser>, step: ProfileStep, places: PathPlaces, plugins: readonly string[]): LaunchFacts;
   systemPrompt(profile: AgentProfile, languages: LanguageSettings): string;
   browser(policy: LaunchPolicy<Browser>, step: ProfileStep, planned: PlannedLaunch): BrowserHandle<Browser> | undefined;
@@ -28,7 +28,7 @@ export function launchPlannerOf<Browser>(parts: PlannerParts<Browser>): LaunchPl
       places,
       facts: parts.facts(policy, step, places, request.profile.plugins),
       definition: request.definition ?? parts.definition,
-      uid: request.uid ?? parts.uid(),
+      machine: request.machine ?? parts.machine(),
     });
     if ('refused' in planned) return planned;
     const prompt = promptText(() => parts.systemPrompt(planned.profile, policy.languages));

@@ -5,7 +5,7 @@ import { launchCallbacks } from './launch-callbacks.ts';
 import type { LaunchPlan } from '#processes/spec-flow/io';
 import { launchOptions, modeOptions, planOptions, type ProfileOptions } from './profile-options.ts';
 import type { ToolServerContext, TurnHost, TurnRequest } from '#engine/io';
-import { type AgentProfile, subjectTraceMetadata, type TurnEnd, turnStopOf } from '#engine/values';
+import { type AgentProfile, sandboxKindLine, subjectTraceMetadata, type TurnEnd, turnStopOf } from '#engine/values';
 import {
   type ActorOutcome,
   FLOW_SERVER_NAME,
@@ -151,6 +151,8 @@ async function launchCodingAgent(run: CodingAgentRun, step: CodingStep, request:
   }
   const { prepared: planned, account } = ready;
   const { plan } = planned;
+  const kindLine = sandboxKindLine(plan.profile.sandbox);
+  if (kindLine !== undefined) await run.noteLog(step.noteActor, kindLine);
   if (plan.browser) run.browsers?.add(plan.browser);
   limit = launchLimit(run, step, { account: account.name, model: plan.profile.model }, () => abort.abort());
   const callbacks = launchCallbacks({

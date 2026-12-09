@@ -125,5 +125,5 @@ export function actorProfile(configuration: RunConfiguration, actor: ActorName, 
 }
 
 export function agentProfile(configuration: RunConfiguration, actor: ActorName, slice?: string): AgentProfile {
-  return agentProfileOf(actorProfile(configuration, actor, slice));
+  return agentProfileOf(actorProfile(configuration, actor, slice), configuration.sandbox.kind);
 }

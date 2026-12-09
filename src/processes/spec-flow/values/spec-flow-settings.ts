@@ -6,7 +6,7 @@ export type ActorName = (typeof ACTOR_NAMES)[number];
 
 const actorSandbox = z
   .object({
-    kind: z.enum(SANDBOX_KINDS),
+    kind: z.enum(SANDBOX_KINDS).optional(),
     write: placedPaths,
     read: placedPaths,
     denyRead: placedPaths,

@@ -24,7 +24,7 @@ export type {
   ViewEvent,
   ViewRow,
 } from '../values/index.ts';
-export { checkWords, contextOf, LINE_TAKEN } from '../values/index.ts';
+export { checkWords, contextOf, LINE_TAKEN, sandboxKindOrigin } from '../values/index.ts';
 export type { DocumentCommands, ExecutionViewFactory, HumanChannel, HumanControls, LiveExecutions } from '../io/index.ts';
 export type { Language } from '../values/index.ts';
 export { liveExecutionsOver } from './live-executions.ts';

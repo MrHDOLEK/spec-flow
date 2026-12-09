@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Environment } from '#lib/child-environment';
 import { type ActorContext, type ActorName, actorOperationsFor } from '#processes/spec-flow/api';
-import { type AgentProfile, BROWSER_SERVER_NAME, type ModeName, type TurnRole } from '#engine/api';
+import { type AgentProfile, BROWSER_SERVER_NAME, type ModeName, sandboxKindOrigin, type TurnRole } from '#engine/api';
 import { type ConfiguredServer, FLOW_SERVER_NAME, type LaunchPlan, type ProfileStep } from '#processes/spec-flow/api';
 import { specFlow } from '#processes/spec-flow/dsl';
 import { notesPlace, runLaunchPolicy, stepPlaces } from './run-launch-policy.ts';
@@ -12,6 +12,7 @@ import { homeOf } from './home-folder.ts';
 import { type WiringAdapters, wiringAdapters } from './wiring-adapters.ts';
 
 type RunConfiguration = import('#adapters/settings-files').RunConfiguration;
+type Origins = ReturnType<typeof import('#adapters/settings-files').loadConfiguration>['origins'];
 
 type ServerEntry = { name: string; kind: string; tools?: string[] };
 
@@ -26,6 +27,7 @@ export type AccessList = {
   model?: string;
   effort?: string;
   sandbox: string;
+  sandboxOrigin: string;
   permissionMode: string;
   tools: string[];
   allow: string[];
@@ -144,6 +146,11 @@ function accountClaudeHome(configuration: RunConfiguration, account: string, pla
   return 'home' in chosen ? chosen.home : places.defaultHome;
 }
 
+function kindOrigin({ name, sandbox }: AgentProfile, origins: Origins): string {
+  const key = sandbox.kindFrom === 'profile' ? `actors.${name}.sandbox.kind` : 'sandbox.kind';
+  return sandboxKindOrigin(sandbox.kindFrom, origins.get(key)?.at(-1)?.place);
+}
+
 function modeText(mode: ModeName, { modeOptions }: Pick<AccessAdapters, 'modeOptions'>): string {
   const options = modeOptions(mode, specFlow);
   const skips = options.allowDangerouslySkipPermissions ? ' with allowDangerouslySkipPermissions' : '';
@@ -154,7 +161,7 @@ export async function accessList(place: AccessPlace, actor: ActorName): Promise<
   const home = homeOf(place.env);
   const loaded = await accessAdapters();
   const adapters = loaded.wiring;
-  const { configuration } = adapters.settingsFiles.loadConfiguration({ home, cwd: place.cwd, env: place.env });
+  const { configuration, origins } = adapters.settingsFiles.loadConfiguration({ home, cwd: place.cwd, env: place.env });
   const repository = repositoryPath(place.env);
   const input = { configuration, env: place.env, home, repository };
   const policy = { ...runLaunchPolicy(input, adapters), places: (step: ProfileStep) => stepPlaces(step, notesPlace(input, adapters), TMP_TOKEN, adapters) };
@@ -171,6 +178,7 @@ export async function accessList(place: AccessPlace, actor: ActorName): Promise<
     ...(profile.model === undefined ? {} : { model: profile.model }),
     ...(profile.effort === undefined ? {} : { effort: profile.effort }),
     sandbox: profile.sandbox.kind,
+    sandboxOrigin: kindOrigin(profile, origins),
     permissionMode: modeText(configuration.permissions.start, loaded),
     tools: profile.tools,
     allow: profile.allow,

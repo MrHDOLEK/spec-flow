@@ -24,6 +24,8 @@ function placedAll(paths: readonly string[], places: PathPlaces, home: string): 
 export function placedSandbox(sandbox: AgentSandbox, places: PathPlaces, home: string): AgentSandbox {
   return {
     kind: sandbox.kind,
+    kindFrom: sandbox.kindFrom,
+    machineKind: sandbox.machineKind,
     write: placedAll(sandbox.write, places, home),
     read: placedAll(sandbox.read, places, home),
     denyRead: placedAll(sandbox.denyRead, places, home),

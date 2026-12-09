@@ -9,7 +9,7 @@ import { callbackRun } from '#processes/spec-flow/operators/callback-run.fixture
 import { callJudgeOf, SYSTEM_CALL_FACTS } from '#adapters/call-target-facts/call-policy.fixture.ts';
 import { inboxOf } from '#engine/operators/words-inbox.fixture.ts';
 import { developerProfile } from '#adapters/coding-agent/launch-policy.fixture.ts';
-import type { AgentProfile, RunnerEvent } from '#engine/values';
+import type { AgentProfile, RunnerEvent, SandboxKind } from '#engine/values';
 import type { RunnerStep } from '#engine/io';
 import { SecretRedactor } from '#lib/secret-redaction';
 import { placedProfile } from '#processes/spec-flow/rules';
@@ -46,9 +46,10 @@ export function spotOf(): Spot {
   return spot;
 }
 
-export function profileOf(kind: 'local' | 'docker' = 'local'): AgentProfile {
+export function profileOf(kind: SandboxKind = 'local'): AgentProfile {
   const profile = developerProfile();
-  return { ...profile, name: 'researcher', runner: 'mastra-agent', sandbox: { ...profile.sandbox, kind } };
+  const kindFrom = kind === profile.sandbox.machineKind ? profile.sandbox.kindFrom : 'profile';
+  return { ...profile, name: 'researcher', runner: 'mastra-agent', sandbox: { ...profile.sandbox, kind, kindFrom } };
 }
 
 export function agentRun(redactor = new SecretRedactor(), inbox = inboxOf({})) {

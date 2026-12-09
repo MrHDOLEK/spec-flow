@@ -228,7 +228,8 @@ Two more processes and one adapter sit beside the spec flow:
   `researcher` and `secondModel`. Each holds `runner`, `account`, and optional `model` and `effort`, as an actor's
   profile does. The research definition lists the block with `settings`, and `config/defaults.yaml` holds its defaults.
 - `researchProfile` in `research-launch.ts` builds each profile from its block. Research fixes the tools, the rules and
-  the sandbox of each profile.
+  the sandbox places of each profile. Each profile takes the machine setting `sandbox.kind`
+  ([ADR_0006](docs/ADR/ADR_0006.md)).
 - `ResearchLaunchRun` in `research-launch-run.ts` answers `CodingAgentRun` and `ModelAgentRun`, the run ports of the
   adapters `coding-agent` and `model-agent`, as `LocalRunMachine` does for the spec flow.
 - `turnRunners` runs each research profile on `CodingAgentRunner` or `mastraTurnRunner`, by its `runner` key. By
@@ -322,9 +323,10 @@ and ask the owner once. `CodingAgentRunner` takes the skills and the launch leve
 request starts a new session.
 
 `MastraAgentHost.localSandbox` and `ResearchChoices.localSandbox` take a stand-in sandbox, such as `unisolatedSandbox` of
-the adapter `model-agent`. Only tests pass them. So production always builds the real sandbox with `localAgentSandbox`,
-which refuses a machine with no seatbelt and no bubblewrap. No check refuses a production import of a fixture, so the
-reviewer holds this rule.
+the adapter `model-agent`. Only tests pass them. So under the sandbox kind `local`, production always builds the real
+sandbox with `localAgentSandbox`, which refuses a machine with no seatbelt and no bubblewrap. Under the kind `host`,
+production builds `hostAgentSandbox`, which runs with no OS sandbox and keeps the write denies
+([ADR_0006](docs/ADR/ADR_0006.md)). No check refuses a production import of a fixture, so the reviewer holds this rule.
 
 The engine's `values` layer holds the one hand-off mark `handOffMarkOf` and the one refusal text `callRefusalText`.
 Check 11 refuses a runner word such as `claude`, `mastra` or `mcp` in an engine name, and no place exclusion skips the

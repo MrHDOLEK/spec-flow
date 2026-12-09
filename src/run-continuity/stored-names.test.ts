@@ -511,6 +511,7 @@ describe('stored names', () => {
         'secrets.checkModelInput',
         'accounts.*.home',
         'docker.host',
+        'sandbox.kind',
         'auto.waitFor',
         'telemetry.otlp.endpoint',
         'telemetry.otlp.protocol',

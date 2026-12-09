@@ -1,5 +1,5 @@
 import { modeNamed, pathInside, type PermissionMode, unknownMode } from '#engine/rules';
-import { type AgentProfile, BROWSER_SERVER_NAME, type ModeName } from '#engine/values';
+import { type AgentProfile, BROWSER_SERVER_NAME, type MachineFacts, type ModeName } from '#engine/values';
 import {
   type ClaudeHomeFacts,
   type ConfiguredServer,
@@ -14,6 +14,7 @@ import {
 import { META_TOOLS } from './call-decision.ts';
 import { DEFAULT_PERMISSIONS } from './permission-defaults.ts';
 import { plannedSandbox } from './profile-sandbox.ts';
+import { sandboxKindRefusal } from './sandbox-kind-refusal.ts';
 import { sandboxReachRefusal } from './sandbox-reach.ts';
 
 export type OptionsInput = {
@@ -28,7 +29,7 @@ export type OptionsInput = {
   definition: ModeLists<PermissionMode>;
   sshAgentSocket?: string | undefined;
   permissionMode?: ModeName | undefined;
-  uid: number | undefined;
+  machine: MachineFacts;
 };
 
 const ANY_DEPTH = '**';
@@ -93,8 +94,10 @@ export function plannedOptions(input: OptionsInput): PlannedOptions | { refused:
   const name = input.permissionMode ?? DEFAULT_PERMISSIONS.start;
   const mode = modeNamed(definition.permissions, name);
   if (mode === undefined) return { refused: unknownMode(definition, name) };
-  const asRoot = mode.refusal({ uid: input.uid });
+  const asRoot = mode.refusal(input.machine);
   if (asRoot !== undefined) return { refused: asRoot };
+  const kindRefusal = sandboxKindRefusal(profile, input.machine);
+  if (kindRefusal !== undefined) return { refused: kindRefusal };
   const readsSecret = readSecretRefusal(input);
   if (readsSecret !== undefined) return { refused: readsSecret };
   const reach = sandboxReachRefusal({ domains: profile.sandbox.domains, allow: profile.allow, home: input.claudeFacts.settings });

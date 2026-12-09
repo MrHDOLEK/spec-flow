@@ -1,4 +1,4 @@
-import { type AgentProfile, BROWSER_SERVER_NAME, type ModeName, type PathPlaces } from '#engine/values';
+import { type AgentProfile, BROWSER_SERVER_NAME, type MachineFacts, type ModeName, type PathPlaces } from '#engine/values';
 import type { PermissionMode } from '#engine/rules';
 import type { CallPolicy, LaunchFacts, ModeLists, PlannedLaunch, PlanPolicy, ProfilePolicy, ProfileStep } from '../values/index.ts';
 import { callJudge } from './call-decision.ts';
@@ -15,8 +15,12 @@ export type PlanInput = {
   definition: ModeLists<PermissionMode>;
   sshAgentSocket?: string | undefined;
   permissionMode?: ModeName | undefined;
-  uid: number | undefined;
+  machine: MachineFacts;
 };
+
+function hostWrites(profile: AgentProfile, places: PathPlaces): NonNullable<CallPolicy['host']> {
+  return { writes: [...new Set([places['{worktree}'], places['{tmp}'], ...profile.sandbox.write])], denyWrites: profile.sandbox.denyWrite };
+}
 
 export function stepProfile(policy: ProfilePolicy, step: ProfileStep): AgentProfile {
   return placedProfile(policy.profile(profileChoice(step)), policy.places(step), policy.home);
@@ -44,7 +48,7 @@ export function launchPlan(policy: PlanPolicy, step: ProfileStep, input: PlanInp
     definition: input.definition,
     sshAgentSocket,
     permissionMode: input.permissionMode,
-    uid: input.uid,
+    machine: input.machine,
   });
   if ('refused' in options) return options;
   const callPolicy: CallPolicy = {
@@ -61,6 +65,7 @@ export function launchPlan(policy: PlanPolicy, step: ProfileStep, input: PlanInp
     commits: policy.commits,
     urlTargets: urlTargetsOf(profileChoice(step).actor),
     facts: policy.facts,
+    ...(profile.sandbox.kind === 'host' ? { host: hostWrites(profile, places) } : {}),
   };
   return { profile, options, additionalDirectories: [policy.skillsFolder], sshAgentSocket, servesBrowser, callPolicy, calls: callJudge(callPolicy) };
 }

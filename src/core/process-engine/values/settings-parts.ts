@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { PATH_TOKENS } from './agent-profile.ts';
 import { DECISION_KINDS } from './decision-kinds.ts';
 import { LANGUAGES } from './languages.ts';
+import { MACHINE_SANDBOX_KINDS } from './runner-sandbox.ts';
 
 export type SettingsShape = Readonly<Record<string, z.ZodType>>;
 
@@ -44,6 +45,11 @@ export const ENGINE_SETTINGS = {
     })
     .strict(),
   environment: settingNames,
+  sandbox: z
+    .object({
+      kind: z.enum(MACHINE_SANDBOX_KINDS),
+    })
+    .strict(),
   rules: z
     .object({
       deny: settingNames,

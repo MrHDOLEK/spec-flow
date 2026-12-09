@@ -74,6 +74,22 @@
       },
       "additionalProperties": false
     },
+    "sandbox": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "local",
+            "host"
+          ]
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    },
     "auto": {
       "type": "object",
       "properties": {
@@ -444,7 +460,8 @@
                   "type": "string",
                   "enum": [
                     "local",
-                    "docker"
+                    "docker",
+                    "host"
                   ]
                 },
                 "write": {
@@ -484,7 +501,6 @@
                 }
               },
               "required": [
-                "kind",
                 "write",
                 "read",
                 "denyRead",
@@ -654,7 +670,8 @@
                   "type": "string",
                   "enum": [
                     "local",
-                    "docker"
+                    "docker",
+                    "host"
                   ]
                 },
                 "write": {
@@ -694,7 +711,6 @@
                 }
               },
               "required": [
-                "kind",
                 "write",
                 "read",
                 "denyRead",
@@ -864,7 +880,8 @@
                   "type": "string",
                   "enum": [
                     "local",
-                    "docker"
+                    "docker",
+                    "host"
                   ]
                 },
                 "write": {
@@ -904,7 +921,6 @@
                 }
               },
               "required": [
-                "kind",
                 "write",
                 "read",
                 "denyRead",
@@ -1074,7 +1090,8 @@
                   "type": "string",
                   "enum": [
                     "local",
-                    "docker"
+                    "docker",
+                    "host"
                   ]
                 },
                 "write": {
@@ -1114,7 +1131,6 @@
                 }
               },
               "required": [
-                "kind",
                 "write",
                 "read",
                 "denyRead",
@@ -1284,7 +1300,8 @@
                   "type": "string",
                   "enum": [
                     "local",
-                    "docker"
+                    "docker",
+                    "host"
                   ]
                 },
                 "write": {
@@ -1324,7 +1341,6 @@
                 }
               },
               "required": [
-                "kind",
                 "write",
                 "read",
                 "denyRead",
@@ -1494,7 +1510,8 @@
                   "type": "string",
                   "enum": [
                     "local",
-                    "docker"
+                    "docker",
+                    "host"
                   ]
                 },
                 "write": {
@@ -1534,7 +1551,6 @@
                 }
               },
               "required": [
-                "kind",
                 "write",
                 "read",
                 "denyRead",
@@ -1704,7 +1720,8 @@
                   "type": "string",
                   "enum": [
                     "local",
-                    "docker"
+                    "docker",
+                    "host"
                   ]
                 },
                 "write": {
@@ -1744,7 +1761,6 @@
                 }
               },
               "required": [
-                "kind",
                 "write",
                 "read",
                 "denyRead",
@@ -1914,7 +1930,8 @@
                   "type": "string",
                   "enum": [
                     "local",
-                    "docker"
+                    "docker",
+                    "host"
                   ]
                 },
                 "write": {
@@ -1954,7 +1971,6 @@
                 }
               },
               "required": [
-                "kind",
                 "write",
                 "read",
                 "denyRead",
@@ -2139,6 +2155,7 @@
     "secrets",
     "accounts",
     "docker",
+    "sandbox",
     "auto",
     "telemetry",
     "context",

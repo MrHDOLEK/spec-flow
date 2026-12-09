@@ -31,7 +31,7 @@ const replay = async () => {
     if (line.trim() === '') continue;
     const entry = JSON.parse(line);
     if (entry.type === 'control_response') continue;
-    if (entry.type === 'control_request') await ask(entry.request);
+    if (entry.type === 'control_request') note({ replayed: (await ask(entry.request)).response ?? null });
     else write(entry);
   }
 };

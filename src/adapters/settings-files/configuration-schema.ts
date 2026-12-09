@@ -60,10 +60,10 @@ const ADAPTER_SETTINGS = {
 
 const { notes, secrets, accounts, docker, telemetry, serve } = ADAPTER_SETTINGS;
 const PROCESS_SETTINGS = { ...ENGINE_SETTINGS, ...SPEC_FLOW_SETTINGS, ...RESEARCH_SETTINGS, permissions: permissionSettings(PERMISSION_MODES) };
-const { auto, context, limits, commits, language, permissions, environment, rules, actors, ...addedSettings } = PROCESS_SETTINGS;
+const { auto, context, limits, commits, language, permissions, environment, sandbox, rules, actors, ...addedSettings } = PROCESS_SETTINGS;
 
 export const configurationSchema = z
-  .object({ notes, secrets, accounts, docker, auto, telemetry, context, serve, limits, commits, language, permissions, environment, rules, actors, ...addedSettings })
+  .object({ notes, secrets, accounts, docker, sandbox, auto, telemetry, context, serve, limits, commits, language, permissions, environment, rules, actors, ...addedSettings })
   .strict();
 
 export type RunConfiguration = z.infer<typeof configurationSchema>;

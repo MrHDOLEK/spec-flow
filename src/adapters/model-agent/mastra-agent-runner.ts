@@ -9,7 +9,7 @@ import type { PermissionGateRun } from '#processes/spec-flow/io';
 import { type TakingInbox, toldWordsTaker } from '#engine/operators';
 import { errorText } from '#lib/error-text';
 import type { Environment } from '#lib/child-environment';
-import { type AgentProfile, type PathPlaces, type RunnerEvent, subjectTraceMetadata, type TokenUsage, type TurnStop, turnStopOf } from '#engine/values';
+import { type AgentProfile, type PathPlaces, type RunnerEvent, sandboxKindLine, subjectTraceMetadata, type TokenUsage, type TurnStop, turnStopOf } from '#engine/values';
 import type { StepRunner, CallHost, RunnerOutcome, RunnerStep } from '#engine/io';
 import { type CallFactsReader, type CallJudge, SPEC_TRACE_KEY, TOLD_INTRO } from '#processes/spec-flow/values';
 import type { Redactor } from '#lib/secret-redaction';
@@ -19,7 +19,7 @@ import { handOffApproval, handOffProcessor } from './mastra-hand-off.ts';
 import { ModelInputCheck, OutputRedaction, ToldWordsProcessor } from './agent-processors.ts';
 import { containerProbe, dockerAgentSandbox, dockerConnection, dockerProbeRefusal, type WorktreeProbe } from './docker-agent-sandbox.ts';
 import { type ListedServer, listedServerTools } from './listed-servers.ts';
-import { ACCEPTED_RISK_LINE, type AgentPlaces, type LocalSandboxChoice, localAgentSandbox, localWriteDenies } from './local-agent-sandbox.ts';
+import { ACCEPTED_RISK_LINE, type AgentPlaces, hostAgentSandbox, type LocalSandboxChoice, localAgentSandbox, localWriteDenies } from './local-agent-sandbox.ts';
 import { configuredRemotes, globalHooksPath, type RunSideGit, recordedGitDir, runSideRefusal, runSideTools } from './run-side-git.ts';
 
 export const STATE_FOLDER = ['.local', 'state', 'spec-run'];
@@ -102,6 +102,12 @@ function agentPlaces(launch: MastraAgentLaunch, step: TurnStep): AgentPlaces {
 }
 
 async function sandboxed(launch: MastraAgentLaunch, step: TurnStep, places: AgentPlaces): Promise<Sandboxed | { refused: string }> {
+  const kindLine = sandboxKindLine(step.profile.sandbox);
+  if (kindLine !== undefined) await launch.run.noteLog(step.stage, kindLine);
+  if (step.profile.sandbox.kind === 'host') {
+    const host = hostAgentSandbox(places, launch.env);
+    return { sandbox: host.sandbox, writeDenies: host.writeDenies, allowedPaths: [places.tmp], close: async () => {} };
+  }
   if (step.profile.sandbox.kind === 'local') {
     const local = (launch.host.localSandbox ?? localAgentSandbox)(places, launch.env);
     if (local.readsHostFiles) await launch.run.noteLog(step.stage, ACCEPTED_RISK_LINE);

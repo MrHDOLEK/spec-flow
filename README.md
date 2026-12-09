@@ -174,7 +174,8 @@ spec-run account list
   `anthropic/claude-sonnet-5-5`. Export the provider's key (`ANTHROPIC_API_KEY`) in the shell that starts `spec-run`,
   because no secret name passes a model key. Under `sandbox.kind: local` on macOS, the agent can read host files, and
   the run logs `accepted risk: Mastra agent reads host files`.
-- Docker: set `sandbox.kind: docker` in a profile. The run reaches the engine at `docker.host`, else `DOCKER_HOST`.
+- Docker: set `sandbox.kind: docker` in a `mastra-agent` profile. The run reaches the engine at `docker.host`, else
+  `DOCKER_HOST`.
 - Telemetry: set `telemetry.otlp`, as [Configure it](#configure-it) shows.
 - Codex: Codex is a client of the flow, not an actor. Run `codex login`. Codex reaches the flow through `spec-run mcp`
   and the skill copy in `~/.agents/skills/spec-flow`.
@@ -392,7 +393,8 @@ judges each call first:
 
 The sandbox limits hold in every mode, because the operating system enforces them. Bash commands write only to the
 profile's `sandbox.write` folders and reach only the hosts in its `domains`. `git push`, `git fetch`, `git ls-remote`
-and `gh` run outside the sandbox, and the PreToolUse hook judges each of them.
+and `gh` run outside the sandbox, and the PreToolUse hook judges each of them. Under the sandbox kind `host`, no
+operating system sandbox runs, as [The sandbox kind](#the-sandbox-kind) says.
 
 Use `boundary` only on a machine that holds nothing else, such as a WSL instance. As root, the run refuses `boundary`:
 the configuration check refuses it, Shift+Tab skips it, and the launch fails. A new mode applies from the next launch
@@ -613,7 +615,7 @@ Each profile holds these keys:
 - `runner`: `claude-code` or `mastra-agent`. `account`, and optional `model` and `effort`.
 - `prompt.brief` and `prompt.references`: file names under `prompts/briefs/` and `prompts/references/`.
 - `tools`, `allow`, `deny`, `ask`: the tool rules.
-- `sandbox`: `kind` (`local` or `docker`), `write`, `read`, `denyRead`, `denyWrite`, `domains`.
+- `sandbox`: an optional `kind` (`local`, `docker` or `host`), `write`, `read`, `denyRead`, `denyWrite`, `domains`.
 - `browser.hosts`, `mcpServers`, `plugins`, `skills`, `environment`. `browser.hosts` cannot hold `*`, the entry that
   only research uses for the public web.
 - `credentials`: `sshKey` and `ghLogin`, read from the secret source.
@@ -621,6 +623,30 @@ Each profile holds these keys:
 Profile paths take the tokens `{tmp}`, `{worktree}`, `{git}`, `{repository}` and `{notes}`.
 
 The two research profiles hold fewer keys, as [Run a research](#run-a-research) says.
+
+### The sandbox kind
+
+The top-level `sandbox.kind` is the machine setting: `local` or `host`. The defaults set `local`. A profile without its
+own `sandbox.kind` takes the machine setting, and research's two profiles always take it. Only the user file sets
+either key. A repository file that names one fails with `repository files may only narrow`, and no environment
+variable sets one.
+
+Use `host` only on a virtual machine that is itself the isolation boundary ([ADR_0006](docs/ADR/ADR_0006.md)). Under
+`host`:
+
+- No operating system sandbox runs. A shell command on the allow list can write, read and reach anything the user can,
+  the user file included. Keep the shell allow list short.
+- With the mode `boundary`, every shell call that no rule refuses or asks about runs unconfined, listed or not.
+  There, a short allow list protects nothing.
+- A write tool outside `{worktree}`, `{tmp}` and the profile's `sandbox.write` asks you in every mode. The run denies a
+  write tool into `sandbox.denyWrite`.
+- The run refuses to start an agent as root or under `sudo`.
+
+The run refuses a `claude-code` profile with `kind: docker` before its first turn. Each launch under `host`, or with a
+profile kind of its own, writes one note line with the kind and its origin. `spec-run access <actor>` shows the same.
+
+`spec-run serve` and Studio read the kind when they start, so restart them after a change. Before you go back to an
+older `spec-run`, remove the top-level `sandbox` key and every `kind: host`, because the older schema refuses both.
 
 | Environment variable                                                             | Sets                                                                             |
 | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |

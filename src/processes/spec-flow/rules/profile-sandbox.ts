@@ -21,6 +21,7 @@ export function plannedSandbox(input: SandboxInput): PlannedSandbox {
   const { sandbox } = input;
   const toolReads = [...homeToolReads(input.home), ...CLAUDE_HOME_READS.map((parts) => join(input.claudeHome, ...parts))];
   return {
+    kind: sandbox.kind,
     write: [...sandbox.write],
     denyWrite: unique([...sandbox.denyWrite, ...input.policyPaths]),
     denyRead: unique([input.home, ...sandbox.denyRead, ...input.secretPaths]),

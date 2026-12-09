@@ -73,13 +73,24 @@ describe('profile', () => {
   it('profile: ask and auto never hand Claude Code a bypass, boundary does, and boundary refuses root', () => {
     const home = claudeHome(DEFAULT_PLUGINS);
     const shown = (built: ProfileOptions) => JSON.stringify({ ...built, mcpServers: undefined });
-    const auto = options(launchedProfileOptions(launch('architect', home, { permissionMode: 'auto', uid: 501 })));
+    const auto = options(launchedProfileOptions(launch('architect', home, { permissionMode: 'auto', machine: { uid: 501 } })));
     expect(auto.permissionMode).toBe('auto');
     expect(shown(auto)).not.toMatch(/bypassPermissions|allowDangerouslySkipPermissions/);
-    const boundary = options(launchedProfileOptions(launch('architect', home, { permissionMode: 'boundary', uid: 501 })));
+    const boundary = options(launchedProfileOptions(launch('architect', home, { permissionMode: 'boundary', machine: { uid: 501 } })));
     expect([boundary.permissionMode, boundary.allowDangerouslySkipPermissions]).toEqual(['bypassPermissions', true]);
-    expect(launchedProfileOptions(launch('architect', home, { permissionMode: 'boundary', uid: 0 }))).toEqual({ refused: BOUNDARY_AS_ROOT });
-    expect(options(launchedProfileOptions(launch('architect', home, { permissionMode: 'auto', uid: 0 }))).permissionMode).toBe('auto');
+    expect(launchedProfileOptions(launch('architect', home, { permissionMode: 'boundary', machine: { uid: 0 } }))).toEqual({ refused: BOUNDARY_AS_ROOT });
+    expect(options(launchedProfileOptions(launch('architect', home, { permissionMode: 'auto', machine: { uid: 0 } }))).permissionMode).toBe('auto');
+  });
+
+  it('host: claude-code starts with the SDK sandbox off', () => {
+    const home = claudeHome(DEFAULT_PLUGINS);
+    const local = launch('architect', home);
+    const host = { ...local, profile: { ...local.profile, sandbox: { ...local.profile.sandbox, kind: 'host' as const } } };
+
+    const [hostSandbox, localSandbox] = [host, local].map((chosen) => options(launchedProfileOptions(chosen)).sandbox);
+
+    expect(hostSandbox).toEqual({ enabled: false });
+    expect(localSandbox).toMatchObject({ enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false });
   });
 
   it('profile: a mode that the definition does not list stops the start with the names of its modes', () => {

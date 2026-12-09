@@ -82,7 +82,9 @@ const ROLE_SHAPES: Readonly<Record<ResearchRole, Pick<AgentProfile, 'tools' | 'a
 
 const BROWSING_SHAPE: Pick<AgentProfile, 'toolServers' | 'browser'> = { toolServers: [FLOW_SERVER_NAME, BROWSER_SERVER_NAME], browser: { hosts: [ANY_PUBLIC_HOST] } };
 
-function researchProfile(configuration: RunConfiguration, role: ResearchRole, research: ResearchProcess): AgentProfile {
+type ResearchProfileNames = Pick<ResearchProcess, 'runners' | 'roles' | 'modelRunner' | 'browsingRole'>;
+
+function researchProfile(configuration: RunConfiguration, role: ResearchRole, research: ResearchProfileNames): AgentProfile {
   const { runner, account, model, effort } = configuration.research[role];
   const name = research.runners[role];
   const browses = role === research.browsingRole && runner === research.modelRunner;
@@ -96,7 +98,7 @@ function researchProfile(configuration: RunConfiguration, role: ResearchRole, re
     prompt: { brief: name, references: [] },
     deny: [...configuration.rules.deny],
     ask: [...configuration.rules.ask],
-    sandbox: { kind: 'local', write: [], read: ['{worktree}', '{tmp}'], denyRead: [...configuration.rules.denyRead], denyWrite: [], domains: [] },
+    sandbox: { kind: configuration.sandbox.kind, kindFrom: 'machine', machineKind: configuration.sandbox.kind, write: [], read: ['{worktree}', '{tmp}'], denyRead: [...configuration.rules.denyRead], denyWrite: [], domains: [] },
     browser: { hosts: [] },
     plugins: [],
     skills: [],
@@ -108,7 +110,7 @@ function researchProfile(configuration: RunConfiguration, role: ResearchRole, re
 
 type RoleProfile = { readonly role: ResearchRole; readonly profile: AgentProfile };
 
-function researchProfiles(configuration: RunConfiguration, research: ResearchProcess): readonly RoleProfile[] {
+export function researchProfiles(configuration: RunConfiguration, research: ResearchProfileNames): readonly RoleProfile[] {
   return research.roles.map((role) => ({ role, profile: researchProfile(configuration, role, research) }));
 }
 
@@ -123,7 +125,7 @@ function researchPolicy(place: ResearchLaunchPlace, configuration: RunConfigurat
       if (profile === undefined) throw new Error(`research has no profile for ${choice.actor}`);
       return profile;
     },
-    planner: launchPlanner(adapters, { definition: research.definition, systemPrompt: (profile) => research.systemPrompt(profile.name), browserFolder: () => undefined }),
+    planner: launchPlanner(adapters, env, { definition: research.definition, systemPrompt: (profile) => research.systemPrompt(profile.name), browserFolder: () => undefined }),
   };
 }
 

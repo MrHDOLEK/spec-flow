@@ -1,3 +1,4 @@
+import type { Environment } from '#lib/child-environment';
 import { specFlow } from '#processes/spec-flow/dsl';
 import { type LaunchPolicy, launchPlannerOf } from '#processes/spec-flow/api';
 import type { WiringAdapters } from './wiring-adapters.ts';
@@ -20,11 +21,11 @@ function specFlowPlanning({ promptFiles, agentBrowser }: Pick<WiringAdapters, 'p
   };
 }
 
-export function launchPlanner(adapters: PlannerAdapters, planning: PlannedProcess = specFlowPlanning(adapters)): RunLaunchPolicy['planner'] {
+export function launchPlanner(adapters: PlannerAdapters, env: Environment, planning: PlannedProcess = specFlowPlanning(adapters)): RunLaunchPolicy['planner'] {
   const { agentBrowser, codingAgent, versionHistory } = adapters;
   return launchPlannerOf<BrowserConfig>({
     definition: planning.definition,
-    uid: () => process.getuid?.(),
+    machine: () => ({ uid: process.getuid?.(), sudoUser: env.SUDO_USER || undefined }),
     facts: (policy, step, places, plugins) => {
       const git = versionHistory.launchGitFacts(step.cwd, policy.home);
       return {

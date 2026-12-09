@@ -155,6 +155,8 @@ function pathRefusal(tool: string, input: Record<string, unknown>, policy: CallP
   if (guarded !== undefined && WRITE_TOOLS.has(tool)) return `a policy path: ${guarded}`;
   const secret = policy.secretPaths.find((folder) => placeHolds(folder, path, policy.facts) || placeHolds(path, folder, policy.facts));
   if (secret !== undefined && (READ_TOOLS.has(tool) || WRITE_TOOLS.has(tool))) return `a secret path: ${secret}`;
+  const denyWrite = WRITE_TOOLS.has(tool) ? policy.host?.denyWrites.find((folder) => placeHolds(folder, path, policy.facts)) : undefined;
+  if (denyWrite !== undefined) return `a denyWrite path: ${denyWrite}`;
   return undefined;
 }
 
@@ -179,6 +181,12 @@ function refusal(tool: string, input: Record<string, unknown>, policy: CallPolic
   return pathRefusal(tool, input, policy);
 }
 
+function writeOutsideHost(tool: string, input: Record<string, unknown>, policy: CallPolicy): boolean {
+  if (policy.host === undefined || !WRITE_TOOLS.has(tool)) return false;
+  const path = inputPath(tool, input, policy);
+  return path !== undefined && !policy.host.writes.some((folder) => placeHoldsReal(folder, path, policy.facts));
+}
+
 function readInside(tool: string, input: Record<string, unknown>, policy: CallPolicy): boolean {
   if (!READ_TOOLS.has(tool)) return false;
   const path = inputPath(tool, input, policy);
@@ -191,6 +199,7 @@ export function decideCall(tool: string, input: Record<string, unknown>, policy:
   const refused = refusal(tool, input, policy, outside, commitCheck);
   if (refused !== undefined) return refuse(refused);
   if (tool.startsWith(FLOW_TOOL_PREFIX) || META_TOOLS.includes(tool)) return PASS;
+  if (writeOutsideHost(tool, input, policy)) return RULE_ASK;
   const places = { cwd: policy.cwd, home: policy.home, facts: policy.facts };
   if (policy.ask.some((rule) => ruleMatches(rule, tool, input, places))) return RULE_ASK;
   const asked = tool === 'Bash' && typeof input.command === 'string' ? bashAsk(input.command, outside, commitCheck) : undefined;
