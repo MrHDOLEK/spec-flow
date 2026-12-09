@@ -175,7 +175,8 @@ The developer writes one line per slice here, `- slice <n> ends at <hash>`, afte
 - slice 1 ends at 6db8f00
 - slice 2 ends at b2ad05a
 - slice 3 ends at 09f2555
-- slice 4 ends at e75b834; the after probe of ADR_0003 sits on it
+- slice 4 ends at e75b834
+  - The after probe of ADR_0003 sits on it.
 - slice 5 ends at ae5b06b
 - slice 6 ends at 933ccf6
 - slice 7 ends at eec32c3
@@ -265,3 +266,4 @@ Places: this Mac, with Obsidian open on the vault `Manager` and the plugin on `1
 - 2026-12-09 00:55 — loop limit: developer rounds 12 of 5
 - 2026-12-09 00:56 — loop limit was a false stop: 8 dashes in the developer note were broken bytes, which hid the owner's extension (rounds 115); repaired, 12 of 120 rounds
 - 2026-12-09 07:50 — slice 13 done at 2ad7731, slice 14 next
+- 2026-12-09 10:29 — slice 14 done at c6c69f4, all 53 tasks built, developer feedback next
