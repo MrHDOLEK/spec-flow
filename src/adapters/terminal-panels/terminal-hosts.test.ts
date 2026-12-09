@@ -19,6 +19,23 @@ afterEach(() => {
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
 });
 
+const HERDR_LISTING = JSON.stringify({
+  spaces: [
+    { id: 'space-1', tabs: [{ id: 'tab-1', terminals: [{ terminal: 't1', pane: 'p1' }] }] },
+    {
+      id: 'space-2',
+      tabs: [
+        { id: 'tab-2', terminals: [{ terminal: 't2', pane: 'p2' }] },
+        { id: 'tab-3', terminals: [{ terminal: 't3', pane: 'p3' }, { terminal: 't7', pane: 'p7' }] },
+      ],
+    },
+  ],
+});
+
+function herdrAppAnswers(answer: string): string {
+  return `if [ "$(basename "$0")" = herdr-app ]; then ${answer}; fi`;
+}
+
 type RexBlock = { block_id: string; label: string };
 
 function rexWithBlocks(blocks: RexBlock[]): { folder: string; state: string; calls: string } {
@@ -191,6 +208,52 @@ describe('hosts', { timeout: PROCESS_TEST_MS }, () => {
     expect(warnings).toHaveLength(2);
     expect(warnings[0]).toMatch(/^rex not reached: /);
     expect(warnings[1]).toBe('hc not reached: exit 3');
+  });
+
+  it("hosts: inside Herdr each agent's pane opens in the run's tab and moves no focus", async () => {
+    const stand = standIn(['hc', 'herdr-app'], 0, herdrAppAnswers(`printf '%s' '${HERDR_LISTING}'`));
+    const warnings: string[] = [];
+    const hosts = terminalHosts({ PATH: stand.path, HC_TERMINAL_ID: 't7' }, { warn: (line) => warnings.push(line), watchCommand: ['spec-run'] });
+
+    await hosts.agentStarted?.({ specId: 'ZZ-4', actor: 'analyst', step: 'work' });
+    await hosts.agentStarted?.({ specId: 'ZZ-4', actor: 'analyst', slice: 'analyst-critic', step: 'work' });
+
+    expect(warnings).toEqual([]);
+    expect(stand.calls()).toEqual([
+      'herdr-app ls',
+      'hc run --bg --rm --no-notify --label spec=ZZ-4 --label actor=analyst --label herdr.space=space-2 --label herdr.tab=tab-3 -- spec-run watch ZZ-4 --actor analyst --until-end',
+      'hc run --bg --rm --no-notify --label spec=ZZ-4 --label actor=analyst-critic --label herdr.space=space-2 --label herdr.tab=tab-3 -- spec-run watch ZZ-4 --actor analyst-critic --until-end',
+    ]);
+  });
+
+  it('hosts: without a Herdr window the panel runs in the background with one warning per run', async () => {
+    const stand = standIn(['hc', 'herdr-app'], 0, herdrAppAnswers('exit 2'));
+    const warnings: string[] = [];
+    const hosts = terminalHosts({ PATH: stand.path, HC_TERMINAL_ID: 't7' }, { warn: (line) => warnings.push(line), watchCommand: ['spec-run'] });
+
+    for (const actor of ['analyst', 'analyst-critic', 'researcher']) await hosts.agentStarted?.({ specId: 'ZZ-4', actor, step: 'work' });
+
+    expect(warnings).toEqual(['herdr-app not reached: exit 2']);
+    expect(stand.calls()).toEqual([
+      'herdr-app ls',
+      'hc run --bg --rm --no-notify --label spec=ZZ-4 --label actor=analyst -- spec-run watch ZZ-4 --actor analyst --until-end',
+      'hc run --bg --rm --no-notify --label spec=ZZ-4 --label actor=analyst-critic -- spec-run watch ZZ-4 --actor analyst-critic --until-end',
+      'hc run --bg --rm --no-notify --label spec=ZZ-4 --label actor=researcher -- spec-run watch ZZ-4 --actor researcher --until-end',
+    ]);
+  });
+
+  it('hosts: without hc on PATH the run warns once', async () => {
+    const stand = standIn(['herdr-app'], 0, `printf '%s' '${HERDR_LISTING}'`);
+    const warnings: string[] = [];
+    const hosts = terminalHosts({ PATH: stand.path, HC_TERMINAL_ID: 't7' }, { warn: (line) => warnings.push(line) });
+
+    await hosts.stepStarted({ specId: 'ZZ-4', actor: 'analyst', step: 'work' });
+    await hosts.agentStarted?.({ specId: 'ZZ-4', actor: 'analyst', step: 'work' });
+    await hosts.stepStarted({ specId: 'ZZ-4', actor: 'analyst', step: 'clarify' });
+    await hosts.agentStarted?.({ specId: 'ZZ-4', actor: 'analyst', step: 'clarify' });
+
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/^hc not reached: /);
   });
 
   it('hosts: a panel per agent opens in Rex or Herdr', async () => {

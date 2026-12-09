@@ -13,6 +13,8 @@ date and what to do now.
 - Give each question to `ask_owner` its decision `kind`: `scope`, `design`, `security`, `cost`, `irreversible`, `risk`,
   `plan` or `naming`. With `auto`, the run asks the owner only some kinds and answers the rest with your recommended
   option. A question without a kind waits for the owner.
+- Give each question to `ask_owner` its `options` and the `recommended` one. Only the analyst asks a discovery
+  question, with neither, and only as its brief says in *Discovery*.
 - Write each question in `## Clarify` as a heading `### <ID> — <the question>`, and end it with the line
   `**Answer:** —`. If you group questions under a `###` heading of your own, each question in the group is `####`.
 - When you do not know a fact, look for it in the files first. If the files do not hold it, ask, as *How you talk to

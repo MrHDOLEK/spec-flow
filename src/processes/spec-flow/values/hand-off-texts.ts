@@ -5,7 +5,7 @@ import { CRITIC_RESTARTED, HAND_OFF_MISSING, HAND_OFF_WRITTEN, handOffHeading } 
 export const HAND_OFF_QUESTION_ID = 'context-hand-off';
 const HAND_OFF_KIND: DecisionKind = 'context-hand-off';
 
-export type HandOffQuestion = AskedQuestion & { text: string; kind: DecisionKind };
+export type HandOffQuestion = AskedQuestion & { text: string; kind: DecisionKind; recommended: string };
 
 export const HAND_OFF_TOOLS: ReadonlySet<string> = new Set([WRITE_HAND_OFF, `mcp__${FLOW_SERVER_NAME}__${WRITE_HAND_OFF}`]);
 

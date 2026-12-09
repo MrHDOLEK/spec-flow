@@ -71,7 +71,8 @@ spec-run board init
 plans, the decision records and the guardrails. Every other line reads `<ask the owner: …>`. Fill those lines in with
 the owner. They name the verification and single-test commands, the gate places, and which of them the owner starts.
 They also name the commit hooks, CI, the deploying branch and contract regeneration. The hook points at files, and
-restates nothing. `spec-run start` refuses while a `<ask the owner: …>` line is left, and prints those lines.
+restates nothing. `spec-run start`, and `spec-run new` without `--no-start`, refuse to run while a
+`<ask the owner: …>` line is left, and print those lines.
 
 ## 6. Check
 
@@ -80,10 +81,9 @@ With Obsidian open, in a terminal in the repository:
 ```bash
 spec-run board sync && spec-run board show
 spec-run new <ID> "A first change" --brief brief.md
-spec-run start <ID>
 ```
 
 Expected: a count of cards per column. Then the spec file under `docs/specs/`, the ticket folder with `summary.md` in
-the vault, and the card in Backlog. `start` runs the analyst and asks its questions in the terminal. The whole process
+the vault, and the card in Backlog. Then `new` runs the analyst and asks its questions in the terminal. The whole process
 is in `SKILL.md`. The formats, the operations, the critic, the build cycle and the post-mortem are under
 `references/`. When something fails, see *When it does not work* in [README.md](../README.md).

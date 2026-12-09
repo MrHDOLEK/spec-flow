@@ -239,6 +239,7 @@ export {
 export { finishedTold, HELP_LINES, nameTheTold, TELL_USAGE, toldEachReply, toldOneReply } from './owner-command-texts.ts';
 export type { QuestionBlock } from './clarify-answers.ts';
 export { assumedAnswerLine, clarifyAnswerLine, openQuestion, questionBlocks, writeAnswers } from './clarify-answers.ts';
+export { DISCOVERY_ANSWER_KEY, DISCOVERY_ASKER, DISCOVERY_LIMIT, DISCOVERY_REFUSALS, discoveryMark, discoveryMarks } from './discovery-questions.ts';
 export { requiredLine, sentBack } from './step-lines.ts';
 export {
   GH_API_OWN_REPOSITORY,

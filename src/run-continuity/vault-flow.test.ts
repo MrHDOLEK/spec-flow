@@ -198,7 +198,7 @@ describe('the join over a vault in a folder', { timeout: PROCESS_TEST_MS }, () =
     writeFileSync(hook, `${readFileSync(hook, 'utf8')}${asked}\n`);
     const notice = [`the project hook ${hook} still asks the owner in 1 lines. spec-run start refuses until the owner fills them:`, asked];
     expect((await s.cli(['board', 'init'])).out).toEqual([['board scaffolded in vault Manager', ...notice].join('\n')]);
-    const made = await s.cli(['new', 'ZZ-1', 'Print', 'the', 'date']);
+    const made = await s.cli(['new', '--no-start', 'ZZ-1', 'Print', 'the', 'date']);
     expect(made.code).toBe(EXIT.done);
     expect(made.out[0]?.split('\n').slice(-2)).toEqual(notice);
 
@@ -207,6 +207,25 @@ describe('the join over a vault in a folder', { timeout: PROCESS_TEST_MS }, () =
     expect(s.launches).toEqual([]);
     writeFileSync(hook, readFileSync(hook, 'utf8').replace(asked, '- **Verification:** `npm test`'));
     expect((await s.cli(['start', 'ZZ-1'])).code).toBe(EXIT.done);
+  });
+
+  it('new: a project hook with ask-the-owner lines opens the spec, then refuses the run with their list and exits 1', async () => {
+    const s = scene();
+    const hook = join(s.repo, 'docs', 'specs', 'README.md');
+    const asked = '- **Verification:** <ask the owner: the command that says a change is good>';
+    writeFileSync(hook, `${readFileSync(hook, 'utf8')}${asked}\n`);
+    const notice = [`the project hook ${hook} still asks the owner in 1 lines. spec-run start refuses until the owner fills them:`, asked];
+    await s.cli(['board', 'init']);
+
+    const made = await s.cli(['new', 'ZZ-1', 'Print', 'the', 'date']);
+
+    expect({ code: made.code, opened: made.out[0]?.split('\n').slice(-2), err: made.err, launches: s.launches, spec: readFileSync(specPath(s), 'utf8').length > 0 }).toEqual({
+      code: EXIT.failed,
+      opened: notice,
+      err: [`ZZ-1: not started: ${notice.join('\n')}`],
+      launches: [],
+      spec: true,
+    });
   });
 
   it("run: a run line whose detail holds a literal backslash before n stays one line and the run's own", async () => {

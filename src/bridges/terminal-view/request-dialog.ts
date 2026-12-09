@@ -1,5 +1,5 @@
 import { type Component, Container, Editor, Input, type SelectItem, SelectList, Text, type TUI, truncateToWidth } from '@earendil-works/pi-tui';
-import { answerLine, checkWords, type ChosenAnswer, type QuestionOption, type ShownQuestion, shownDescription, shownLabel, shownQuestionText, type OpenPrompt } from '#engine/values';
+import { answerLine, checkWords, type ChosenAnswer, type QuestionOption, type ShownQuestion, shownDescription, shownLabel, shownQuestionText, takesWordsOnly, type OpenPrompt } from '#engine/values';
 import type { ViewPrompts } from '#engine/io';
 import type { Redactor } from '#lib/secret-redaction';
 import { FixedLine } from './fixed-line.ts';
@@ -219,6 +219,10 @@ export class RequestDialog implements Component {
         round.answers.map((answer) => answerLine(round.prompt.questions.find((asked) => asked.id === answer.id), answer)),
       );
       this.#place.prompts.answer(round.prompt.id, { kind: 'question', answers: round.answers });
+      return;
+    }
+    if (takesWordsOnly(question)) {
+      this.#askWords(round, question, OTHER);
       return;
     }
     const list = new OptionList(this.#items(question), (value) => this.#askWords(round, question, value));

@@ -45,7 +45,7 @@ function startPlace() {
       actorServer: () => {
         throw new Error('not used');
       },
-      newSpec: async () => '',
+      newSpec: async () => ({ id: '', text: '' }),
       board: async () => '',
       specKnown: async (specId) => specId === 'ZZ-1',
     },

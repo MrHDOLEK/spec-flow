@@ -268,6 +268,39 @@ describe('view', () => {
     terminal.close();
   });
 
+  it('dialog asks words at once for a discovery question', async () => {
+    const screen = new ScreenStandIn();
+    const terminal = new ViewChannel({ subject: 'ZZ-4', view: terminalView({ lineOrigin, terminal: screen, promptLine: false, redactor: new SecretRedactor() }) });
+    const chosen = terminal.choose({ id: 'D1', text: '### D1 — Who reads the report?', options: [] }, new AbortController().signal, 'analyst');
+    await shows(screen, 'analyst asks D1: ### D1 — Who reads the report?');
+    await shows(screen, 'Your words:');
+    expect(screen.text()).not.toContain('other: type your words');
+    screen.type(ENTER);
+    await shows(screen, 'An answer needs words. Type it again.');
+    screen.type('the accountant');
+    screen.type(ENTER);
+    expect(await chosen).toEqual({ id: 'D1', key: 'other', words: 'the accountant' });
+    terminal.close();
+  });
+
+  it('line channel asks words at once for a discovery question', async () => {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    let shown = '';
+    output.on('data', (chunk) => {
+      shown += String(chunk);
+    });
+    const terminal = new LineChannel(input, output, new SecretRedactor());
+    const chosen = terminal.choose({ id: 'D1', text: '### D1 — Who reads the report?', options: [] }, new AbortController().signal);
+    await new Promise((next) => setImmediate(next));
+    expect(shown).toBe('\n### D1 — Who reads the report?\nYour words: ');
+    input.write('\n');
+    input.write('the accountant\n');
+    expect(await chosen).toEqual({ id: 'D1', key: 'other', words: 'the accountant' });
+    expect(shown).toContain('An answer needs words. Type it again.\nYour words: ');
+    terminal.close();
+  });
+
   it('question: the answer line reaches the scrollback only when the run took the answer', async () => {
     const screen = new ScreenStandIn();
     const answered: string[] = [];

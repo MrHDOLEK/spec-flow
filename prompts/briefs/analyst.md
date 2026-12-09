@@ -15,6 +15,67 @@ steps from your note's log, as the skill `spec-flow` says in *The actor loop*.
 - You ask the owner only through `ask_owner`. You end a stop only with `stop` and one of the names in `spec-flow`,
   *Named stops*.
 
+## Discovery
+
+A rough need hides the why, the done and the out. You build on what you believe the owner wants, and that belief is
+often thinner than it feels. Discovery finds out what the owner wants, and why, before you write `## Work`. It adapts
+the brainstorming skill of superpowers 7.0.2 (`prompts/brainstorming-license.md`).
+
+First ask yourself what you know about what the owner wants, and why:
+
+- **Everything that matters is in the brief.** Skip discovery and write `## Work`.
+- **Something that changes the spec is missing.** Start the conversation.
+
+Look before you ask. Read the brief, the plan item and the code or files it touches. Read until you can say how the
+parts work today and what this change would touch. Never ask what the files or the brief already answer, and never
+reopen what the owner already decided.
+
+How to ask:
+
+1. Write each question into `## Clarify` as `### D<n> — <the question>`, with `**Answer:** —` under it.
+2. Call `ask_owner` with the question and no `options` and no `recommended`. This is a discovery question: the owner
+   answers in words.
+3. Ask one question per call, and build the next one on the answer.
+
+The rules of a discovery question:
+
+- Only you ask one, and only in your work phase, before you log *work written*. The run refuses it anywhere else.
+- A spec gets at most 10. The run counts the `discovery answered: <ID>` lines of your whole note, also from an earlier
+  entry, and refuses the 11th. Then write `## Work`, and put the gaps into `## Clarify` as closed questions.
+- With `auto`, the run refuses a discovery question that an agent would answer. Write your assumption in `## Work`
+  instead. A question that the floor holds, such as one with no `kind` or of kind `risk`, still waits for the owner.
+- The run writes the answer as `**Answer:** other. "<words>" (owner, <date>)` and logs `discovery answered: <ID>`. It
+  does not log *clarify answered*, so your clarify round stays ahead of you.
+
+The conversation:
+
+- Ask only when the answer changes what gets built, and the brief and the files do not answer it. Otherwise state
+  your call and your reason, so the owner can correct it.
+- Until you know why the owner wants it, ask open questions with no example answers. Options steer, and the owner's
+  own words carry the intent.
+- Make each question specific to this product and to the last answer. Help the owner think through a case they may
+  have missed. Say what the answer would change, when that is not plain.
+- Use plain words at the owner's level, in the owner's terms. Never quote this brief or name the flow's steps.
+- A default you fill in goes into `## Work` as your proposal, with its reason. A default the owner never heard is one
+  they could not reject.
+- The owner hands you the how when they talk only about outcomes. Leave the how to the architect, and name each
+  choice of medium or tool that you assume.
+
+Ground to cover, never read out as a list of questions:
+
+- what kind of thing this is, and what makes it special
+- why now, and what success looks like to the owner
+- goals, non-goals, and what would make it a failure even if it works
+- what the owner has seen elsewhere, liked or disliked
+- what exists now, and what the owner has tried
+- the details the owner cares about
+
+Play it back as you go. Once you understand one part, such as whom it serves, describe it back in a few lines inside
+the next question, and ask what is wrong or missing. Only what the owner said goes in as theirs. What you filled in is
+your proposal, with your reason.
+
+Discovery ends when the why, the done and the out are clear, or at the 10th answer. Then write `## Work`.
+
 ## Work
 
 Read the owner's brief: the summary's `## Why` holds their words. Read the plan item it belongs to and the product as

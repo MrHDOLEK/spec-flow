@@ -54,15 +54,15 @@ it runs in the owner's terminal. It runs one spec from its next actor to close.
 
 The owner drives a run with these commands, each in a terminal:
 
-| Command                                                                             | Does                                                                                                                                  |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `spec-run new <ID> <title> [--brief <file> \| --work <file>] [--worktree] [--auto]` | Opens a spec with `mode: run`, its ticket folder and its card in Backlog. `--work` puts the file's text into the analyst's `## Work`. |
-| `spec-run start <ID> [--auto \| --noauto]`                                          | Runs from the next actor until a stop or the end. A second run of one ID is refused: `a run for <ID> exists`.                         |
-| `spec-run resume <ID> [--accept-lines]`                                             | Asks the open questions and permissions again, then goes on.                                                                          |
-| `spec-run abandon <ID>`                                                             | Ends a run that is not live and marks its row `ended`, so that `spec-run start` can claim the spec again.                             |
-| `spec-run status <ID> [--history]`                                                  | The run's status, or every run line from the notes.                                                                                   |
-| `spec-run board init\|sync\|show`                                                   | The board.                                                                                                                            |
-| `npm run studio`                                                                    | Mastra Studio on port 4111, which shows each run, each Claude Code call and each flow call.                                           |
+| Command                                                                                          | Does                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spec-run new <ID> <title> [--brief <file> \| --work <file>] [--worktree] [--auto] [--no-start]` | Opens a spec with `mode: run`, its ticket folder and its card in Backlog, then runs it as `start` does. `--no-start` only opens it. `--work` puts the file's text into the analyst's `## Work`. |
+| `spec-run start <ID> [--auto \| --noauto]`                                                       | Runs from the next actor until a stop or the end. A second run of one ID is refused: `a run for <ID> exists`.                                                                                   |
+| `spec-run resume <ID> [--accept-lines]`                                                          | Asks the open questions and permissions again, then goes on.                                                                                                                                    |
+| `spec-run abandon <ID>`                                                                          | Ends a run that is not live and marks its row `ended`, so that `spec-run start` can claim the spec again.                                                                                       |
+| `spec-run status <ID> [--history]`                                                               | The run's status, or every run line from the notes.                                                                                                                                             |
+| `spec-run board init\|sync\|show`                                                                | The board.                                                                                                                                                                                      |
+| `npm run studio`                                                                                 | Mastra Studio on port 4111, which shows each run, each Claude Code call and each flow call.                                                                                                     |
 
 A spec with `mode: run` belongs to the run. The run refuses a spec whose `mode:` is not `run`, with
 `this spec runs in the session flow`.
@@ -128,7 +128,7 @@ spec's frontmatter as `auto: true`.
 
 | Command                        | Effect                                          |
 | ------------------------------ | ----------------------------------------------- |
-| `spec-run new … --auto`        | Opens the spec with `auto: true`.               |
+| `spec-run new … --auto`        | Opens the spec with `auto: true`, then starts.  |
 | `spec-run start <ID> --auto`   | Sets `auto: true`, then starts.                 |
 | `spec-run start <ID> --noauto` | Runs *Leaving auto*, then removes `auto: true`. |
 
@@ -221,7 +221,9 @@ actor runs again: <the actors with a changed answer>` in the closing actor's not
 With `auto`, the section above replaces this one, except for the stops it names.
 
 **Inside the loop, at clarify, and nowhere else.** An actor asks only what the files did not settle, in one round, a
-recommended answer first. An actor with nothing to ask says so in a line and goes on. The run asks each question live
+recommended answer first. An actor with nothing to ask says so in a line and goes on. The one exception is the
+analyst's discovery question, in its work phase: a question with no options that the owner answers in words, at most 10
+per spec. ADR_0007 decides it, and the analyst's brief says how, in *Discovery*. The run asks each question live
 in the terminal, and the actor waits in the same turn. The flow also stops at a gate step the owner starts and at a
 loop limit. Each actor is a fresh process, so the next one starts at once. One post-mortem per spec, at close, proposes
 what the repository learns. The owner agrees, then it acts.
@@ -303,7 +305,8 @@ starts no new critic.
      private repository stays out of a public one, even without names.
    - The quote holds no literal backslash before `n` or `t`: the operations refuse it.
 2. **Clarify.** `## Clarify` holds only what the files did not settle. Each question has two to four options, what each
-   costs, a recommendation that cites the work, and `**Answer:** —`.
+   costs, a recommendation that cites the work, and `**Answer:** —`. The analyst's discovery questions of its work
+   phase are the one exception (*Where the owner decides*).
    - An option is one decision. A choice that its costs leave open ("kept beside, or removed") is a question of its own
      in the same round. So is a reading it names two ways.
    - Ask all of it in one round with `ask_owner`, four to a call, the recommended option first. The run shows each
@@ -447,7 +450,8 @@ operation `spec_context` returns it. It **points at** the repository's own files
 hook: the ID prefix from the repository's name, the folders and guardrail files the repository has, and an
 `<ask the owner: …>` placeholder for each other line. The owner, or a session with the owner, fills the placeholders.
 An existing hook stays as it is. While a placeholder line is left, `spec-run board init`, `spec-run new` and `spec_new`
-print the list of those lines, and `spec-run start` refuses with the same list.
+print the list of those lines. `spec-run start`, and `spec-run new` without `--no-start`, refuse the run with the same
+list.
 
 ## Rules
 

@@ -39,10 +39,12 @@ type OpenedRecord = { located: LocatedSpec; servers: ActorServers };
 
 type FlowToolServer = ReturnType<ActorServers['sdkToolServer']>;
 
+type OpenedSpec = { id: string; text: string };
+
 export type FlowParts = {
   record(specId: string): Promise<SpecRunRecord>;
   actorServer: ToolServerFactory<FlowToolServer>;
-  newSpec(options: NewSpecOptions): Promise<string>;
+  newSpec(options: NewSpecOptions): Promise<OpenedSpec>;
   board(action: BoardAction): Promise<string>;
   specKnown(specId: string): Promise<boolean>;
 };
@@ -159,7 +161,7 @@ export function vaultFlowParts(options: SpecFlowPortsOptions): FlowParts {
         worktree: request.worktree ? true : undefined,
         auto: request.auto,
       });
-      return answer.text;
+      return { id: answer.spec.id, text: answer.text };
     },
     board: async (action) => boards[action](await context()),
     async specKnown(specId) {

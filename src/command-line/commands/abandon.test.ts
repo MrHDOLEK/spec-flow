@@ -84,7 +84,7 @@ function cliDeps(place: TemporaryHome, out: string[], err: string[]): CliDeps {
       actorServer: () => {
         throw new Error('not used');
       },
-      newSpec: async () => '',
+      newSpec: async () => ({ id: '', text: '' }),
       board: async () => '',
       specKnown: async () => false,
     },

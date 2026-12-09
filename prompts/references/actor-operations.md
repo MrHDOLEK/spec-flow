@@ -24,7 +24,7 @@ texts, such as `Error: … not found` and `Created: <path>`.
 | `section_line`                           | `section`, `text`. Session scope adds `spec`, `actor`                                                                                                                                                                                                                                                                 | `ok` or a refusal                                                                                      | own note only                                                           | yes           |
 | `note_log`                               | `line`. Session scope adds `spec`, `actor`                                                                                                                                                                                                                                                                            | `ok`                                                                                                   | own note only                                                           | yes           |
 | `summary_section`                        | `section`, `body`. Session scope adds `spec`                                                                                                                                                                                                                                                                          | `ok` or a refusal                                                                                      | own summary sections only                                               | yes           |
-| `ask_owner`                              | `questions`: each `id`, `options` (`key`, `label`, an optional one-line `description`), `recommended`, and its decision `kind`. The owner-language fields are below                                                                                                                                                   | each answer: `id`, `key`, the owner's words                                                            | the five actors only: not close, the post-mortem, the critic or a slice | no            |
+| `ask_owner`                              | `questions`: each `id`, `options` (`key`, `label`, an optional one-line `description`), `recommended`, and its decision `kind`. A discovery question has no `options` and no `recommended`. The owner-language fields are below                                                                                       | each answer: `id`, `key`, the owner's words                                                            | the five actors only: not close, the post-mortem, the critic or a slice | no            |
 | `stop`                                   | `name` (a named stop), `line`. With `postmortem-actions` also `entry`: the whole post-mortem entry, its `- [ ] A<n> — …` lines included                                                                                                                                                                               | `stopped: <name>. End your step now.`, or a refusal                                                    | every actor                                                             | no            |
 | `knowledge`                              | `words`                                                                                                                                                                                                                                                                                                               | paths, `no page for <words>`, or `the vault did not answer`                                            | every actor                                                             | yes           |
 | `knowledge_topics`                       | none                                                                                                                                                                                                                                                                                                                  | topic names                                                                                            | every actor                                                             | yes           |
@@ -93,6 +93,22 @@ Under each answered question the run writes one line:
 The owner's words become one line. Then the run logs *clarify answered*, and the operation returns the answers. The
 terminal closes before an answer: the run writes `run suspended: clarify: <IDs>` and stops. `spec-run resume <ID>` asks
 the open IDs again.
+
+## The discovery question
+
+A discovery question has no `options` and no `recommended`. The owner answers it in words. ADR_0007 decides it.
+`ask_owner` refuses the whole call and writes nothing in these cases:
+
+- A question has no options and names `recommended`, or has options and names no `recommended`.
+- The actor is not the analyst, or the analyst's note logs *work written* since its last *work started*.
+- The `discovery answered:` lines of the whole analyst note, plus the call's discovery questions, pass 10.
+- With `auto`, the answer policy would let an agent answer a discovery question. A question that the floor holds
+  still waits for the owner.
+
+Each terminal asks for the owner's words at once, with no list. Under each answered discovery question the run writes
+`**Answer:** other. "<the owner's words>" (owner, <date>)`, and it logs `discovery answered: <ID>`. A call logs
+*clarify answered* only when it held a question with options, so a discovery answer leaves the owner's live round
+open.
 
 An agent's own `AskUserQuestion` is refused. The message names `ask_owner` only to a role the run serves it:
 

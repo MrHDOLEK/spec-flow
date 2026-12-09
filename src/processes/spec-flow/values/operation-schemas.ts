@@ -35,9 +35,11 @@ export const ownerQuestion = z.object({
           .describe("the description in the owner's language, shown only in the terminal. Required when the option has a description and the languages differ"),
       }),
     )
-    .min(1)
-    .describe("the options, each with its key, its label, an optional description and their words in the owner's language"),
-  recommended: z.string().describe('the key of the recommended option'),
+    .optional()
+    .describe(
+      "the options, each with its key, its label, an optional description and their words in the owner's language. Leave them out, and recommended too, for a discovery question: the owner answers it in words. Only the analyst asks one, before it logs work written",
+    ),
+  recommended: z.string().optional().describe('the key of the recommended option. Required when the question has options'),
   kind: z
     .string()
     .optional()
@@ -46,7 +48,7 @@ export const ownerQuestion = z.object({
 export type OwnerQuestion = z.infer<typeof ownerQuestion>;
 
 export function askedQuestions(questions: readonly OwnerQuestion[]): AskedQuestion[] {
-  return questions.map((question) => withEngineKeys(question) as AskedQuestion);
+  return questions.map((question) => withEngineKeys({ ...question, options: question.options ?? [] }) as AskedQuestion);
 }
 
 export const actorShapes = {
@@ -105,7 +107,8 @@ export const ACTOR_OPERATION_DESCRIPTIONS: Readonly<Record<ActorOperationName, s
   section_line: 'Add one dated line at the end of a section of your own note.',
   note_log: "Add one dated line to your own note's ## Log.",
   summary_section: "Replace a section of the owner's summary that you own.",
-  ask_owner: 'Ask the owner the questions already written in your ## Clarify, and wait for the answers.',
+  ask_owner:
+    'Ask the owner the questions already written in your ## Clarify, and wait for the answers. A question with options names its recommended option. A discovery question has neither, and the owner answers it in words: only the analyst asks one, before it logs work written, at most 10 per spec.',
   stop: 'End your step at a named stop, with one line that says why.',
   knowledge: 'Search the knowledge pages of closed tickets.',
   knowledge_topics: 'The names of the knowledge topics.',

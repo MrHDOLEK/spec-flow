@@ -14,7 +14,7 @@ describe('studio wiring', { timeout: PROCESS_TEST_MS }, () => {
       mkdirSync(join(s.home, '.config', 'spec-run'), { recursive: true });
       writeFileSync(join(s.home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${s.vault}\n`);
       expect((await s.cli(['board', 'init'])).code).toBe(0);
-      expect((await s.cli(['new', 'ZZ-1', 'Print', 'the', 'date'])).code).toBe(0);
+      expect((await s.cli(['new', '--no-start', 'ZZ-1', 'Print', 'the', 'date'])).code).toBe(0);
       const env = { ...s.env, PATH: '/usr/bin:/bin' };
       const wiring = await studioWiring(standInObjects(), env, s.repo);
       try {

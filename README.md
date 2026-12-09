@@ -208,20 +208,26 @@ spec-run board sync && spec-run board show
 ### Run a spec
 
 1. Open a terminal in the repository. In Rex, the run opens [panels](#terminal-panels) beside it.
-2. Open a spec with `mode: run`. It gets its ticket folder and a card in Backlog:
+2. Open a spec with `mode: run` and start its run. The spec gets its ticket folder and a card in Backlog. On the
+   default branch, it gets its own branch `<ID>`. Then the run starts in the same terminal and runs each actor in
+   turn until a suspend or the end:
 
    ```bash
    spec-run new "Add a retry to the fetch" --brief brief.md
    ```
 
-   A Claude Code session or Codex can open it too, through the operation `spec_new` of `spec-run mcp`.
-3. Start the run. It runs each actor in turn until a suspend or the end:
+   A Claude Code session or Codex can open a spec too, through the operation `spec_new` of `spec-run mcp`. That
+   operation does not start the run.
+3. To open a spec now and run it later, add `--no-start`. Then start the run yourself:
 
    ```bash
+   spec-run new --no-start "Add a retry to the fetch"
    spec-run start AG-9                             # add --auto to let the agents settle questions
    ```
 
 4. Answer each question in the terminal. The run writes your words under the question in the actor's `## Clarify`.
+   First, the analyst can ask up to 10 discovery questions per spec. A discovery question has no options, so you type
+   your words at once.
 5. Follow the run from a second terminal with `spec-run watch AG-9` or `spec-run status AG-9`. In the run's own
    terminal, type `status`, `help` or `tell [<actor>] <words>`.
 6. If the run suspends, it exits with code 3 and names the stop. Do what the stop asks, then:
@@ -315,27 +321,27 @@ Exit codes: 0 done, 1 failed, 2 wrong usage, 3 suspended. A wrong command, optio
 `Error` with one line and the nearest name for a typo. Its exit code is 2. `NO_COLOR` turns the colour off, and
 `FORCE_COLOR` turns it on.
 
-| Group               | Command                                                                                                                             | Does                                                                                          |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Run a spec          | `spec-run new [<ID>] <title> [--brief <file> \| --work <file>] [--worktree] [--auto]`                                               | Opens a spec with `mode: run`, its ticket folder and its card in Backlog                      |
-| Run a spec          | `spec-run start <ID> [--auto \| --noauto \| --autonomy <name>] [--archive \| --archive-to <place> \| --noarchive] [--server <url>]` | Runs from the next actor until a suspend or the end. `--server` starts it on a running server |
-| Run a spec          | `spec-run resume <ID> [--accept-lines] [--auto \| --noauto \| --autonomy <name>]`                                                   | Asks the open questions again, then goes on. `--accept-lines` accepts foreign log lines       |
-| Run a spec          | `spec-run abandon <ID>`                                                                                                             | Ends a run that is not live and marks its row `ended`                                         |
-| Run a process       | `spec-run run <process> <subject>`                                                                                                  | Runs one execution of a process on a subject                                                  |
-| Inspect             | `spec-run status [<ID>] [--history]`                                                                                                | The latest run of each spec, or of one. `--history` adds every log line                       |
-| Inspect             | `spec-run watch <ID> [--actor <name>] [--until-end]`                                                                                | Follows the progress log. `--until-end` needs `--actor`                                       |
-| Inspect             | `spec-run access <actor> [--json]`                                                                                                  | The reads, writes, hosts and loads of one actor, with no process started                      |
-| Inspect             | `spec-run explain <ID>`                                                                                                             | The plan of a spec in three views, with no run started                                        |
-| Board and notes     | `spec-run board init \| sync \| show`                                                                                               | The board in the vault                                                                        |
-| Board and notes     | `spec-run vault reindex \| search <words> \| export <folder> \| import <folder> [--force]`                                          | The notes index of the folder backend, and moving notes between places                        |
-| Board and notes     | `spec-run align <file>...`                                                                                                          | Pads the tables of Markdown files                                                             |
-| Server and sessions | `spec-run serve`                                                                                                                    | The run server, see [The server and Studio](#the-server-and-studio)                           |
-| Server and sessions | `spec-run attach <ID> [--url <url>]`                                                                                                | Follows a spec that runs under `serve`, and answers its prompts                               |
-| Server and sessions | `spec-run mcp`                                                                                                                      | The session server over stdio, for a Claude Code session or Codex                             |
-| Set up              | `spec-run install [--check]`, `spec-run install --uninstall-nvm`                                                                    | Sets up or checks the machine                                                                 |
-| Set up              | `spec-run config show [<actor>] [--origin] \| check \| set <path> <value> \| edit`                                                  | Shows, checks and edits the configuration. `--origin` names the layer of each value           |
-| Set up              | `spec-run account add <name> \| list \| remove <name>`                                                                              | The Claude Code account homes                                                                 |
-| Set up              | `spec-run completion zsh \| bash \| fish`                                                                                           | Prints a shell completion script                                                              |
+| Group               | Command                                                                                                                             | Does                                                                                                                               |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Run a spec          | `spec-run new [<ID>] <title> [--brief <file> \| --work <file>] [--worktree] [--auto] [--no-start]`                                  | Opens a spec with `mode: run`, its ticket folder and its card in Backlog, then runs it as `start` does. `--no-start` only opens it |
+| Run a spec          | `spec-run start <ID> [--auto \| --noauto \| --autonomy <name>] [--archive \| --archive-to <place> \| --noarchive] [--server <url>]` | Runs from the next actor until a suspend or the end. `--server` starts it on a running server                                      |
+| Run a spec          | `spec-run resume <ID> [--accept-lines] [--auto \| --noauto \| --autonomy <name>]`                                                   | Asks the open questions again, then goes on. `--accept-lines` accepts foreign log lines                                            |
+| Run a spec          | `spec-run abandon <ID>`                                                                                                             | Ends a run that is not live and marks its row `ended`                                                                              |
+| Run a process       | `spec-run run <process> <subject>`                                                                                                  | Runs one execution of a process on a subject                                                                                       |
+| Inspect             | `spec-run status [<ID>] [--history]`                                                                                                | The latest run of each spec, or of one. `--history` adds every log line                                                            |
+| Inspect             | `spec-run watch <ID> [--actor <name>] [--until-end]`                                                                                | Follows the progress log. `--until-end` needs `--actor`                                                                            |
+| Inspect             | `spec-run access <actor> [--json]`                                                                                                  | The reads, writes, hosts and loads of one actor, with no process started                                                           |
+| Inspect             | `spec-run explain <ID>`                                                                                                             | The plan of a spec in three views, with no run started                                                                             |
+| Board and notes     | `spec-run board init \| sync \| show`                                                                                               | The board in the vault                                                                                                             |
+| Board and notes     | `spec-run vault reindex \| search <words> \| export <folder> \| import <folder> [--force]`                                          | The notes index of the folder backend, and moving notes between places                                                             |
+| Board and notes     | `spec-run align <file>...`                                                                                                          | Pads the tables of Markdown files                                                                                                  |
+| Server and sessions | `spec-run serve`                                                                                                                    | The run server, see [The server and Studio](#the-server-and-studio)                                                                |
+| Server and sessions | `spec-run attach <ID> [--url <url>]`                                                                                                | Follows a spec that runs under `serve`, and answers its prompts                                                                    |
+| Server and sessions | `spec-run mcp`                                                                                                                      | The session server over stdio, for a Claude Code session or Codex                                                                  |
+| Set up              | `spec-run install [--check]`, `spec-run install --uninstall-nvm`                                                                    | Sets up or checks the machine                                                                                                      |
+| Set up              | `spec-run config show [<actor>] [--origin] \| check \| set <path> <value> \| edit`                                                  | Shows, checks and edits the configuration. `--origin` names the layer of each value                                                |
+| Set up              | `spec-run account add <name> \| list \| remove <name>`                                                                              | The Claude Code account homes                                                                                                      |
+| Set up              | `spec-run completion zsh \| bash \| fish`                                                                                           | Prints a shell completion script                                                                                                   |
 
 `spec-run mcp` exits inside an actor process with `inside a run, use the run's tools`.
 
@@ -405,15 +411,20 @@ in Polish and the notes are in English. The run writes your typed answers exactl
 
 The operations and their rules are in [actor-operations.md](prompts/references/actor-operations.md). The prompts are in
 `prompts/`: `base.md`, one brief per actor in `briefs/`, and the references in `references/`.
+The analyst's *Discovery* part adapts the brainstorming skill of superpowers 7.0.2. Its MIT license is in
+[brainstorming-license.md](prompts/brainstorming-license.md).
 
 ### Terminal panels
 
 The run opens panels by itself. It needs no configuration.
 
-| Host  | The run reads                     | It opens                                                                                   |
-| ----- | --------------------------------- | ------------------------------------------------------------------------------------------ |
-| Rex   | `REX_BLOCK` or `TERM_PROGRAM=rex` | a panel `spec-run-<ID>` with `spec-run watch <ID>`, and one panel per actor or slice below |
-| Herdr | `HC_TERMINAL_ID`                  | a background panel per actor, and labels the terminal with `spec=`, `actor=` and `step=`   |
+| Host  | The run reads                     | It opens                                                                                                   |
+| ----- | --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Rex   | `REX_BLOCK` or `TERM_PROGRAM=rex` | a panel `spec-run-<ID>` with `spec-run watch <ID>`, and one panel per actor or slice below                 |
+| Herdr | `HC_TERMINAL_ID`                  | a pane per actor or slice in the run's own tab, and labels the terminal with `spec=`, `actor=` and `step=` |
+
+In Herdr, the focus never leaves your pane when a pane opens. Each pane closes when its agent ends. Without a Herdr
+window, `hc` or `herdr-app`, each agent runs in a background terminal, and the run warns once.
 
 The panels show the progress log. The full trace of each actor, with its spans and tool calls, is in Studio.
 

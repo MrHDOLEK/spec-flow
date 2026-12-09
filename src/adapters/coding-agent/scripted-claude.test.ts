@@ -59,7 +59,7 @@ describe('scripted claude', { timeout: PROCESS_TEST_MS }, () => {
   it('scripted runner writes the notes', () => {
     const place = standInPlace();
     specRun(place, ['board', 'init']);
-    specRun(place, ['new', 'ZZ-1', 'Print', 'the', 'date']);
+    specRun(place, ['new', '--no-start', 'ZZ-1', 'Print', 'the', 'date']);
 
     const status = specRun(place, ['start', 'ZZ-1']);
 

@@ -144,7 +144,7 @@ export async function main(argv: string[], deps: CliDeps, screens: Screens = pro
 
 type ProcessDeps = { deps: CliDeps; shutdown(): Promise<void>; hangingUp(): boolean };
 
-const RUN_VIEW_COMMANDS: ReadonlySet<string | undefined> = new Set(['start', 'resume']);
+const RUN_VIEW_COMMANDS: ReadonlySet<string | undefined> = new Set(['new', 'start', 'resume']);
 
 async function processDeps(command: string | undefined): Promise<ProcessDeps> {
   const { processFlowParts, processHangupWiring, repositoryPath, runTerminal, StaleLines, wiringAdapters } = await import('#command-line/start-up');

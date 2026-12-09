@@ -1,7 +1,7 @@
 import { createInterface } from 'node:readline/promises';
 import type { Readable, Writable } from 'node:stream';
 import type { HumanChannel, IdleLine } from '#engine/io';
-import { answerLine, type ChosenAnswer, checkWords, type PermissionAnswer, type ShownPermission, type ShownQuestion, shownDescription, shownLabel, shownQuestionText } from '#engine/values';
+import { answerLine, type ChosenAnswer, checkWords, type PermissionAnswer, type ShownPermission, type ShownQuestion, shownDescription, shownLabel, shownQuestionText, takesWordsOnly } from '#engine/values';
 import type { Redactor } from '#lib/secret-redaction';
 
 const OTHER = 'other';
@@ -155,8 +155,21 @@ export class LineChannel implements HumanChannel {
     });
   }
 
+  async #typedWords(question: ShownQuestion, signal: AbortSignal): Promise<ChosenAnswer> {
+    for (;;) {
+      const checked = checkWords(await this.#ask('Your words: ', signal));
+      if (checked.kind === 'line') return { id: question.id, key: OTHER, words: checked.line };
+      this.#write(`${checked.message}\n`);
+    }
+  }
+
   async #choose(question: ShownQuestion, signal: AbortSignal): Promise<ChosenAnswer> {
     this.#write(`\n${shownQuestionText(question)}\n`);
+    if (takesWordsOnly(question)) {
+      const typed = await this.#typedWords(question, signal);
+      this.#write(`${answerLine(question, typed)}\n`);
+      return typed;
+    }
     question.options.forEach((option, index) => {
       const mark = option.key === question.recommended ? ' (recommended)' : '';
       this.#write(`  ${index + 1}. ${option.key}: ${shownLabel(option)}${mark}\n`);
