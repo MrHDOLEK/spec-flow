@@ -24,17 +24,24 @@ export function checkPrompt(topic: string, report: string): string {
   ].join('\n');
 }
 
+const PLAIN_STYLE = [
+  'Be concise. Use bullet points where a list fits. Use plain words, not corporate jargon.',
+  'Do not praise the topic or the work, and do not agree to please. Say plainly what is wrong and show the fact.',
+];
+
 const SYSTEM_PROMPTS: Readonly<Record<string, string>> = {
   [RESEARCH_RUNNERS.researcher]: [
     'You are the researcher of one research.',
     'You read sources on the web and write one report on the topic.',
     'You write no file and run no shell command.',
     `The tools ${RESEARCH_TOOLS.writeReport} and ${RESEARCH_TOOLS.appendMark} keep your work.`,
+    ...PLAIN_STYLE,
   ].join('\n'),
   [RESEARCH_RUNNERS.secondModel]: [
     'You are the second model of one research.',
     'You check a report that another model wrote.',
     'You change nothing and call no tool. You answer with text only.',
+    ...PLAIN_STYLE,
   ].join('\n'),
 };
 
