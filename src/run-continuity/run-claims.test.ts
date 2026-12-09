@@ -2,12 +2,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, w
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { claimExecution } from '../../core/process-engine/api/index.ts';
-import type { RunStore } from '../../processes/spec-flow/storage/index.ts';
-import { memoryRunStore } from '../../processes/spec-flow/storage/run-store.fixture.ts';
-import { refusalText, runExists, type RunSnapshot } from '../../processes/spec-flow/values/index.ts';
-import { freshSnapshot } from '../../run-continuity/run-snapshots.fixture.ts';
-import { processObjects, type RunClaims, runClaims } from './index.ts';
+import { claimExecution } from '../core/process-engine/api/index.ts';
+import type { RunStore } from '../processes/spec-flow/storage/index.ts';
+import { memoryRunStore } from '../processes/spec-flow/storage/run-store.fixture.ts';
+import { refusalText, runExists, type RunSnapshot } from '../processes/spec-flow/values/index.ts';
+import { freshSnapshot } from './run-snapshots.fixture.ts';
+import { processObjects, type RunClaims, runClaims } from '../command-line/start-up/index.ts';
 
 type ClaimKind = 'start' | 'resume';
 

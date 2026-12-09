@@ -1,8 +1,0 @@
-{
-  "place": "src/bridges/workflow-host",
-  "checks": [
-    8
-  ],
-  "endsInSlice": "14",
-  "reason": "Check 8: mastra-host.ts, plan-workflow.ts and host-server.ts import the bridge trace-export by the declared edge, and trace-export.test.ts imports this place back. Slice 14 ends this cycle."
-}

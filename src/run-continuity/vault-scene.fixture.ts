@@ -15,7 +15,7 @@ import type { DocumentCommands } from '../core/process-engine/io/index.ts';
 import { type ToolScript, toolLaunch } from './tool-launch.fixture.ts';
 import { processObjects, vaultFlowParts } from '../command-line/start-up/index.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
-import { launchedRunners } from '../command-line/start-up/launched-runners.fixture.ts';
+import { launchedRunners } from './launched-runners.fixture.ts';
 import type { LaunchStep } from '../command-line/start-up/index.ts';
 
 const { specRun } = await specRunWorkflows();
@@ -123,6 +123,7 @@ export function vaultScene(script?: ToolScript): VaultScene {
           return workflowResult(new Mastra({ workflows: { specRun }, logger: false }), request, repo);
         },
         serveSession: async () => 1,
+        installMachine: async () => false,
         env,
         cwd: options.cwd ?? repo,
         print: (line) => out.push(line),

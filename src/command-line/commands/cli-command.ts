@@ -14,6 +14,7 @@ export type CliDeps = {
   flow: FlowParts;
   runSpec(request: RunRequest): Promise<EngineResult>;
   serveSession(): Promise<number>;
+  installMachine(options: { check: boolean }): Promise<boolean>;
   env: Record<string, string | undefined>;
   cwd: string;
   print(line: string): void;

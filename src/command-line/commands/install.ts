@@ -1,9 +1,6 @@
 import { parsedArguments } from '../../lib/command-help/index.ts';
 import { ACTOR_MARKER_NAME } from '../../processes/spec-flow/api/index.ts';
-import { processMachineContext } from '../../machine-setup/machine-context.ts';
-import { installMachine } from '../../machine-setup/machine-setup.ts';
 import { type CliCommand, type CliCommandSpec, EXIT } from './cli-command.ts';
-import { homeOf } from '../start-up/index.ts';
 
 const spec: CliCommandSpec = {
   name: 'install',
@@ -34,8 +31,7 @@ export const command: CliCommand = {
       deps.warn(`install: refused inside an actor (${ACTOR_MARKER_NAME}=${actor})`);
       return EXIT.failed;
     }
-    const context = processMachineContext(deps.env, deps.print, homeOf(deps.env));
-    const complete = installMachine(context, { check: parsed.flag('check') === true });
+    const complete = await deps.installMachine({ check: parsed.flag('check') === true });
     return complete ? EXIT.done : EXIT.failed;
   },
 };

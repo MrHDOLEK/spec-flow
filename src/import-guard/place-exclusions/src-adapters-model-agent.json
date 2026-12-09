@@ -1,8 +1,0 @@
-{
-  "place": "src/adapters/model-agent",
-  "checks": [
-    8
-  ],
-  "endsInSlice": "14",
-  "reason": "Check 8: mastra-turn-runner.test.ts, model-agent-launch.test.ts and agent-spot.fixture.ts import the fixtures of the adapter coding-agent, and its launch-run.fixture.ts imports this place back. Slice 14 ends this cycle."
-}

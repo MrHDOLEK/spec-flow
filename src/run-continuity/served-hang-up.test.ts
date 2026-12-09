@@ -18,7 +18,7 @@ import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { memoryRunStore } from '../processes/spec-flow/storage/run-store.fixture.ts';
 import type { RunStore } from '../processes/spec-flow/storage/index.ts';
 import { observabilityFileBeside } from '../core/process-engine/values/index.ts';
-import { launchedRunners } from '../command-line/start-up/launched-runners.fixture.ts';
+import { launchedRunners } from './launched-runners.fixture.ts';
 import type { ActorOutcome } from '../processes/spec-flow/values/index.ts';
 import type { LaunchRun } from '../command-line/start-up/index.ts';
 

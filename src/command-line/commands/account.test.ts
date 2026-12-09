@@ -29,6 +29,7 @@ function scene() {
     flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused },
     runSpec: unused,
     serveSession: unused,
+    installMachine: unused,
     env: { HOME: home },
     cwd: root,
     print: (line) => out.push(line),

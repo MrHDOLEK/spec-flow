@@ -80,6 +80,7 @@ function printingDeps(out: string[]): CliDeps {
     flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused },
     runSpec: unused,
     serveSession: unused,
+    installMachine: unused,
     env: {},
     cwd: '',
     print: (line) => out.push(line),

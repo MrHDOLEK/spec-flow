@@ -1,11 +1,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { vaultScene } from '../../run-continuity/vault-scene.fixture.ts';
-import type { MeterSink } from '../../core/process-engine/io/index.ts';
-import { studioWiring } from './studio-wiring.ts';
-import { standInObjects } from '../../run-continuity/run-claims.fixture.ts';
-import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
+import { vaultScene } from './vault-scene.fixture.ts';
+import type { MeterSink } from '../core/process-engine/io/index.ts';
+import { studioWiring } from '../command-line/start-up/index.ts';
+import { standInObjects } from './run-claims.fixture.ts';
+import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 
 describe('studio wiring', { timeout: PROCESS_TEST_MS }, () => {
   it('studio: under a folder configuration Studio opens the record from the notes folder, with no vault key', async () => {

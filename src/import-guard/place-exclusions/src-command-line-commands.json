@@ -1,9 +1,0 @@
-{
-  "place": "src/command-line/commands",
-  "checks": [
-    2,
-    8
-  ],
-  "endsInSlice": "14",
-  "reason": "Check 2: access.ts, account.ts, config.ts and vault.ts import adapters, and install.ts imports src/machine-setup. These last until loaders of C/start-up and a machine upkeep service replace these calls in slice 14. Check 8: the tests of this place import run-claims.fixture.ts and run-snapshots.fixture.ts of src/run-continuity. That place imports this place back: run-engine.test.ts imports its index.ts, and vault-scene.fixture.ts and join-scene.fixture.ts import src/cli.ts, which imports it. Slice 14 ends this cycle."
-}

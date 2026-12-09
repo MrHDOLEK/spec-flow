@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CheckId } from './boundary-map.ts';
 import { mappedPlaces } from './place-paths.ts';
@@ -18,6 +18,7 @@ function exclusionOf(file: string, text: string): PlaceExclusion {
 }
 
 export function placeExclusions(folder: string = PLACE_EXCLUSIONS_FOLDER): PlaceExclusion[] {
+  if (!existsSync(folder)) return [];
   return readdirSync(folder)
     .filter((file) => file.endsWith('.json'))
     .sort()

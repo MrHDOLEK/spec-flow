@@ -32,4 +32,12 @@ describe('place exclusions', () => {
 
     expect(() => placeExclusions(folder)).toThrow('is not a slice');
   });
+
+  it('a missing exclusion folder holds no exclusion', () => {
+    const folder = join(mkdtempSync(join(tmpdir(), 'place-exclusions-')), 'missing');
+
+    const exclusions = placeExclusions(folder);
+
+    expect(exclusions).toEqual([]);
+  });
 });

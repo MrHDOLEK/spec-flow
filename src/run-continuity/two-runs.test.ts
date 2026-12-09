@@ -16,7 +16,7 @@ import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { memoryRunStore } from '../processes/spec-flow/storage/run-store.fixture.ts';
 import type { RunSnapshot } from '../processes/spec-flow/values/index.ts';
 import type { RunStore } from '../processes/spec-flow/storage/index.ts';
-import { launchedRunners } from '../command-line/start-up/launched-runners.fixture.ts';
+import { launchedRunners } from './launched-runners.fixture.ts';
 
 const { specRun } = await specRunWorkflows();
 

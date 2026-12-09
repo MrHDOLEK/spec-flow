@@ -2,11 +2,11 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
-import { SpanMeter } from '../../bridges/trace-export/index.ts';
-import { standInObjects } from '../../run-continuity/run-claims.fixture.ts';
-import { studioMastra } from './studio.root.ts';
-import { studioWiring } from './studio-wiring.ts';
+import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
+import { SpanMeter } from '../bridges/trace-export/index.ts';
+import { standInObjects } from './run-claims.fixture.ts';
+import { studioMastra } from '../command-line/start-up/index.ts';
+import { studioWiring } from '../command-line/start-up/index.ts';
 
 const NAMES = ['HOME', 'PATH', 'SPEC_FLOW_ROOT', 'SPEC_VAULT_KEY'] as const;
 const saved = Object.fromEntries(NAMES.map((name) => [name, process.env[name]]));

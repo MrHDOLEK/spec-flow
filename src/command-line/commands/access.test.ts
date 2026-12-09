@@ -38,6 +38,7 @@ function accessScene() {
     flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused },
     runSpec: unused,
     serveSession: unused,
+    installMachine: unused,
     env: { HOME: home, ZZ_DUMMY: DUMMY, SPEC_RUN_CLAUDE_HOME: join(home, '.claude') },
     cwd: repo,
     print: (line) => out.push(line),

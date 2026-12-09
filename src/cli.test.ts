@@ -78,6 +78,7 @@ function cli(result: EngineResult = { status: 'success' }) {
       sessions.push('served');
       return EXIT.done;
     },
+    installMachine: async () => false,
     env: {},
     cwd: folderWithSpec('ZZ-1'),
     print: (line) => out.push(line),

@@ -1,52 +1,42 @@
 import { resolve } from 'node:path';
 import { parsedArguments } from '../../lib/command-help/index.ts';
-import { loadConfiguration, NotesSettingsError } from '../../adapters/settings-files/index.ts';
-import { lazySecretSource, vaultKeyReader } from '../../adapters/secret-store/index.ts';
-import { type ConfiguredNotes, homeOf, liveExecutions, notesFrom, transferFiles } from '../start-up/index.ts';
-import { NotesIndexFailure } from '../../adapters/notes-search-index/index.ts';
+import { type ConfiguredNotes, homeOf, liveExecutions, notesIndexFailed, type SettingsPlace, transferFiles, type UserSettings, userSettings, vaultNotes } from '../start-up/index.ts';
 import { exportNotes, importNotes, notesChangeRefusal as notesChange, TransferRefused } from '../../machine-upkeep/notes-maintenance/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 
 const ACTIONS = ['reindex', 'search', 'export', 'import'] as const;
 type Action = (typeof ACTIONS)[number];
 
-function currentNotesValue(deps: CliDeps, path: string): unknown {
-  const { configuration } = loadConfiguration({ home: homeOf(deps.env), cwd: deps.cwd, env: deps.env });
+function settingsPlace(deps: CliDeps): SettingsPlace {
+  return { home: homeOf(deps.env), cwd: deps.cwd, env: deps.env };
+}
+
+function currentNotesValue(settings: UserSettings, path: string): unknown {
+  const { configuration } = settings.loaded();
   return path.split('.').slice(1).reduce<unknown>((at, key) => (at as Record<string, unknown> | undefined)?.[key], configuration.notes);
 }
 
-export function notesChangeRefusal(deps: CliDeps, path: string, value: string): Promise<string | undefined> {
-  return notesChange({ path, value, current: () => currentNotesValue(deps, path) }, liveExecutions(deps.store(), deps.claims()));
+export async function notesChangeRefusal(deps: CliDeps, path: string, value: string): Promise<string | undefined> {
+  const settings = await userSettings(settingsPlace(deps));
+  return notesChange({ path, value, current: () => currentNotesValue(settings, path) }, liveExecutions(deps.store(), deps.claims()));
 }
 
-function notesOf(deps: CliDeps): Promise<ConfiguredNotes> {
-  const home = homeOf(deps.env);
-  const { configuration } = loadConfiguration({ home, cwd: deps.cwd, env: deps.env });
-  return notesFrom(configuration.notes, configuration.language.knowledge, {
-    home,
-    cwd: deps.cwd,
-    env: deps.env,
-    key: vaultKeyReader(lazySecretSource({ env: deps.env, home, kind: () => configuration.secrets.source })),
-    stale: (line) => deps.warn(line),
-  });
-}
-
-function indexOf(notes: ConfiguredNotes) {
-  if (!notes.index) throw new NotesSettingsError(`the notes index serves the folder backend, and notes.backend is ${notes.settings.backend}`);
+function indexOf(settings: UserSettings, notes: ConfiguredNotes) {
+  if (!notes.index) throw settings.notesRefusal(`the notes index serves the folder backend, and notes.backend is ${notes.settings.backend}`);
   return notes.index;
 }
 
-async function vault(deps: CliDeps, action: Action, words: string[], force: boolean): Promise<number> {
-  const notes = await notesOf(deps);
+async function vault(deps: CliDeps, settings: UserSettings, action: Action, words: string[], force: boolean): Promise<number> {
+  const notes = await vaultNotes(settingsPlace(deps), settings, (line) => deps.warn(line));
   try {
     if (action === 'reindex') {
       const started = Date.now();
-      const count = await indexOf(notes).rebuild();
+      const count = await indexOf(settings, notes).rebuild();
       deps.print(`vault reindex: ${count} notes from ${notes.folder} in ${Date.now() - started} ms`);
       return EXIT.done;
     }
     if (action === 'search') {
-      const hits = await indexOf(notes).ranked(words);
+      const hits = await indexOf(settings, notes).ranked(words);
       if (hits.length === 0) {
         deps.print(`vault search: no note holds ${words.join(' ')}`);
         return EXIT.failed;
@@ -126,10 +116,12 @@ export const command: CliCommand = {
     if (!chosen) throw new UsageError('vault takes reindex, search, export or import');
     const force = parsed.flag('force') === true;
     checkedArguments(chosen, rest, force);
+    const settings = await userSettings(settingsPlace(deps));
+    const indexFailed = await notesIndexFailed();
     try {
-      return await vault(deps, chosen, rest, force);
+      return await vault(deps, settings, chosen, rest, force);
     } catch (error) {
-      const known = [TransferRefused, NotesSettingsError, NotesIndexFailure].some((kind) => error instanceof kind);
+      const known = error instanceof TransferRefused || settings.notesRefused(error) || indexFailed(error);
       if (!known || !(error instanceof Error)) throw error;
       deps.warn(`vault ${chosen}: ${error.message}`);
       return EXIT.failed;

@@ -2,25 +2,22 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { parsedArguments } from '../../lib/command-help/index.ts';
 import { dotted, leaves } from '../../lib/layered-settings/index.ts';
-import { ACTOR_NAMES, type ActorName, type Origin, type ConfigurationPlaces, loadConfiguration, userFile, editUserFile, setUserValue, ConfigurationError } from '../../adapters/settings-files/index.ts';
-import { ACTOR_MARKER_NAME } from '../../processes/spec-flow/api/index.ts';
+import { ACTOR_MARKER_NAME, ACTOR_NAMES, type ActorName } from '../../processes/spec-flow/api/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { notesInUse } from '../../machine-upkeep/notes-maintenance/index.ts';
-import { homeOf, liveExecutions } from '../start-up/index.ts';
+import { homeOf, liveExecutions, type UserSettings, userSettings } from '../start-up/index.ts';
 import { notesChangeRefusal } from './vault.ts';
 
 const ACTIONS = ['show', 'check', 'set', 'edit'] as const;
 type Action = (typeof ACTIONS)[number];
 
-function places(deps: CliDeps): ConfigurationPlaces {
-  return { home: homeOf(deps.env), cwd: deps.cwd, env: deps.env };
-}
+type ShownOrigin = { readonly layer: string; readonly place: string };
 
 function shownValue(value: unknown): string {
   return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
-function originText(origins: Origin[] | undefined): string {
+function originText(origins: readonly ShownOrigin[] | undefined): string {
   return (origins ?? []).map((origin) => `${origin.layer} ${origin.place}`).join(', ');
 }
 
@@ -28,10 +25,10 @@ function isActorName(name: string): name is ActorName {
   return (ACTOR_NAMES as readonly string[]).includes(name);
 }
 
-function show(deps: CliDeps, positionals: string[], withOrigin: boolean): number {
+function show(deps: CliDeps, settings: UserSettings, positionals: string[], withOrigin: boolean): number {
   const [actor, ...extra] = positionals;
   if (extra.length > 0 || (actor !== undefined && !isActorName(actor))) throw new UsageError(`config show takes one of ${ACTOR_NAMES.join(', ')}`);
-  const { configuration, origins } = loadConfiguration(places(deps));
+  const { configuration, origins } = settings.loaded();
   for (const [path, value] of leaves(configuration)) {
     if (actor !== undefined && path[0] === 'actors' && path[1] !== actor) continue;
     const key = dotted(path);
@@ -40,8 +37,8 @@ function show(deps: CliDeps, positionals: string[], withOrigin: boolean): number
   return EXIT.done;
 }
 
-async function check(deps: CliDeps): Promise<number> {
-  const { configuration, files } = loadConfiguration(places(deps));
+async function check(deps: CliDeps, settings: UserSettings): Promise<number> {
+  const { configuration, files } = settings.loaded();
   const backend = configuration.notes.backend;
   const store = deps.store();
   const held = await Promise.all((await liveExecutions(store, deps.claims()).keys()).map((key) => store.latest(key)));
@@ -52,47 +49,46 @@ async function check(deps: CliDeps): Promise<number> {
   return EXIT.done;
 }
 
-function userNotes(deps: CliDeps, text: string): string {
-  return JSON.stringify(loadConfiguration(places(deps), { userText: text, withoutRepository: true, withoutEnvironment: true }).configuration.notes);
+function userNotes(settings: UserSettings, text: string): string {
+  return JSON.stringify(settings.loaded({ userText: text, withoutRepository: true, withoutEnvironment: true }).configuration.notes);
 }
 
-async function editChecked(deps: CliDeps, file: string): Promise<void> {
+async function editChecked(deps: CliDeps, settings: UserSettings): Promise<void> {
   const held = await liveExecutions(deps.store(), deps.claims()).keys();
-  const before = userNotes(deps, existsSync(file) ? readFileSync(file, 'utf8') : '');
-  editUserFile(places(deps), file, (copy) => {
-    runEditor(deps, copy);
-    if (held.length > 0 && userNotes(deps, readFileSync(copy, 'utf8')) !== before) throw new ConfigurationError(notesInUse('config edit', held));
+  const before = userNotes(settings, existsSync(settings.file) ? readFileSync(settings.file, 'utf8') : '');
+  settings.edit((copy) => {
+    runEditor(deps, settings, copy);
+    if (held.length > 0 && userNotes(settings, readFileSync(copy, 'utf8')) !== before) throw settings.refusal(notesInUse('config edit', held));
   });
 }
 
-function refusedInsideActor(deps: CliDeps, action: Action): void {
+function refusedInsideActor(deps: CliDeps, settings: UserSettings, action: Action): void {
   const actor = deps.env[ACTOR_MARKER_NAME];
-  if (actor) throw new ConfigurationError(`config ${action}: refused inside an actor (${ACTOR_MARKER_NAME}=${actor})`);
+  if (actor) throw settings.refusal(`config ${action}: refused inside an actor (${ACTOR_MARKER_NAME}=${actor})`);
 }
 
-function runEditor(deps: CliDeps, file: string): void {
+function runEditor(deps: CliDeps, settings: UserSettings, file: string): void {
   const editor = deps.env.VISUAL || deps.env.EDITOR;
-  if (!editor) throw new ConfigurationError('config edit: set EDITOR or VISUAL');
+  if (!editor) throw settings.refusal('config edit: set EDITOR or VISUAL');
   const result = spawnSync('/bin/sh', ['-c', `${editor} "$1"`, 'editor', file], { stdio: 'inherit', env: deps.env });
-  if (result.status !== 0) throw new ConfigurationError(`config edit: the editor ended with ${result.status ?? result.signal}`);
+  if (result.status !== 0) throw settings.refusal(`config edit: the editor ended with ${result.status ?? result.signal}`);
 }
 
-async function config(deps: CliDeps, action: Action, positionals: string[], withOrigin: boolean): Promise<number> {
-  if (action === 'show') return show(deps, positionals, withOrigin);
+async function config(deps: CliDeps, settings: UserSettings, action: Action, positionals: string[], withOrigin: boolean): Promise<number> {
+  if (action === 'show') return show(deps, settings, positionals, withOrigin);
   const [path, value, ...extra] = positionals;
   if (action === 'set' && (path === undefined || value === undefined || extra.length > 0)) throw new UsageError('config set takes <path> <value>');
   if (action !== 'set' && positionals.length > 0) throw new UsageError(`config ${action} takes no argument`);
-  if (action === 'check') return check(deps);
-  refusedInsideActor(deps, action);
-  const file = userFile(places(deps).home);
+  if (action === 'check') return check(deps, settings);
+  refusedInsideActor(deps, settings, action);
   if (path !== undefined && value !== undefined) {
     const refused = await notesChangeRefusal(deps, path, value);
-    if (refused) throw new ConfigurationError(refused);
-    setUserValue(places(deps), file, path, value);
+    if (refused) throw settings.refusal(refused);
+    settings.setValue(path, value);
   } else {
-    await editChecked(deps, file);
+    await editChecked(deps, settings);
   }
-  deps.print(`config ${action}: ${file}`);
+  deps.print(`config ${action}: ${settings.file}`);
   return EXIT.done;
 }
 
@@ -149,10 +145,11 @@ export const command: CliCommand = {
     if (!known) throw new UsageError('config takes show, check, set or edit');
     const origin = parsed.flag('origin') === true;
     if (origin && known !== 'show') throw new UsageError('--origin goes with config show');
+    const settings = await userSettings({ home: homeOf(deps.env), cwd: deps.cwd, env: deps.env });
     try {
-      return await config(deps, known, rest, origin);
+      return await config(deps, settings, known, rest, origin);
     } catch (error) {
-      if (!(error instanceof ConfigurationError)) throw error;
+      if (!settings.refused(error)) throw error;
       deps.warn(error.message);
       return EXIT.failed;
     }

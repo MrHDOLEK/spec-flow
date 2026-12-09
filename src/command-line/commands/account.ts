@@ -1,45 +1,33 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { parseDocument } from 'yaml';
-import { CLAUDE_HOME_NAME } from '../../adapters/coding-agent/index.ts';
-import { type AccountPlaces, accountHome, accountNames, addAccountHome, CLAUDE_FOLDER, claudeAccounts, removeAccountHome } from '../../adapters/agent-accounts/index.ts';
 import { ACTOR_MARKER_NAME } from '../../processes/spec-flow/api/index.ts';
-import { type ConfigurationPlaces, loadConfiguration, userFile, editUserFile, setUserValue, ConfigurationError } from '../../adapters/settings-files/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
-import { homeOf } from '../start-up/index.ts';
+import { type AccountHomes, accountHomes, homeOf, type UserSettings, userSettings } from '../start-up/index.ts';
 
 const ACTIONS = ['add', 'list', 'remove'] as const;
 type Action = (typeof ACTIONS)[number];
 
-function configurationPlaces(deps: CliDeps): ConfigurationPlaces {
-  return { home: homeOf(deps.env), cwd: deps.cwd, env: deps.env };
+type AccountTools = { readonly settings: UserSettings; readonly homes: AccountHomes };
+
+function accountSettings({ settings }: AccountTools) {
+  return settings.loaded().configuration.accounts;
 }
 
-function accountPlaces(deps: CliDeps): AccountPlaces {
-  const home = homeOf(deps.env);
-  return { home, defaultHome: deps.env[CLAUDE_HOME_NAME] || join(home, CLAUDE_FOLDER) };
-}
-
-function accountSettings(deps: CliDeps) {
-  return loadConfiguration(configurationPlaces(deps)).configuration.accounts;
-}
-
-function list(deps: CliDeps): number {
-  const settings = accountSettings(deps);
-  const accounts = claudeAccounts(settings, accountPlaces(deps));
-  for (const name of accountNames(settings)) {
-    const chosen = accounts(name);
-    if ('refused' in chosen) throw new ConfigurationError(`account list: ${chosen.refused}`);
+function list(deps: CliDeps, tools: AccountTools): number {
+  const settings = accountSettings(tools);
+  for (const name of tools.homes.names(settings)) {
+    const chosen = tools.homes.chosen(settings, name);
+    if ('refused' in chosen) throw tools.settings.refusal(`account list: ${chosen.refused}`);
     deps.print(existsSync(chosen.home) ? `${name} ${chosen.home}` : `${name} ${chosen.home} (missing)`);
   }
   return EXIT.done;
 }
 
-function add(deps: CliDeps, name: string): number {
-  if (accountSettings(deps)[name] !== undefined) throw new ConfigurationError(`account add: ${name} is listed already`);
-  const made = addAccountHome(name, accountPlaces(deps));
-  if ('refused' in made) throw new ConfigurationError(`account add: ${made.refused}`);
-  setUserValue(configurationPlaces(deps), userFile(accountPlaces(deps).home), `accounts.${name}.home`, JSON.stringify(made.home));
+function add(deps: CliDeps, tools: AccountTools, name: string): number {
+  if (accountSettings(tools)[name] !== undefined) throw tools.settings.refusal(`account add: ${name} is listed already`);
+  const made = tools.homes.add(name);
+  if ('refused' in made) throw tools.settings.refusal(`account add: ${made.refused}`);
+  tools.settings.setValue(`accounts.${name}.home`, JSON.stringify(made.home));
   deps.print(`account add: ${name} at ${made.home}. Run CLAUDE_CONFIG_DIR=${made.home} claude, then /login once.`);
   return EXIT.done;
 }
@@ -50,22 +38,22 @@ function withoutAccount(file: string, name: string): void {
   writeFileSync(file, document.toString());
 }
 
-function remove(deps: CliDeps, name: string): number {
-  const settings = accountSettings(deps);
-  if (settings[name] === undefined) throw new ConfigurationError(`account remove: ${name} is not listed`);
-  const refused = removeAccountHome({ name, home: accountHome(name, settings, accountPlaces(deps)) });
-  if (refused !== undefined) throw new ConfigurationError(`account remove: ${refused}`);
-  editUserFile(configurationPlaces(deps), userFile(accountPlaces(deps).home), (copy) => withoutAccount(copy, name));
+function remove(deps: CliDeps, tools: AccountTools, name: string): number {
+  const settings = accountSettings(tools);
+  if (settings[name] === undefined) throw tools.settings.refusal(`account remove: ${name} is not listed`);
+  const refused = tools.homes.remove(settings, name);
+  if (refused !== undefined) throw tools.settings.refusal(`account remove: ${refused}`);
+  tools.settings.edit((copy) => withoutAccount(copy, name));
   deps.print(`account remove: ${name}`);
   return EXIT.done;
 }
 
-function account(deps: CliDeps, action: Action, name: string | undefined): number {
-  if (action === 'list') return list(deps);
+function account(deps: CliDeps, tools: AccountTools, action: Action, name: string | undefined): number {
+  if (action === 'list') return list(deps, tools);
   if (name === undefined) throw new UsageError(`account ${action} takes <name>`);
   const actor = deps.env[ACTOR_MARKER_NAME];
-  if (actor) throw new ConfigurationError(`account ${action}: refused inside an actor (${ACTOR_MARKER_NAME}=${actor})`);
-  return action === 'add' ? add(deps, name) : remove(deps, name);
+  if (actor) throw tools.settings.refusal(`account ${action}: refused inside an actor (${ACTOR_MARKER_NAME}=${actor})`);
+  return action === 'add' ? add(deps, tools, name) : remove(deps, tools, name);
 }
 
 const NAME_ARGUMENT = { name: 'name', description: 'The name of the account, such as work.', required: true } as const;
@@ -109,10 +97,12 @@ export const command: CliCommand = {
     const [action, name, ...extra] = args;
     const known = ACTIONS.find((candidate) => candidate === action);
     if (!known || extra.length > 0 || (known === 'list' && name !== undefined)) throw new UsageError('account takes add <name>, list or remove <name>');
+    const place = { home: homeOf(deps.env), cwd: deps.cwd, env: deps.env };
+    const tools = { settings: await userSettings(place), homes: await accountHomes(place) };
     try {
-      return account(deps, known, name);
+      return account(deps, tools, known, name);
     } catch (error) {
-      if (!(error instanceof ConfigurationError)) throw error;
+      if (!tools.settings.refused(error)) throw error;
       deps.warn(error.message);
       return EXIT.failed;
     }

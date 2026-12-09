@@ -106,6 +106,12 @@ export const PACKAGES: readonly PackageRow[] = [
 
 export const ENTRY_FILES = ['src/cli.ts', 'src/mastra/index.ts'] as const;
 
+type CommandLinePart = (typeof COMMAND_LINE_PARTS)[number];
+
+type WholeRunImporter = { readonly path: string; readonly parts: readonly CommandLinePart[] };
+
+export const WHOLE_RUN_IMPORTER: WholeRunImporter = { path: 'src/run-continuity', parts: ['start-up', 'run-server-routes'] };
+
 export const START_UP = `${ROOTS.commandLine}/start-up`;
 
 export type Place = { readonly path: string; readonly reason: string; readonly fileNames?: string };

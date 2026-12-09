@@ -16,7 +16,8 @@ import { MemoryTextFiles } from '../../lib/text-files/text-files.fixture.ts';
 import { FLOW_SERVER_NAME } from '../../processes/spec-flow/values/index.ts';
 import { ModelRunnerCheck, mastraTurnRunner } from './index.ts';
 import { type ScriptedPart, type ScriptedTurn, standInModel } from './stand-in-model.fixture.ts';
-import { type LaunchStep, modelLaunchParts, type TurnLaunch } from '../coding-agent/launch-run.fixture.ts';
+import type { LaunchStep } from '../coding-agent/launch-run.fixture.ts';
+import { modelLaunchParts, type TurnLaunch } from './model-launch.fixture.ts';
 import { stepProfile } from '../../processes/spec-flow/rules/index.ts';
 
 const AGENT_TEST_MS = 60_000;

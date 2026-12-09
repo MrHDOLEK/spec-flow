@@ -119,7 +119,9 @@ const HAND_SAMPLES: readonly Sample[] = [
   { name: 'an adapter imports an undeclared adapter', refusedBy: 'check-9-adapter-edge', files: { 'src/adapters/spec-files/to-notes-folder.ts': [{ to: 'src/adapters/notes-folder/index.ts' }] } },
   { name: 'the workflow host imports the trace export', files: { 'src/bridges/workflow-host/to-trace.ts': [{ to: 'src/bridges/trace-export/index.ts' }] } },
   { name: 'a bridge imports an undeclared bridge', refusedBy: 'check-9-bridge-edge', files: { 'src/bridges/terminal-view/to-trace.ts': [{ to: 'src/bridges/trace-export/index.ts' }] } },
-  { name: 'a test imports the command line', refusedBy: 'check-10-command-line-importer', files: { 'src/run-continuity/commands.test.ts': [{ to: 'src/command-line/commands/index.ts' }] } },
+  { name: 'a test imports the command line', refusedBy: 'check-10-command-line-importer', files: { 'src/extension-scenarios/start-up.test.ts': [{ to: 'src/command-line/start-up/index.ts' }] } },
+  { name: 'a whole-run test imports the commands', refusedBy: 'check-10-whole-run-importer', files: { 'src/run-continuity/commands.test.ts': [{ to: 'src/command-line/commands/index.ts' }] } },
+  { name: 'a whole-run test imports the start-up', files: { 'src/run-continuity/start-up.test.ts': [{ to: 'src/command-line/start-up/index.ts' }] } },
   { name: 'the entry file imports the start-up', files: { 'src/cli.ts': [{ to: 'src/command-line/start-up/index.ts' }] } },
 ];
 

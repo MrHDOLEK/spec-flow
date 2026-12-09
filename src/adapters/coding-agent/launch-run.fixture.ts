@@ -14,31 +14,24 @@ import { type ActorOutcome, FLOW_SERVER_NAME, SPEC_TRACE_KEY, suspendLine, type 
 import { actorEnvironment, ActorProcesses, LaunchLog, type RunObservation, stalledSuspension, StallTimer } from './index.ts';
 import { launchAccounts } from '../agent-accounts/index.ts';
 import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
+import type { Environment } from '../../lib/child-environment/index.ts';
 import { CONTEXT_ATTRIBUTES, SpanMeter } from '../../bridges/trace-export/index.ts';
 import { AgentTurn, TURN_DONE } from '../../core/process-engine/operators/index.ts';
 import { modeNamed } from '../../core/process-engine/rules/index.ts';
 import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
 import { DEFAULT_PERMISSIONS, stepProfile } from '../../processes/spec-flow/rules/index.ts';
-import { mastraTurnRunner, type ModelAgentRun, type ModelLaunchParts } from '../model-agent/index.ts';
 import type { AgentRunner } from '../../core/process-engine/io/index.ts';
 import type { ActorStep, TurnLaunch as RunTurnLaunch } from '../../processes/spec-flow/values/index.ts';
-import { actorServerContext, type CodingAgentRun, CodingAgentRunner, launchLimit } from './index.ts';
+import { type CodingAgentRun, CodingAgentRunner } from './index.ts';
 
-export type LaunchRun = CodingAgentRun & ModelAgentRun;
+export type LaunchRun = CodingAgentRun;
 
 export type LaunchStep = ActorStep<RunObservation['tracingContext']>;
 
-export type TurnLaunch = RunTurnLaunch<LaunchRun, RunObservation['tracingContext']>;
+export type TurnLaunch<Run extends LaunchRun = LaunchRun> = RunTurnLaunch<Run, RunObservation['tracingContext']>;
 
-export function modelLaunchParts(launch: TurnLaunch): ModelLaunchParts {
-  return {
-    serverContext: (host, step, cutShort, limit) => actorServerContext(launch.run, host, step, cutShort, limit),
-    launchLimit: (step, model, endStep) => launchLimit(launch.run, step, model, endStep),
-  };
-}
-
-function turnRunner(launch: TurnLaunch): AgentRunner {
-  return launch.profile.runner === 'mastra-agent' ? mastraTurnRunner(launch, modelLaunchParts(launch)) : new CodingAgentRunner(launch);
+function codingRunner<Run extends LaunchRun>(launch: TurnLaunch<Run>): AgentRunner {
+  return new CodingAgentRunner(launch);
 }
 
 const LAUNCH_JUDGES_CALLS = { kind: 'defer' } as const;
@@ -56,13 +49,13 @@ export function standInHost(step: LaunchStep, sessions: string[] | undefined): T
   };
 }
 
-export type LaunchRunners = (launch: TurnLaunch) => AgentRunner;
+export type LaunchRunners<Run extends LaunchRun = LaunchRun> = (launch: TurnLaunch<Run>) => AgentRunner;
 
-export async function launchActor(
-  run: LaunchRun & { sessions?: string[] },
+export async function launchActor<Run extends LaunchRun>(
+  run: Run & { sessions?: string[] },
   step: LaunchStep,
   asked: Partial<Pick<TurnRequest, 'launch'>> = {},
-  runners: LaunchRunners = turnRunner,
+  runners: LaunchRunners<Run> = codingRunner,
 ): Promise<ActorOutcome> {
   const profile = stepProfile(run.policy, { ...step, specId: run.specId });
   const planned = modeNamed((run.definition ?? specFlow).permissions, run.permissionMode?.() ?? DEFAULT_PERMISSIONS.start)?.launch ?? 'ask-each';
@@ -93,7 +86,12 @@ export async function launchActor(
 
 type PartsSource = Pick<LaunchRun, 'policy' | 'stallMinutes' | 'redactor' | 'taskMinutes' | 'env' | 'specId'>;
 
-export function launchParts(source: () => PartsSource): Pick<LaunchRun, 'accounts' | 'stallTimer' | 'profileEnvironment'> {
+type LaunchParts = Pick<LaunchRun, 'accounts'> & {
+  stallTimer(stalled: (suspension: Suspension) => void): StallTimer;
+  profileEnvironment(names: readonly string[]): Environment;
+};
+
+export function launchParts(source: () => PartsSource): LaunchParts {
   const accounts = () => launchAccounts(undefined, { home: source().policy.home, defaultHome: source().policy.claudeHome });
   return {
     accounts: {
@@ -122,9 +120,11 @@ export function answering(answer: 'allow' | 'deny' | 'never', present = true): H
   };
 }
 
-export type FakeRun = LaunchRun & { lines: string[]; sessions: string[]; grants: Set<string>; first: Suspension | undefined };
+type FakeRunMarks = { lines: string[]; sessions: string[]; grants: Set<string>; readonly first: Suspension | undefined };
 
-export function fakeRun(claude: string, terminal: HumanChannel, extraEnv: Record<string, string> = {}): FakeRun {
+export type FakeRun = ReturnType<typeof fakeRun>;
+
+export function fakeRun(claude: string, terminal: HumanChannel, extraEnv: Record<string, string> = {}) {
   const state = mkdtempSync(join(tmpdir(), 'spec-run-launch-'));
   const lines: string[] = [];
   const sessions: string[] = [];
@@ -138,7 +138,7 @@ export function fakeRun(claude: string, terminal: HumanChannel, extraEnv: Record
     onWait: (prompt) => timers.get(prompt.owner)?.pause(),
     onAnswer: (prompt) => timers.get(prompt.owner)?.resume(),
   });
-  const run: FakeRun = {
+  const run = {
     specId: 'ZZ-1',
     answerPolicy: { traits: { reviewsAtEnd: false, opensPullRequest: false } },
     processes: new ActorProcesses(),
@@ -177,8 +177,8 @@ export function fakeRun(claude: string, terminal: HumanChannel, extraEnv: Record
     writing: (_actor, write) => write(async () => {}),
     wrote: () => {},
     definition: specFlow,
-    ...launchParts(() => run),
-  };
+    ...launchParts((): PartsSource => run),
+  } satisfies LaunchRun & FakeRunMarks;
   return run;
 }
 

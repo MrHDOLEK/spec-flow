@@ -1,8 +1,0 @@
-{
-  "place": "src/command-line/start-up",
-  "checks": [
-    8
-  ],
-  "endsInSlice": "14",
-  "reason": "Check 8: the tests of this place import the fixtures of src/run-continuity, such as vault-scene.fixture.ts, and those fixtures import this place back. Slice 14 ends this cycle."
-}

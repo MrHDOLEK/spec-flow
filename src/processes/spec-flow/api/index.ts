@@ -6,7 +6,8 @@ export { alignFileTables, boardInit, boardShow, boardSync, vaultSpecRecord } fro
 export { boardLockPath } from '../values/index.ts';
 export type { ToolServerFactory, DocumentsBackend } from '../../../core/process-engine/io/index.ts';
 export type { DocumentsBackendKind } from '../../../core/process-engine/values/index.ts';
-export { ACTOR_MARKER_NAME } from '../values/index.ts';
+export { ACTOR_MARKER_NAME, ACTOR_NAMES } from '../values/index.ts';
+export type { ActorName } from '../values/index.ts';
 export type { ActorContext } from './actor-operations.ts';
 export { actorOperations, actorOperationsFor, actorTools } from './actor-operations.ts';
 export type { SessionContext } from './session-operations.ts';

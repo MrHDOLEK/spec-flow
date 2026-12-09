@@ -91,6 +91,7 @@ function cliDeps(place: TemporaryHome, out: string[], err: string[]): CliDeps {
       throw new Error('not used');
     },
     serveSession: async () => EXIT.done,
+    installMachine: async () => false,
     env: { HOME: place.home },
     cwd: place.home,
     print: (line) => out.push(line),

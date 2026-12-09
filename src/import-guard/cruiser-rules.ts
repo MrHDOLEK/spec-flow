@@ -19,6 +19,7 @@ import {
   START_UP,
   TEST_FILE_NAMES,
   TEST_RUNNER_PACKAGE,
+  WHOLE_RUN_IMPORTER,
 } from './boundary-map.ts';
 import { excludedPlaces, type PlaceExclusion } from './place-exclusions.ts';
 import { escaped, isFilePlace, mappedPlaces, placePattern, treePattern } from './place-paths.ts';
@@ -239,7 +240,11 @@ function declaredEdgeRules(book: RuleBook): void {
 }
 
 function commandLineImporterRule(book: RuleBook): void {
-  book.add(10, 'check-10-command-line-importer', 'only the two entry files import the command line', { path: SCANNED, pathNot: anyOf([...ENTRY_FILES, ROOTS.commandLine].map(under)) }, { path: under(ROOTS.commandLine) }, false);
+  const importers = [...ENTRY_FILES, ROOTS.commandLine, WHOLE_RUN_IMPORTER.path];
+  book.add(10, 'check-10-command-line-importer', 'only the two entry files import the command line', { path: SCANNED, pathNot: anyOf(importers.map(under)) }, { path: under(ROOTS.commandLine) }, false);
+  const { path, parts } = WHOLE_RUN_IMPORTER;
+  const indexes = parts.map((part) => `^${escaped(`${ROOTS.commandLine}/${part}/index.ts`)}$`);
+  book.add(10, 'check-10-whole-run-importer', `${path} imports the command line only at the index.ts of ${parts.join(' and ')}`, { path: under(path) }, { path: under(ROOTS.commandLine), pathNot: indexes }, false);
 }
 
 export function cruiserRuleSet(exclusions: readonly PlaceExclusion[]): IFlattenedRuleSet {

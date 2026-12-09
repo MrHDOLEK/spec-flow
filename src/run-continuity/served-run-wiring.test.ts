@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { ProgressSink } from '../../core/process-engine/io/index.ts';
-import { type ChosenAnswer, contextOf, contextWhat, type OpenPrompt, type PermissionAnswer, type ProgressEvent, type AgentMeter } from '../../core/process-engine/values/index.ts';
-import { ExecutionRegistry } from '../../core/process-engine/runtime/index.ts';
-import { LOCAL_SCOPES, type LocalOpenedRun as OpenedRun, type LocalParts, type LocalTracing } from './local-run-wiring.ts';
-import type { LocalRunMachine } from './local-run-machine.ts';
-import { openRun, type RunWiring, storedRunRow } from '../../processes/spec-flow/api/index.ts';
-import { unreservedHost } from '../../processes/spec-flow/values/index.ts';
-import { hostedWorkflows, storedRows } from '../../bridges/workflow-host/index.ts';
-import { servedWiring } from './served-run-wiring.ts';
-import { memoryRunStore } from '../../processes/spec-flow/storage/run-store.fixture.ts';
-import { freshSnapshot } from '../../run-continuity/run-snapshots.fixture.ts';
+import type { ProgressSink } from '../core/process-engine/io/index.ts';
+import { type ChosenAnswer, contextOf, contextWhat, type OpenPrompt, type PermissionAnswer, type ProgressEvent, type AgentMeter } from '../core/process-engine/values/index.ts';
+import { ExecutionRegistry } from '../core/process-engine/runtime/index.ts';
+import { LOCAL_SCOPES, type LocalOpenedRun as OpenedRun, type LocalParts, type LocalTracing } from '../command-line/start-up/index.ts';
+import type { LocalRunMachine } from '../command-line/start-up/index.ts';
+import { openRun, type RunWiring, storedRunRow } from '../processes/spec-flow/api/index.ts';
+import { unreservedHost } from '../processes/spec-flow/values/index.ts';
+import { hostedWorkflows, storedRows } from '../bridges/workflow-host/index.ts';
+import { servedWiring } from '../command-line/start-up/index.ts';
+import { memoryRunStore } from '../processes/spec-flow/storage/run-store.fixture.ts';
+import { freshSnapshot } from './run-snapshots.fixture.ts';
 
 class RecordingChannel {
   readonly present = true;

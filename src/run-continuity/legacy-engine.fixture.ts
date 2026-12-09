@@ -18,7 +18,7 @@ import { SpecRunEngine } from '../processes/spec-flow/operators/index.ts';
 import type { SpecPlace, SpecTraits } from '../processes/spec-flow/values/index.ts';
 import { memoryRunStore } from '../processes/spec-flow/storage/run-store.fixture.ts';
 import type { RunSnapshot } from '../processes/spec-flow/values/index.ts';
-import { launchedRunners } from '../command-line/start-up/launched-runners.fixture.ts';
+import { launchedRunners } from './launched-runners.fixture.ts';
 import type { LaunchStep } from '../command-line/start-up/index.ts';
 
 export type SpecFlowCopy = ProcessDefinition<SpecPlace, SpecTraits>;

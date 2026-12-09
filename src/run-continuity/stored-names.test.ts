@@ -62,7 +62,7 @@ import { runStoreOf } from '../processes/spec-flow/storage/index.ts';
 import { DatabaseExecutionStores } from '../adapters/execution-store-database/index.ts';
 import { claimExecution } from '../core/process-engine/api/index.ts';
 import { SystemClock } from '../lib/clock/index.ts';
-import { launchedRunners } from '../command-line/start-up/launched-runners.fixture.ts';
+import { launchedRunners } from './launched-runners.fixture.ts';
 
 const { specRun } = await specRunWorkflows();
 

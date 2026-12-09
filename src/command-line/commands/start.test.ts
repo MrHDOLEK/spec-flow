@@ -54,6 +54,7 @@ function startPlace() {
       return { status: 'success' };
     },
     serveSession: async () => EXIT.done,
+    installMachine: async () => false,
     env: {},
     cwd: folder,
     print: () => undefined,
@@ -109,6 +110,7 @@ function servedStartDeps(): CliDeps {
     flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused },
     runSpec: unused,
     serveSession: unused,
+    installMachine: unused,
     env: { HOME: home },
     cwd: home,
     print: () => {},

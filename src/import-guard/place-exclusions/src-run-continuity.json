@@ -1,8 +1,0 @@
-{
-  "place": "src/run-continuity",
-  "checks": [
-    10
-  ],
-  "endsInSlice": "14",
-  "reason": "The whole-run fixtures and tests of this place build their parts with C/start-up, such as localRunControl and launchedRunners, and served-hang-up.test.ts takes the routes of C/run-server-routes. Slice 14 ends these imports."
-}

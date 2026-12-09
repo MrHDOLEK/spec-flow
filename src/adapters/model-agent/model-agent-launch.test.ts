@@ -12,7 +12,8 @@ import type { AgentProfile } from '../../core/process-engine/values/index.ts';
 import { stubBox } from '../coding-agent/stub-claude.fixture.ts';
 import { standInModel } from './stand-in-model.fixture.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
-import { answering, fakeRun, launchActor, meteredObservation, step } from '../coding-agent/launch-run.fixture.ts';
+import { answering, fakeRun, meteredObservation, step } from '../coding-agent/launch-run.fixture.ts';
+import { launchActor } from './model-launch.fixture.ts';
 import { BUILDERS_REFUSED } from './model-agent-launch.ts';
 
 function linkedRoot(): string {

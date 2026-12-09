@@ -3,14 +3,14 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, wr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { configureFilePath } from '../../adapters/secret-store/index.ts';
-import { VAULT_KEY_NAME } from '../../processes/spec-flow/values/index.ts';
-import { STAND_IN_KEY, type PluginStandIn, startPluginStandIn } from '../../adapters/notes-vault-plugin/plugin-stand-in.fixture.ts';
-import { processFlowParts, processWiring, runTerminal } from './process-wiring.root.ts';
-import { standInObjects } from '../../run-continuity/run-claims.fixture.ts';
-import { LineChannel, ViewChannel } from '../../bridges/terminal-view/index.ts';
-import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
+import { configureFilePath } from '../adapters/secret-store/index.ts';
+import { VAULT_KEY_NAME } from '../processes/spec-flow/values/index.ts';
+import { STAND_IN_KEY, type PluginStandIn, startPluginStandIn } from '../adapters/notes-vault-plugin/plugin-stand-in.fixture.ts';
+import { processFlowParts, processWiring, runTerminal } from '../command-line/start-up/index.ts';
+import { standInObjects } from './run-claims.fixture.ts';
+import { LineChannel, ViewChannel } from '../bridges/terminal-view/index.ts';
+import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 
 const folders: string[] = [];
 const standIns: PluginStandIn[] = [];

@@ -1,8 +1,0 @@
-{
-  "place": "src/adapters/coding-agent",
-  "checks": [
-    8
-  ],
-  "endsInSlice": "14",
-  "reason": "Check 8: launch-run.fixture.ts imports the adapter model-agent, and the tests and agent-spot.fixture.ts of model-agent import the fixtures of this place back. Slice 14 ends this cycle."
-}

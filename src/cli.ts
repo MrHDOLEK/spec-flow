@@ -166,19 +166,21 @@ async function processDeps(command: string | undefined): Promise<ProcessDeps> {
     { mastra: () => mastra, collector: () => collector, exit: (code) => process.exit(code) },
   );
   const { wiring } = hangup;
+  const print = (line: string) => process.stdout.write(`${line}\n`);
   const deps: CliDeps = {
     store: () => wiring().store,
     claims: () => wiring().claims,
     flow,
     env: process.env,
     cwd: process.cwd(),
-    print: (line) => process.stdout.write(`${line}\n`),
+    print,
     warn: (line) => process.stderr.write(`${line}\n`),
     redactor,
     serveSession: async () => {
       const { serveAgentTools } = await import('./command-line/start-up/index.ts');
       return serveAgentTools({ objects, warn: (line) => process.stderr.write(`${line}\n`) });
     },
+    installMachine: (options) => installedMachine(options, print),
     runSpec: async (request) => {
       const { checkInstalledCli } = await import('./adapters/coding-agent/index.ts');
       const verdict = await checkInstalledCli(wiring().claudePath);
@@ -203,6 +205,13 @@ async function processDeps(command: string | undefined): Promise<ProcessDeps> {
     await shutdownWithin(mastra);
   };
   return { deps, shutdown, hangingUp: hangup.hangingUp };
+}
+
+async function installedMachine(options: { check: boolean }, print: (line: string) => void): Promise<boolean> {
+  const { homeOf } = await import('./command-line/start-up/index.ts');
+  const { processMachineContext } = await import('./machine-setup/machine-context.ts');
+  const { installMachine } = await import('./machine-setup/machine-setup.ts');
+  return installMachine(processMachineContext(process.env, print, homeOf(process.env)), options);
 }
 
 async function runMastra(wiring: ProcessWiring, meter: SpanMeter): Promise<{ mastra: Mastra; collector: CollectorExporter | undefined }> {

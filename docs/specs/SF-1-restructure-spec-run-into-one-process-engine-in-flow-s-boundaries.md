@@ -263,3 +263,4 @@ Places: this Mac, with Obsidian open on the vault `Manager` and the plugin on `1
 - 2026-12-09 00:08 — slice 13d done at 28bcdd2, slice 13 next
 - 2026-12-09 00:55 — loop limit: developer rounds 12 of 5
 - 2026-12-09 00:56 — loop limit was a false stop: 8 dashes in the developer note were broken bytes, which hid the owner's extension (rounds 115); repaired, 12 of 120 rounds
+- 2026-12-09 07:50 — slice 13 done at 2ad7731, slice 14 next

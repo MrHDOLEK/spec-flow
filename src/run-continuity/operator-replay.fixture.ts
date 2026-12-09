@@ -22,7 +22,7 @@ import type { EngineResult } from '../core/process-engine/api/index.ts';
 import { freshSnapshot } from './run-snapshots.fixture.ts';
 import type { RunStore } from '../processes/spec-flow/storage/index.ts';
 import { memoryRunStore } from '../processes/spec-flow/storage/run-store.fixture.ts';
-import { launchedRunners } from '../command-line/start-up/launched-runners.fixture.ts';
+import { launchedRunners } from './launched-runners.fixture.ts';
 import type { LaunchStep } from '../command-line/start-up/index.ts';
 
 const REPLAY_SPEC = 'ZZ-1';

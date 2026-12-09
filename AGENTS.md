@@ -65,6 +65,11 @@ Places outside the seven packages:
 `src/run-continuity/` holds the test `stored names`, the owner's open rows and the recorded traces. It also holds
 the whole-run fixtures and tests, such as `vault-scene.fixture.ts` and `run-engine.test.ts`. They stay here because
 their literals hold many process words, and check 12 refuses these words in a process outside its `values` layer.
+The tests of the start-up roots that use these fixtures live here too, such as `run-server.root.test.ts`.
+
+These tests must prove the real wiring. So `src/run-continuity/` imports the `index.ts` of
+`src/command-line/start-up` and of `src/command-line/run-server-routes`. Check 10 refuses any other import of
+`src/command-line` from this place ([ADR_0005](docs/ADR/ADR_0005.md)).
 
 No check refuses an import from a package into these outside places, so the reviewer holds these imports:
 
@@ -76,10 +81,21 @@ The command line has four parts:
 
 - `src/command-line/commands` holds one file per command. `command-loaders.ts` and `command-table.ts` list the
   commands, and the help and the completion read that list.
-- `src/command-line/views` holds `EXIT`, the exit codes of the commands.
+- `src/command-line/views` holds `EXIT`, the exit codes of the commands. It also holds `resultLines`, which turns
+  the end of a run into the lines and the exit code of a command.
 - `src/command-line/run-server-routes` holds the replies of the run server's own routes. It also holds
   `RemoteOwnerTerminal`, the human channel that these routes answer.
 - `src/command-line/start-up` holds the roots. List C says what they import.
+
+Four roots give the commands the parts of the user's configuration. Each root loads its adapters through `import()`:
+
+- `user-settings.root.ts` loads, edits and checks the user's configuration file.
+- `vault-notes.root.ts` builds the notes backend that the configuration names.
+- `account-homes.root.ts` lists, adds and removes the account homes of the coding agent.
+- `access-list.root.ts` builds the list of what one actor can use, for the command `access`.
+
+`src/cli.ts` builds the install service `CliDeps.installMachine` on `src/machine-setup` and passes it to the command
+`install`. No command imports `src/machine-setup`.
 
 `wiringAdapters()` in `src/command-line/start-up/wiring-adapters.ts` loads every adapter and bridge that a run needs,
 through `import()`. A process loads them once and passes them to `processFlowParts` and the process wiring.
@@ -364,7 +380,7 @@ Two libraries meet only by one of these declared edges (check 9):
 | 7  | The engine, a process and a pure library take the clock, randomness, timers and the global `process` through a port. They never import `process` or `node:process`, not even with `import type`.                                                                                                                                                                                                                                      | Biome plugin, own test |
 | 8  | No cycle between files, type-only imports left out. No cycle between folders of the seven packages, type-only imports counted.                                                                                                                                                                                                                                                                                                        | dependency-cruiser     |
 | 9  | Two libraries, two adapters or two bridges meet only by a declared edge.                                                                                                                                                                                                                                                                                                                                                              | dependency-cruiser     |
-| 10 | Only the two entry files import `src/command-line`.                                                                                                                                                                                                                                                                                                                                                                                   | dependency-cruiser     |
+| 10 | Only the two entry files import `src/command-line`. `src/run-continuity/` also imports the `index.ts` of `start-up` and of `run-server-routes`.                                                                                                                                                                                                                                                                                       | dependency-cruiser     |
 | 11 | A name holds no word of a refused list: process words in a library, the engine and a bridge, engine words in a library, runner words in the engine. The check skips a leading `run` or `start` in a method name.                                                                                                                                                                                                                      | own test               |
 | 12 | In the engine and a process, a process word as a string literal lives only in the `values` layer of a process.                                                                                                                                                                                                                                                                                                                        | Biome plugin           |
 | 13 | Only the `reducers` layers write a field of the execution state.                                                                                                                                                                                                                                                                                                                                                                      | own test               |
