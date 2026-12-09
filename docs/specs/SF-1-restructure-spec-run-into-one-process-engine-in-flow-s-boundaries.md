@@ -175,6 +175,10 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
   each push to `main`, and Dependabot scans the npm and Actions dependencies (owner, 2026-12-09)
 - [x] final review: `prompts/base.md` holds *How you talk to the owner*, and the research prompts hold the same
   style (owner, 2026-12-09)
+- [x] final review: the folder lock checks the inode, the modify time and the judged holder after the rename, because
+  ext4 reuses an inode at once (CI on PR #5) · proved by `folder-lock.test.ts` on the Mac and on ext4 (2026-12-09)
+- [x] final review: `package.json` overrides `uuid`, `minimatch` and `katex` to their patched versions, which closes
+  the four Dependabot alerts (owner, 2026-12-09: "zweryfikuj podatnosc z paczek")
 - [ ] later spec, made at close: a network guard for the agent browser that judges each connection (owner,
   2026-12-09: "zostaw * z lukami ale napisz zalazek specu do tego aby to w przyslosci zrobic")
   - Why: the route guard of the adapter `agent-browser` sees only routed requests. The accepted gaps in ADR_0005's
@@ -224,8 +228,9 @@ The developer writes one line per slice here, `- slice <n> ends at <hash>`, afte
 Places: this Mac, with Obsidian open on the vault `Manager` and the plugin on `127.0.0.1:27124`. "SF-1 checkout" is `~/Development/spec-flow` on the last commit before the close. "QA scratch" is `~/Development/sf1-qa-scratch` with the specs `SF-QA-1` and `SF-QA-2`, which qa prepares and later removes as the architect's note says. Rows marked *owner* are started by the owner. The owner rows and the stand-in rows each have their own `HOME` and store, and no server port, so they can run at once.
 
 Verification: the full command passed at c6c69f4 with 2051 tests (`~/.cache/sf1-verify/c6c69f4.log`, `exit 0`).
-After the final review, it passed at bef5cd7 with 2079 tests, at 2b45bbc with 2080 tests and at d48b607 with 2090
-tests (`~/.cache/sf1-verify/<hash>.log`, `exit 0`). Later commits change only the spec file.
+After the final review, it passed at bef5cd7 with 2079 tests, at 2b45bbc with 2080 tests, at d48b607 and 84756d8
+with 2090 tests, and at b8ea74d and 150c083 with 2092 tests (`~/.cache/sf1-verify/<hash>.log`, `exit 0`). Later
+commits change only the spec file.
 
 | Behaviour                                                                                                                                                                                               | Where                                                                            | Command                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Result                                                                                                                                                     |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
