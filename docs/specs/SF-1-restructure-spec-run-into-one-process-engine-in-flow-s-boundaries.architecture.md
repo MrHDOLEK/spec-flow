@@ -214,15 +214,22 @@ snapshot.
 | `spec-run abandon <ID>` (slice 0)           | ended                                 | The row stops holding the spec. Its stored form joins the stored names test.                                                                          |
 | The store file is deleted                   | none                                  | A new start begins from the spec and the notes. The close checks every item again and skips the done ones.                                            |
 
-The board lock folder holds no file. Its holder file sits beside it as `board-Manager.lock.holder`, with three lines:
-the pid, the folder's inode and the holder's token. `Locks` takes a dead holder's lock over at once. It takes a lock
-older than 5 minutes over as `flow.sh` does. A failed takeover counts as a try.
+The board lock folder holds no file. Its holder file sits beside it as `board-Manager.lock.holder`, with four lines:
+the pid, the folder's inode, the holder's token and the folder's modify time in nanoseconds. ext4 can reuse the inode
+of a removed folder at once. If the inode and the modify time both match, the holder file names the folder. A rename
+keeps the modify time, and nothing writes into a folder whose holder file sits beside it. `Locks` takes a dead
+holder's lock over at once. It takes a lock older than 5 minutes over as `flow.sh` does. A failed takeover counts as a
+try.
 
-When the holder file sits beside the folder, a release renames the folder to a private path and checks its inode.
-Then it forgets the holder file and removes the folder. The release and the takeover both forget the holder file while
-the folder still holds its inode. A release stops before the rename if the folder holds files or if it cannot read the
-folder. It then keeps the folder and the holder file. A release or a takeover that finds another inode after the
-rename puts that folder back. If the put-back fails, the moved folder stays under its unique name.
+A takeover renames the folder to a private path. If the holder file sits beside the folder, a release does the same.
+Then each checks the inode, the modify time and the holder
+that it judged. When the holder file sits beside the folder, it then forgets the holder file and removes the folder. The
+release and the takeover both forget the holder file while the folder still holds its inode. If the folder holds files
+or the release cannot read it, the release stops before the rename. It then keeps the folder and the holder file. A
+release or a takeover that finds another inode, another modify time or another holder after the rename puts that
+folder back. If the put-back fails, the moved folder stays under its unique name. A rename replaces an empty folder, so
+a put-back replaces an empty lock folder that a third taker made during the rename. Node has no rename that refuses
+to replace, so this gap stays.
 
 `AGENTS.md`, *Libraries*, names the members of `Locks`. `hold` tries to take the lock up to `policy.tries` times, with
 `policy.waitMs` between two tries. The policy field `strayOwnPid` says how a lock of the own pid that this `Locks` does

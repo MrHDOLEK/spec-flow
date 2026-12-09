@@ -116,7 +116,25 @@ describe('folder locks', () => {
     expect({ thrown, folder: existsSync(name), holderFile: existsSync(`${name}.holder`) }).toEqual({ thrown: undefined, folder: true, holderFile: true });
   });
 
-  it('a takeover leaves in place the fresh lock that another taker made after the stale lock was seen', () => {
+  it('a holder file beside the lock that names the inode of the lock but another modify time waits for the age of a half-made lock', async () => {
+    const name = join(scratch(), 'thing.lock');
+    mkdirSync(name);
+    const made = statSync(name, { bigint: true });
+    writeFileSync(`${name}.holder`, `${DEAD_PID}\n${made.ino}\nleft\n${made.mtimeNs + 1n}\n`);
+    const clock = new ManualClock(Number(made.mtimeMs) + HALF_MADE_GRACE_MS - 1);
+    const locks = new FolderLocks({ clock, alive: () => false, ownPid: OWN_PID });
+
+    const young = locks.tryTake(name, policy('beside'), 'a');
+    await clock.advance(2);
+    const old = locks.tryTake(name, policy('beside'), 'a');
+
+    expect([young, old]).toEqual([false, true]);
+  });
+
+  it.each<[LockPolicy['holderFile'], (name: string) => string]>([
+    ['inside', (name) => readFileSync(join(name, 'owner'), 'utf8')],
+    ['beside', (name) => readFileSync(`${name}.holder`, 'utf8').split('\n')[2] ?? ''],
+  ])('a takeover leaves in place the fresh lock that another taker made after the stale lock was seen, with the holder file %s', (holderFile, tokenOf) => {
     const name = join(scratch(), 'thing.lock');
     const clock = new ManualClock(Date.now());
     let raced = false;
@@ -124,15 +142,15 @@ describe('folder locks', () => {
     const alive = (pid: number) => {
       if (pid === DEAD_PID && !raced) {
         raced = true;
-        first.tryTake(name, policy('inside'), 'first');
+        first.tryTake(name, policy(holderFile), 'first');
       }
       return pid === 202;
     };
     const second = new FolderLocks({ clock, alive, ownPid: OWN_PID });
-    new FolderLocks({ clock, alive: () => true, ownPid: DEAD_PID }).tryTake(name, policy('inside'), 'dead');
+    new FolderLocks({ clock, alive: () => true, ownPid: DEAD_PID }).tryTake(name, policy(holderFile), 'dead');
 
-    const taken = second.tryTake(name, policy('inside'), 'second');
+    const taken = second.tryTake(name, policy(holderFile), 'second');
 
-    expect({ taken, token: readFileSync(join(name, 'owner'), 'utf8') }).toEqual({ taken: false, token: 'first' });
+    expect({ taken, token: tokenOf(name) }).toEqual({ taken: false, token: 'first' });
   });
 });

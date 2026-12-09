@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { type BigIntStats, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Clock } from '#lib/clock';
 
@@ -33,7 +33,13 @@ type FolderLocksParts = { readonly clock: Clock; readonly alive: (pid: number) =
 
 type Holder = { readonly pid: number | undefined; readonly token: string };
 
-type FoundLock = { readonly identity: bigint; readonly madeAt: number; readonly holder: Holder };
+type FolderIdentity = { readonly inode: bigint; readonly modifiedAt: bigint };
+
+type JudgedLock = { readonly identity: FolderIdentity; readonly holder: Holder };
+
+type FoundLock = JudgedLock & { readonly madeAt: number };
+
+type HolderFileLines = { readonly pid: string; readonly inode: string; readonly token: string; readonly modifiedAt: string };
 
 const UNKNOWN_HOLDER: Holder = { pid: undefined, token: '' };
 
@@ -74,22 +80,50 @@ function insideHolder(lock: string): Holder {
   return { pid: knownPid(textOf(join(lock, PID_FILE)) ?? ''), token: textOf(join(lock, TOKEN_FILE)) ?? '' };
 }
 
-function besideHolder(lock: string, identity: bigint): Holder {
-  const [pid = '', inode = '', token = ''] = (textOf(holderPath(lock)) ?? '').split('\n');
-  return inode === String(identity) ? { pid: knownPid(pid), token } : UNKNOWN_HOLDER;
+function holderFileText(pid: number, identity: FolderIdentity, token: string): string {
+  return `${pid}\n${identity.inode}\n${token}\n${identity.modifiedAt}\n`;
 }
 
-function identityOf(path: string): bigint | undefined {
+function holderFileLines(lock: string): HolderFileLines {
+  const [pid = '', inode = '', token = '', modifiedAt = ''] = (textOf(holderPath(lock)) ?? '').split('\n');
+  return { pid, inode, token, modifiedAt };
+}
+
+function namesFolder(lines: HolderFileLines, identity: FolderIdentity): boolean {
+  return lines.inode === String(identity.inode) && lines.modifiedAt === String(identity.modifiedAt);
+}
+
+function besideHolder(lock: string, identity: FolderIdentity): Holder {
+  const lines = holderFileLines(lock);
+  return namesFolder(lines, identity) ? { pid: knownPid(lines.pid), token: lines.token } : UNKNOWN_HOLDER;
+}
+
+function holderOf(lock: string, folder: string, holderFile: HolderFile, identity: FolderIdentity): Holder {
+  return holderFile === 'inside' ? insideHolder(folder) : besideHolder(lock, identity);
+}
+
+function identityIn(stats: BigIntStats): FolderIdentity {
+  return { inode: stats.ino, modifiedAt: stats.mtimeNs };
+}
+
+function identityOf(path: string): FolderIdentity | undefined {
   try {
-    return statSync(path, { bigint: true }).ino;
+    return identityIn(statSync(path, { bigint: true }));
   } catch {
     return undefined;
   }
 }
 
-function forgetBesideHolder(lock: string, identity: bigint): void {
-  const [, inode] = (textOf(holderPath(lock)) ?? '').split('\n');
-  if (inode === String(identity)) rmSync(holderPath(lock), { force: true });
+function sameFolder(found: FolderIdentity | undefined, seen: FolderIdentity): boolean {
+  return found !== undefined && found.inode === seen.inode && found.modifiedAt === seen.modifiedAt;
+}
+
+function sameHolder(found: Holder, judged: Holder): boolean {
+  return found.pid === judged.pid && found.token === judged.token;
+}
+
+function forgetBesideHolder(lock: string, identity: FolderIdentity): void {
+  if (namesFolder(holderFileLines(lock), identity)) rmSync(holderPath(lock), { force: true });
 }
 
 function isEmptyFolder(path: string): boolean {
@@ -123,7 +157,7 @@ export class FolderLocks implements Locks {
     if (this.#made(name, policy.holderFile, token)) return true;
     const found = this.#found(name, policy.holderFile);
     if (found === undefined) return this.#made(name, policy.holderFile, token);
-    return this.#due(name, found, policy) && this.#takenOver(name, found.identity, policy.holderFile) && this.#made(name, policy.holderFile, token);
+    return this.#due(name, found, policy) && this.#takenOver(name, found, policy.holderFile) && this.#made(name, policy.holderFile, token);
   }
 
   release(name: string, token: string): void {
@@ -133,8 +167,10 @@ export class FolderLocks implements Locks {
       return;
     }
     const identity = identityOf(name);
-    if (identity === undefined || !this.#owns(besideHolder(name, identity), token) || !isEmptyFolder(name)) return;
-    const moved = this.#setAside(name, identity, 'released');
+    if (identity === undefined) return;
+    const holder = besideHolder(name, identity);
+    if (!this.#owns(holder, token) || !isEmptyFolder(name)) return;
+    const moved = this.#setAside(name, { identity, holder }, 'beside', 'released');
     if (moved === undefined) return;
     forgetBesideHolder(name, identity);
     rmSync(moved, { recursive: true, force: true });
@@ -171,23 +207,23 @@ export class FolderLocks implements Locks {
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
       throw error;
     }
+    const identity = identityOf(name);
+    if (identity === undefined) return false;
     const written = `${holderPath(name)}.${this.#ownPid}.${randomUUID()}`;
-    writeFileSync(written, `${this.#ownPid}\n${identityOf(name)}\n${token}\n`);
+    writeFileSync(written, holderFileText(this.#ownPid, identity, token));
     renameSync(written, holderPath(name));
     return true;
   }
 
   #found(name: string, holderFile: HolderFile): FoundLock | undefined {
-    let identity: bigint;
-    let madeAt: number;
+    let stats: BigIntStats;
     try {
-      const stats = statSync(name, { bigint: true });
-      identity = stats.ino;
-      madeAt = Number(stats.mtimeMs);
+      stats = statSync(name, { bigint: true });
     } catch {
       return undefined;
     }
-    return { identity, madeAt, holder: holderFile === 'inside' ? insideHolder(name) : besideHolder(name, identity) };
+    const identity = identityIn(stats);
+    return { identity, madeAt: Number(stats.mtimeMs), holder: holderOf(name, name, holderFile, identity) };
   }
 
   #due(name: string, found: FoundLock, policy: LockPolicy): boolean {
@@ -198,22 +234,22 @@ export class FolderLocks implements Locks {
     return !live || age > policy.liveHolderMs;
   }
 
-  #takenOver(name: string, seen: bigint, holderFile: HolderFile): boolean {
-    const moved = this.#setAside(name, seen, 'stale');
+  #takenOver(name: string, judged: JudgedLock, holderFile: HolderFile): boolean {
+    const moved = this.#setAside(name, judged, holderFile, 'stale');
     if (moved === undefined) return false;
-    if (holderFile === 'beside') forgetBesideHolder(name, seen);
+    if (holderFile === 'beside') forgetBesideHolder(name, judged.identity);
     rmSync(moved, { recursive: true, force: true });
     return true;
   }
 
-  #setAside(name: string, seen: bigint, ending: string): string | undefined {
+  #setAside(name: string, judged: JudgedLock, holderFile: HolderFile, ending: string): string | undefined {
     const moved = `${name}.${this.#ownPid}.${randomUUID()}.${ending}`;
     try {
       renameSync(name, moved);
     } catch {
       return undefined;
     }
-    if (identityOf(moved) === seen) return moved;
+    if (sameFolder(identityOf(moved), judged.identity) && sameHolder(holderOf(name, moved, holderFile, judged.identity), judged.holder)) return moved;
     putBack(moved, name);
     return undefined;
   }
