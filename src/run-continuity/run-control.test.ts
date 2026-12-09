@@ -366,6 +366,37 @@ describe('run control', () => {
     expect(hosts.calls).toEqual(['opened ZZ-4', 'step ZZ-4 analyst work', 'step ZZ-4 analyst clarify', 'step ZZ-4 developer slice']);
   });
 
+  it('run control places agent panes one after the other', async () => {
+    let releaseFirst = () => {};
+    const firstHeld = new Promise<void>((release) => {
+      releaseFirst = release;
+    });
+    const placements: string[] = [];
+    const holdingHosts: LocalRunDeps['hosts'] = () => ({
+      runOpened: async () => {},
+      stepStarted: async () => {},
+      agentStarted: async (place) => {
+        placements.push(`begin ${place.slice ?? place.actor}`);
+        if (placements.length === 1) await firstHeld;
+        placements.push(`end ${place.slice ?? place.actor}`);
+      },
+    });
+    const { control, record } = build({ extra: { hosts: holdingHosts } });
+    await record.folder.openNote('developer');
+    startStep(control, 'S1', 'developer', 'slice', 'slice');
+    control.apply({ kind: 'entry-set', field: 'sessions', key: 'S1', entry: { role: 'slice', noteActor: 'developer', sessionId: 's-1' } });
+    control.apply({ kind: 'entry-set', field: 'sessions', key: 'S2', entry: { role: 'slice', noteActor: 'developer', sessionId: 's-2' } });
+
+    control.sessionStarted('S1', 's-1');
+    control.sessionStarted('S2', 's-2');
+    await until(() => placements.length > 0);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    releaseFirst();
+    await control.settled();
+
+    expect(placements).toEqual(['begin S1', 'end S1', 'begin S2', 'end S2']);
+  });
+
   it('prompt: owner language reaches ask_owner from the run', async () => {
     const { control, record } = build({ extra: { languages: { owner: 'pl', record: 'en', knowledge: 'en' } } });
     await record.folder.openNote('analyst');

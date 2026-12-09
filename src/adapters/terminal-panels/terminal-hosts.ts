@@ -21,6 +21,7 @@ export const HOST_CALL_MS = 10_000;
 export const HOST_GRACE_MS = 2_000;
 export const REX = 'rex';
 export const HERDR = 'hc';
+const HERDR_APP = 'herdr-app';
 export const SPEC_RUN_LAUNCHER = installPath('bin', 'spec-run');
 export const WATCH_COMMAND = [SPEC_RUN_LAUNCHER];
 
@@ -107,18 +108,54 @@ export function rexPanel(env: Environment, place: StepPlace, watchCommand: strin
   return ['split', ...rexSession(env), '-b', label, '--split=below', '--label', `${label}-${panelName(place)}`, '--focus=false', '--', ...panelWatch(place, watchCommand)];
 }
 
-export function herdrPanel(place: StepPlace, watchCommand: string[]): string[] {
+type HerdrTab = { space: string; tab: string };
+
+type HerdrListing = { spaces?: { id?: unknown; tabs?: { id?: unknown; terminals?: { terminal?: unknown }[] }[] }[] };
+
+function herdrTabOf(listing: string, terminal: string): HerdrTab | undefined {
+  try {
+    const { spaces } = JSON.parse(listing) as HerdrListing;
+    for (const space of spaces ?? []) {
+      const tab = (space.tabs ?? []).find((candidate) => (candidate.terminals ?? []).some((held) => held.terminal === terminal));
+      if (tab && typeof space.id === 'string' && typeof tab.id === 'string') return { space: space.id, tab: tab.id };
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function herdrPanel(place: StepPlace, watchCommand: string[], tab?: HerdrTab): string[] {
   const labels = ['--label', `spec=${place.specId}`, '--label', `actor=${panelName(place)}`];
-  return ['run', '--bg', '--rm', '--no-notify', ...labels, '--', ...panelWatch(place, watchCommand)];
+  const placement = tab ? ['--label', `herdr.space=${tab.space}`, '--label', `herdr.tab=${tab.tab}`] : [];
+  return ['run', '--bg', '--rm', '--no-notify', ...labels, ...placement, '--', ...panelWatch(place, watchCommand)];
 }
 
 export function terminalHosts(env: Environment, options: TerminalHostsOptions = {}): TerminalHosts {
   const opened = new Set<string>();
   const limits = { callMs: options.callMs ?? HOST_CALL_MS, graceMs: options.graceMs ?? HOST_GRACE_MS };
   let labelled = '';
-  const call = async (command: string, args: string[]) => {
+  let herdrWarned = false;
+  let runTab: Promise<HerdrTab | undefined> | undefined;
+  const warn = (line: string) => options.warn?.(line);
+  const warnHerdr = (line: string) => {
+    if (herdrWarned) return;
+    herdrWarned = true;
+    warn(line);
+  };
+  const call = async (command: string, args: string[], warning = warn) => {
     const { failure } = await callHost(command, args, env, limits);
-    if (failure !== undefined) options.warn?.(`${command} not reached: ${failure}`);
+    if (failure !== undefined) warning(`${command} not reached: ${failure}`);
+  };
+  const findRunTab = async (terminal: string) => {
+    const listing = await callHost(HERDR_APP, ['ls'], env, limits, 'pipe');
+    if (listing.failure !== undefined) {
+      warnHerdr(`${HERDR_APP} not reached: ${listing.failure}`);
+      return undefined;
+    }
+    const tab = herdrTabOf(listing.output, terminal);
+    if (!tab) warnHerdr(`${HERDR_APP} lists no tab with terminal ${terminal}`);
+    return tab;
   };
   const closeSideBlocks = async (specId: string) => {
     const listing = await callHost(REX, ['block', 'ls', ...rexSession(env), '--json'], env, limits, 'pipe');
@@ -139,12 +176,15 @@ export function terminalHosts(env: Environment, options: TerminalHostsOptions = 
       const labels = herdrLabels(terminal, place);
       if (labels.join(' ') === labelled) return;
       labelled = labels.join(' ');
-      await call(HERDR, labels);
+      await call(HERDR, labels, warnHerdr);
     },
     async agentStarted(place) {
       const watch = options.watchCommand ?? WATCH_COMMAND;
       if (insideRex(env)) await call(REX, rexPanel(env, place, watch));
-      if (env.HC_TERMINAL_ID) await call(HERDR, herdrPanel(place, watch));
+      const terminal = env.HC_TERMINAL_ID;
+      if (!terminal) return;
+      runTab ??= findRunTab(terminal);
+      await call(HERDR, herdrPanel(place, watch, await runTab), warnHerdr);
     },
   };
 }

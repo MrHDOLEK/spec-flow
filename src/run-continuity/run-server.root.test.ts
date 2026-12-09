@@ -248,6 +248,16 @@ const asksTheOwner: Actor = async (act, run) => {
   return undefined;
 };
 
+const asksForWords: Actor = async (act, run) => {
+  if (act.step.noteActor !== 'analyst' || act.step.step !== 'work') return undefined;
+  await act.log('work started');
+  await act.record.setSection('analyst', 'Clarify', '### D1 — Who reads the report?\n\n**Answer:** —');
+  const asked = await act.ask([{ id: 'D1', options: [] }]);
+  const suspension = run.suspended();
+  if (asked.kind === 'away' && suspension) return { kind: 'suspended', sessionId: '', suspension, text: '' };
+  return undefined;
+};
+
 const asksPermission =
   (command: string, title = ''): Actor =>
   async (act, run) => {
@@ -691,6 +701,33 @@ describe('attach', () => {
     await until(async () => (await h.records.get('ZZ-1')?.clarify('analyst'))?.includes('**Answer:** A. "one"') === true);
     await until(() => shown.some((event) => event.kind === 'prompt-closed'));
     expect(shown.some((event) => event.kind === 'row' && event.row.lastEventAt instanceof Date)).toBe(true);
+    stop.abort();
+    await attached;
+  });
+  it('attach takes words for a discovery question', async () => {
+    const h = await harness({ actor: asksForWords });
+    const shown: ViewEvent[] = [];
+    let prompts: ViewPrompts | undefined;
+    const stop = new AbortController();
+    const attached = attachRun({
+      client: new RunClient({ url: h.url, token: TOKEN, specId: 'ZZ-1', paths: SERVER_PATHS }),
+      view: (given) => {
+        prompts = given;
+        return { show: (event) => void shown.push(event), close: () => {} };
+      },
+      signal: stop.signal,
+      start: { subject: 'ZZ-1', kind: 'start' },
+    });
+    await until(() => shown.some((event) => event.kind === 'prompt'));
+    const opened = shown.find((event) => event.kind === 'prompt');
+    if (opened?.kind === 'prompt') prompts?.answer(opened.prompt.id, { kind: 'question', answers: [{ id: 'D1', key: 'other', words: 'the accountant' }] });
+    await until(() => shown.some((event) => event.kind === 'prompt-closed'));
+    const record = h.records.get('ZZ-1');
+
+    const note = await record?.noteText('analyst');
+
+    expect(note).toContain('### D1 — Who reads the report?\n\n**Answer:** other. "the accountant" (owner, ');
+    expect(note).toMatch(/— discovery answered: D1\n/);
     stop.abort();
     await attached;
   });

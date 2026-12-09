@@ -44,7 +44,7 @@ export async function acceptedThroughFinalReview(s: VaultScene, cwd?: string): P
 
 export async function opened(s: VaultScene, ...flags: string[]): Promise<string[]> {
   expect((await s.cli(['board', 'init'])).out).toEqual(['board scaffolded in vault Manager']);
-  const answer = await s.cli(['new', 'ZZ-1', 'Print', 'the', 'date', ...flags]);
+  const answer = await s.cli(['new', '--no-start', 'ZZ-1', 'Print', 'the', 'date', ...flags]);
   expect(answer.err).toEqual([]);
   expect(answer.code).toBe(EXIT.done);
   return answer.out[0]?.split('\n') ?? [];

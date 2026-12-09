@@ -89,7 +89,7 @@ async function standInSpec(s: VaultScene, copy: RowCopy, writtenIn: string[]): P
   writeFileSync(join(s.repo, 'docs', 'specs', 'README.md'), SCENE_HOOK.replace('- **ID prefix:** ZZ', `- **ID prefix:** ${prefix}`));
   quietGit(s.repo, ['commit', '-q', '--allow-empty', '-am', 'stand-in hook']);
   expect((await s.cli(['board', 'init'])).code).toBe(EXIT.done);
-  expect((await s.cli(['new', copy.spec_id, 'Stand', 'in'])).code).toBe(EXIT.done);
+  expect((await s.cli(['new', '--no-start', copy.spec_id, 'Stand', 'in'])).code).toBe(EXIT.done);
   const actor = String(copy.data.actor);
   const record = await s.parts().record(copy.spec_id);
   await record.openNote(actor, 'hard', 'Stand in');

@@ -14,6 +14,10 @@ import {
   type ActorOperationName,
   type ArgsOf,
   CLARIFY_SECTION,
+  DISCOVERY_ASKER,
+  DISCOVERY_LIMIT,
+  DISCOVERY_REFUSALS,
+  discoveryMarks,
   FINAL_REVIEW_STOP,
   FINAL_REVIEW_WAITS,
   KNOWLEDGE_WRITER,
@@ -38,7 +42,9 @@ import {
   vaultPageRefusal,
   writesFinalReviewAt,
   writesHandOffAs,
+  WORK_WRITTEN,
 } from '../values/index.ts';
+import { hasLine, sinceLastEntry } from '../reducers/index.ts';
 import { answered, noteLogLine, noteReadText, sectionLineText, setSectionText, specContextText, summarySectionText } from './note-operations.ts';
 
 export type ActorContext = {
@@ -103,14 +109,36 @@ function actorOperation<N extends ActorOperationName>(
   };
 }
 
+function mixRefusal(question: OwnerQuestion): string | undefined {
+  const options = question.options ?? [];
+  if (options.length === 0) return question.recommended === undefined ? undefined : DISCOVERY_REFUSALS.recommendedWithoutOptions(question.id);
+  if (question.recommended === undefined) return DISCOVERY_REFUSALS.optionsWithoutRecommended(question.id);
+  if (!options.some((option) => option.key === question.recommended)) return ACTOR_REFUSALS.badRecommendation(question.id, question.recommended);
+  return undefined;
+}
+
+function discoveryRefusal(actor: string, noteText: string, ids: readonly string[]): string | undefined {
+  if (ids.length === 0) return undefined;
+  if (actor !== DISCOVERY_ASKER || hasLine(sinceLastEntry(noteText), WORK_WRITTEN)) return DISCOVERY_REFUSALS.outsideWork(ids);
+  const answered = discoveryMarks(noteText);
+  if (answered + ids.length > DISCOVERY_LIMIT) return DISCOVERY_REFUSALS.overLimit(answered, ids.length);
+  return undefined;
+}
+
 async function askOwner(context: ActorContext, questions: OwnerQuestion[]): Promise<string> {
-  const badKey = questions.find((question) => !question.options.some((option) => option.key === question.recommended));
-  if (badKey) return ACTOR_REFUSALS.badRecommendation(badKey.id, badKey.recommended);
+  for (const question of questions) {
+    const refusal = mixRefusal(question);
+    if (refusal) return refusal;
+  }
   const ids = questions.map((question) => question.id);
   const { flow, spec, actor } = context;
   if (!isActor(actor)) return ACTOR_REFUSALS.noClarify(actor);
-  const missing = unaskedIds(sectionLines(await noteReadText(flow, spec, actor), CLARIFY_SECTION).join('\n'), ids);
+  const noteText = await noteReadText(flow, spec, actor);
+  const missing = unaskedIds(sectionLines(noteText, CLARIFY_SECTION).join('\n'), ids);
   if (missing.length) return ACTOR_REFUSALS.unasked(missing);
+  const discoveryIds = questions.filter((question) => (question.options ?? []).length === 0).map((question) => question.id);
+  const refusal = discoveryRefusal(actor, noteText, discoveryIds);
+  if (refusal) return refusal;
   return context.askOwner(questions);
 }
 

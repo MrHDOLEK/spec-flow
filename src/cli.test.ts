@@ -62,7 +62,7 @@ function cli(result: EngineResult = { status: 'success' }) {
       },
       newSpec: async (options) => {
         created.push(options);
-        return 'ZZ-4 opened';
+        return { id: 'ZZ-4', text: 'ZZ-4 opened' };
       },
       board: async (action) => {
         boards.push(action);
@@ -220,8 +220,8 @@ describe('cli', { timeout: PROCESS_TEST_MS }, () => {
     const { deps, created, boards, out, err } = cli();
     const folder = scratch();
     writeFileSync(join(folder, 'brief.md'), 'why\n');
-    expect(await main(['new', 'A', 'title', '--brief', join(folder, 'brief.md'), '--worktree', '--auto'], deps)).toBe(EXIT.done);
-    expect(await main(['new', 'ZZ-7', 'Print', 'the', 'date', '--work', join(folder, 'brief.md')], deps)).toBe(EXIT.done);
+    expect(await main(['new', 'A', 'title', '--brief', join(folder, 'brief.md'), '--worktree', '--auto', '--no-start'], deps)).toBe(EXIT.done);
+    expect(await main(['new', 'ZZ-7', 'Print', 'the', 'date', '--work', join(folder, 'brief.md'), '--no-start'], deps)).toBe(EXIT.done);
     expect(await main(['new', 'B', '--brief', join(folder, 'missing.md')], deps, WIDER_THAN_ANY_PATH)).toBe(EXIT.usage);
     expect(await main(['board', 'sync'], deps)).toBe(EXIT.done);
     expect(await main(['board', 'move'], deps)).toBe(EXIT.usage);

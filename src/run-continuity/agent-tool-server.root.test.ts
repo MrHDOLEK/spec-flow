@@ -66,7 +66,7 @@ function scene(): VaultScene {
 
 async function opened(s: VaultScene, ...flags: string[]): Promise<void> {
   await s.cli(['board', 'init']);
-  expect((await s.cli(['new', 'ZZ-1', 'Print', 'the', 'date', ...flags])).code).toBe(EXIT.done);
+  expect((await s.cli(['new', '--no-start', 'ZZ-1', 'Print', 'the', 'date', ...flags])).code).toBe(EXIT.done);
 }
 
 async function served(s: VaultScene) {
@@ -190,7 +190,7 @@ describe('mcp', { timeout: PROCESS_TEST_MS }, () => {
     const s = scene();
     await opened(s);
     const server = await served(s);
-    await s.cli(['new', 'ZZ-2', 'Another', 'spec']);
+    await s.cli(['new', '--no-start', 'ZZ-2', 'Another', 'spec']);
     const places = runStatePlaces(s.home);
     preparedStateFolder(places.folder);
     const stores = new DatabaseExecutionStores({ url: places.storeUrl, redactor: new SecretRedactor(), clock: new SystemClock() });

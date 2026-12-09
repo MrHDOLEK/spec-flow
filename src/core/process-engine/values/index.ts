@@ -18,7 +18,7 @@ export { subjectTraceMetadata } from './trace-metadata.ts';
 export type { Language } from './languages.ts';
 export { LANGUAGE_NAMES } from './languages.ts';
 export type { AskedQuestion, AskHumanResult, ChosenAnswer, PermissionAnswer, QuestionOption, ShownPermission, ShownQuestion } from './human-questions.ts';
-export { answerLine, shownDescription, shownLabel, shownQuestionText } from './human-questions.ts';
+export { answerLine, shownDescription, shownLabel, shownQuestionText, takesWordsOnly } from './human-questions.ts';
 export type { ModeName, PermissionSettings } from './permission-modes.ts';
 export type { ProgressEvent } from './progress-events.ts';
 export { ageText, contextOf, contextWhat, costText, ENDED, oneLine, rowWho, shortText, STARTED, tokensText, toolCallText } from './progress-texts.ts';

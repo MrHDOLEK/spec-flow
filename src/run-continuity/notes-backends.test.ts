@@ -61,7 +61,7 @@ async function sceneOn(kind: DocumentsBackendKind): Promise<VaultScene> {
 
 async function opened(s: VaultScene): Promise<void> {
   expect((await s.cli(['board', 'init'])).out).toEqual(['board scaffolded in vault Manager']);
-  expect((await s.cli(['new', 'ZZ-1', 'Print', 'the', 'date'])).code).toBe(EXIT.done);
+  expect((await s.cli(['new', '--no-start', 'ZZ-1', 'Print', 'the', 'date'])).code).toBe(EXIT.done);
 }
 
 async function mcpClient(s: VaultScene): Promise<Client> {

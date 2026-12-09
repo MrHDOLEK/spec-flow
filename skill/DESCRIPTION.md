@@ -110,8 +110,10 @@ starts the one post-mortem of the whole run.
 
 The prompt is always the run's base prompt, the brief, the listed references and the language lines, plus paths, never
 a summary. An actor asks the owner through `ask_owner`: the run
-writes the question into the note, shows it in the terminal, and writes the answer back in the owner's words. The
-developer, its agents, the reviewer and qa run on `opus` at `high`. Everyone else runs on the default model.
+writes the question into the note, shows it in the terminal, and writes the answer back in the owner's words. In its
+work phase, the analyst can also ask up to 10 discovery questions per spec: questions with no options, which the
+owner answers in words. The developer, its agents, the reviewer and qa run on `opus` at `high`. Everyone else runs
+on the default model.
 
 ## By example: the architect's run on PRJ-26
 
