@@ -1,8 +1,8 @@
 ---
 id: SF-1
 title: Restructure spec-run into one process engine in Flow's boundaries
-step: qa
-status: blocked
+step: developer
+status: doing
 mode: subagents
 auto: true
 branch: SF-1
@@ -10,7 +10,7 @@ repo: spec-flow
 vault: Tickets/SF-1-restructure-spec-run-into-one-process-engine-in-flow-s-boundaries
 created: 2026-12-07
 updated: 2026-12-09
-tags: [spec/SF-1, step/qa, branch/SF-1, status/blocked]
+tags: [spec/SF-1, step/developer, branch/SF-1, status/doing]
 ---
 <!-- spec-card -->
 <!-- markdownlint-disable-file MD013 MD025 -->
@@ -169,6 +169,8 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 - [x] final review: research takes its profiles from the configuration as the actors do, a researcher and a second model, each with its runner, model and account, the same as an actor's or another (owner, 2026-12-09)
 - [x] final review: the model agent browses the web through a Chromium browser driven by Playwright, so a researcher
   on `mastra-agent` reads web sources (owner, 2026-12-09)
+- [x] final review: `package.json` declares `playwright-core` at the version that `@mastra/agent-browser` resolves,
+  and a test holds the two equal (owner, 2026-12-09)
 - [ ] later spec, made at close: a network guard for the agent browser that judges each connection (owner,
   2026-12-09: "zostaw * z lukami ale napisz zalazek specu do tego aby to w przyslosci zrobic")
   - Why: the route guard of the adapter `agent-browser` sees only routed requests. The accepted gaps in ADR_0005's
@@ -297,3 +299,4 @@ commits change only the spec file.
 - 2026-12-09 10:46 — final review: waiting on the owner
 - 2026-12-09 11:00 — final review: research profiles from the configuration, each with its runner, model and account (owner)
 - 2026-12-09 13:10 — final review: waiting on the owner
+- 2026-12-09 13:14 — final review: dodaj zaleznosc teraz

@@ -1,4 +1,5 @@
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { findPackageJSON } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -104,6 +105,17 @@ function lineOf(lines: string[], part: string): string {
   return lines.find((line) => line.startsWith(`${part}: `)) ?? `${part}: no line`;
 }
 
+type Manifest = { version: string; dependencies?: Record<string, string> };
+
+function foundPath(path: string | undefined): string {
+  if (path === undefined) throw new Error('the package does not resolve; run npm ci');
+  return path;
+}
+
+function manifestAt(path: string | undefined): Manifest {
+  return JSON.parse(readFileSync(foundPath(path), 'utf8')) as Manifest;
+}
+
 describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
   it("machine setup: apm installs the tool's manifest into the run's own folder", () => {
     const box = machine(['apm']);
@@ -157,6 +169,19 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     installMachine(box.context, { check: false });
 
     expect(lineOf(box.lines, 'browser')).toBe(`browser: no playwright-core at ${box.context.browserInstaller}; run npm ci, then spec-run install again`);
+  });
+
+  it('machine setup: browser installs with the playwright-core version that @mastra/agent-browser resolves', () => {
+    const repositoryManifest = join(REPOSITORY, 'package.json');
+    const agentBrowserManifest = foundPath(findPackageJSON('@mastra/agent-browser', repositoryManifest));
+    const declared = manifestAt(repositoryManifest).dependencies?.['playwright-core'];
+
+    const resolved = {
+      repository: manifestAt(findPackageJSON('playwright-core', repositoryManifest)).version,
+      agentBrowser: manifestAt(findPackageJSON('playwright-core', agentBrowserManifest)).version,
+    };
+
+    expect(resolved).toEqual({ repository: declared, agentBrowser: declared });
   });
 
   it("machine setup: the manifest lists the repository's skills by path, and no plugin", () => {
