@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ToolCallRule } from '../core/process-engine/rules/index.ts';
 import type { CallFacts } from '../core/process-engine/values/index.ts';
 import { specFlow } from '../processes/spec-flow/dsl/index.ts';
-import { beforeCall, type SpecFlowCopy } from './legacy-engine.fixture.ts';
+import { beforeCall, type SpecFlowCopy } from '../run-continuity/legacy-engine.fixture.ts';
 
 const PUBLISH = /\bnpm\s+publish\b/;
 

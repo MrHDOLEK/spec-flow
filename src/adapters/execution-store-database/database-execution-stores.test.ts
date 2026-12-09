@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { createClient } from '@libsql/client';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import type { StateCodec } from '../../core/process-engine/storage/index.ts';
-import type { RunStatus } from '../../core/process-engine/values/index.ts';
+import type { RowStatus } from '../../core/process-engine/values/index.ts';
 import { executionStoreContract } from '../../core/process-engine/storage/execution-store.contract.ts';
 import { ManualClock } from '../../lib/clock/index.ts';
 import { installPath } from '../../lib/install-root/index.ts';
@@ -50,7 +50,7 @@ function openedDatabase(): OpenedDatabase {
   return { stores, url, redactor, clock };
 }
 
-type OwnerRun = { readonly runId: string; readonly specId: string; readonly status: RunStatus; readonly stop: string };
+type OwnerRun = { readonly runId: string; readonly specId: string; readonly status: RowStatus; readonly stop: string };
 
 const ownerRunCodec: StateCodec<OwnerRun> = {
   encode: (run) => ({ id: run.runId, key: run.specId, status: run.status, pid: 1, data: JSON.stringify(run) }),

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { LockPolicy, Locks } from '../../../lib/folder-lock/index.ts';
 import { agentAnswersOffDefaultBranch } from '../rules/index.ts';
-import type { OpeningFacts, RunStatus } from '../values/index.ts';
+import type { OpeningFacts, RowStatus } from '../values/index.ts';
 import { ExecutionOpening, type OpeningAnswer } from './execution-opening.ts';
 import { ExecutionRegistry } from './execution-registry.ts';
 
-type Row = { readonly id: string; readonly status: RunStatus; readonly pid: number };
+type Row = { readonly id: string; readonly status: RowStatus; readonly pid: number };
 
 class HeldNames implements Locks {
   readonly #held = new Map<string, string>();

@@ -1,4 +1,4 @@
-import type { ChosenAnswer, PermissionAnswer, ShownPermission, ShownQuestion } from './owner-questions.ts';
+import type { ChosenAnswer, PermissionAnswer, ShownPermission, ShownQuestion } from './human-questions.ts';
 
 export type HumanRequest = {
   readonly kind: string;

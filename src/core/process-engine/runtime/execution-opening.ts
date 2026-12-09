@@ -1,7 +1,7 @@
 import type { LockPolicy } from '../../../lib/folder-lock/index.ts';
-import { executionStatusOf, type StatusFields } from '../reducers/index.ts';
+import { executionHolds, executionStatusOf, shownStatusOf, type StatusFacts, type StatusFields } from '../reducers/index.ts';
 import { firstRefusal, type Guard } from '../rules/index.ts';
-import type { RunStatus } from '../values/index.ts';
+import type { OpeningRefusal, RowStatus } from '../values/index.ts';
 import type { EngineConfig } from './engine-config.ts';
 import type { ExecutionRegistry } from './execution-registry.ts';
 
@@ -13,13 +13,6 @@ export type OpeningRequest = {
   readonly kind: OpeningKind;
   readonly newId: string;
 };
-
-export type OpeningRefusal =
-  | { readonly kind: 'held' }
-  | { readonly kind: 'resumable'; readonly status: RunStatus }
-  | { readonly kind: 'nothing-to-resume' }
-  | { readonly kind: 'another-started' }
-  | { readonly kind: 'guard'; readonly reason: string };
 
 export type ClaimedOpening<Row> = { readonly kind: 'claimed'; readonly id: string; readonly previous: Row | undefined; release(): void };
 
@@ -36,9 +29,9 @@ export type OpeningParts<Row> = {
   readonly alive: (pid: number) => boolean;
 };
 
-const RESUMABLE: readonly RunStatus[] = ['suspended', 'interrupted'];
+const RESUMABLE: readonly RowStatus[] = ['suspended', 'interrupted'];
 
-const RESUMES_FROM: readonly RunStatus[] = [...RESUMABLE, 'failed'];
+const RESUMES_FROM: readonly RowStatus[] = [...RESUMABLE, 'failed'];
 
 function refused<Row>(refusal: OpeningRefusal): OpeningAnswer<Row> {
   return { kind: 'refused', refusal };
@@ -63,9 +56,16 @@ export class ExecutionOpening<Row> {
     this.#parts.locks.release(lockPath, token);
   }
 
-  statusOf(row: Row): RunStatus {
-    const { registry, ownPid, alive, fields } = this.#parts;
-    return executionStatusOf(fields(row), { ownPid, alive, claimed: (id) => registry.claimed(id) });
+  statusOf(row: Row): RowStatus {
+    return executionStatusOf(this.#parts.fields(row), this.statusFacts());
+  }
+
+  holds(row: Row): boolean {
+    return executionHolds(this.#parts.fields(row), this.statusFacts());
+  }
+
+  shownStatus(row: Row): RowStatus {
+    return shownStatusOf(this.#parts.fields(row), this.statusFacts());
   }
 
   async claim(rows: StoredRows<Row>, request: OpeningRequest): Promise<OpeningAnswer<Row>> {
@@ -96,13 +96,18 @@ export class ExecutionOpening<Row> {
     return { kind: 'guard', reason };
   }
 
+  statusFacts(): StatusFacts {
+    const { registry, ownPid, alive } = this.#parts;
+    return { ownPid, alive, claimed: (id) => registry.claimed(id) };
+  }
+
   #sameRow(seen: Row | undefined, now: Row | undefined): boolean {
     const { fields } = this.#parts;
     if (seen === undefined || now === undefined) return seen === now;
     return fields(seen).id === fields(now).id && fields(seen).status === fields(now).status;
   }
 
-  #refusalOf(kind: OpeningKind, status: RunStatus | undefined, previous: Row | undefined, id: string): OpeningRefusal | undefined {
+  #refusalOf(kind: OpeningKind, status: RowStatus | undefined, previous: Row | undefined, id: string): OpeningRefusal | undefined {
     if (status === 'running') return { kind: 'held' };
     if (kind === 'start' && status !== undefined && RESUMABLE.includes(status)) return { kind: 'resumable', status };
     if (kind === 'resume' && (status === undefined || !RESUMES_FROM.includes(status))) return { kind: 'nothing-to-resume' };

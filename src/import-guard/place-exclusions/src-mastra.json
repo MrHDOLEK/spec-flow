@@ -1,6 +1,0 @@
-{
-  "place": "src/mastra",
-  "checks": [10, 15],
-  "endsInSlice": "13",
-  "reason": "check 15: index.test.ts replaces modules with vi.doMock. Check 10: studio-wiring.test.ts:4 imports C/start-up. Both last until slice 13 removes the legacy engine. run-wiring.ts and src/mastra/workflows have their own exclusion files"
-}

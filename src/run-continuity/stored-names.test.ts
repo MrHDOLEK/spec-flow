@@ -6,40 +6,65 @@ import { createClient } from '@libsql/client';
 import { Mastra } from '@mastra/core';
 import { afterEach, describe, expect, expectTypeOf, it } from 'vitest';
 import { z } from 'zod';
-import { missedLine } from '../adapters/coding-agent/index.ts';
-import { requiredLine } from '../actor-callbacks/step-lines.ts';
-import { ActorProcesses } from '../adapters/coding-agent/index.ts';
-import { LaunchLog } from '../adapters/coding-agent/index.ts';
-import { actorOperations } from '../processes/spec-flow/api/index.ts';
-import { sessionLine, sessionTools } from '../processes/spec-flow/api/index.ts';
-import { ACTORS, ARCHIVE_FACT, CLOSE_FACT, CLOSE_ITEM, CLOSE_SEQUENCE, fieldOf, SPEC_KIT, handOffMissingLine, handOffWrittenLine, lineText, LOG_LINE, logLines, withFlags } from '../processes/spec-flow/values/index.ts';
-import { OWNER_TOLD_DELIVERED, FLOW_SERVER_NAME, SESSION_SERVER_NAME, SPEC_TRACE_KEY } from '../processes/spec-flow/values/index.ts';
-import { RUNNERS, type RunStatus, type Sequences, subjectTraceMetadata } from '../core/process-engine/values/index.ts';
+import { ActorProcesses, LaunchLog, missedLine } from '../adapters/coding-agent/index.ts';
+import {
+  ACTORS,
+  ARCHIVE_FACT,
+  CLOSE_FACT,
+  CLOSE_ITEM,
+  CLOSE_SEQUENCE,
+  fieldOf,
+  FLOW_SERVER_NAME,
+  handOffMissingLine,
+  handOffWrittenLine,
+  lineText,
+  LOG_LINE,
+  logLines,
+  OWNER_INTERRUPTED,
+  OWNER_TOLD_DELIVERED,
+  requiredLine,
+  type RunSnapshot,
+  runStatePlaces,
+  SESSION_SERVER_NAME,
+  SPEC_KIT,
+  SPEC_TRACE_KEY,
+  statusLine,
+  suspendLine,
+  toldHash,
+  toldLine,
+  withFlags,
+} from '../processes/spec-flow/values/index.ts';
+import { actorOperations, sessionLine, sessionTools } from '../processes/spec-flow/api/index.ts';
+import { RUNNERS, type RowStatus, type Sequences, subjectTraceMetadata } from '../core/process-engine/values/index.ts';
 import { sequencesAfter } from '../core/process-engine/reducers/index.ts';
 import { specFlowPorts } from '../command-line/start-up/index.ts';
 import { scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
 import { specOf } from '../adapters/spec-files/index.ts';
-import { extensionLine, limitReason, type LimitKind } from '../loop-limits/loop-limits.ts';
+import { extensionLine, limitReason, type LimitKind } from '../processes/spec-flow/values/index.ts';
 import { ACCEPTED_RISK_LINE } from '../adapters/model-agent/index.ts';
-import { observabilityPath, storePath, storeUrl } from '../mastra/store-path.ts';
-import { ended, ScriptedTerminal, scriptedLaunch, type Script } from '../mastra/workflows/actor-script.fixture.ts';
-import { keptSliceLines } from '../mastra/workflows/developer-slices.ts';
-import { fakeFlowRecord, type FakeFlowRecord } from '../mastra/workflows/flow-record.fixture.ts';
-import { OWNER_INTERRUPTED } from '../mastra/workflows/owner-interrupt.ts';
-import { claimRun } from '../mastra/workflows/run-claim.ts';
-import { standInRunDeps } from '../mastra/workflows/run-deps.fixture.ts';
-import type { RunWiring } from '../mastra/workflows/run-session.ts';
-import { LibsqlRunStore, MemoryRunStore, newSnapshot, type RunSnapshot, statusLine } from '../mastra/workflows/run-store.ts';
-import { specRun, useRunWiring } from '../bridges/workflow-host/index.ts';
-import { toldHash, toldLine } from '../owner-prompts/actor-inbox.ts';
-import { progressLine, readProgressLine } from '../run-progress/progress-line.ts';
-import { progressLogPath } from '../run-progress/progress-log.ts';
+import { ended, ScriptedTerminal, scriptedLaunch, type Script } from './actor-script.fixture.ts';
+import { keptSliceLines } from '../processes/spec-flow/reducers/index.ts';
+import { fakeFlowRecord, type FakeFlowRecord } from './flow-record.fixture.ts';
+import { standInRunDeps } from './run-deps.fixture.ts';
+import { localRunHost, type LocalWiring as RunWiring } from '../command-line/start-up/index.ts';
+import { useHost } from '../bridges/workflow-host/index.ts';
+import { specRunWorkflows } from '../command-line/start-up/index.ts';
+import { progressLine, progressLogPath, readProgressLine } from '../adapters/progress-log-file/index.ts';
 import { actorSettingsSchema, configurationSchema, environmentValues, REPOSITORY_FILE_NAME, userFile } from '../adapters/settings-files/index.ts';
-import { decideStop, suspendLine } from '../run-stops/named-stops.ts';
-import { AGENT_ID_PREFIX, CONTEXT_ATTRIBUTES, CONTEXT_METRIC, HEARTBEAT, lastEventName, RUN_EVENT_METADATA, specTraceId } from '../bridges/trace-export/index.ts';
+import { decideStop } from '../processes/spec-flow/rules/index.ts';
+import { AGENT_ID_PREFIX, CONTEXT_ATTRIBUTES, CONTEXT_METRIC, HEARTBEAT, lastEventName, EVENT_METADATA, subjectTraceId } from '../bridges/trace-export/index.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { noteLockPath } from '../adapters/note-write-lock/index.ts';
 import type { RowCopy } from './open-row-copies/row-redaction.ts';
+import { memoryRunStore } from '../processes/spec-flow/storage/run-store.fixture.ts';
+import { freshSnapshot } from './run-snapshots.fixture.ts';
+import { runStoreOf } from '../processes/spec-flow/storage/index.ts';
+import { DatabaseExecutionStores } from '../adapters/execution-store-database/index.ts';
+import { claimExecution } from '../core/process-engine/api/index.ts';
+import { SystemClock } from '../lib/clock/index.ts';
+import { launchedRunners } from '../command-line/start-up/launched-runners.fixture.ts';
+
+const { specRun } = await specRunWorkflows();
 
 const CORPORA = join(import.meta.dirname, 'corpora');
 const OWNER_COPIES = join(import.meta.dirname, 'open-row-copies');
@@ -82,6 +107,10 @@ function scratchFolder(): string {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'spec-run-stored-names-')));
   folders.push(folder);
   return folder;
+}
+
+function databaseStores(url: string): DatabaseExecutionStores {
+  return new DatabaseExecutionStores({ url, redactor: new SecretRedactor(), clock: new SystemClock() });
 }
 
 function corpusText(name: string): string {
@@ -160,7 +189,8 @@ function stoppedWithoutPush(): string {
 function runWiring(record: FakeFlowRecord, script?: Script): void {
   const folder = scratchFolder();
   const wired: RunWiring = {
-    store: new MemoryRunStore(),
+    store: memoryRunStore(),
+    claims: standInRunDeps(folder).claims,
     stateFolder: folder,
     terminal: new ScriptedTerminal(),
     processes: new ActorProcesses(),
@@ -180,16 +210,15 @@ function runWiring(record: FakeFlowRecord, script?: Script): void {
     sshAgents: { start: async () => '', stop: async () => {}, stopAll: async () => {}, stopStale: async () => [] },
     sshKey: async () => '',
     policy: standInRunDeps(folder).policy,
-    operators: standInRunDeps(folder).operators,
+    adapters: standInRunDeps(folder).adapters,
     redactor: new SecretRedactor(),
-    now: () => new Date(),
     today: () => '2026-12-03',
     record: async () => record,
-    launch: scriptedLaunch(record, [], script),
-    worktrees: () => ({ ensure: async (slice) => join(folder, slice), removeJoined: (slices) => ({ removed: slices, kept: [] }) }),
+    runners: launchedRunners(scriptedLaunch(record, [], script)),
+    worktrees: () => ({ ensure: async (slice) => join(folder, slice), removeJoined: async (slices) => ({ removed: slices, kept: [] }) }),
     specText: async () => record.specText(),
   };
-  useRunWiring(async () => wired);
+  useHost(async () => localRunHost(wired));
 }
 
 async function startWorkflow(specId: string, kind: 'start' | 'resume'): Promise<void> {
@@ -220,7 +249,8 @@ async function suspendedAndResumedRun(): Promise<FakeFlowRecord> {
 
 describe('stored names', () => {
   it('the database files: spec-run.db and observability.duckdb in the state folder, and <ID>.progress.log beside them', () => {
-    const files = [storePath(STAND_IN_HOME), storeUrl(STAND_IN_HOME), observabilityPath(STAND_IN_HOME), progressLogPath(STAND_IN_HOME, 'ZZ-1')];
+    const places = runStatePlaces(STAND_IN_HOME);
+    const files = [places.store, places.storeUrl, places.observability, progressLogPath(STAND_IN_HOME, 'ZZ-1')];
 
     expect(files).toEqual([
       '/stand-in-home/.local/state/spec-run/spec-run.db',
@@ -232,9 +262,9 @@ describe('stored names', () => {
 
   it('the table spec_run_snapshots and its columns', async () => {
     const url = `file:${join(scratchFolder(), 'spec-run.db')}`;
-    const store = new LibsqlRunStore(url);
-    await store.put(newSnapshot('ZZ-1', false, 'ZZ-1-run'));
-    store.close();
+    const stores = databaseStores(url);
+    await runStoreOf(stores).save(freshSnapshot('ZZ-1', false, 'ZZ-1-run'));
+    stores.close();
     const client = createClient({ url });
 
     const tables = await client.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
@@ -247,9 +277,9 @@ describe('stored names', () => {
 
   it('the JSON keys of a new run row', async () => {
     const url = `file:${join(scratchFolder(), 'spec-run.db')}`;
-    const store = new LibsqlRunStore(url);
-    await store.put(newSnapshot('ZZ-1', false, 'ZZ-1-run'));
-    store.close();
+    const stores = databaseStores(url);
+    await runStoreOf(stores).save(freshSnapshot('ZZ-1', false, 'ZZ-1-run'));
+    stores.close();
     const client = createClient({ url });
 
     const stored = await client.execute('SELECT data FROM spec_run_snapshots');
@@ -276,11 +306,12 @@ describe('stored names', () => {
 
   it('the JSON keys of a stored run row of the corpus read back, and its status line names them', async () => {
     const row = corpusRow();
-    const store = new LibsqlRunStore(`file:${join(scratchFolder(), 'spec-run.db')}`);
-    await store.put(row);
+    const stores = databaseStores(`file:${join(scratchFolder(), 'spec-run.db')}`);
+    const store = runStoreOf(stores);
+    await store.save(row);
 
     const read = await store.latest(row.specId);
-    store.close();
+    stores.close();
 
     expect(read).toEqual(row);
     expect(sortedUnique(keyPaths(read))).toEqual([
@@ -330,7 +361,7 @@ describe('stored names', () => {
       'writtenLines[].line',
       'writtenLines[].note',
     ]);
-    expect(statusLine(row)).toBe('ZZ-2 suspended, actor architect, step work, stop blocks: the plan needs a decision, open questions Q1 (run ZZ-2-mxdg8r64-4242, pid 4242)');
+    expect(statusLine(row, row.status)).toBe('ZZ-2 suspended, actor architect, step work, stop blocks: the plan needs a decision, open questions Q1 (run ZZ-2-mxdg8r64-4242, pid 4242)');
   });
 
   it('the sequences record that slice 10 adds: its keys and the close item names', () => {
@@ -360,20 +391,20 @@ describe('stored names', () => {
   });
 
   it('the run statuses: five of 4b9efb0 and ended, which slice 0 adds', () => {
-    expectTypeOf<RunStatus>().toEqualTypeOf<'running' | 'suspended' | 'success' | 'failed' | 'interrupted' | 'ended'>();
+    expectTypeOf<RowStatus>().toEqualTypeOf<'running' | 'suspended' | 'success' | 'failed' | 'interrupted' | 'ended'>();
   });
 
   it('the run lock: locks/<ID>.lock in the state folder, with its pid and owner files', async () => {
     const folder = scratchFolder();
 
-    const claim = await claimRun(new MemoryRunStore(), folder, 'ZZ-1', 'start');
+    const claim = await claimExecution(standInRunDeps(folder).claims, memoryRunStore(), 'ZZ-1', 'start');
     const lock = join(folder, 'locks', 'ZZ-1.lock');
     const held = { locks: readdirSync(join(folder, 'locks')), files: readdirSync(lock).sort(), pid: readFileSync(join(lock, 'pid'), 'utf8') };
     const owner = readFileSync(join(lock, 'owner'), 'utf8');
     if (claim.kind === 'claimed') claim.release();
 
     expect(held).toEqual({ locks: ['ZZ-1.lock'], files: ['owner', 'pid'], pid: String(process.pid) });
-    expect(owner).toBe(claim.kind === 'claimed' ? claim.runId : 'refused');
+    expect(owner).toBe(claim.kind === 'claimed' ? claim.id : 'refused');
   });
 
   it('the board lock: an empty folder board-<vault>.lock in SPEC_LOCK_DIR or ~/.cache/spec-flow, beside the note locks', async () => {
@@ -412,7 +443,7 @@ describe('stored names', () => {
 
   it('the telemetry keys, event names, agent ids and the trace id of a spec', () => {
     const keys = {
-      runEvent: RUN_EVENT_METADATA,
+      runEvent: EVENT_METADATA,
       heartbeat: HEARTBEAT,
       ended: lastEventName({ status: 'success' }),
       suspended: lastEventName({ status: 'suspended', stop: 'blocks' }),
@@ -420,7 +451,7 @@ describe('stored names', () => {
       context: CONTEXT_ATTRIBUTES,
       metric: CONTEXT_METRIC,
       agentIdPrefix: AGENT_ID_PREFIX,
-      traceId: specTraceId('ZZ-1', '/work/repository'),
+      traceId: subjectTraceId('ZZ-1', '/work/repository'),
     };
 
     expect(keys).toEqual({
@@ -490,10 +521,6 @@ describe('stored names', () => {
         'rules.deny',
         'rules.ask',
         'rules.denyRead',
-        'engine.operators.routedSteps',
-        'engine.operators.agentTurn',
-        'engine.operators.parallelSteps',
-        'engine.operators.humanGate',
       ],
       actors: ['analyst', 'researcher', 'architect', 'developer', 'qa', 'critic', 'close', 'postmortem'],
       actor: [

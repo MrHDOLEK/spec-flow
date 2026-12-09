@@ -4,18 +4,16 @@ import { join } from 'node:path';
 import type { HookCallback, HookInput } from '@anthropic-ai/claude-agent-sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { permissionGate } from './permission-gate.ts';
-import { decideCall } from '../../actor-callbacks/call-decision.ts';
-import { startCommitRules } from '../../actor-callbacks/commit-check.ts';
-import { callbackRun, callPolicy, inboxOf, policyPlace } from '../../actor-callbacks/callback-run.fixture.ts';
+import { bashReadOnly, callJudge, decideCall, DEFAULT_PERMISSIONS } from '../../processes/spec-flow/rules/index.ts';
+import { startCommitRules } from '../call-target-facts/index.ts';
+import { callbackRun } from '../../processes/spec-flow/operators/callback-run.fixture.ts';
+import { callPolicy, policyPlace } from '../call-target-facts/call-policy.fixture.ts';
+import { inboxOf } from '../../core/process-engine/operators/words-inbox.fixture.ts';
 import { CallbackWatch, missedLine } from './callback-watch.ts';
 import { type CallbackInput, launchCallbacks } from './launch-callbacks.ts';
 import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
-import { ASK_IN_RESULT, inputHash } from '../../actor-callbacks/owner-permission.ts';
-import { OWNER_DENIED } from '../../owner-prompts/permission-reply.ts';
-import { bashReadOnly } from '../../actor-callbacks/read-only-commands.ts';
-import { TOLD_INTRO } from '../../actor-callbacks/told-words.ts';
-import { HAND_OFF_MESSAGE, HandOffGuard } from '../../core/process-engine/operators/index.ts';
-import { HAND_OFF_TOOLS } from '../../processes/spec-flow/values/index.ts';
+import { ASK_IN_RESULT, HAND_OFF_TOOLS, OWNER_DENIED, TOLD_INTRO } from '../../processes/spec-flow/values/index.ts';
+import { HAND_OFF_MESSAGE, HandOffGuard, inputHash } from '../../core/process-engine/operators/index.ts';
 import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
 
 const SIGNAL = { signal: new AbortController().signal };
@@ -49,9 +47,11 @@ function setup(answer: 'allow' | 'deny' | 'never', overrides: Partial<CallbackIn
   const input: CallbackInput = {
     run,
     step: { owner: 'developer', noteActor: 'developer', role: 'actor', step: 'work' },
-    policy: callPolicy(place),
+    policy: callJudge(callPolicy(place)),
     sessionId: () => 's-1',
     permissionMinutes: 10,
+    mode: DEFAULT_PERMISSIONS.start,
+    definition: specFlow,
     written: () => written,
     ...overrides,
   };
@@ -106,7 +106,7 @@ describe('callbacks', () => {
     const check = join(place.tmp, 'commit-msg');
     writeFileSync(check, `echo checked >> '${checks}'\n`);
     const policy = callPolicy(place, { allow: ['Bash(git commit *)'], commits: startCommitRules({ check, body: false, trailers: false, noVerify: false }) });
-    const { callbacks } = setup('never', { policy });
+    const { callbacks } = setup('never', { policy: callJudge(policy) });
 
     const committed = await hook(callbacks, 'PreToolUse')(preToolUse('Bash', { command: 'git commit -m "feat: x"' }), 'toolu-1', SIGNAL);
 
@@ -439,7 +439,7 @@ describe('callbacks', () => {
   it('hand-off: a failed call after the limit carries the hand-off message once', async () => {
     const handOff = new HandOffGuard({ name: 'developer', tools: HAND_OFF_TOOLS, graceCalls: 1, start: 'first', raiser: { raise: () => undefined } });
     const { callbacks } = setup('never', { handOff });
-    handOff.metered({ at: new Date(0), owner: 'developer', actor: 'developer', usedTokens: 170_000, limitTokens: 160_000, windowTokens: 200_000, atLimit: true });
+    handOff.metered({ at: new Date(0), agentKey: 'developer', stage: 'developer', usedTokens: 170_000, limitTokens: 160_000, windowTokens: 200_000, atLimit: true });
     const failed = callbacks.hooks.PostToolUseFailure?.[0]?.hooks[0];
     const failure: HookInput = { ...base('toolu-1'), hook_event_name: 'PostToolUseFailure', tool_name: 'Read', tool_input: { file_path: '/none' }, error: 'no such file' };
     expect(await failed?.(failure, 'toolu-1', SIGNAL)).toEqual({ hookSpecificOutput: { hookEventName: 'PostToolUseFailure', additionalContext: HAND_OFF_MESSAGE } });
@@ -450,7 +450,7 @@ describe('callbacks', () => {
   it('hand-off: stop is not sent back after the hand-off message, and the callbacks carry the message and the deny', async () => {
     const handOff = new HandOffGuard({ name: 'developer', tools: HAND_OFF_TOOLS, graceCalls: 1, start: 'first', raiser: { raise: () => undefined } });
     const { callbacks, place } = setup('never', { handOff });
-    handOff.metered({ at: new Date(0), owner: 'developer', actor: 'developer', usedTokens: 170_000, limitTokens: 160_000, windowTokens: 200_000, atLimit: true });
+    handOff.metered({ at: new Date(0), agentKey: 'developer', stage: 'developer', usedTokens: 170_000, limitTokens: 160_000, windowTokens: 200_000, atLimit: true });
     const told = await hook(callbacks, 'PostToolUse')(postToolUse(), 'toolu-1', SIGNAL);
     expect(told).toMatchObject({ hookSpecificOutput: { additionalContext: HAND_OFF_MESSAGE } });
     const pre = hook(callbacks, 'PreToolUse');

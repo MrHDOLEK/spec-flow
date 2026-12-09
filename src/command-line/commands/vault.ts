@@ -1,6 +1,5 @@
 import { resolve } from 'node:path';
 import { parsedArguments } from '../../lib/command-help/index.ts';
-import { holdsSpec, type RunSnapshot, type RunStore } from '../../mastra/workflows/run-store.ts';
 import { loadConfiguration, NotesSettingsError } from '../../adapters/settings-files/index.ts';
 import { lazySecretSource, vaultKeyReader } from '../../adapters/secret-store/index.ts';
 import { type ConfiguredNotes, homeOf, liveExecutions, notesFrom, transferFiles } from '../start-up/index.ts';
@@ -11,19 +10,13 @@ import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } 
 const ACTIONS = ['reindex', 'search', 'export', 'import'] as const;
 type Action = (typeof ACTIONS)[number];
 
-export async function heldRuns(store: RunStore): Promise<RunSnapshot[]> {
-  const latest = new Map<string, RunSnapshot>();
-  for (const snapshot of await store.bySpec()) latest.set(snapshot.specId, snapshot);
-  return [...latest.values()].filter((snapshot) => holdsSpec(snapshot));
-}
-
 function currentNotesValue(deps: CliDeps, path: string): unknown {
   const { configuration } = loadConfiguration({ home: homeOf(deps.env), cwd: deps.cwd, env: deps.env });
   return path.split('.').slice(1).reduce<unknown>((at, key) => (at as Record<string, unknown> | undefined)?.[key], configuration.notes);
 }
 
 export function notesChangeRefusal(deps: CliDeps, path: string, value: string): Promise<string | undefined> {
-  return notesChange({ path, value, current: () => currentNotesValue(deps, path) }, liveExecutions(deps.store()));
+  return notesChange({ path, value, current: () => currentNotesValue(deps, path) }, liveExecutions(deps.store(), deps.claims()));
 }
 
 function notesOf(deps: CliDeps): Promise<ConfiguredNotes> {

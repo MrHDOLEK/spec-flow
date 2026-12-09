@@ -1,6 +1,6 @@
 import { type ParsedArguments, parsedArguments, type OptionShape } from '../../lib/command-help/index.ts';
-import { type EngineResult, INTERRUPTED } from '../../mastra/workflows/run-engine.ts';
-import type { RunRequest } from '../../mastra/workflows/run-session.ts';
+import type { EngineResult } from '../../core/process-engine/api/index.ts';
+import { INTERRUPTED, type RunRequest } from '../../processes/spec-flow/api/index.ts';
 import { ARCHIVE_FACT, archivePlaceRefusal, isSpecId, SPEC_KIT } from '../../processes/spec-flow/api/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
@@ -121,7 +121,7 @@ async function start(args: string[], deps: CliDeps): Promise<number> {
   if (server === undefined) return runSpecCommand({ specId, kind: 'start', ...choice, acceptLines: false }, deps);
   formedId(specId, 'start');
   const { attachTo } = await import('./attach.ts');
-  return attachTo({ specId, url: server, start: { specId, kind: 'start', ...choice } }, deps);
+  return attachTo({ specId, url: server, start: { subject: specId, kind: 'start', ...choice } }, deps);
 }
 
 export const command: CliCommand = { spec, run: start };

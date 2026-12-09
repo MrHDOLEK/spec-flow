@@ -1,21 +1,21 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { createSdkMcpServer, type McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import { parsedArguments } from '../../lib/command-help/index.ts';
 import { browserToolNames, listsEvaluate } from '../../adapters/agent-browser/index.ts';
 import { type ActorContext, actorOperationsFor } from '../../processes/spec-flow/api/index.ts';
 import { type AccountPlaces, claudeAccounts } from '../../adapters/agent-accounts/index.ts';
-import { type LaunchPlan, launchPlan, type ProfileStep, stepProfile } from '../../actor-profiles/launch-plan.ts';
-import { modeOptions } from '../../actor-profiles/profile-options.ts';
-import { type ActorProfile, type ActorRole, BROWSER_SERVER_NAME, type ModeName } from '../../core/process-engine/values/index.ts';
-import { FLOW_SERVER_NAME } from '../../processes/spec-flow/values/index.ts';
-import { notesPlace, runLaunchPolicy, stepPlaces } from '../../mastra/run-launch-policy.ts';
-import { repositoryPath } from '../../mastra/run-wiring.ts';
+import { type AgentProfile, BROWSER_SERVER_NAME, type ModeName, type TurnRole } from '../../core/process-engine/api/index.ts';
+import { type ConfiguredServer, FLOW_SERVER_NAME, type LaunchPlan, type ProfileStep } from '../../processes/spec-flow/api/index.ts';
+import { notesPlace, runLaunchPolicy, stepPlaces } from '../start-up/run-launch-policy.ts';
+import { repositoryPath } from '../start-up/process-wiring.root.ts';
+import { homeOf } from '../start-up/home-folder.ts';
+import { wiringAdapters } from '../start-up/wiring-adapters.ts';
 import { ACTOR_NAMES, type ActorName, type RunConfiguration, loadConfiguration } from '../../adapters/settings-files/index.ts';
 import { secretSource } from '../../adapters/secret-store/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
+import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
+import { modeOptions } from '../../adapters/coding-agent/index.ts';
 
 type ServerEntry = { name: string; kind: string; tools?: string[] };
 
@@ -52,7 +52,7 @@ type AccessList = {
   refused?: string;
 };
 
-const ROLES: Partial<Record<ActorName, ActorRole>> = { critic: 'critic', close: 'close', postmortem: 'postmortem' };
+const ROLES: Partial<Record<ActorName, TurnRole>> = { critic: 'critic', close: 'close', postmortem: 'postmortem' };
 const IN_PROCESS = 'in process';
 const TMP_TOKEN = '{tmp}';
 const HOME_PREFIX = '~/';
@@ -100,40 +100,39 @@ async function sshKeyEntry(name: string | undefined, configuration: RunConfigura
   }
 }
 
-function flowTools(actor: string, role: ActorRole): string[] {
+function flowTools(actor: string, role: TurnRole): string[] {
   const context = { actor, role, step: 'work' } as ActorContext;
   return actorOperationsFor(context).map((operation) => operation.name);
 }
 
-function serverKind(config: McpServerConfig | undefined): string {
-  const type = (config as { type?: unknown } | undefined)?.type;
-  return typeof type === 'string' ? type : 'stdio';
+function serverKind(config: ConfiguredServer | undefined): string {
+  return config?.type ?? 'stdio';
 }
 
-async function servers(profile: ActorProfile, role: ActorRole, configured: Readonly<Record<string, McpServerConfig>>): Promise<ServerEntry[]> {
+async function servers(profile: AgentProfile, role: TurnRole, configured: Readonly<Record<string, ConfiguredServer>>): Promise<ServerEntry[]> {
   const entries: ServerEntry[] = [];
-  for (const name of profile.mcpServers) {
-    if (name === FLOW_SERVER_NAME) entries.push({ name, kind: IN_PROCESS, tools: flowTools(profile.actor, role) });
+  for (const name of profile.toolServers) {
+    if (name === FLOW_SERVER_NAME) entries.push({ name, kind: IN_PROCESS, tools: flowTools(profile.name, role) });
     else if (name === BROWSER_SERVER_NAME) entries.push({ name, kind: IN_PROCESS, tools: await browserToolNames(listsEvaluate([...profile.tools, ...profile.allow])) });
     else entries.push({ name, kind: serverKind(configured[name]) });
   }
   return entries;
 }
 
-function planned(plan: LaunchPlan | { refused: string }, profile: ActorProfile) {
+function planned(plan: LaunchPlan | { refused: string }, profile: AgentProfile) {
   if ('refused' in plan) {
     const { sandbox } = profile;
     return { deny: profile.deny, write: sandbox.write, read: sandbox.read, denyRead: sandbox.denyRead, denyWrite: sandbox.denyWrite, domains: sandbox.domains, outside: [], refused: plan.refused };
   }
-  const { filesystem, network, excludedCommands } = plan.options.sandbox ?? {};
+  const { sandbox, denies } = plan.options;
   return {
-    deny: [...(plan.options.managedSettings?.permissions?.deny ?? [])],
-    write: [...(filesystem?.allowWrite ?? [])],
-    read: [...(filesystem?.allowRead ?? [])],
-    denyRead: [...(filesystem?.denyRead ?? [])],
-    denyWrite: [...(filesystem?.denyWrite ?? [])],
-    domains: [...(network?.allowedDomains ?? [])],
-    outside: [...(excludedCommands ?? [])],
+    deny: [...denies],
+    write: [...sandbox.write],
+    read: [...sandbox.read],
+    denyRead: [...sandbox.denyRead],
+    denyWrite: [...sandbox.denyWrite],
+    domains: [...sandbox.domains],
+    outside: [...sandbox.outside],
   };
 }
 
@@ -143,16 +142,16 @@ function accountClaudeHome(configuration: RunConfiguration, account: string, pla
 }
 
 async function accessList(deps: CliDeps, actor: ActorName): Promise<AccessList> {
-  const home = deps.env.HOME ?? homedir();
+  const home = homeOf(deps.env);
   const { configuration } = loadConfiguration({ home, cwd: deps.cwd, env: deps.env });
   const repository = repositoryPath(deps.env);
   const input = { configuration, env: deps.env, home, repository };
-  const policy = { ...runLaunchPolicy(input), places: (step: ProfileStep) => stepPlaces(step, notesPlace(input), TMP_TOKEN) };
+  const adapters = await wiringAdapters();
+  const policy = { ...runLaunchPolicy(input, adapters), places: (step: ProfileStep) => stepPlaces(step, notesPlace(input, adapters), TMP_TOKEN, adapters) };
   const role = ROLES[actor] ?? 'actor';
   const step: ProfileStep = { specId: 'access', owner: actor, noteActor: actor, role, cwd: deps.cwd };
-  const profile = stepProfile(policy, step);
-  const flowServer = createSdkMcpServer({ name: FLOW_SERVER_NAME, tools: [] });
-  const plan = launchPlan(policy, step, { profile, flowServer, permissionMode: configuration.permissions.start });
+  const profile = policy.planner.profile(policy, step);
+  const plan = policy.planner.plan(policy, step, { profile, permissionMode: configuration.permissions.start });
   if (!('refused' in plan)) await plan.browser?.close();
   const sshKey = await sshKeyEntry(profile.credentials.sshKey, configuration, deps, home);
   return {
@@ -179,7 +178,7 @@ async function accessList(deps: CliDeps, actor: ActorName): Promise<AccessList> 
 }
 
 function modeText(mode: ModeName): string {
-  const options = modeOptions(mode);
+  const options = modeOptions(mode, specFlow);
   const skips = options.allowDangerouslySkipPermissions ? ' with allowDangerouslySkipPermissions' : '';
   return `${mode} (Claude Code permissionMode ${options.permissionMode}${skips})`;
 }

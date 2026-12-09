@@ -1,6 +1,9 @@
 {
   "place": "src/command-line/commands",
-  "checks": [2, 5, 8],
-  "endsInSlice": "13",
-  "reason": "check 2: the commands still call the legacy engine, folders of today, adapters and engine and process layers below api. abandon.ts, cli-command.ts, start.ts, status.ts, vault.ts and watch.ts import src/mastra/workflows until slice 13 removes it. abandon.ts:4 imports src/mastra/store-path.ts, and access.ts, install.ts, new.ts, status.ts and watch.ts import folders of today, until the slices that move them. access.ts, account.ts, config.ts and vault.ts import adapters. access.ts:12, account.ts, config.ts and install.ts import E/values, and access.ts, align.ts, new.ts, spec-id-argument.ts, start.ts and status.ts import P/values. These last until the services of E/api, P/api and machine upkeep replace these calls. Check 5: access.ts:5 imports @anthropic-ai/claude-agent-sdk to build the kit server it lists, until the agent tool server builds it. Check 8: the folder cycles close through run-engine.test.ts:10 of the legacy engine and through src/cli.ts, which vault-scene.fixture.ts of the legacy engine imports, until slice 13 removes the legacy engine"
+  "checks": [
+    2,
+    8
+  ],
+  "endsInSlice": "14",
+  "reason": "Check 2: access.ts, account.ts, config.ts and vault.ts import adapters, and install.ts imports src/machine-setup. These last until loaders of C/start-up and a machine upkeep service replace these calls in slice 14. Check 8: the tests of this place import run-claims.fixture.ts and run-snapshots.fixture.ts of src/run-continuity. That place imports this place back: run-engine.test.ts imports its index.ts, and vault-scene.fixture.ts and join-scene.fixture.ts import src/cli.ts, which imports it. Slice 14 ends this cycle."
 }

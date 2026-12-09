@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { CallbackWatch } from './callback-watch.ts';
 import { compactedLine, StallTimer, toolCallOf, usageLimitSuspension } from './step-watch.ts';
 import type { StreamEvent } from './actor-stream.ts';
-import { ContextMeter } from '../../context-meter/context-meter.ts';
-import type { MeterEvent } from '../../core/process-engine/values/index.ts';
-import { streamProgress } from '../../run-progress/progress-line.ts';
-import { RunActivity } from '../../run-progress/run-activity.ts';
+import { ContextMeter } from '../../core/process-engine/operators/index.ts';
+import { meterStream } from './stream-meter.ts';
+import type { MeterReading } from '../../core/process-engine/values/index.ts';
+import { streamProgress } from './stream-progress.ts';
+import { RunActivity } from './run-activity.ts';
 import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
 import { inputSummary, transcriptEvents } from './actor-transcript.ts';
 
@@ -29,8 +30,8 @@ const STREAM_EVENTS = [MESSAGE_START, BLOCK_START, INPUT_DELTA, THINKING_DELTA, 
 describe('transcript', () => {
   it('transcript: text deltas, a finished text, a tool call and its result', () => {
     expect([textDelta('Hel'), textDelta('lo')].flatMap((event) => transcriptEvents('analyst', event, PLAIN))).toEqual([
-      { kind: 'text-delta', owner: 'analyst', delta: 'Hel' },
-      { kind: 'text-delta', owner: 'analyst', delta: 'lo' },
+      { kind: 'text-delta', agentKey: 'analyst', delta: 'Hel' },
+      { kind: 'text-delta', agentKey: 'analyst', delta: 'lo' },
     ]);
     const assistant: StreamEvent = {
       type: 'assistant',
@@ -44,9 +45,9 @@ describe('transcript', () => {
       },
     };
     expect(transcriptEvents('analyst', assistant, PLAIN)).toEqual([
-      { kind: 'text', owner: 'analyst', text: 'Hello, I read it.' },
-      { kind: 'tool-call', owner: 'analyst', id: 't1', name: 'Read', summary: 'src/x.ts' },
-      { kind: 'tool-call', owner: 'analyst', id: 't2', name: 'Bash', summary: 'npm test && npm run lint' },
+      { kind: 'text', agentKey: 'analyst', text: 'Hello, I read it.' },
+      { kind: 'tool-call', agentKey: 'analyst', id: 't1', name: 'Read', shortForm: 'src/x.ts' },
+      { kind: 'tool-call', agentKey: 'analyst', id: 't2', name: 'Bash', shortForm: 'npm test && npm run lint' },
     ]);
     const results: StreamEvent = {
       type: 'user',
@@ -58,8 +59,8 @@ describe('transcript', () => {
       },
     };
     expect(transcriptEvents('S1', results, PLAIN)).toEqual([
-      { kind: 'tool-result', owner: 'S1', id: 't1', ok: true, summary: 'line one' },
-      { kind: 'tool-result', owner: 'S1', id: 't2', ok: false, summary: 'Exit code 1' },
+      { kind: 'tool-result', agentKey: 'S1', id: 't1', ok: true, shortForm: 'line one' },
+      { kind: 'tool-result', agentKey: 'S1', id: 't2', ok: false, shortForm: 'Exit code 1' },
     ]);
   });
 
@@ -71,19 +72,19 @@ describe('transcript', () => {
     const [call] = transcriptEvents('S1', { type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command } }] } }, redactor);
     const [result] = transcriptEvents('S1', { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', content }] } }, redactor);
     for (const event of [call, result]) {
-      const summary = event && 'summary' in event ? event.summary : '';
+      const summary = event && 'shortForm' in event ? event.shortForm : '';
       expect(summary).toHaveLength(120);
       expect(summary).toMatch(/\[secret: |…$/);
       for (let size = 5; size <= SECRET.length; size += 1) expect(summary).not.toContain(SECRET.slice(0, size));
       expect(summary).not.toContain('Bearer abc');
     }
-    expect(call).toMatchObject({ summary: `${'y'.repeat(105)} -H 'Token: [s…` });
-    expect(result).toMatchObject({ summary: `${'x'.repeat(103)} [secret: bearer]` });
+    expect(call).toMatchObject({ shortForm: `${'y'.repeat(105)} -H 'Token: [s…` });
+    expect(result).toMatchObject({ shortForm: `${'x'.repeat(103)} [secret: bearer]` });
   });
 
   it('transcript: a sub-agent tool call is marked with the call that started the sub-agent', () => {
     const turn: StreamEvent = { type: 'assistant', parent_tool_use_id: 'task-1', message: { content: [{ type: 'text', text: 'looking' }, { type: 'tool_use', id: 's1', name: 'Grep', input: { pattern: 'TODO' } }] } };
-    expect(transcriptEvents('analyst', turn, PLAIN)).toEqual([{ kind: 'tool-call', owner: 'analyst', id: 's1', name: 'Grep', summary: 'TODO', parent: 'task-1' }]);
+    expect(transcriptEvents('analyst', turn, PLAIN)).toEqual([{ kind: 'tool-call', agentKey: 'analyst', id: 's1', name: 'Grep', shortForm: 'TODO', parent: 'task-1' }]);
   });
 
   it('transcript: unknown events, other stream events, empty text and sub-agent text give nothing', () => {
@@ -121,14 +122,13 @@ describe('transcript', () => {
     }, redactor);
     stall.start();
     stall.seen({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't0', name: 'Read', input: { file_path: 'a.md' } }] } });
-    const meterEvents: MeterEvent[] = [];
+    const meterEvents: MeterReading[] = [];
     const meter = new ContextMeter({
-      owner: 'analyst',
-      actor: 'analyst',
       limitTokens: 500_000,
       windowTokens: 200_000,
       windows: { window: () => undefined, record: () => {} },
-      sink: (event) => meterEvents.push(event),
+      sink: (reading) => meterEvents.push(reading),
+      now: () => new Date(now),
     });
     const watch = new CallbackWatch();
     const activity = new RunActivity(() => new Date(now), redactor);
@@ -136,7 +136,7 @@ describe('transcript', () => {
     for (const event of STREAM_EVENTS) {
       now += 1000;
       stall.seen(event);
-      meter.stream(event);
+      meterStream(meter, event);
       expect(watch.streamEvent(event)).toBeUndefined();
       expect(activity.streamed('analyst', event)).toEqual([]);
       expect(streamProgress(event)).toEqual([]);

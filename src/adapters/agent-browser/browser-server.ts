@@ -8,7 +8,8 @@ import { z } from 'zod';
 import type { AgentToolServer } from '../../core/process-engine/io/index.ts';
 import { BROWSER_SERVER_NAME } from '../../core/process-engine/values/index.ts';
 import { errorText } from '../../lib/error-text/index.ts';
-import { BROWSER_TOOL_PREFIX, browserUrlRefusal } from './browser-hosts.ts';
+import { browserUrlRefusal } from '../../core/process-engine/rules/index.ts';
+import { BROWSER_TOOL_PREFIX, BROWSER_URL_REFUSALS } from '../../processes/spec-flow/values/index.ts';
 import { guardBrowserContext } from './route-guard.ts';
 
 export const EVALUATE_TOOL = 'browser_evaluate';
@@ -86,7 +87,7 @@ function failed(text: string): CallToolResult {
 async function called(browser: LoadedBrowser, input: BrowserServerInput, name: string, args: Record<string, unknown>): Promise<CallToolResult> {
   const tool = browser.tools.get(name);
   if (tool?.execute === undefined) return failed(`refused: the browser has no tool ${name}`);
-  const refused = typeof args.url === 'string' ? browserUrlRefusal(args.url, input.hosts) : undefined;
+  const refused = typeof args.url === 'string' ? browserUrlRefusal(args.url, input.hosts, BROWSER_URL_REFUSALS) : undefined;
   if (refused !== undefined) return failed(`refused: ${refused}`);
   try {
     await browser.guarded();

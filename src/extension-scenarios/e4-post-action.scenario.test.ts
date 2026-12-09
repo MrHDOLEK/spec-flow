@@ -8,7 +8,7 @@ import { NO_PROGRESS, type Sequences } from '../core/process-engine/values/index
 import { specFlow } from '../processes/spec-flow/dsl/index.ts';
 import { CLOSE_STEP_ITEMS, type CloseWork, closeSaga } from '../processes/spec-flow/operators/index.ts';
 import { CLOSE_ITEM, CLOSE_SEQUENCE, SPEC_KIT } from '../processes/spec-flow/values/index.ts';
-import type { SpecFlowCopy } from './legacy-engine.fixture.ts';
+import type { SpecFlowCopy } from '../run-continuity/legacy-engine.fixture.ts';
 
 const RELEASE_NOTES = 'release-notes';
 

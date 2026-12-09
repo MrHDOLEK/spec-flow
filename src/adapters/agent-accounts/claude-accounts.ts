@@ -55,6 +55,28 @@ export function accountSecretFiles(home: string): string[] {
   return [join(home, ACCOUNT_STATE_FILE), ...settings, ...targets];
 }
 
+export type LaunchAccounts = {
+  choose(name: string): AccountChoice;
+  deniedReads(account: ClaudeAccount): string[];
+  configFolder(account: ClaudeAccount | undefined): string | undefined;
+};
+
+function onlyDefault(places: AccountPlaces): ClaudeAccounts {
+  return (name) => (name === DEFAULT_ACCOUNT ? { name, home: places.defaultHome } : { refused: `the profile names the account ${name}, and the run knows only ${DEFAULT_ACCOUNT}` });
+}
+
+export function launchAccounts(accounts: ClaudeAccounts | undefined, places: AccountPlaces): LaunchAccounts {
+  const choose = accounts ?? onlyDefault(places);
+  return {
+    choose,
+    deniedReads: (account) => accountSecretFiles(account.home),
+    configFolder: (account) => {
+      const home = account?.home ?? places.defaultHome;
+      return home === join(places.home, CLAUDE_FOLDER) ? undefined : home;
+    },
+  };
+}
+
 export function accountNames(settings: AccountSettings): string[] {
   return [DEFAULT_ACCOUNT, ...Object.keys(settings).filter((name) => name !== DEFAULT_ACCOUNT).sort()];
 }

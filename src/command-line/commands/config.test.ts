@@ -4,12 +4,15 @@ import { isAbsolute, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EXIT, main, type CliDeps } from '../../cli.ts';
 import { BOUNDARY_AS_ROOT } from '../../processes/spec-flow/values/index.ts';
-import { MemoryRunStore, newSnapshot } from '../../mastra/workflows/run-store.ts';
 import { actorProfile, loadConfiguration, SCHEMA_FILE, schemaText } from '../../adapters/settings-files/index.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
+import { memoryRunStore } from '../../processes/spec-flow/storage/run-store.fixture.ts';
+import { freshSnapshot } from '../../run-continuity/run-snapshots.fixture.ts';
+import type { RunStore } from '../../processes/spec-flow/storage/index.ts';
+import { standInClaims } from '../../run-continuity/run-claims.fixture.ts';
 
-type Scene = { home: string; repo: string; userFile: string; repoFile: string; out: string[]; err: string[]; store: MemoryRunStore; deps: CliDeps };
+type Scene = { home: string; repo: string; userFile: string; repoFile: string; out: string[]; err: string[]; store: RunStore; deps: CliDeps };
 
 function scene(env: Record<string, string> = {}): Scene {
   const root = mkdtempSync(join(tmpdir(), 'spec-run-config-'));
@@ -23,9 +26,10 @@ function scene(env: Record<string, string> = {}): Scene {
   const unused = () => {
     throw new Error('not used');
   };
-  const store = new MemoryRunStore();
+  const store = memoryRunStore();
   const deps: CliDeps = {
     store: () => store,
+    claims: () => standInClaims(tmpdir()),
     flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused },
     runSpec: unused,
     serveSession: unused,
@@ -246,7 +250,7 @@ describe('config', { timeout: PROCESS_TEST_MS }, () => {
     const s = scene();
     const folderFile = 'notes:\n  backend: folder\n  folder: ~/notes\n';
     writeUser(s, folderFile);
-    await s.store.put({ ...newSnapshot('ZZ-6', false), status: 'suspended', stop: 'clarify', notesBackend: 'folder' });
+    await s.store.save({ ...freshSnapshot('ZZ-6', false), status: 'suspended', stop: 'clarify', notesBackend: 'folder' });
     expect(await main(['config', 'set', 'notes.backend', 'obsidian'], s.deps)).toBe(EXIT.failed);
     const editor = join(s.home, 'editor.sh');
     writeFileSync(editor, '#!/bin/sh\nprintf "notes:\\n  backend: obsidian\\n" > "$1"\n');

@@ -34,10 +34,10 @@ export interface SpecFiles {
 }
 
 export interface Branches {
-  current(cwd: string, specRootOverride?: string): RepoPlace;
-  switched(place: RepoPlace, branch: string): RepoPlace;
-  inLinkedWorktree(repo: string): boolean;
-  worktreeOpened(place: RepoPlace, branch: string): RepoPlace;
+  current(cwd: string, specRootOverride?: string): Promise<RepoPlace>;
+  switched(place: RepoPlace, branch: string): Promise<RepoPlace>;
+  inLinkedWorktree(repo: string): Promise<boolean>;
+  worktreeOpened(place: RepoPlace, branch: string): Promise<RepoPlace>;
 }
 
 export type WorktreeClosing = { readonly closed: boolean; readonly text: string; readonly main?: string };

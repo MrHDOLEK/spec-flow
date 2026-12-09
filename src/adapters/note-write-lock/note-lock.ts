@@ -1,6 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { FolderLocks, type LockPolicy } from '../../lib/folder-lock/index.ts';
 import { SystemClock } from '../../lib/clock/index.ts';
@@ -24,8 +23,8 @@ const held = new AsyncLocalStorage<ReadonlySet<string>>();
 
 export class NoteLockTimeout extends Error {}
 
-export function lockFolderOf(env: NodeJS.ProcessEnv): string {
-  return env.SPEC_LOCK_DIR || join(env.HOME || homedir(), '.cache', 'spec-flow');
+export function lockFolderOf(env: NodeJS.ProcessEnv, home: string): string {
+  return env.SPEC_LOCK_DIR || join(home, '.cache', 'spec-flow');
 }
 
 export function noteLockPath(place: NoteLockPlace, path: string): string {

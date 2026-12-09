@@ -11,18 +11,23 @@ import { sessionOperations } from '../../processes/spec-flow/api/index.ts';
 import { knowledgeOperations } from '../../core/process-engine/api/index.ts';
 import { MemoryContextSource } from '../../core/process-engine/io/context-source.fixture.ts';
 import { EXIT } from '../views/index.ts';
-import { prepareStateFolder, statePlaces, storeUrl } from '../../mastra/store-path.ts';
-import { ScriptedTerminal } from '../../mastra/workflows/actor-script.fixture.ts';
-import { LibsqlRunStore, newSnapshot } from '../../mastra/workflows/run-store.ts';
+import { ScriptedTerminal } from '../../run-continuity/actor-script.fixture.ts';
 import { STAND_IN_KEY, startPluginStandIn } from '../../adapters/notes-vault-plugin/plugin-stand-in.fixture.ts';
-import type { ToolAct } from '../../mastra/workflows/tool-launch.fixture.ts';
-import { type VaultScene, vaultScene } from '../../mastra/workflows/vault-scene.fixture.ts';
+import type { ToolAct } from '../../run-continuity/tool-launch.fixture.ts';
+import { type VaultScene, vaultScene } from '../../run-continuity/vault-scene.fixture.ts';
 import { agentToolServer } from '../../bridges/agent-tool-server/index.ts';
 import { INSIDE_A_RUN, sessionProcessCommands, sessionVaultCommands, specFlowOperations } from './agent-tool-server.root.ts';
-import { VAULT_KEY_NAME } from '../../core/process-engine/values/index.ts';
+import { processObjects } from './process-objects.ts';
+import { VAULT_KEY_NAME } from '../../processes/spec-flow/values/index.ts';
 import { configureFilePath, secretSource, keyFilePath, vaultKeyReader } from '../../adapters/secret-store/index.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { installPath } from '../../lib/install-root/index.ts';
+import { freshSnapshot } from '../../run-continuity/run-snapshots.fixture.ts';
+import { DatabaseExecutionStores, preparedStateFolder } from '../../adapters/execution-store-database/index.ts';
+import { SystemClock } from '../../lib/clock/index.ts';
+import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
+import { runStoreOf } from '../../processes/spec-flow/storage/index.ts';
+import { runStatePlaces } from '../../processes/spec-flow/values/index.ts';
 
 const CLI = installPath('src', 'cli.ts');
 const TICKET = 'Tickets/ZZ-1-print-the-date';
@@ -65,7 +70,7 @@ async function opened(s: VaultScene, ...flags: string[]): Promise<void> {
 }
 
 async function served(s: VaultScene) {
-  return agentToolServer(await specFlowOperations({ env: s.env, places: statePlaces(s.home), cwd: s.repo, commands: s.commands }));
+  return agentToolServer(await specFlowOperations({ objects: processObjects(), env: s.env, places: runStatePlaces(s.home), cwd: s.repo, commands: s.commands }));
 }
 
 const clients = new WeakMap<object, Promise<Client>>();
@@ -146,7 +151,7 @@ describe('mcp', { timeout: PROCESS_TEST_MS }, () => {
     const standIn = await startPluginStandIn(s.vault);
     try {
       const commands = await sessionVaultCommands(stub.env, vaultKeyReader(secretSource({ kind: '1password', env: stub.env, referenceFile: keyFilePath() })), standIn.url);
-      const server = agentToolServer(await specFlowOperations({ env: stub.env, places: statePlaces(stub.home), cwd: s.repo, commands }));
+      const server = agentToolServer(await specFlowOperations({ objects: processObjects(), env: stub.env, places: runStatePlaces(stub.home), cwd: s.repo, commands }));
       expect(opCalls(stub)).toEqual([]);
       expect(await call(server, 'board_show', {})).toContain('## Backlog');
       expect(opCalls(stub)).toEqual(['read op://Homelab/obsidian-cli-rest-mcp/SPEC_VAULT_KEY']);
@@ -172,7 +177,7 @@ describe('mcp', { timeout: PROCESS_TEST_MS }, () => {
     const standIn = await startPluginStandIn(s.vault);
     try {
       const commands = await sessionProcessCommands(stub.env, s.repo, standIn.url);
-      const server = agentToolServer(await specFlowOperations({ env: stub.env, places: statePlaces(stub.home), cwd: s.repo, commands }));
+      const server = agentToolServer(await specFlowOperations({ objects: processObjects(), env: stub.env, places: runStatePlaces(stub.home), cwd: s.repo, commands }));
       expect(await call(server, 'board_show', {})).toContain('## Backlog');
       expect(opCalls(stub)).toEqual([]);
     } finally {
@@ -186,10 +191,11 @@ describe('mcp', { timeout: PROCESS_TEST_MS }, () => {
     await opened(s);
     const server = await served(s);
     await s.cli(['new', 'ZZ-2', 'Another', 'spec']);
-    prepareStateFolder(s.home);
-    const store = new LibsqlRunStore(storeUrl(s.home));
-    await store.put({ ...newSnapshot('ZZ-1', false), status: 'suspended', stop: 'clarify', actor: 'analyst' });
-    store.close();
+    const places = runStatePlaces(s.home);
+    preparedStateFolder(places.folder);
+    const stores = new DatabaseExecutionStores({ url: places.storeUrl, redactor: new SecretRedactor(), clock: new SystemClock() });
+    await runStoreOf(stores).save({ ...freshSnapshot('ZZ-1', false), status: 'suspended', stop: 'clarify', actor: 'analyst' });
+    stores.close();
     const record = await s.parts().record('ZZ-1');
     await record.openNote('analyst', 'hard', 'Analyst — why');
 

@@ -3,7 +3,7 @@ import { RecordingTurnHost } from '../io/agent-runner.fixture.ts';
 import { type MeterEvent, WRITE_HAND_OFF } from '../values/index.ts';
 import { HandOffGuard, handOffMarkingHost } from './index.ts';
 
-const AT_LIMIT: MeterEvent = { at: new Date(0), owner: 'writer', actor: 'writer', usedTokens: 161_000, limitTokens: 160_000, windowTokens: 200_000, atLimit: true };
+const AT_LIMIT: MeterEvent = { at: new Date(0), agentKey: 'writer', stage: 'writer', usedTokens: 161_000, limitTokens: 160_000, windowTokens: 200_000, atLimit: true };
 
 function dueGuard(): HandOffGuard {
   const guard = new HandOffGuard({ name: 'writer', tools: new Set([WRITE_HAND_OFF]), graceCalls: 0, start: 'first', raiser: { raise: () => undefined } });

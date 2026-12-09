@@ -1,8 +1,8 @@
 export type ProgressEvent = {
   at: Date;
-  specId: string;
-  actor: string;
-  slice?: string;
+  subject: string;
+  stage: string;
+  lane?: string;
   step: string;
   what: string;
 };

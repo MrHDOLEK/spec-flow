@@ -4,13 +4,15 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EXIT, main, type CliDeps, type Screens } from './cli.ts';
 import { markdownTable } from './lib/markdown-sections/index.ts';
-import type { BoardAction, NewSpecOptions } from './mastra/run-wiring.ts';
-import { fakeFlowRecord } from './mastra/workflows/flow-record.fixture.ts';
-import type { EngineResult } from './mastra/workflows/run-engine.ts';
-import type { RunRequest } from './mastra/workflows/run-session.ts';
-import { MemoryRunStore, newSnapshot } from './mastra/workflows/run-store.ts';
+import type { BoardAction, NewSpecOptions } from './processes/spec-flow/api/index.ts';
+import { fakeFlowRecord } from './run-continuity/flow-record.fixture.ts';
+import type { EngineResult } from './core/process-engine/api/index.ts';
+import type { RunRequest } from './processes/spec-flow/api/index.ts';
 import { PROCESS_TEST_MS } from './process-test-timeout.fixture.ts';
 import { SecretRedactor } from './lib/secret-redaction/index.ts';
+import { memoryRunStore } from './processes/spec-flow/storage/run-store.fixture.ts';
+import { freshSnapshot } from './run-continuity/run-snapshots.fixture.ts';
+import { standInClaims } from './run-continuity/run-claims.fixture.ts';
 
 const folders: string[] = [];
 const WIDER_THAN_ANY_PATH: Screens = { out: { width: 400, colour: false }, err: { width: 400, colour: false } };
@@ -48,10 +50,11 @@ function cli(result: EngineResult = { status: 'success' }) {
   const created: NewSpecOptions[] = [];
   const boards: BoardAction[] = [];
   const sessions: string[] = [];
-  const store = new MemoryRunStore();
+  const store = memoryRunStore();
   const record = fakeFlowRecord('ZZ-1');
   const deps: CliDeps = {
     store: () => store,
+    claims: () => standInClaims(tmpdir()),
     flow: {
       record: async () => record,
       actorServer: () => {
@@ -122,7 +125,7 @@ describe('cli', { timeout: PROCESS_TEST_MS }, () => {
 
   it('cli: status --history with no ID exits 2 with the usage line only', async () => {
     const { deps, out, err, store } = cli();
-    await store.put(newSnapshot('ZZ-1', false));
+    await store.save(freshSnapshot('ZZ-1', false));
     expect(await main(['status', '--history'], deps)).toBe(EXIT.usage);
     expect(out).toEqual([]);
     expect(panelText(err)).toBe('status --history takes one spec ID');
@@ -182,10 +185,10 @@ describe('cli', { timeout: PROCESS_TEST_MS }, () => {
 
   it('cli: status lists each spec’s latest run, and a dead running run reads interrupted', async () => {
     const { deps, out, store } = cli();
-    const one = { ...newSnapshot('ZZ-1', false), status: 'suspended' as const, actor: 'analyst', step: 'work', stop: 'clarify' as const, stopDetail: 'Q1', openQuestions: ['Q1'] };
-    const two = { ...newSnapshot('ZZ-2', false), actor: 'developer', step: 'slice', pid: 999_999_999 };
-    await store.put(one);
-    await store.put(two);
+    const one = { ...freshSnapshot('ZZ-1', false), status: 'suspended' as const, actor: 'analyst', step: 'work', stop: 'clarify' as const, stopDetail: 'Q1', openQuestions: ['Q1'] };
+    const two = { ...freshSnapshot('ZZ-2', false), actor: 'developer', step: 'slice', pid: 999_999_999 };
+    await store.save(one);
+    await store.save(two);
     expect(await main(['status'], deps)).toBe(EXIT.done);
     expect(out).toEqual([
       `ZZ-1 suspended, actor analyst, step work, stop clarify: Q1, open questions Q1 (run ${one.runId}, pid ${one.pid})`,

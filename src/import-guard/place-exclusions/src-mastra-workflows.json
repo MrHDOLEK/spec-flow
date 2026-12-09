@@ -1,6 +1,0 @@
-{
-  "place": "src/mastra/workflows",
-  "checks": [10],
-  "endsInSlice": "13",
-  "reason": "vault-scene.fixture.ts runs whole runs of the legacy engine through C/start-up until slice 13 removes the legacy engine"
-}

@@ -1,8 +1,8 @@
 import type { z } from 'zod';
 import { type AgentOperation, knowledgeOperations } from '../../../core/process-engine/api/index.ts';
-import type { HandOffNotes } from '../../../core/process-engine/io/index.ts';
+import type { HandOffDocuments } from '../../../core/process-engine/io/index.ts';
 import type { RecordedWrite } from '../../../core/process-engine/storage/index.ts';
-import type { ActorRole } from '../../../core/process-engine/values/index.ts';
+import type { TurnRole } from '../../../core/process-engine/values/index.ts';
 import type { Redactor } from '../../../lib/secret-redaction/index.ts';
 import { NodeTextFiles } from '../../../lib/text-files/index.ts';
 import type { SpecFlowPorts } from '../io/index.ts';
@@ -45,7 +45,7 @@ export type ActorContext = {
   flow: SpecFlowPorts;
   spec: Spec;
   actor: string;
-  role?: ActorRole;
+  role?: TurnRole;
   step: string;
   reviewsAtEnd: boolean;
   redactor: Redactor;
@@ -53,19 +53,19 @@ export type ActorContext = {
   wrote(actor: string, line: string): void;
   askOwner(questions: OwnerQuestion[]): Promise<string>;
   stop(name: NamedStop, line: string, entry?: string): Promise<string>;
-  writeHandOff?(text: string, notes: HandOffNotes): Promise<string>;
+  writeHandOff?(text: string, notes: HandOffDocuments): Promise<string>;
 };
 
-function handOffNotes(context: ActorContext): HandOffNotes {
+function handOffNotes(context: ActorContext): HandOffDocuments {
   const { flow, spec } = context;
   return {
     locked: (actor, work) => lockedNote(flow, notePath(spec.ticketFolder, actor), work),
-    noteText: (actor) => noteReadText(flow, spec, actor),
+    documentText: (actor) => noteReadText(flow, spec, actor),
     setSection: async (actor, section, body) => {
       const reply = await setSectionText(flow, spec, actor, section, body);
       if (reply !== ANSWERED) throw new Error(reply);
     },
-    noteLog: async (actor, line) => {
+    documentLog: async (actor, line) => {
       const logged = await context.writing(actor, (recorder) => noteLogLine(flow, spec, actor, line, recorder));
       if (typeof logged === 'string') throw new Error(logged);
       context.wrote(actor, line);

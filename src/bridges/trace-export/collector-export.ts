@@ -11,14 +11,19 @@ import {
 } from '@mastra/core/observability';
 import { OtelExporter } from '@mastra/otel-exporter';
 import type { Redactor } from '../../lib/secret-redaction/index.ts';
-import type { LivenessSource } from '../../core/process-engine/io/index.ts';
+import type { LivenessRow, LivenessSource } from '../../core/process-engine/io/index.ts';
 import { CONTEXT_ATTRIBUTES } from './span-meter.ts';
+
+function heartbeatRow(row: LivenessRow): object {
+  const { subject, agentKey, ...rest } = row;
+  return { specId: subject, owner: agentKey, ...rest };
+}
 
 export type OtlpSettings = { readonly endpoint: string; readonly protocol: 'http/protobuf' | 'http/json' | 'grpc'; readonly headerSecret?: string | undefined };
 
 export type TelemetrySettings = { readonly otlp?: OtlpSettings | undefined; readonly heartbeatSeconds: number };
 
-export const RUN_EVENT_METADATA = { event: 'specRunEvent', liveness: 'specRunLiveness', status: 'specRunStatus' } as const;
+export const EVENT_METADATA = { event: 'specRunEvent', liveness: 'specRunLiveness', status: 'specRunStatus' } as const;
 
 export const HEARTBEAT = 'heartbeat';
 
@@ -93,7 +98,7 @@ const METADATA_ATTRIBUTES: ReadonlySet<string> = new Set([
 const COST_ATTRIBUTE = 'costContext';
 const COST_FIELDS: ReadonlySet<string> = new Set(['provider', 'model', 'estimatedCost', 'costUnit']);
 
-const RUN_EVENT_KEYS = new Set<string>(Object.values(RUN_EVENT_METADATA));
+const RUN_EVENT_KEYS = new Set<string>(Object.values(EVENT_METADATA));
 
 const UNNAMED_ERROR = 'Error';
 
@@ -134,13 +139,13 @@ export function metadataOnly(span: AnyExportedSpan): AnyExportedSpan {
   } as AnyExportedSpan;
 }
 
-export type RunOutcome = { status: string; stop?: string };
+export type HostOutcome = { status: string; stop?: string };
 
-export function lastEventName(outcome: RunOutcome): string {
+export function lastEventName(outcome: HostOutcome): string {
   return outcome.status === 'suspended' ? `run suspended: ${outcome.stop}` : 'run ended';
 }
 
-function spanOutcome(span: AnyExportedSpan): RunOutcome {
+function spanOutcome(span: AnyExportedSpan): HostOutcome {
   const output = (span.output ?? {}) as { status?: unknown; stop?: unknown };
   return { status: String(output.status ?? (span.errorInfo ? 'failed' : 'ended')), stop: String(output.stop) };
 }
@@ -170,24 +175,24 @@ function eventSpan(name: string, metadata: Record<string, string>, place: EventP
   } as AnyExportedSpan;
 }
 
-export type CollectorPlace = { redactor: Redactor; runWorkflowId: string; headers?: Record<string, string> };
+export type CollectorPlace = { redactor: Redactor; hostWorkflowId: string; headers?: Record<string, string> };
 
 export class CollectorExporter implements ObservabilityExporter {
   readonly name = 'spec-run-collector';
   readonly #otel: OtelExporter;
   readonly #redactor: Redactor;
-  readonly #runWorkflowId: string;
+  readonly #hostWorkflowId: string;
   readonly #livenessTrace = randomBytes(TRACE_ID_BYTES).toString('hex');
   #heartbeat: NodeJS.Timeout | undefined;
   readonly #openRuns = new Map<string, OpenRun>();
-  readonly #runOutcomes = new Map<string, RunOutcome>();
-  #hangupOutcome: RunOutcome | undefined;
+  readonly #runOutcomes = new Map<string, HostOutcome>();
+  #hangupOutcome: HostOutcome | undefined;
 
   constructor(settings: OtlpSettings, place: CollectorPlace) {
     const refusal = collectorRefusal(settings.endpoint);
     if (refusal) throw new Error(refusal);
     this.#redactor = place.redactor;
-    this.#runWorkflowId = place.runWorkflowId;
+    this.#hostWorkflowId = place.hostWorkflowId;
     this.#otel = new OtelExporter({
       provider: { custom: { endpoint: settings.endpoint, protocol: settings.protocol, headers: place.headers ?? {} } },
       signals: { traces: true, logs: false },
@@ -210,20 +215,20 @@ export class CollectorExporter implements ObservabilityExporter {
   async exportTracingEvent(event: TracingEvent): Promise<void> {
     await this.#otel.exportTracingEvent(event);
     const span = event.exportedSpan;
-    if (!span.isRootSpan || span.type !== SpanType.WORKFLOW_RUN || span.entityId !== this.#runWorkflowId) return;
+    if (!span.isRootSpan || span.type !== SpanType.WORKFLOW_RUN || span.entityId !== this.#hostWorkflowId) return;
     const workflowRunId = workflowRunIdOf(span);
     if (event.type === TracingEventType.SPAN_STARTED) this.#openRuns.set(span.id, { traceId: span.traceId, workflowRunId });
     if (event.type !== TracingEventType.SPAN_ENDED || !this.#openRuns.delete(span.id)) return;
     const outcome = this.#markedOutcome(workflowRunId) ?? spanOutcome(span);
     if (workflowRunId !== undefined) this.#runOutcomes.delete(workflowRunId);
-    await this.#send(lastEventName(outcome), { [RUN_EVENT_METADATA.status]: outcome.status }, { traceId: span.traceId, parentSpanId: span.id });
+    await this.#send(lastEventName(outcome), { [EVENT_METADATA.status]: outcome.status }, { traceId: span.traceId, parentSpanId: span.id });
   }
 
   startHeartbeat(seconds: number, liveness: LivenessSource): void {
     this.stopHeartbeat();
     const beat = () => {
       const rows = liveness();
-      void this.#send(HEARTBEAT, { [RUN_EVENT_METADATA.liveness]: JSON.stringify(rows) }, { traceId: this.#livenessTrace });
+      void this.#send(HEARTBEAT, { [EVENT_METADATA.liveness]: JSON.stringify(rows.map(heartbeatRow)) }, { traceId: this.#livenessTrace });
     };
     beat();
     this.#heartbeat = setInterval(beat, seconds * MS_PER_SECOND);
@@ -236,7 +241,7 @@ export class CollectorExporter implements ObservabilityExporter {
   }
 
   #send(name: string, data: Record<string, string>, place: EventPlace): Promise<void> {
-    const shown = Object.fromEntries(Object.entries({ ...data, [RUN_EVENT_METADATA.event]: name }).map(([key, value]) => [key, this.#redactor.redact(value)]));
+    const shown = Object.fromEntries(Object.entries({ ...data, [EVENT_METADATA.event]: name }).map(([key, value]) => [key, this.#redactor.redact(value)]));
     return this.#otel.exportTracingEvent({ type: TracingEventType.SPAN_ENDED, exportedSpan: eventSpan(this.#redactor.redact(name), shown, place) });
   }
 
@@ -244,12 +249,12 @@ export class CollectorExporter implements ObservabilityExporter {
     return this.#otel.flush();
   }
 
-  hungUp(outcome: RunOutcome, workflowRunId?: string): void {
+  hungUp(outcome: HostOutcome, workflowRunId?: string): void {
     if (workflowRunId === undefined) this.#hangupOutcome = outcome;
     else this.#runOutcomes.set(workflowRunId, outcome);
   }
 
-  #markedOutcome(workflowRunId: string | undefined): RunOutcome | undefined {
+  #markedOutcome(workflowRunId: string | undefined): HostOutcome | undefined {
     return (workflowRunId === undefined ? undefined : this.#runOutcomes.get(workflowRunId)) ?? this.#hangupOutcome;
   }
 
@@ -260,7 +265,7 @@ export class CollectorExporter implements ObservabilityExporter {
       return outcome ? [{ spanId, traceId: run.traceId, outcome }] : [];
     });
     for (const { spanId } of marked) this.#openRuns.delete(spanId);
-    for (const { spanId, traceId, outcome } of marked) await this.#send(lastEventName(outcome), { [RUN_EVENT_METADATA.status]: outcome.status }, { traceId, parentSpanId: spanId });
+    for (const { spanId, traceId, outcome } of marked) await this.#send(lastEventName(outcome), { [EVENT_METADATA.status]: outcome.status }, { traceId, parentSpanId: spanId });
     this.#runOutcomes.clear();
     await this.#otel.shutdown();
   }

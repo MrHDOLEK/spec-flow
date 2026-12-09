@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { checkedDefinition, type KeyedParts, partKeysOf } from '../core/process-engine/api/index.ts';
 import { contextFrom } from '../core/process-engine/dsl/index.ts';
 import type { StepContextSource } from '../core/process-engine/io/index.ts';
-import { fakeFlowRecord } from '../mastra/workflows/flow-record.fixture.ts';
-import { newSnapshot } from '../mastra/workflows/run-store.ts';
+import { fakeFlowRecord } from '../run-continuity/flow-record.fixture.ts';
 import { specFlow } from '../processes/spec-flow/dsl/index.ts';
 import { ACTORS, LOOP_BRANCH, loopBranchName, SPEC_KIT } from '../processes/spec-flow/values/index.ts';
-import { type LegacyEngine, legacyEngine, type SpecFlowCopy } from './legacy-engine.fixture.ts';
+import { type LegacyEngine, legacyEngine, type SpecFlowCopy } from '../run-continuity/legacy-engine.fixture.ts';
+import { freshSnapshot } from '../run-continuity/run-snapshots.fixture.ts';
 
 const HOUSE_RULES = 'house-rules';
 const RULES_TEXT = 'Name every folder by the concept it holds.';
@@ -36,7 +36,7 @@ describe('E5 scenario', () => {
   it("a context source defined here and attached to the analyst of a copy reaches the analyst's work turn", async () => {
     const withRules: SpecFlowCopy = { ...specFlow, contexts: [contextFrom(HOUSE_RULES, {}, { steps: [analyst] })] };
     const record = fakeFlowRecord('ZZ-1', { step: 'analyst', status: 'doing' });
-    const made = legacyEngine(record, withRules, newSnapshot('ZZ-1', false), { keyedParts: keyedParts(houseRules(false)) });
+    const made = legacyEngine(record, withRules, freshSnapshot('ZZ-1', false), { keyedParts: keyedParts(houseRules(false)) });
     engines.push(made);
     await made.engine.baseline();
 

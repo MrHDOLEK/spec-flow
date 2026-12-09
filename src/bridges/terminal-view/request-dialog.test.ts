@@ -23,10 +23,10 @@ describe('request dialog', () => {
     const items = questionItems({
       id: 'D1',
       text: 'Which?',
-      ownerText: 'Który?',
+      humanText: 'Który?',
       options: [
-        { key: 'A', label: 'one', ownerLabel: 'jeden' },
-        { key: 'B', label: 'two', ownerLabel: 'dwa', description: 'the cheaper one', ownerDescription: 'tańszy' },
+        { key: 'A', label: 'one', humanLabel: 'jeden' },
+        { key: 'B', label: 'two', humanLabel: 'dwa', description: 'the cheaper one', humanDescription: 'tańszy' },
       ],
       recommended: 'B',
     });

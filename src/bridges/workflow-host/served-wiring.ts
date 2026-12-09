@@ -1,52 +1,27 @@
-import type { RunRow } from '../../core/process-engine/values/index.ts';
-import { hangupHandler, type HostedHangupDecided, type HostedScopes, ServedExecutions, type ServedExecutionsOptions } from '../../core/process-engine/runtime/index.ts';
-import type { EngineResult } from '../../mastra/workflows/run-engine.ts';
-import { endRun, type OpenedRun, type RunWiring, type SpecParts } from '../../mastra/workflows/run-session.ts';
-import { readStatus, type RunSnapshot, type RunStore } from '../../mastra/workflows/run-store.ts';
+import type { HostedRow } from '../../core/process-engine/values/index.ts';
+import { type HostedScopes, ServedExecutions, type ServedExecutionsOptions, type StoredRow } from '../../core/process-engine/runtime/index.ts';
+import type { EngineResult } from '../../core/process-engine/api/index.ts';
 
-export type HostedParts = Omit<SpecParts, 'terminal'>;
-
-export type HostedWorkflows = ServedExecutions<OpenedRun, HostedParts, EngineResult>;
+export type HostedWorkflows<Scope extends object = object, Parts = unknown> = ServedExecutions<Scope, Parts, EngineResult>;
 
 export const NONE_OPEN = 'no run of this spec is open in the server';
 
-const WORKFLOW_ENDED = 'the workflow run ended before its step closed the run';
+export type HostedWorkflowsOptions<Scope, Parts> = Omit<ServedExecutionsOptions<NoInfer<Scope>, Parts>, 'noneOpen' | 'scopes'> & { readonly scopes: HostedScopes<Scope> };
 
-const STAYS_IN_PROCESS = () => {};
+export function hostedWorkflows<Scope extends object, Parts>(options: HostedWorkflowsOptions<Scope, Parts>): HostedWorkflows<Scope, Parts> {
+  return new ServedExecutions({ ...options, noneOpen: NONE_OPEN });
+}
 
-const OPENED_SCOPES: HostedScopes<OpenedRun> = {
-  subjectOf: (opened) => opened.request.specId,
-  hostKeyOf: (opened) => opened.hostKey,
-  hangupOf: (opened, decided) => hangupHandler(opened.control.hangupSteps(STAYS_IN_PROCESS, decided)),
-  endFailed: async (opened) => {
-    await endRun(opened, { status: 'failed', reason: WORKFLOW_ENDED });
-  },
+export type StoredExecutions<Stored> = {
+  every(): Promise<readonly Stored[]>;
+  rowOf(stored: Stored): StoredRow;
 };
 
-export function hostedWorkflows(options: Omit<ServedExecutionsOptions<OpenedRun, HostedParts>, 'scopes' | 'noneOpen'>): HostedWorkflows {
-  return new ServedExecutions({ ...options, scopes: OPENED_SCOPES, noneOpen: NONE_OPEN });
-}
-
-export function servedWiring(served: HostedWorkflows, base: RunWiring, decided?: HostedHangupDecided): RunWiring {
-  return {
-    ...base,
-    specParts: (specId) => {
-      const { channel, parts } = served.opening(specId);
-      return { terminal: channel, ...parts };
-    },
-    progress: (specId) => served.progressOf(specId, base.progress(specId)),
-    onOpen: (opened) => served.opened(opened, decided),
-    hostReserved: (hostKey) => served.reserved(hostKey),
-  };
-}
-
-export async function storedRows(served: HostedWorkflows, store: RunStore): Promise<RunRow[]> {
-  const latest = new Map<string, RunSnapshot>();
-  for (const snapshot of await store.bySpec()) latest.set(snapshot.specId, snapshot);
-  return [...latest.values()].map((snapshot) => {
-    const stored: Omit<RunRow, 'meters' | 'openPrompts'> = { specId: snapshot.specId, runId: snapshot.runId, status: readStatus(snapshot) };
-    if (snapshot.step) stored.step = snapshot.step;
-    if (snapshot.stop) stored.stop = snapshot.stop;
-    return served.rowOf(stored);
-  });
+export async function storedRows<Stored>(served: HostedWorkflows, stored: StoredExecutions<Stored>): Promise<HostedRow[]> {
+  const latest = new Map<string, StoredRow>();
+  for (const each of await stored.every()) {
+    const row = stored.rowOf(each);
+    latest.set(row.subject, row);
+  }
+  return [...latest.values()].map((row) => served.rowOf(row));
 }

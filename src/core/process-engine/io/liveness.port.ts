@@ -1,3 +1,3 @@
-export type LivenessRow = { specId: string; owner: string; step: string; lastActivity?: Date; stallSecondsLeft?: number };
+export type LivenessRow = { subject: string; agentKey: string; step: string; lastActivity?: Date; stallSecondsLeft?: number };
 
 export type LivenessSource = () => LivenessRow[];

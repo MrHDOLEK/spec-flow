@@ -1,9 +1,10 @@
 import { z } from 'zod';
-import { DECISION_KINDS } from '../../../core/process-engine/values/index.ts';
+import { type AskedQuestion, DECISION_KINDS } from '../../../core/process-engine/values/index.ts';
 import { ACTORS } from './actor-names.ts';
 import { HAND_OFF_TEXT_DESCRIPTION, HAND_OFF_TOOL_DESCRIPTION } from './hand-off-texts.ts';
 import { NAMED_STOPS } from './named-stops.ts';
 import { specIdSchema } from './spec-id-form.ts';
+import { withEngineKeys } from './stored-key-names.ts';
 import { SPEC_KINDS } from './spec-opening-texts.ts';
 
 const specId = specIdSchema.describe('the spec ID, such as AG-8');
@@ -43,6 +44,10 @@ export const ownerQuestion = z.object({
     .describe(`the decision kind: one of ${DECISION_KINDS.join(', ')}. With auto, the owner waits only for some kinds; a question without a kind waits`),
 });
 export type OwnerQuestion = z.infer<typeof ownerQuestion>;
+
+export function askedQuestions(questions: readonly OwnerQuestion[]): AskedQuestion[] {
+  return questions.map((question) => withEngineKeys(question) as AskedQuestion);
+}
 
 export const actorShapes = {
   spec_context: {},

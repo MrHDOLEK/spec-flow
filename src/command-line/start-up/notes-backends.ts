@@ -1,11 +1,10 @@
-import { homedir } from 'node:os';
 import type { Language } from '../../core/process-engine/api/index.ts';
-import type { NotesBackend, NotesBackendKind } from '../../processes/spec-flow/api/index.ts';
+import type { DocumentsBackend, DocumentsBackendKind } from '../../processes/spec-flow/api/index.ts';
 
 export const FOLDER_READ_TRIES = 2;
 export const FOLDER_RETRY_MS = 100;
 
-export type NotesSettings = { backend: NotesBackendKind; vault: string; folder?: string | undefined };
+export type NotesSettings = { backend: DocumentsBackendKind; vault: string; folder?: string | undefined };
 
 export type NotesConfiguration = { notes: NotesSettings; language: { knowledge: Language } };
 
@@ -25,7 +24,7 @@ async function notesSearchIndex() {
 type NotesIndex = InstanceType<Awaited<ReturnType<typeof notesSearchIndex>>['NotesIndex']>;
 
 export type ConfiguredNotes = {
-  backend: NotesBackend;
+  backend: DocumentsBackend;
   settings: NotesSettings;
   vaultName: string;
   folder: string | undefined;
@@ -34,10 +33,6 @@ export type ConfiguredNotes = {
 
 function staleToError(line: string): void {
   process.stderr.write(`${line}\n`);
-}
-
-export function homeOf(env: NodeJS.ProcessEnv): string {
-  return env.HOME || homedir();
 }
 
 export async function notesFrom(settings: NotesSettings, language: Language, places: NotesPlaces): Promise<ConfiguredNotes> {
@@ -53,19 +48,19 @@ export async function notesFrom(settings: NotesSettings, language: Language, pla
   const { lockFolderOf } = await import('../../adapters/note-write-lock/index.ts');
   const folder = notesFolderOf(settings, places.home);
   const index = new NotesIndex({ file: notesIndexFile(places.home), root: folder, language, stale: places.stale ?? staleToError });
-  const lock = { folder: lockFolderOf(places.env), vault: vaultNameOf(places.env) };
+  const lock = { folder: lockFolderOf(places.env, places.home), vault: vaultNameOf(places.env) };
   const backend = folderBackend({ root: folder, lock, changes: index, search: index });
   return { backend, settings, vaultName, folder, index };
 }
 
-export function configuredNotesBackend(places: NotesPlaces, configuration: () => NotesConfiguration): NotesBackend {
+export function configuredNotesBackend(places: NotesPlaces, configuration: () => NotesConfiguration): DocumentsBackend {
   let loaded: NotesConfiguration | undefined;
-  let backend: Promise<NotesBackend> | undefined;
+  let backend: Promise<DocumentsBackend> | undefined;
   const settings = (): NotesConfiguration => {
     loaded ??= configuration();
     return loaded;
   };
-  const built = (): Promise<NotesBackend> => {
+  const built = (): Promise<DocumentsBackend> => {
     backend ??= notesFrom(settings().notes, settings().language.knowledge, places).then(
       (notes) => notes.backend,
       (error: unknown) => {

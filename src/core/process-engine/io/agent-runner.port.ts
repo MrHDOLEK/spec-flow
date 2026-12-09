@@ -1,8 +1,8 @@
 import type {
-  ActorProfile,
-  ActorRole,
+  AgentProfile,
+  TurnRole,
   AskedQuestion,
-  AskOwnerResult,
+  AskHumanResult,
   CallVerdict,
   LaunchLevel,
   Runner,
@@ -14,14 +14,14 @@ import type {
 import type { SpanParent } from './span-parent.port.ts';
 
 export type RunnerStep = {
-  owner: string;
-  noteActor: string;
-  role: ActorRole;
+  agentKey: string;
+  stage: string;
+  role: TurnRole;
   step: string;
   cwd: string;
   prompt: string;
   resumeSession?: string;
-  profile: ActorProfile;
+  profile: AgentProfile;
 };
 
 export type RunnerOutcome =
@@ -29,7 +29,7 @@ export type RunnerOutcome =
   | { kind: 'suspended'; sessionId: string; stop: string; detail: string; text: string }
   | { kind: 'failed'; sessionId: string; reason: string };
 
-export interface ActorRunner {
+export interface StepRunner {
   readonly runner: Runner;
   run(step: RunnerStep, event: (event: RunnerEvent) => void, signal: AbortSignal): Promise<RunnerOutcome>;
 }
@@ -47,7 +47,7 @@ export type TurnRequest = {
   readonly step: string;
   readonly cwd: string;
   readonly prompt: string;
-  readonly profile: ActorProfile;
+  readonly profile: AgentProfile;
   readonly launch: LaunchLevel;
   readonly skills: readonly string[];
   readonly start: SessionStart;
@@ -58,11 +58,13 @@ export type TurnRequest = {
 export interface TurnHost {
   sessionStarted(session: string): void;
   appendClaimed(document: string, line: string): Promise<void>;
-  askHuman(questions: readonly AskedQuestion[]): Promise<AskOwnerResult>;
+  askHuman(questions: readonly AskedQuestion[]): Promise<AskHumanResult>;
   decideCall(call: ToolCall): Promise<CallVerdict>;
   stopRequested(stop: string, line: string, entry?: string): Promise<string>;
   handOff(text: string): Promise<string>;
 }
+
+export type CallHost = Pick<TurnHost, 'decideCall' | 'askHuman'>;
 
 export interface AgentRunner {
   readonly abilities: RunnerAbilities;

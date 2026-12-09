@@ -1,4 +1,4 @@
-import { VAULT_KEY_NAME } from '../../core/process-engine/values/index.ts';
+import { VAULT_KEY_NAME } from '../../processes/spec-flow/values/index.ts';
 
 export const STUDIO_TOKEN_NAME = 'SPEC_RUN_STUDIO_TOKEN';
 

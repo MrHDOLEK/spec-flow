@@ -7,15 +7,15 @@ import { MastraServer } from '@mastra/hono';
 import { type Context, Hono } from 'hono';
 import type { OwnRoute, RouteReply, RouteRequest, RouteTable, SubjectForm } from '../../core/process-engine/api/index.ts';
 import type { Redactor } from '../../lib/secret-redaction/index.ts';
-import type { RunWiring } from '../../mastra/workflows/run-session.ts';
-import { type CollectorSecrets, type RunOutcome, runCollector, SpanMeter } from '../trace-export/index.ts';
+import { type CollectorSecrets, type HostOutcome, workflowCollector, SpanMeter } from '../trace-export/index.ts';
+import type { HostedHangupDecided } from '../../core/process-engine/runtime/index.ts';
 import { redactedBodies } from './redacted-bodies.ts';
 import { routeAllowList, runRequests } from './route-allow-list.ts';
-import { type HostedWorkflows, servedWiring } from './served-wiring.ts';
-import { collectedWorkflow, useRunWiring } from './spec-run.ts';
+import type { HostedWorkflows } from './served-wiring.ts';
+import { collectedWorkflow, useHost, type WorkflowHost } from './plan-workflow.ts';
 import { tokenGuard } from './token-guard.ts';
 
-const SERVER_CLOSED: RunOutcome = { status: 'interrupted' };
+const SERVER_CLOSED: HostOutcome = { status: 'interrupted' };
 
 type HostServerConfig = NonNullable<ConstructorParameters<typeof Mastra>[0]>['server'];
 
@@ -34,10 +34,10 @@ export type HostServeOptions = {
   port: number;
   traceKey: string;
   secretNames: readonly string[];
-  wiring: RunWiring;
+  hostOf(meter: SpanMeter['record'], decided: HostedHangupDecided | undefined): WorkflowHost;
   served: HostedWorkflows;
   redactor: Redactor;
-  telemetry: Parameters<typeof runCollector>[0];
+  telemetry: Parameters<typeof workflowCollector>[0];
   secrets: CollectorSecrets;
   routes: RouteTable;
   hostPath: string;
@@ -87,9 +87,9 @@ function apiRoute(route: OwnRoute) {
 export async function serveHost(options: HostServeOptions): Promise<HostServer> {
   options.redactor.remember(options.tokenName, options.token);
   const meter = new SpanMeter(options.traceKey);
-  const collector = await runCollector(options.telemetry, options.redactor, options.secrets, collectedWorkflow);
-  const wired = servedWiring(options.served, { ...options.wiring, meter: meter.record }, collector && ((workflowRunId, outcome) => collector.hungUp(outcome, workflowRunId)));
-  useRunWiring(async () => wired);
+  const collector = await workflowCollector(options.telemetry, options.redactor, options.secrets, collectedWorkflow);
+  const host = options.hostOf(meter.record, collector && ((workflowRunId, outcome) => collector.hungUp(outcome, workflowRunId)));
+  useHost(async () => host);
   const ownRoutes = options.routes.flatMap((route) => (route.kind === 'own' ? [apiRoute(route)] : []));
   const mastra = options.mastraOf({
     server: {

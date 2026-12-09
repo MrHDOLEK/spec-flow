@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentRunner, RunnerAbilities, TurnHost, TurnRequest } from '../../io/index.ts';
-import { type ActorProfile, type AskOwnerResult, type TurnEnd, turnStopOf } from '../../values/index.ts';
+import { type AgentProfile, type AskHumanResult, type TurnEnd, turnStopOf } from '../../values/index.ts';
 import { AgentTurn, TURN_DONE, type TurnFollowing, type TurnParts } from './agent-turn.ts';
 
 const ABILITIES: RunnerAbilities = { holdsEndUntilRecorded: false, rewritesToolInput: false, resumesSessions: true, writesFiles: false, judgesCalls: false, loadsSkills: false };
 
-type Asked = { readonly answer?: AskOwnerResult };
+type Asked = { readonly answer?: AskHumanResult };
 
 class TrailRunner implements AgentRunner {
   readonly abilities = ABILITIES;
@@ -27,7 +27,7 @@ class TrailRunner implements AgentRunner {
   }
 }
 
-function hostOf(trail: string[], answer: AskOwnerResult): TurnHost {
+function hostOf(trail: string[], answer: AskHumanResult): TurnHost {
   return {
     sessionStarted: (session) => trail.push(`session ${session}`),
     appendClaimed: async () => {},
@@ -38,14 +38,14 @@ function hostOf(trail: string[], answer: AskOwnerResult): TurnHost {
   };
 }
 
-function partsOf(trail: string[], runner: AgentRunner, following: (turn: string) => TurnFollowing<string>, answer: AskOwnerResult = { kind: 'answered', answers: [] }): TurnParts<string> {
+function partsOf(trail: string[], runner: AgentRunner, following: (turn: string) => TurnFollowing<string>, answer: AskHumanResult = { kind: 'answered', answers: [] }): TurnParts<string> {
   return {
     opening: async (turn) => {
       trail.push(`opened ${turn}`);
       return `${turn}+`;
     },
     runner: () => runner,
-    request: (turn) => ({ step: turn, cwd: '/w', prompt: turn, profile: {} as ActorProfile, launch: 'judged', skills: [], start: 'first' }),
+    request: (turn) => ({ step: turn, cwd: '/w', prompt: turn, profile: {} as AgentProfile, launch: 'judged', skills: [], start: 'first' }),
     host: () => hostOf(trail, answer),
     away: async (turn, away) => {
       trail.push(`away ${turn} ${away.reply}`);
@@ -86,7 +86,7 @@ describe('agent turn', () => {
 
   it('an away answer runs the away part and aborts the turn', async () => {
     const trail: string[] = [];
-    const away: AskOwnerResult = { kind: 'away', ids: ['Q1'], reply: 'nobody answered' };
+    const away: AskHumanResult = { kind: 'away', ids: ['Q1'], reply: 'nobody answered' };
 
     const end = await new AgentTurn(partsOf(trail, new TrailRunner(trail, { answer: away }), () => TURN_DONE, away)).take('first', new AbortController().signal);
 
@@ -95,7 +95,7 @@ describe('agent turn', () => {
 
   it('a withdrawn answer runs the withdrawn part and the turn goes on', async () => {
     const trail: string[] = [];
-    const withdrawn: AskOwnerResult = { kind: 'withdrawn', ids: ['Q1'], reply: 'the human interrupted' };
+    const withdrawn: AskHumanResult = { kind: 'withdrawn', ids: ['Q1'], reply: 'the human interrupted' };
 
     const end = await new AgentTurn(partsOf(trail, new TrailRunner(trail, { answer: withdrawn }), () => TURN_DONE, withdrawn)).take('first', new AbortController().signal);
 

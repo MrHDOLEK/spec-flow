@@ -21,8 +21,8 @@ function unused(): never {
 }
 
 const OPEN: readonly OpenPrompt[] = [
-  { id: 'p-1', specId: KEY, owner: 'analyst', kind: 'words' },
-  { id: 'p-2', specId: KEY, owner: 'architect', kind: 'question', questions: [] },
+  { id: 'p-1', subject: KEY, agentKey: 'analyst', kind: 'words' },
+  { id: 'p-2', subject: KEY, agentKey: 'architect', kind: 'question', questions: [] },
 ];
 
 const executions: ProcessExecutions = {
@@ -76,6 +76,7 @@ const planRoute: OwnRoute = {
 function printingDeps(out: string[]): CliDeps {
   return {
     store: unused,
+    claims: unused,
     flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused },
     runSpec: unused,
     serveSession: unused,

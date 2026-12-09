@@ -1,4 +1,4 @@
-import { type ActorRole, type AskedQuestion, type ContextLimitEnd, type DecisionKind, WRITE_HAND_OFF } from '../../../core/process-engine/values/index.ts';
+import { type TurnRole, type AskedQuestion, type ContextLimitEnd, type DecisionKind, WRITE_HAND_OFF } from '../../../core/process-engine/values/index.ts';
 import { FLOW_SERVER_NAME } from './flow-server-name.ts';
 import { CRITIC_RESTARTED, HAND_OFF_MISSING, HAND_OFF_WRITTEN, handOffHeading } from './hand-off-lines.ts';
 
@@ -9,7 +9,7 @@ export type HandOffQuestion = AskedQuestion & { text: string; kind: DecisionKind
 
 export const HAND_OFF_TOOLS: ReadonlySet<string> = new Set([WRITE_HAND_OFF, `mcp__${FLOW_SERVER_NAME}__${WRITE_HAND_OFF}`]);
 
-export function handOffName(step: { role: ActorRole; owner: string }): string | undefined {
+export function handOffName(step: { role: TurnRole; owner: string }): string | undefined {
   return step.role === 'critic' ? undefined : step.owner;
 }
 
@@ -23,6 +23,7 @@ export function handOffMissingLine(name: string): string {
 
 export const WORK_SECTION = 'Work';
 export const CLARIFY_SECTION = 'Clarify';
+export const FEEDBACK_SECTION = 'Feedback';
 
 export const HAND_OFF_FORM = { section: WORK_SECTION, heading: handOffHeading, writtenLine: handOffWrittenLine } as const;
 

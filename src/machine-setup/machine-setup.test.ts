@@ -2,11 +2,10 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { REFERENCES_FOLDER } from '../actor-operations/brief-files.ts';
+import { REFERENCES_FOLDER } from '../adapters/prompt-files/index.ts';
 import { loadConfiguration } from '../adapters/settings-files/index.ts';
-import { TOOL_APM_FOLDER } from './apm-install.ts';
 import { CODEX_SKILL_FOLDER, CODEX_COPY_MARKER } from './codex-skill.ts';
-import { sdkExpectedCliVersion } from '../adapters/coding-agent/index.ts';
+import { sdkExpectedCliVersion, TOOL_APM_FOLDER } from '../adapters/coding-agent/index.ts';
 import { type MachineContext, processMachineContext } from './machine-context.ts';
 import { installMachine } from './machine-setup.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
@@ -305,7 +304,7 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
   });
 
   it('machine setup: the managed-settings seam adds paths and keeps the default ones, the per-user plist among them', () => {
-    const context = processMachineContext({ HOME: '/nowhere', USER: 'someone', SPEC_RUN_MANAGED_SETTINGS: '/stand-in/managed-settings.json' }, () => {});
+    const context = processMachineContext({ HOME: '/nowhere', USER: 'someone', SPEC_RUN_MANAGED_SETTINGS: '/stand-in/managed-settings.json' }, () => {}, '/nowhere');
     expect(context.managedSettingsPaths).toEqual(
       expect.arrayContaining([
         '/Library/Application Support/ClaudeCode/managed-settings.json',

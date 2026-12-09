@@ -1,6 +1,5 @@
 import { execFile } from 'node:child_process';
 import { closeSync, fstatSync, openSync, readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { Environment } from '../../lib/child-environment/index.ts';
@@ -134,7 +133,8 @@ function onePasswordSource(options: SecretSourceOptions): SecretSource {
 }
 
 function fileSource(options: SecretSourceOptions): SecretSource {
-  const home = options.home ?? options.env?.HOME ?? homedir();
+  const home = options.home ?? options.env?.HOME;
+  if (home === undefined) throw new SecretRefused('the file secret source reads configure.env in a home folder, and it was given none');
   const file = options.configureFile ?? configureFilePath(home);
   let values: Map<string, string> | undefined;
   const read = (): Map<string, string> => {

@@ -5,33 +5,35 @@ import { join } from 'node:path';
 import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import { getOrCreateSpan, SpanType } from '@mastra/core/observability';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { askOwnerPermission } from '../../actor-callbacks/owner-permission.ts';
-import type { ActorOutcome, ActorStep, LaunchRun } from '../../actor-launch/actor-launch.ts';
-import { ActorProcesses } from '../../adapters/coding-agent/index.ts';
-import { LaunchLog, StallTimer } from '../../adapters/coding-agent/index.ts';
-import { specRunMastra } from '../../mastra/spec-run-mastra.ts';
-import { observabilityFileBeside } from '../../mastra/store-path.ts';
-import { RemoteOwnerTerminal } from '../../owner-prompts/remote-owner.ts';
-import { type Act, ended, scriptedLaunch } from '../../mastra/workflows/actor-script.fixture.ts';
-import { type FakeFlowRecord, fakeFlowRecord } from '../../mastra/workflows/flow-record.fixture.ts';
-import type { RunSshAgents } from '../../mastra/workflows/run-control.ts';
-import { QUIET_SSH_AGENTS, standInRunDeps } from '../../mastra/workflows/run-deps.fixture.ts';
-import type { RunWiring } from '../../mastra/workflows/run-session.ts';
-import { LibsqlRunStore } from '../../mastra/workflows/run-store.ts';
+import { askPermission } from '../../core/process-engine/operators/index.ts';
+import { ownerPermissionHost } from '../../processes/spec-flow/io/index.ts';
+import { launchedRunners } from './launched-runners.fixture.ts';
+import { ActorProcesses, LaunchLog, StallTimer } from '../../adapters/coding-agent/index.ts';
+import { hostMastra } from '../../bridges/workflow-host/index.ts';
+import { FIXED_SECRET_NAMES } from '../../adapters/secret-store/index.ts';
+import { specRunWorkflows } from './spec-run-workflow.ts';
+import { RemoteOwnerTerminal } from '../run-server-routes/index.ts';
+import { type Act, ended, scriptedLaunch } from '../../run-continuity/actor-script.fixture.ts';
+import { type FakeFlowRecord, fakeFlowRecord } from '../../run-continuity/flow-record.fixture.ts';
+import type { RunSshAgents } from '../../processes/spec-flow/io/index.ts';
+import { QUIET_SSH_AGENTS, standInRunDeps } from '../../run-continuity/run-deps.fixture.ts';
+import { type HostedRuns, LOCAL_SCOPES, type LocalOpenedRun as OpenedRun, type LocalWiring as RunWiring } from './local-run-wiring.ts';
 import { ExecutionRegistry, serveHangup } from '../../core/process-engine/runtime/index.ts';
 import { SystemClock } from '../../lib/clock/index.ts';
-import { type PermissionSettings, subjectTraceMetadata, type ViewEvent } from '../../core/process-engine/values/index.ts';
+import { observabilityFileBeside, type PermissionSettings, subjectTraceMetadata, type ViewEvent } from '../../core/process-engine/values/index.ts';
+import { DatabaseExecutionStores } from '../../adapters/execution-store-database/index.ts';
+import { type RunStore, runStoreOf } from '../../processes/spec-flow/storage/index.ts';
 import type { RunConfiguration } from '../../adapters/settings-files/index.ts';
-import { AUTONOMY, logLines, SPEC_TRACE_KEY } from '../../processes/spec-flow/values/index.ts';
-import { ProgressPrinter } from '../../run-progress/progress-printer.ts';
-import { progressLogPath } from '../../run-progress/progress-log.ts';
+import { type ActorOutcome, AUTONOMY, logLines, SPEC_TRACE_KEY } from '../../processes/spec-flow/values/index.ts';
+import { ProgressPrinter, progressLogPath } from '../../adapters/progress-log-file/index.ts';
 import { lastEvents, otlpReceiver } from '../../bridges/trace-export/otlp-receiver.fixture.ts';
 import { CONTEXT_METRIC } from '../../bridges/trace-export/index.ts';
 import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
 import type { ViewPrompts } from '../../core/process-engine/io/index.ts';
 import { attachRun, RunClient } from '../../adapters/run-server-client/index.ts';
-import { type HostedWorkflows, hostedWorkflows, NONE_OPEN } from '../../bridges/workflow-host/index.ts';
+import { hostedWorkflows, NONE_OPEN } from '../../bridges/workflow-host/index.ts';
 import { SERVER_PATHS, startRunServer } from './run-server.root.ts';
+import type { LaunchRun } from './turn-runners.ts';
 
 const TOKEN = 'dummy-serve-token-5f2c81';
 const SECRET = 'dummy-secret-value-9a1f44';
@@ -50,8 +52,8 @@ type Harness = {
   url: string;
   folder: string;
   records: Map<string, FakeFlowRecord>;
-  store: LibsqlRunStore;
-  served: HostedWorkflows;
+  store: RunStore;
+  served: HostedRuns;
   agentCalls: string[];
   launched: string[];
   spans(): Promise<string>;
@@ -92,7 +94,8 @@ async function harness(options: Options = {}): Promise<Harness> {
   sleepers.clear();
   const redactor = new SecretRedactor();
   redactor.remember('ZZ_SECRET', SECRET);
-  const store = new LibsqlRunStore(`file:${join(folder, 'runs.db')}`, redactor);
+  const stores = new DatabaseExecutionStores({ url: `file:${join(folder, 'runs.db')}`, redactor, clock: new SystemClock() });
+  const store = runStoreOf(stores);
   const records = new Map((options.specs ?? ['ZZ-1', 'ZZ-2']).map((id) => [id, fakeFlowRecord(id)]));
   const runs = new Map<string, LaunchRun>();
   const launchers = new Map(
@@ -121,18 +124,18 @@ async function harness(options: Options = {}): Promise<Harness> {
     progress: (specId) => new ProgressPrinter({ logPath: progressLogPath(folder, specId), print: () => {}, redactor }),
     today: () => '2026-12-06',
     record: async (specId) => records.get(specId) as FakeFlowRecord,
-    launch: (run: LaunchRun, step: ActorStep) => {
+    runners: launchedRunners((run, step, host) => {
       runs.set(run.specId, run);
       launched.push(`${run.specId} ${step.noteActor}/${step.step}`);
       const launch = launchers.get(run.specId);
       if (!launch) throw new Error(`no record for ${run.specId}`);
-      return launch(run, step);
-    },
-    worktrees: () => ({ ensure: async (slice) => join(folder, slice), removeJoined: (slices) => ({ removed: slices, kept: [] }) }),
+      return launch(run, step, host);
+    }),
+    worktrees: () => ({ ensure: async (slice) => join(folder, slice), removeJoined: async (slices) => ({ removed: slices, kept: [] }) }),
     specText: async (facts) => records.get(facts.id)?.specText() ?? '',
   };
   const questionMinutes = options.questionMinutes ?? 10;
-  const served = hostedWorkflows({ registry: new ExecutionRegistry(), humanChannels: (specId) => new RemoteOwnerTerminal({ specId, questionMinutes }), parts: (specId) => ({ sshAgents: recordingAgents(specId, agentCalls), processes: new ActorProcesses() }) });
+  const served = hostedWorkflows({ scopes: LOCAL_SCOPES, registry: new ExecutionRegistry<undefined, OpenedRun>(), humanChannels: (specId) => new RemoteOwnerTerminal({ specId, questionMinutes }), parts: (specId) => ({ sshAgents: recordingAgents(specId, agentCalls), processes: new ActorProcesses() }) });
   const storeUrl = `file:${join(folder, 'mastra.db')}`;
   const server = await startRunServer({
     token: TOKEN,
@@ -162,7 +165,7 @@ async function harness(options: Options = {}): Promise<Harness> {
   };
   cleanups.push(async () => {
     await closeServer();
-    store.close();
+    stores.close();
     rmSync(folder, { recursive: true, force: true });
   });
   const call: Harness['call'] = (path, init = {}) => {
@@ -174,7 +177,7 @@ async function harness(options: Options = {}): Promise<Harness> {
   };
   const spans = async (): Promise<string> => {
     await closeServer();
-    const reader = specRunMastra(storeUrl, undefined, { observabilityFile: observabilityFileBeside(storeUrl) });
+    const reader = hostMastra(storeUrl, await specRunWorkflows(), { secretNames: FIXED_SECRET_NAMES, observabilityFile: observabilityFileBeside(storeUrl) });
     try {
       const observability = await reader.getStorage()?.getStore('observability');
       return JSON.stringify((await observability?.listTraces({}))?.spans ?? []);
@@ -249,7 +252,7 @@ const asksPermission =
   async (act, run) => {
     if (act.step.noteActor !== 'analyst' || act.step.step !== 'work') return undefined;
     await act.log('work started');
-    const answer = await askOwnerPermission({ run, owner: act.step.owner, noteActor: 'analyst', sessionId: () => 's-1' }, 'Bash', { command }, title);
+    const answer = await askPermission(ownerPermissionHost({ run, owner: act.step.owner, noteActor: 'analyst', sessionId: () => 's-1' }), { tool: 'Bash', input: { command }, title });
     const suspension = run.suspended();
     if (answer.kind === 'away' && suspension) return { kind: 'suspended', sessionId: '', suspension, text: '' };
     return undefined;
@@ -261,7 +264,7 @@ function meteredAnalyst(): Actor {
   const recorded = new Set<string>();
   return async (act, run) => {
     if (act.step.noteActor !== 'analyst' || act.step.step !== 'work') return undefined;
-    run.observeMeter?.({ at: new Date(), owner: 'analyst', actor: 'analyst', usedTokens: ANALYST_READINGS[run.specId] ?? 0, limitTokens: 500_000, windowTokens: 200_000, atLimit: false });
+    run.observeMeter?.({ at: new Date(), agentKey: 'analyst', stage: 'analyst', usedTokens: ANALYST_READINGS[run.specId] ?? 0, limitTokens: 500_000, windowTokens: 200_000, atLimit: false });
     recorded.add(run.specId);
     await until(() => recorded.size === Object.keys(ANALYST_READINGS).length);
     const observation = run.observation;
@@ -283,7 +286,7 @@ type StoredSpan = { name: string; spanType: string; attributes?: { contextUsedTo
 async function modelReadings(h: Harness): Promise<{ readings: Record<string, number | undefined>; metrics: string }> {
   await h.spans();
   const storeUrl = `file:${join(h.folder, 'mastra.db')}`;
-  const reader = specRunMastra(storeUrl, undefined, { observabilityFile: observabilityFileBeside(storeUrl) });
+  const reader = hostMastra(storeUrl, await specRunWorkflows(), { secretNames: FIXED_SECRET_NAMES, observabilityFile: observabilityFileBeside(storeUrl) });
   try {
     const observability = await reader.getStorage()?.getStore('observability');
     const roots = (await observability?.listTraces({}))?.spans ?? [];
@@ -458,7 +461,7 @@ describe('run server', () => {
 
   it("attach: a cancelled run ends with the run's own status and reason, not the workflow's", async () => {
     const h = await harness({ actor: holdsTheStep, specs: ['ZZ-1'] });
-    const started = await new RunClient({ url: h.url, token: TOKEN, specId: 'ZZ-1', paths: SERVER_PATHS }).start({ specId: 'ZZ-1', kind: 'start' });
+    const started = await new RunClient({ url: h.url, token: TOKEN, specId: 'ZZ-1', paths: SERVER_PATHS }).start({ subject: 'ZZ-1', kind: 'start' });
     await until(() => alive(sleepers.get('ZZ-1') ?? 0));
     await h.call(`${WORKFLOW}/runs/${started.runId}/cancel`, { method: 'POST', body: {} });
     expect(await started.answer).toEqual({ kind: 'ended', status: 'failed', reason: 'interrupted' });
@@ -476,7 +479,7 @@ describe('run server', () => {
       return { kind: 'failed', sessionId: '', reason: 'the actor process ended' };
     };
     const h = await harness({ actor, specs: ['ZZ-1'] });
-    const started = await new RunClient({ url: h.url, token: TOKEN, specId: 'ZZ-1', paths: SERVER_PATHS }).start({ specId: 'ZZ-1', kind: 'start' });
+    const started = await new RunClient({ url: h.url, token: TOKEN, specId: 'ZZ-1', paths: SERVER_PATHS }).start({ subject: 'ZZ-1', kind: 'start' });
     await until(async () => (await noteLog(h, 'ZZ-1')).includes('work started'));
     expect((await h.call(`${WORKFLOW}/runs/${started.runId}/cancel`, { method: 'POST', body: {} })).status).toBe(200);
     endStep();
@@ -485,7 +488,7 @@ describe('run server', () => {
 
   it('attach: a suspended run ends with its stop and detail', async () => {
     const h = await harness({ actor: asksTheOwner, specs: ['ZZ-1'] });
-    const started = await new RunClient({ url: h.url, token: TOKEN, specId: 'ZZ-1', paths: SERVER_PATHS }).start({ specId: 'ZZ-1', kind: 'start' });
+    const started = await new RunClient({ url: h.url, token: TOKEN, specId: 'ZZ-1', paths: SERVER_PATHS }).start({ subject: 'ZZ-1', kind: 'start' });
     await until(async () => (await prompts(h, 'ZZ-1')).length === 1);
     await h.call(`${WORKFLOW}/runs/${started.runId}/cancel`, { method: 'POST', body: {} });
     expect(await started.answer).toEqual({ kind: 'ended', status: 'suspended', reason: 'clarify: Q1' });
@@ -667,7 +670,7 @@ describe('attach', () => {
         return { show: (event) => void shown.push(event), close: () => {} };
       },
       signal: stop.signal,
-      start: { specId: 'ZZ-1', kind: 'start' },
+      start: { subject: 'ZZ-1', kind: 'start' },
     });
     await until(() => shown.some((event) => event.kind === 'prompt'));
     const opened = shown.find((event) => event.kind === 'prompt');
@@ -676,7 +679,7 @@ describe('attach', () => {
       client: new RunClient({ url: h.url, token: TOKEN, specId: 'ZZ-1', paths: SERVER_PATHS }),
       view: () => ({ show: (event) => void second.push(event), close: () => {} }),
       signal: new AbortController().signal,
-      start: { specId: 'ZZ-1', kind: 'start' },
+      start: { subject: 'ZZ-1', kind: 'start' },
     });
     await expect(refused).rejects.toThrow('a run for ZZ-1 exists');
     expect(second.some((event) => event.kind === 'line' && event.line.endsWith('refused: a run for ZZ-1 exists'))).toBe(true);
@@ -702,7 +705,7 @@ describe('attach', () => {
         return { show: (event) => void shown.push(event), close: () => {} };
       },
       signal: stop.signal,
-      start: { specId: 'ZZ-1', kind: 'start' },
+      start: { subject: 'ZZ-1', kind: 'start' },
     });
     await until(() => shown.some((event) => event.kind === 'mode' && event.mode === 'ask'));
     await until(() => h.launched.includes('ZZ-1 analyst/work'));
@@ -731,7 +734,7 @@ describe('attach', () => {
       client: new RunClient({ url: h.url, token: TOKEN, specId: 'ZZ-1', paths: SERVER_PATHS }),
       view: () => ({ show: (event) => void shown.push(event), close: () => {} }),
       signal: stop.signal,
-      start: { specId: 'ZZ-1', kind: 'start' },
+      start: { subject: 'ZZ-1', kind: 'start' },
     });
     await until(() => h.launched.includes('ZZ-1 analyst/work'));
     const switched = await h.call('/spec-run/runs/ZZ-1/mode', { method: 'POST' });
@@ -747,7 +750,7 @@ describe('attach', () => {
       client: new RunClient({ url: h.url, token: TOKEN, specId: 'ZZ-1', paths: SERVER_PATHS }),
       view: () => ({ show: (event) => void shown.push(event), close: () => {} }),
       signal: new AbortController().signal,
-      start: { specId: 'ZZ-1', kind: 'start' },
+      start: { subject: 'ZZ-1', kind: 'start' },
     });
     const failure = attached.then(
       () => 'no error',
@@ -767,7 +770,7 @@ describe('attach', () => {
     await new Promise<void>((resolve) => unused.close(() => resolve()));
     const url = `http://127.0.0.1:${port}`;
     const client = new RunClient({ url, token: TOKEN, specId: 'ZZ-1', paths: SERVER_PATHS });
-    await expect(client.start({ specId: 'ZZ-1', kind: 'start' })).rejects.toThrow(`no run server answers at ${url}`);
+    await expect(client.start({ subject: 'ZZ-1', kind: 'start' })).rejects.toThrow(`no run server answers at ${url}`);
   });
 
   it('attach: a client that only follows the stream prints one plain line when its run server dies', async () => {
@@ -804,8 +807,8 @@ describe('auto-until-architect, served', () => {
     const h = await harness({ actor, specs: ['ZZ-1'] });
     const client = new RunClient({ url: h.url, token: TOKEN, specId: 'ZZ-1', paths: SERVER_PATHS });
 
-    const suspended = await (await client.start({ specId: 'ZZ-1', kind: 'start', autonomy: AUTONOMY.untilArchitect })).answer;
-    const resumed = await (await client.start({ specId: 'ZZ-1', kind: 'resume' })).answer;
+    const suspended = await (await client.start({ subject: 'ZZ-1', kind: 'start', autonomy: AUTONOMY.untilArchitect })).answer;
+    const resumed = await (await client.start({ subject: 'ZZ-1', kind: 'resume' })).answer;
 
     expect([suspended, resumed]).toEqual([
       { kind: 'ended', status: 'suspended', reason: 'blocks: the brief needs a decision' },

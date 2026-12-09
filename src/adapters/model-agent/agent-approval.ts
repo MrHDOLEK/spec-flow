@@ -1,11 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { type CallPolicy, decideCall } from '../../actor-callbacks/call-decision.ts';
-import { placeHolds } from '../../actor-callbacks/input-paths.ts';
-import { askOwnerPermission, type PermissionGateRun } from '../../actor-callbacks/owner-permission.ts';
-import { OWNER_AWAY_AT_PERMISSION, OWNER_DENIED, OWNER_INTERRUPTED_CALL } from '../../owner-prompts/permission-reply.ts';
-import type { TurnHost } from '../../core/process-engine/io/index.ts';
-import { CALL_NOT_ALLOWED, type CallVerdict, callQuestion, callRefusalText, humanAllows, type ToolCall, WRITE_HAND_OFF } from '../../core/process-engine/values/index.ts';
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
+import { askPermission } from '../../core/process-engine/operators/index.ts';
+import { ownerPermissionHost, type PermissionGateRun } from '../../processes/spec-flow/io/index.ts';
+import { type CallJudge, OWNER_AWAY_AT_PERMISSION, OWNER_DENIED, OWNER_INTERRUPTED_CALL } from '../../processes/spec-flow/values/index.ts';
+import type { CallHost } from '../../core/process-engine/io/index.ts';
+import { CALL_NOT_ALLOWED, type CallVerdict, callQuestion, callRefusalText, humanAllows, type ToolCall } from '../../core/process-engine/values/index.ts';
 import { LISTED_TOOL_PREFIX, RUN_SIDE_COMMANDS, type RuleForm, type RulePlaces, ruleForm, toolCallKind } from './agent-tool-rules.ts';
 
 export type ApprovalVerdict = { allowed: true } | { allowed: false; message: string; away?: boolean };
@@ -25,14 +23,8 @@ export type AgentApprovalInput = FormRules & {
   run: PermissionGateRun;
   owner: string;
   sessionId: () => string;
-  policy: CallPolicy;
-};
-
-export type HostApprovalInput = FormRules & {
-  places: RulePlaces;
-  redactor: Redactor;
-  decide(call: ToolCall): Promise<CallVerdict>;
-  askHuman: TurnHost['askHuman'];
+  policy: CallJudge;
+  calls?: CallHost | undefined;
 };
 
 export type AgentApproval = (toolName: string, args: unknown) => Promise<ApprovalVerdict>;
@@ -49,12 +41,12 @@ function words(value: unknown): string[] {
   return Array.isArray(value) ? value.map(String) : [];
 }
 
-function deniedWrite(form: RuleForm, denies: readonly string[]): string | undefined {
+function deniedWrite(form: RuleForm, denies: readonly string[], holds: CallJudge['holds']): string | undefined {
   const written = form.written;
-  return written === undefined ? undefined : denies.find((denied) => placeHolds(denied, written));
+  return written === undefined ? undefined : denies.find((denied) => holds(denied, written));
 }
 
-function checkedForm(rules: FormRules, toolName: string, args: Record<string, unknown>, places: RulePlaces): RuleForm | FormRefusal {
+function checkedForm(rules: FormRules, toolName: string, args: Record<string, unknown>, places: RulePlaces, holds: CallJudge['holds']): RuleForm | FormRefusal {
   const form = ruleForm(toolName, args, places);
   if (form === undefined) return { refused: `a tool the run does not know: ${toolName}`, tool: toolName };
   if (!form.tool.startsWith(LISTED_TOOL_PREFIX) && !rules.tools.includes(form.tool)) return { refused: `the profile does not list the tool ${form.tool}`, tool: form.tool };
@@ -62,7 +54,7 @@ function checkedForm(rules: FormRules, toolName: string, args: Record<string, un
     const refused = rules.runSideRefusal(toolName, words(args.args));
     if (refused !== undefined) return { refused, tool: form.tool };
   }
-  const denied = deniedWrite(form, rules.writeDenies);
+  const denied = deniedWrite(form, rules.writeDenies, holds);
   return denied === undefined ? form : { refused: `a write the sandbox denies: ${denied}`, tool: form.tool };
 }
 
@@ -71,40 +63,42 @@ async function refusedCall(rules: FormRules, tool: string, reason: string): Prom
   return { allowed: false, message: callRefusalText(reason) };
 }
 
-export function agentApproval(input: AgentApprovalInput): AgentApproval {
-  const places = { worktree: input.policy.cwd, home: input.policy.home };
-  return async (toolName, args) => {
-    const form = checkedForm(input, toolName, record(args), places);
-    if ('refused' in form) return refusedCall(input, form.tool, form.refused);
-    const decision = decideCall(form.tool, form.input, input.policy, form.shellCwd);
-    if (decision.kind === 'refuse') return refusedCall(input, form.tool, decision.reason);
-    if (decision.kind === 'pass') return ALLOWED;
-    const outcome = await askOwnerPermission({ run: input.run, owner: input.owner, noteActor: input.noteActor, sessionId: input.sessionId }, form.tool, form.input, '');
-    if (outcome.kind === 'away') return { allowed: false, message: OWNER_AWAY_AT_PERMISSION, away: true };
-    if (outcome.kind === 'withdrawn') return { allowed: false, message: OWNER_INTERRUPTED_CALL };
-    return outcome.kind === 'deny' ? { allowed: false, message: OWNER_DENIED } : ALLOWED;
-  };
+async function hostVerdict(calls: CallHost, call: Omit<ToolCall, 'moment'>): Promise<CallVerdict> {
+  const first = await calls.decideCall({ ...call, moment: 'before-call' });
+  return first.kind === 'ask' || first.kind === 'defer' ? calls.decideCall({ ...call, moment: 'runner-asks' }) : first;
 }
 
-async function hostVerdict(input: HostApprovalInput, call: Omit<ToolCall, 'moment'>): Promise<CallVerdict> {
-  const first = await input.decide({ ...call, moment: 'before-call' });
-  return first.kind === 'ask' || first.kind === 'defer' ? input.decide({ ...call, moment: 'runner-asks' }) : first;
-}
-
-async function humanVerdict(input: HostApprovalInput, call: ToolCall): Promise<ApprovalVerdict> {
-  const result = await input.askHuman([callQuestion(randomUUID(), call, input.redactor)]);
+async function humanVerdict(calls: CallHost, input: AgentApprovalInput, call: ToolCall): Promise<ApprovalVerdict> {
+  const result = await calls.askHuman([callQuestion(randomUUID(), call, input.run.redactor)]);
   return humanAllows(result) ? ALLOWED : { allowed: false, message: CALL_NOT_ALLOWED };
 }
 
-export function hostApproval(input: HostApprovalInput): AgentApproval {
+async function hostedVerdict(input: AgentApprovalInput, form: RuleForm): Promise<ApprovalVerdict | undefined> {
+  const { calls } = input;
+  if (calls === undefined) return undefined;
+  const call = { kind: toolCallKind(form.tool), name: form.tool, input: form.input };
+  const verdict = await hostVerdict(calls, call);
+  if (verdict.kind === 'defer') return undefined;
+  if (verdict.kind === 'pass') return ALLOWED;
+  if (verdict.kind === 'refuse') return { allowed: false, message: callRefusalText(verdict.reason) };
+  return humanVerdict(calls, input, { ...call, moment: 'runner-asks' });
+}
+
+async function ownVerdict(input: AgentApprovalInput, form: RuleForm): Promise<ApprovalVerdict> {
+  const decision = input.policy.decide(form.tool, form.input, form.shellCwd);
+  if (decision.kind === 'refuse') return refusedCall(input, form.tool, decision.reason);
+  if (decision.kind === 'pass') return ALLOWED;
+  const outcome = await askPermission(ownerPermissionHost({ run: input.run, owner: input.owner, noteActor: input.noteActor, sessionId: input.sessionId }), { tool: form.tool, input: form.input, title: '' });
+  if (outcome.kind === 'away') return { allowed: false, message: OWNER_AWAY_AT_PERMISSION, away: true };
+  if (outcome.kind === 'withdrawn') return { allowed: false, message: OWNER_INTERRUPTED_CALL };
+  return outcome.kind === 'deny' ? { allowed: false, message: OWNER_DENIED } : ALLOWED;
+}
+
+export function agentApproval(input: AgentApprovalInput): AgentApproval {
+  const places = { worktree: input.policy.cwd, home: input.policy.home };
   return async (toolName, args) => {
-    if (toolName === WRITE_HAND_OFF) return ALLOWED;
-    const form = checkedForm(input, toolName, record(args), input.places);
+    const form = checkedForm(input, toolName, record(args), places, input.policy.holds);
     if ('refused' in form) return refusedCall(input, form.tool, form.refused);
-    const call = { kind: toolCallKind(form.tool), name: form.tool, input: form.input };
-    const verdict = await hostVerdict(input, call);
-    if (verdict.kind === 'pass') return ALLOWED;
-    if (verdict.kind === 'refuse') return { allowed: false, message: callRefusalText(verdict.reason) };
-    return humanVerdict(input, { ...call, moment: 'runner-asks' });
+    return (await hostedVerdict(input, form)) ?? ownVerdict(input, form);
   };
 }

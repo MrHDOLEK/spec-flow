@@ -1,11 +1,11 @@
 import type { AgentRunner, TurnHost, TurnRequest } from '../../io/index.ts';
-import type { AskOwnerResult, TurnEnd, TurnStop } from '../../values/index.ts';
+import type { AskHumanResult, TurnEnd, TurnStop } from '../../values/index.ts';
 
 export type TurnFollowing<Turn> = { readonly kind: 'again'; readonly turn: Turn } | { readonly kind: 'done' };
 
-type AwayAnswer = Extract<AskOwnerResult, { kind: 'away' }>;
+type AwayAnswer = Extract<AskHumanResult, { kind: 'away' }>;
 
-type WithdrawnAnswer = Extract<AskOwnerResult, { kind: 'withdrawn' }>;
+type WithdrawnAnswer = Extract<AskHumanResult, { kind: 'withdrawn' }>;
 
 export type TurnParts<Turn> = {
   opening(turn: Turn): Promise<Turn>;

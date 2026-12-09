@@ -1,9 +1,9 @@
-import type { RunStatus } from '../values/index.ts';
+import type { RowStatus } from '../values/index.ts';
 
 export type StoredExecution = {
   readonly id: string;
   readonly key: string;
-  readonly status: RunStatus;
+  readonly status: RowStatus;
   readonly pid: number;
   readonly data: string;
 };

@@ -1,26 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import type { HandOffNotes } from '../io/index.ts';
+import type { HandOffDocuments } from '../io/index.ts';
 import { SecretRedactor } from '../../../lib/secret-redaction/index.ts';
 import { type HandOffForm, type HandOffWrite, writeHandOff } from './hand-off-writing.ts';
 
 const FORM: HandOffForm = { section: 'Findings', heading: (name) => `### Hand-off: ${name}`, writtenLine: (name) => `hand-off written: ${name}` };
 const PAGE = ['# Writer', '## Findings', '### Entry 1', 'old entry', '### Entry 2', 'the latest entry', '## Log'].join('\n');
 
-type PageNotes = HandOffNotes & { text: string; readonly log: string[] };
+type PageNotes = HandOffDocuments & { text: string; readonly log: string[] };
 
 function pageNotes(text: string): PageNotes {
   const page: PageNotes = {
     text,
     log: [],
     locked: (_document, work) => work(),
-    noteText: async () => page.text,
+    documentText: async () => page.text,
     setSection: async (_document, section, body) => {
       const lines = page.text.split('\n');
       const start = lines.indexOf(`## ${section}`);
       const end = lines.findIndex((line, index) => index > start && line.startsWith('## '));
       page.text = [...lines.slice(0, start + 1), '', body, '', ...lines.slice(end)].join('\n');
     },
-    noteLog: async (_document, line) => void page.log.push(line),
+    documentLog: async (_document, line) => void page.log.push(line),
   };
   return page;
 }

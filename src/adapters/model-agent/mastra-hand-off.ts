@@ -1,10 +1,5 @@
 import type { ProcessInputStepArgs, ProcessInputStepResult, Processor } from '@mastra/core/processors';
-import { createTool } from '@mastra/core/tools';
-import { z } from 'zod';
-import type { TurnHost } from '../../core/process-engine/io/index.ts';
-import { type HandOffGuard, handedOff } from '../../core/process-engine/operators/index.ts';
-import { WRITE_HAND_OFF } from '../../core/process-engine/values/index.ts';
-import { HAND_OFF_TEXT_DESCRIPTION, HAND_OFF_TOOL_DESCRIPTION } from '../../processes/spec-flow/values/index.ts';
+import type { HandOffGuard } from '../../core/process-engine/operators/index.ts';
 
 type HandOffVerdict = { allowed: true } | { allowed: false; message: string };
 
@@ -31,13 +26,4 @@ export function handOffApproval<Verdict>(guard: HandOffGuard, approve: ToolAppro
     if (verdict.kind === 'deny') return { allowed: false, message: verdict.reason };
     return approve(toolName, args);
   };
-}
-
-export function handOffTool(host: Pick<TurnHost, 'handOff'>, guard: HandOffGuard) {
-  return createTool({
-    id: WRITE_HAND_OFF,
-    description: HAND_OFF_TOOL_DESCRIPTION,
-    inputSchema: z.object({ text: z.string().describe(HAND_OFF_TEXT_DESCRIPTION) }),
-    execute: (input: { text: string }) => handedOff(guard, () => host.handOff(input.text)),
-  });
 }

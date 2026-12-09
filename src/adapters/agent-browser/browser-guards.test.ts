@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { browserUrlRefusal } from './browser-hosts.ts';
+import { browserUrlRefusal } from '../../core/process-engine/rules/index.ts';
+import { BROWSER_URL_REFUSALS } from '../../processes/spec-flow/values/index.ts';
 import { type FetchedResponse, type GuardedRoute, type GuardedSocket, guardBrowserContext } from './route-guard.ts';
 
 const HOSTS = ['localhost:5173', 'docs.example.com'];
@@ -34,7 +35,7 @@ describe('browser', () => {
       'https://docs.example.com:8443/',
       'https://example.org/',
     ];
-    expect(urls.map((url) => `${url} ${browserUrlRefusal(url, HOSTS) === undefined ? 'opens' : 'refused'}`)).toEqual([
+    expect(urls.map((url) => `${url} ${browserUrlRefusal(url, HOSTS, BROWSER_URL_REFUSALS) === undefined ? 'opens' : 'refused'}`)).toEqual([
       'http://localhost:5173/app opens',
       'https://docs.example.com/page opens',
       'file:///Users/someone/.config/spec-run/configure.env refused',
@@ -44,7 +45,7 @@ describe('browser', () => {
       'https://docs.example.com:8443/ refused',
       'https://example.org/ refused',
     ]);
-    expect(browserUrlRefusal('http://localhost/', ['localhost'])).toMatch(/does not list: localhost$/);
+    expect(browserUrlRefusal('http://localhost/', ['localhost'], BROWSER_URL_REFUSALS)).toMatch(/does not list: localhost$/);
   });
 
   it('browser: the route guard aborts an unlisted host, a redirect to one and a WebSocket to one', async () => {

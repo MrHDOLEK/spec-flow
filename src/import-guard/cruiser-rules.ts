@@ -6,12 +6,10 @@ import {
   DECLARED_EDGES,
   ENGINE_NODE_MODULES,
   ENTRY_FILES,
-  FORBIDDEN_FOLDER_EDGE,
   GENERIC_LIBRARIES,
   LAYER_LIBRARY_PERMITS,
   LAYERS,
   type Layer,
-  LEGACY_ENGINE,
   LEGACY_UNITS,
   type LegacyUnit,
   NPM_ROWS,
@@ -26,8 +24,6 @@ import { excludedPlaces, type PlaceExclusion } from './place-exclusions.ts';
 import { escaped, isFilePlace, mappedPlaces, placePattern, treePattern } from './place-paths.ts';
 
 type Restriction = { path?: string | string[]; pathNot?: string | string[] };
-
-export const T4_RULE = 't4-callbacks-to-profiles';
 
 const SCANNED = '^(src|bin|scripts)/';
 const UNIT_INTERNAL = '^src/(lib/[^/]+|core/process-engine/[^/]+|processes/[^/]+/[^/]+|machine-upkeep/[^/]+|adapters/[^/]+|bridges/[^/]+|command-line/[^/]+)/';
@@ -132,10 +128,9 @@ class RuleBook {
 
 function legacyRule(book: RuleBook, unit: LegacyUnit): void {
   const lower = unit.layer === undefined ? [] : LEGACY_UNITS.filter((other) => other.layer !== undefined && other.layer < (unit.layer ?? 0));
-  const others = unit.importsNoUnit ? LEGACY_UNITS.filter((other) => other.path !== unit.path && !unit.path.startsWith(`${other.path}/`)) : [];
-  const targets = [...lower.map((other) => other.path), ...(unit.mayNotImport ?? []), ...others.map((other) => other.path)];
+  const targets = [...lower.map((other) => other.path), ...(unit.mayNotImport ?? [])];
   if (targets.length === 0) return;
-  const reason = unit.importsNoUnit ? 'imports no folder of today' : `is legacy layer ${unit.layer} and imports only its own layer or a higher number, and its one-way pairs`;
+  const reason = `is legacy layer ${unit.layer} and imports only its own layer or a higher number, and its one-way pairs`;
   book.add(2, legacyRuleName(unit.path), `${unit.path} ${reason}`, { path: placePattern(unit.path) }, { path: anyOf(targets.map(under)) });
 }
 
@@ -158,14 +153,11 @@ function packageTableRules(book: RuleBook): void {
   });
   book.add(2, 'check-2-bridge-imports', packageRule('bridge', 'it imports libraries, the engine runtime and below, and the engine api'), { path: under(ROOTS.bridge) }, {
     path: anyOf([layerOf(ROOTS.engine, 'dsl'), ...[ROOTS.process, ROOTS.upkeep, ROOTS.adapter, ROOTS.commandLine].map(under), legacy]),
-    pathNot: under(LEGACY_ENGINE),
   });
-  book.add(2, 'check-2-legacy-engine-importers', 'only bridges/workflow-host and command-line/start-up import the legacy engine', { path: NEW_ROOT_PATTERN, pathNot: anyOf(['src/bridges/workflow-host', START_UP].map(under)) }, { path: under(LEGACY_ENGINE) });
   const commandLineEngine = LAYERS.filter((layer) => !['api', 'dsl', 'runtime'].includes(layer)).map((layer) => layerOf(ROOTS.engine, layer));
   const commandLineProcess = LAYERS.filter((layer) => layer !== 'api' && layer !== 'dsl').map(processLayer);
   book.add(2, 'check-2-command-line-imports', packageRule('commandLine', 'it imports engine api, dsl and runtime types, and process api and dsl'), { path: under(ROOTS.commandLine) }, {
     path: anyOf([...commandLineEngine, ...commandLineProcess, legacy]),
-    pathNot: under(LEGACY_ENGINE),
   });
   book.add(2, 'check-2-command-line-runtime-values', 'the command line takes only types from the engine runtime', { path: under(ROOTS.commandLine) }, { path: layerOf(ROOTS.engine, 'runtime'), dependencyTypesNot: [TYPE_ONLY] });
   book.add(2, 'check-2-command-line-static-adapter', 'the command line loads adapters and bridges only through import()', { path: under(ROOTS.commandLine) }, { path: anyOf([ROOTS.adapter, ROOTS.bridge].map(under)), dependencyTypesNot: ['dynamic-import'] });
@@ -228,7 +220,6 @@ function nodeModuleRule(book: RuleBook): void {
 function cycleRules(book: RuleBook): void {
   book.add(8, 'check-8-file-cycle', 'no cycle between files, type-only edges left out', { path: SCANNED }, { circular: true, viaOnly: { dependencyTypesNot: [TYPE_ONLY] } }, false);
   book.addFolderCycle('check-8-folder-cycle', 'no cycle between folders of the seven packages, type-only edges counted');
-  book.add(8, T4_RULE, `${FORBIDDEN_FOLDER_EDGE.from} does not import ${FORBIDDEN_FOLDER_EDGE.to}, until slice 4 dissolves both`, { path: under(FORBIDDEN_FOLDER_EDGE.from) }, { path: under(FORBIDDEN_FOLDER_EDGE.to) }, false);
 }
 
 function declaredEdgeRules(book: RuleBook): void {

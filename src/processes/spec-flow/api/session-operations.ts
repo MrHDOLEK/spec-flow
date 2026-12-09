@@ -49,8 +49,8 @@ function sessionOperation<N extends SessionOperationName>(
   };
 }
 
-export function withCurrentBranch(flow: SpecFlowPorts): SpecFlowPorts {
-  return { ...flow, place: flow.branches.current(flow.place.repo, flow.place.specRootOverride) };
+export async function withCurrentBranch(flow: SpecFlowPorts): Promise<SpecFlowPorts> {
+  return { ...flow, place: await flow.branches.current(flow.place.repo, flow.place.specRootOverride) };
 }
 
 export function sessionLine(operation: string, section: string): string {
@@ -82,7 +82,7 @@ async function runHistory(context: SessionContext, spec: Spec): Promise<string> 
 }
 
 export const sessionOperations: SessionOperation[] = [
-  sessionOperation('spec_new', async (context, args) => specNewRefusal(args) ?? (await specNew(withCurrentBranch(context.flow), args)).text),
+  sessionOperation('spec_new', async (context, args) => specNewRefusal(args) ?? (await specNew(await withCurrentBranch(context.flow), args)).text),
   sessionOperation('board_init', async (context) => boardInit(context.flow)),
   sessionOperation('board_sync', async (context) => boardSync(context.flow)),
   sessionOperation('board_show', async (context) => boardShow(context.flow)),

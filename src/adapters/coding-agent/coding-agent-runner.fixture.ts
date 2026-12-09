@@ -2,33 +2,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished } from 'vitest';
+import { answering, type FakeRun, fakeRun, step } from './launch-run.fixture.ts';
 import type { TurnRequest } from '../../core/process-engine/io/index.ts';
-import type { ActorProfile } from '../../core/process-engine/values/index.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
-import { ActorProcesses } from './actor-processes.ts';
-import type { AuthorMarks } from './author-marks.ts';
-import { CodingAgentRunner, type ContextWatches } from './coding-agent-runner.ts';
+import { CodingAgentRunner } from './coding-agent-runner.ts';
 import { type StubBox, stubBox } from './stub-claude.fixture.ts';
-
-const STALL_MINUTES = 15;
-
-export const TURN_PROFILE: ActorProfile = {
-  actor: 'coding-agent',
-  runner: 'claude-code',
-  account: 'default',
-  prompt: { brief: 'coding agent', references: [] },
-  tools: [],
-  allow: [],
-  deny: [],
-  ask: [],
-  sandbox: { kind: 'local', write: [], read: [], denyRead: [], denyWrite: [], domains: [] },
-  browser: { hosts: [] },
-  mcpServers: [],
-  plugins: [],
-  skills: [],
-  environment: [],
-  credentials: {},
-};
+import type { ActorOutcome } from '../../processes/spec-flow/values/index.ts';
+import type { TurnLaunch } from './launch-run.fixture.ts';
+import { stepProfile } from '../../processes/spec-flow/rules/index.ts';
 
 export function workFolder(): string {
   const folder = mkdtempSync(join(tmpdir(), 'spec-run-turn-'));
@@ -36,29 +16,33 @@ export function workFolder(): string {
   return folder;
 }
 
-export function codingTurn(cwd: string, choices: Partial<TurnRequest> = {}): TurnRequest {
-  return { step: 'answer', cwd, prompt: 'Say done.', profile: TURN_PROFILE, launch: 'judged', skills: [], start: 'first', ...choices };
-}
-
-export type StubChoices = {
-  readonly stub?: Readonly<Record<string, string>>;
-  readonly authorMarks?: AuthorMarks;
-  readonly contextWatches?: ContextWatches;
+export type StubbedRunner = {
+  readonly runner: CodingAgentRunner;
+  readonly box: StubBox;
+  readonly run: FakeRun;
+  request(cwd: string, choices?: Partial<TurnRequest>): TurnRequest;
+  outcome(): ActorOutcome | undefined;
 };
 
-export type StubbedRunner = { readonly runner: CodingAgentRunner; readonly box: StubBox; readonly processes: ActorProcesses };
-
-export function stubbedRunner(choices: StubChoices = {}): StubbedRunner {
+export function stubbedRunner(stub: Readonly<Record<string, string>> = {}): StubbedRunner {
   const box = stubBox('protocol');
-  const processes = new ActorProcesses();
-  const runner = new CodingAgentRunner({
-    claude: box.claude,
-    processes,
-    environment: { ...process.env, STUB_LOG: box.log, ...choices.stub },
-    redactor: new SecretRedactor(),
-    stallMinutes: STALL_MINUTES,
-    authorMarks: choices.authorMarks,
-    contextWatches: choices.contextWatches,
-  });
-  return { runner, box, processes };
+  const run = fakeRun(box.claude, answering('allow'), { STUB_LOG: box.log, ...stub });
+  const turn = step(box.folder);
+  const profile = stepProfile(run.policy, { ...turn, specId: run.specId });
+  let outcome: ActorOutcome | undefined;
+  const launch: TurnLaunch = {
+    run,
+    step: turn,
+    profile,
+    ended: (ended) => {
+      outcome = ended;
+    },
+  };
+  return {
+    runner: new CodingAgentRunner(launch),
+    box,
+    run,
+    request: (cwd, choices = {}) => ({ step: turn.step, cwd, prompt: 'Say done.', profile, launch: 'ask-each', skills: [], start: 'first', ...choices }),
+    outcome: () => outcome,
+  };
 }

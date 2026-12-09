@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { configureFilePath, secretSource } from './secret-source.ts';
-import { VAULT_KEY_NAME } from '../../core/process-engine/values/index.ts';
+import { VAULT_KEY_NAME } from '../../processes/spec-flow/values/index.ts';
 import { vaultKeyReader } from './vault-key.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 

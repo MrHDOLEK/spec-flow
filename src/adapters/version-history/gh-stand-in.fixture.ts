@@ -1,11 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { vi } from 'vitest';
 
 export const ORIGIN_URL = 'git@github.com:acme/print-date.git';
 
-export type GhStandIn = { log: string; remote: string };
+export type GhStandIn = { log: string; remote: string; env: NodeJS.ProcessEnv };
 
 const STUB_GH = [
   '#!/bin/sh',
@@ -33,15 +32,11 @@ export function ghStandIn(root: string, repo: string, view: string): GhStandIn {
   chmodSync(join(bin, 'gh'), 0o755);
   const log = join(root, 'gh.log');
   writeFileSync(log, '');
-  vi.stubEnv('PATH', `${bin}:${process.env.PATH ?? ''}`);
-  vi.stubEnv('GH_LOG', log);
-  vi.stubEnv('GH_VIEW', view);
   const remote = join(root, 'remote.git');
   quiet(root, ['init', '-q', '--bare', remote]);
   const ssh = join(bin, 'ssh-stand-in');
   writeFileSync(ssh, `#!/bin/sh\nexec git receive-pack '${remote}'\n`);
   chmodSync(ssh, 0o755);
-  vi.stubEnv('GIT_SSH_COMMAND', ssh);
   quiet(repo, ['remote', 'add', 'origin', ORIGIN_URL]);
-  return { log, remote };
+  return { log, remote, env: { PATH: `${bin}:${process.env.PATH ?? ''}`, GH_LOG: log, GH_VIEW: view, GIT_SSH_COMMAND: ssh } };
 }

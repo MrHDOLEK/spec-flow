@@ -26,7 +26,7 @@ Places outside the seven packages:
 - `src/import-guard/`, `src/extension-scenarios/` and `src/run-continuity/`
 - the entry files `src/cli.ts` and `src/mastra/index.ts`
 - `scripts/` and `bin/`
-- `src/mastra/workflows/`, the legacy engine, until slice 13 empties it
+- the folders of today `src/machine-setup/`, `src/flow-record/` and `src/worktrees/`
 
 The parts by name, from part 13 and the design's parts 5.8 and 5.9:
 
@@ -84,8 +84,8 @@ library comes in with `import type`.
 - **Processes never import each other.** A part that two processes share moves down into the engine or a library.
 - **Between agents:** the frame commit, the place exclusion files (one file per place under
   `src/import-guard/place-exclusions/`), and this file. Nothing else.
-- **Stored names** cross the merge. The table below lists them. `operatorFlags` comes in slice 13 and leaves with the
-  removal.
+- **Stored names** cross the merge. The table below lists them. No row held `operatorFlags`, and the four settings
+  keys `engine.operators.*` left with the old loops in slice 13.
 
 | Stored names            | Names                                                                                       |
 | ----------------------- | ------------------------------------------------------------------------------------------- |
@@ -108,7 +108,7 @@ library comes in with `import type`.
 | 5   | An npm path not on its package's row, or `vitest` in a production file                                                                          | dependency-cruiser     | 1            |
 | 6   | A `node:` module in the engine or a process, other than `node:path` and `node:crypto`                                                           | dependency-cruiser     | per module   |
 | 7   | `process`, `Date.now`, `Math.random`, `setTimeout`, `setInterval`, `new Date()` in the engine, a process or a pure library                      | Biome plugin, own test | per module   |
-| 8   | A cycle: file level without type-only edges, folder level over the seven new roots with them, and the edge `actor-callbacks` → `actor-profiles` | dependency-cruiser     | 1            |
+| 8   | A cycle: file level without type-only edges, folder level over the seven new roots with them                                                    | dependency-cruiser     | 1            |
 | 9   | An edge between two adapters, bridges or libraries that is not declared                                                                         | dependency-cruiser     | per module   |
 | 10  | An import of `command-line` from a file other than the two entry files                                                                          | dependency-cruiser     | 9            |
 | 11  | A word of the wrong list in a name: process words in the engine and bridges, runner words in the engine, engine and process words in a library  | own test               | 2, 6, 13, 14 |
@@ -135,9 +135,10 @@ commit, and the commit guard refuses it otherwise from slice 14.
   `package.json`
 - the plain-language check: `.vale.ini`, `vale-styles/**`
 - the run's own checks: `config/notes.markdownlint.yaml`, `commit-check/commit-msg`
-- the six structure tests, at their moved paths: `src/actor-prompts/skill-paths.test.ts`,
-  `src/cli/command-metadata.test.ts`, `src/cli/completion.test.ts`, `src/mastra/studio-script.test.ts`,
-  `src/adapters/settings-files/configuration-schema.test.ts`, `src/adapters/settings-files/profile-briefs.test.ts`
+- the six structure tests, at their moved paths: `src/adapters/prompt-files/skill-paths.test.ts`,
+  `src/command-line/commands/command-metadata.test.ts`, `src/command-line/commands/completion.test.ts`,
+  `src/mastra/studio-script.test.ts`, `src/adapters/settings-files/configuration-schema.test.ts`,
+  `src/adapters/settings-files/profile-briefs.test.ts`
 - `commit-guard/pre-commit`
 
 ## 5. How the agents work
@@ -1541,6 +1542,90 @@ Tasks:
 - **Check 15.** The slice removes the `vi.doMock` calls of `src/mastra/index.test.ts` and deletes
   `src/import-guard/place-exclusions/src-mastra.json`.
 - **Must not.** The shape of `specRun` and every other stored name stay.
+- **Risk.** Whole-row redaction can change a `writtenLines[].line` that holds a secret or a carriage return, so a
+  resumed run reads its own line as foreign and stops.
+
+What slice 13 built (part 1):
+
+- `planWorkflow` (`B/workflow-host/plan-workflow.ts:215`) builds the workflow `specRun` from the host steps of a plan.
+  The first step must be `claim`. A single step becomes an actor step (`:113`) when `isRunStep` knows its id. A repeat
+  becomes a round of lead, per-item branch and join (`:190`, `:197`), and its `until` must be `<id>-condition`. The
+  bridge refuses any other shape when it builds.
+- `src/mastra/spec-run-mastra.ts:31` builds `specRun` with `physicalPlan(specFlow)`. A bridge imports no process, so
+  this file passes the plan. `specRunMastra` and the tests take this one workflow.
+- The bridge's names lost their process words: `spec-run.ts` became `plan-workflow.ts`, `useRunWiring` became
+  `useWiring`, and `runSpecWorkflow` became `workflowResult`. The workflow id `specRun` stays as a stored name. The
+  exclusion `src-bridges-workflow-host.json` now names check 8 only.
+- `isRunStep` (`src/flow-order/actor-order.ts:24`) says if an id names a step of the legacy engine.
+  `run-session.ts:20` passes it to the bridge.
+- `config check` (`C/commands/config.ts:48`) takes its held runs from `LiveExecutions` and reads the notes backend
+  from the latest row of each key. `heldRuns` left `C/commands/vault.ts`.
+- `studioMastra` (`src/mastra/studio-mastra.ts:18`) holds the body of the Studio entry. It takes the process objects,
+  the span meter and the wiring factory as arguments, and `src/mastra/index.ts` passes the real ones.
+- The test `studio entry` (`src/mastra/index.test.ts:77`) passes a stand-in wiring factory and calls no `vi.doMock`.
+  `studio-wiring.test.ts` uses the folder vault of its scene and imports nothing from `C/start-up`.
+- `src-mastra.json` is gone, and `biome.json` lost the line `!src/mastra/*` of check 15.
+- Proofs, each seen red once on a mutant in a scratch copy:
+  - `specRun shape`: `hostSteps` without its last step left `postmortem` out of the built graph.
+  - `config: set and edit of the notes refuse …`: no held keys let `config check` pass.
+  - `studio entry`, span meter: a wiring factory without the meter's record got `undefined`.
+
+Decisions of slice 13 (part 1):
+
+- Decision: `src/mastra/spec-run-mastra.ts` joins the plan and the bridge. Options: each of the three roots builds
+  the workflow, or the one file whose `specRunMastra` the roots already call. One place builds it, and the tests
+  import that same workflow.
+- Decision: the bridge reads a repeat by position: lead, per-item branch, join. Options: add roles to `HostStep` in
+  `E/planning`, or read the shape that `hostSteps` cuts. The engine stays as it is, and a different shape fails when
+  the bridge builds.
+- Decision: the bridge drops its process words now. Options: keep them for part 2, or rename them with task 48. The
+  reason of check 11 in the exclusion named task 48, so check 11 now holds the bridge.
+- Decision: `LiveExecutions` stays a list of keys. Options: widen the port with row fields, or read the latest row
+  of each live key. Only `config check` needs the notes backend, and a wider port would bring a process concept into
+  the engine.
+- Decision: the Studio entry moves into `studioMastra` with its parts as arguments. Options: a module stand-in, or
+  arguments. Check 15 allows only arguments, and `src/mastra/index.ts` keeps `SPEC_TRACE_KEY` and `SpanMeter`.
+- Decision: `studio-wiring.test.ts` drops its own notes parts. The scene's folder vault writes the same folder that
+  the configuration names, so check 10 holds without a new fixture.
+- Left for part 2: the bridge's steps still call `openRun`, `beginRun`, `driveRun`, `endRun` and the developer
+  methods of the legacy engine. `config check` reads rows through the legacy `RunStore` of `CliDeps.store`.
+
+What slice 13 built (part 2):
+
+- `src/mastra/workflows/` is gone. `SpecRunEngine` (`P/operators/spec-run-engine.ts:304`) and `RunControl`
+  (`P/operators/run-control.ts:129`) run the spec flow on the engine's operators. The four flags left with the old
+  loops, and the replays compare with the traces in `src/run-continuity/operator-traces.json.gz`.
+- `openRun`, `beginRun`, `driveRun` and `endRun` live in `P/api/run-session.ts`. The port `RunMachine`
+  (`P/io/run-machine.port.ts:5`) holds what a run needs from this computer. `LocalRunMachine`
+  (`C/start-up/local-run-machine.ts:131`) implements it, and `localRunHost` (`C/start-up/local-run-wiring.ts:105`)
+  hosts it.
+- `wiringAdapters()` (`C/start-up/wiring-adapters.ts:1`) loads every adapter and bridge through `import()`.
+  `src/cli.ts` and `studio-wiring.ts` load them once and pass them to the flow parts and the process wiring.
+- The run rows live in `spec_run_snapshots` through `runStoreOf` (`P/storage/run-snapshot-codec.ts:17`) and
+  `DatabaseExecutionStores`.
+- The folders of today left: `src/actor-launch`, `src/actor-callbacks`, `src/actor-profiles`, `src/actor-prompts`,
+  `src/actor-operations`, `src/context-meter`, `src/run-stops`, `src/owner-prompts`, `src/flow-order`,
+  `src/loop-limits`, `src/run-progress`, `src/run-view` and `src/board`. The new adapters `prompt-files`,
+  `progress-log-file`, `context-windows-file` and `call-target-facts` and the bridge `terminal-view` took their parts.
+- The whole-run fixtures and tests moved to `src/run-continuity/`, because check 12 refuses their literals in `P/`.
+- `AgentProfile` (`E/values/agent-profile.ts:12`) names its members `name`, `lane` and `toolServers`. `ActorProfile`
+  (`P/values/actor-profile.ts:3`) keeps the configuration keys, and `agentProfileOf` maps it. `actorProfile` of
+  `A/settings-files` returns the configuration form, and `agentProfile` the engine form.
+- [ADR_0005](../ADR/ADR_0005.md) takes the legacy engine and the deleted folders out of the map. `LEGACY_UNITS` keeps
+  `src/cli.ts`, `src/machine-setup`, `src/mastra/index.ts`, `src/mastra`, `src/flow-record` and `src/worktrees`.
+- The exclusions of `E/io`, `E/values`, `src/mastra`, `src/mastra/run-wiring.ts` and the legacy engine are gone.
+  Seven exclusion files now end in slice 14.
+
+Decisions of slice 13 (part 2):
+
+- Decision: `ActorProfile` moves to `P/values`, and the adapter returns both forms. Options: rename the members in
+  the frozen `profile-briefs.test.ts`, or map in the adapter. The mapping changes one frozen test, and only its imports.
+- Decision: the check 8 test cycles, the commands' check 2 and `src/run-continuity`'s check 10 end in slice 14 (Q232).
+  Options: end them in slice 13, or move them with the fixtures that slice 14 moves anyway.
+- Decision: a process loads its adapters once. Options: each root calls `wiringAdapters()`, or the entry passes the
+  loaded set. One load gives one set of modules to the flow parts and the wiring.
+- Left for slice 14: the seven exclusion files, check 5 on a subpath import, and check 2 on an `import('…')` type
+  alias. ADR_0005 names both limits.
 
 ### Slice 14 — tasks, files owned, proofs, Must not
 

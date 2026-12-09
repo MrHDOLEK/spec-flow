@@ -8,12 +8,13 @@ import type { MemoryVersionHistory } from '../core/process-engine/io/version-his
 import { sequencesAfter } from '../core/process-engine/reducers/index.ts';
 import type { SequenceFacts } from '../core/process-engine/values/index.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
-import { ScriptedTerminal } from '../mastra/workflows/actor-script.fixture.ts';
-import { type FakeFlowRecord, fakeFlowRecord } from '../mastra/workflows/flow-record.fixture.ts';
-import { newSnapshot, type RunSnapshot } from '../mastra/workflows/run-store.ts';
+import { ScriptedTerminal } from '../run-continuity/actor-script.fixture.ts';
+import { type FakeFlowRecord, fakeFlowRecord } from '../run-continuity/flow-record.fixture.ts';
 import { specFlow } from '../processes/spec-flow/dsl/index.ts';
 import { ARCHIVE_QUESTION, CLOSE_ITEM, CLOSE_SEQUENCE, lineText, logLines, SPEC_KIT } from '../processes/spec-flow/values/index.ts';
-import { finishedNotes, type LegacyEngine, legacyEngine } from './legacy-engine.fixture.ts';
+import { finishedNotes, type LegacyEngine, legacyEngine } from '../run-continuity/legacy-engine.fixture.ts';
+import { freshSnapshot } from '../run-continuity/run-snapshots.fixture.ts';
+import type { RunSnapshot } from '../processes/spec-flow/values/index.ts';
 
 const CONSTITUTION = 'Every module holds one concept.';
 
@@ -51,10 +52,10 @@ async function kitCommitted(record: FakeFlowRecord): Promise<void> {
 }
 
 function answeredSnapshot(facts: SequenceFacts): RunSnapshot {
-  return { ...newSnapshot('ZZ-1', false), sequences: sequencesAfter(undefined, { kind: 'facts-read', sequence: CLOSE_SEQUENCE, facts }) };
+  return { ...freshSnapshot('ZZ-1', false), sequences: sequencesAfter(undefined, { kind: 'facts-read', sequence: CLOSE_SEQUENCE, facts }) };
 }
 
-async function closed(record: FakeFlowRecord, terminal: ScriptedTerminal, snapshot = newSnapshot('ZZ-1', false)): Promise<LegacyEngine> {
+async function closed(record: FakeFlowRecord, terminal: ScriptedTerminal, snapshot = freshSnapshot('ZZ-1', false)): Promise<LegacyEngine> {
   const made = legacyEngine(record, specFlow, snapshot, { terminal, keyedParts: keyedParts() });
   engines.push(made);
   await made.engine.baseline();
@@ -83,7 +84,7 @@ describe('critic turn carries no Spec Kit file', () => {
     const { workingFolder } = record.actionPlace().place;
     mkdirSync(join(workingFolder, SPEC_KIT.folder, 'memory'), { recursive: true });
     writeFileSync(join(workingFolder, SPEC_KIT.folder, 'memory', 'constitution.md'), `# Constitution\n\n${CONSTITUTION}\n`);
-    const made = legacyEngine(record, specFlow, newSnapshot('ZZ-1', false), { keyedParts: keyedParts() });
+    const made = legacyEngine(record, specFlow, freshSnapshot('ZZ-1', false), { keyedParts: keyedParts() });
     engines.push(made);
     await made.engine.baseline();
 

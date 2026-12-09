@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AnswerPolicy, PermissionMode } from '../core/process-engine/rules/index.ts';
-import { ScriptedTerminal } from '../mastra/workflows/actor-script.fixture.ts';
-import { fakeFlowRecord } from '../mastra/workflows/flow-record.fixture.ts';
-import { newSnapshot } from '../mastra/workflows/run-store.ts';
+import { ScriptedTerminal } from '../run-continuity/actor-script.fixture.ts';
+import { fakeFlowRecord } from '../run-continuity/flow-record.fixture.ts';
 import { specFlow } from '../processes/spec-flow/dsl/index.ts';
 import type { SpecPlace, SpecTraits } from '../processes/spec-flow/values/index.ts';
-import { finishedNotes, type LegacyEngine, legacyEngine, type SpecFlowCopy } from './legacy-engine.fixture.ts';
+import { finishedNotes, type LegacyEngine, legacyEngine, type SpecFlowCopy } from '../run-continuity/legacy-engine.fixture.ts';
+import { freshSnapshot } from '../run-continuity/run-snapshots.fixture.ts';
 
 const readOnlyMode: PermissionMode = {
   name: 'read-only',
@@ -38,7 +38,7 @@ afterEach(() => {
 
 describe('E6 scenario', () => {
   it('the legacy mode switch walks the copy by rank, from read-only up to the highest mode and back', () => {
-    const made = legacyEngine(fakeFlowRecord('ZZ-1'), withReadOnly, newSnapshot('ZZ-1', false), { permissions: { start: 'read-only', highest: 'auto' } });
+    const made = legacyEngine(fakeFlowRecord('ZZ-1'), withReadOnly, freshSnapshot('ZZ-1', false), { permissions: { start: 'read-only', highest: 'auto' } });
     engines.push(made);
 
     const walked = [1, 2, 3].map(() => {
@@ -53,7 +53,7 @@ describe('E6 scenario', () => {
     const record = fakeFlowRecord('ZZ-1', { step: 'qa', status: 'doing', auto: 'true' });
     await finishedNotes(record, ['analyst', 'researcher', 'architect', 'developer']);
     const terminal = new ScriptedTerminal([]);
-    const made = legacyEngine(record, withUnreviewed, { ...newSnapshot('ZZ-1', true), autonomy: unreviewedPolicy.name }, { terminal });
+    const made = legacyEngine(record, withUnreviewed, { ...freshSnapshot('ZZ-1', true), autonomy: unreviewedPolicy.name }, { terminal });
     engines.push(made);
     await made.engine.baseline();
 

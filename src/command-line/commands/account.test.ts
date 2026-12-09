@@ -3,9 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EXIT, main, type CliDeps } from '../../cli.ts';
-import { MemoryRunStore } from '../../mastra/workflows/run-store.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
+import { memoryRunStore } from '../../processes/spec-flow/storage/run-store.fixture.ts';
+import { standInClaims } from '../../run-continuity/run-claims.fixture.ts';
 
 function scene() {
   const root = mkdtempSync(join(tmpdir(), 'spec-run-accounts-'));
@@ -21,9 +22,10 @@ function scene() {
   const unused = () => {
     throw new Error('not used');
   };
-  const store = new MemoryRunStore();
+  const store = memoryRunStore();
   const deps: CliDeps = {
     store: () => store,
+    claims: () => standInClaims(tmpdir()),
     flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused },
     runSpec: unused,
     serveSession: unused,

@@ -5,13 +5,13 @@ import { cruise, type ICruiseResult, type IViolation } from 'dependency-cruiser'
 import { beforeAll, describe, expect, it } from 'vitest';
 import { INSTALL_ROOT } from '../lib/install-root/index.ts';
 import { LEGACY_UNITS, type LegacyUnit } from './boundary-map.ts';
-import { cruiserOptions, cruiserRuleSet, legacyRuleName, T4_RULE } from './cruiser-rules.ts';
+import { cruiserOptions, cruiserRuleSet, legacyRuleName } from './cruiser-rules.ts';
 import { isFilePlace } from './place-paths.ts';
 
 type Edge = { readonly to: string; readonly kind?: 'type' | 'dynamic' };
 type Sample = { readonly name: string; readonly refusedBy?: string; readonly files: Readonly<Record<string, readonly Edge[]>>; readonly violator?: string };
 
-const OWN_EXCLUSION = { place: 'src/flow-order', checks: [2 as const], endsInSlice: 'never', reason: 'a sample of a whole excluded place' };
+const OWN_EXCLUSION = { place: 'src/machine-setup', checks: [2 as const], endsInSlice: 'never', reason: 'a sample of a whole excluded place' };
 const FOLDER_CYCLE_EXCLUSION = { place: 'src/lib/markdown-sections', checks: [8 as const], endsInSlice: 'never', reason: 'a sample of a place out of check 8' };
 const OTHER_CHECKS_EXCLUSION = { place: 'src/lib/version-order', checks: [2 as const, 9 as const], endsInSlice: 'never', reason: 'a sample of a place out of checks other than 8' };
 const SAMPLE_EXCLUSIONS = [OWN_EXCLUSION, FOLDER_CYCLE_EXCLUSION, OTHER_CHECKS_EXCLUSION];
@@ -28,8 +28,7 @@ function slugOf(path: string): string {
 
 function legacyTargets(unit: LegacyUnit): string[] {
   const lower = LEGACY_UNITS.filter((other) => unit.layer !== undefined && other.layer !== undefined && other.layer < unit.layer).map((other) => other.path);
-  const others = unit.importsNoUnit ? LEGACY_UNITS.filter((other) => other.path !== unit.path).map((other) => other.path) : [];
-  return [...lower, ...(unit.mayNotImport ?? []), ...others];
+  return [...lower, ...(unit.mayNotImport ?? [])];
 }
 
 function legacySamples(): Sample[] {
@@ -57,18 +56,16 @@ const HAND_SAMPLES: readonly Sample[] = [
   { name: 'a file of bin', files: { 'bin/loose.ts': [] } },
   { name: 'a library imports the engine', refusedBy: 'check-2-library-imports-a-package', files: { 'src/lib/clock/to-engine.ts': [{ to: `${E}/values/index.ts` }] } },
   { name: 'the engine imports an adapter', refusedBy: 'check-2-engine-imports-outward', files: { [`${E}/io/to-adapter.ts`]: [{ to: 'src/adapters/coding-agent/index.ts' }] } },
-  { name: 'the engine imports a folder of today', refusedBy: 'check-2-engine-imports-outward', files: { [`${E}/values/to-today.ts`]: [{ to: 'src/run-stops/sample-target.ts' }] } },
-  { name: 'a library imports a folder of today', refusedBy: 'check-2-library-imports-a-package', files: { 'src/lib/clock/to-today.ts': [{ to: 'src/run-stops/sample-target.ts' }] } },
-  { name: 'a process imports a folder of today', refusedBy: 'check-2-process-imports-outward', files: { [`${P}/spec-flow/values/to-today.ts`]: [{ to: 'src/run-stops/sample-target.ts' }] } },
-  { name: 'upkeep imports a folder of today', refusedBy: 'check-2-upkeep-imports', files: { 'src/machine-upkeep/machine-install/to-today.ts': [{ to: 'src/run-stops/sample-target.ts' }] } },
-  { name: 'an adapter imports a folder of today', refusedBy: 'check-2-adapter-imports', files: { 'src/adapters/spec-files/to-today.ts': [{ to: 'src/run-stops/sample-target.ts' }] } },
-  { name: 'a bridge imports a folder of today', refusedBy: 'check-2-bridge-imports', files: { 'src/bridges/terminal-view/to-today.ts': [{ to: 'src/run-stops/sample-target.ts' }] } },
-  { name: 'a command imports a folder of today', refusedBy: 'check-2-command-line-imports', files: { 'src/command-line/commands/to-today.ts': [{ to: 'src/run-stops/sample-target.ts' }] } },
+  { name: 'the engine imports a folder of today', refusedBy: 'check-2-engine-imports-outward', files: { [`${E}/values/to-today.ts`]: [{ to: 'src/worktrees/sample-target.ts' }] } },
+  { name: 'a library imports a folder of today', refusedBy: 'check-2-library-imports-a-package', files: { 'src/lib/clock/to-today.ts': [{ to: 'src/worktrees/sample-target.ts' }] } },
+  { name: 'a process imports a folder of today', refusedBy: 'check-2-process-imports-outward', files: { [`${P}/spec-flow/values/to-today.ts`]: [{ to: 'src/worktrees/sample-target.ts' }] } },
+  { name: 'upkeep imports a folder of today', refusedBy: 'check-2-upkeep-imports', files: { 'src/machine-upkeep/machine-install/to-today.ts': [{ to: 'src/worktrees/sample-target.ts' }] } },
+  { name: 'an adapter imports a folder of today', refusedBy: 'check-2-adapter-imports', files: { 'src/adapters/spec-files/to-today.ts': [{ to: 'src/worktrees/sample-target.ts' }] } },
+  { name: 'a bridge imports a folder of today', refusedBy: 'check-2-bridge-imports', files: { 'src/bridges/terminal-view/to-today.ts': [{ to: 'src/worktrees/sample-target.ts' }] } },
+  { name: 'a command imports a folder of today', refusedBy: 'check-2-command-line-imports', files: { 'src/command-line/commands/to-today.ts': [{ to: 'src/worktrees/sample-target.ts' }] } },
   { name: 'a process imports another process', refusedBy: 'check-2-process-imports-a-process', files: { [`${P}/research/values/to-spec-flow.ts`]: [{ to: `${P}/spec-flow/values/index.ts` }] } },
   { name: 'an adapter imports the engine dsl', refusedBy: 'check-2-adapter-imports', files: { 'src/adapters/spec-files/to-dsl.ts': [{ to: `${E}/dsl/index.ts` }] } },
   { name: 'an adapter imports the values of its process', files: { 'src/adapters/spec-files/to-values.ts': [{ to: `${P}/spec-flow/values/index.ts` }] } },
-  { name: 'a bridge other than the workflow host imports the legacy engine', refusedBy: 'check-2-legacy-engine-importers', files: { 'src/bridges/terminal-view/to-legacy.ts': [{ to: 'src/mastra/workflows/sample-target.ts' }] } },
-  { name: 'the workflow host imports the legacy engine', files: { 'src/bridges/workflow-host/to-legacy.ts': [{ to: 'src/mastra/workflows/sample-target.ts' }] } },
   { name: 'a command imports an adapter statically', refusedBy: 'check-2-command-line-static-adapter', files: { 'src/command-line/commands/to-adapter.ts': [{ to: 'src/adapters/note-lint/index.ts' }] } },
   { name: 'a command loads an adapter', refusedBy: 'check-2-adapter-loader', files: { 'src/command-line/commands/loads-adapter.ts': [{ to: 'src/adapters/note-lint/index.ts', kind: 'dynamic' }] } },
   { name: 'the start-up loads an adapter', files: { 'src/command-line/start-up/loads-adapter.ts': [{ to: 'src/adapters/note-lint/index.ts', kind: 'dynamic' }] } },
@@ -76,8 +73,7 @@ const HAND_SAMPLES: readonly Sample[] = [
   { name: 'a command takes a runtime type', files: { 'src/command-line/views/runtime-type.ts': [{ to: `${E}/runtime/index.ts`, kind: 'type' }] } },
   { name: 'upkeep imports the engine operators', refusedBy: 'check-2-upkeep-imports', files: { 'src/machine-upkeep/machine-install/to-operators.ts': [{ to: `${E}/operators/index.ts` }] } },
   { name: 'upkeep imports the engine io', files: { 'src/machine-upkeep/machine-install/to-io.ts': [{ to: `${E}/io/index.ts` }] } },
-  { name: 'a legacy folder imports a higher layer number', files: { 'src/actor-launch/to-layer-seven.ts': [{ to: 'src/run-stops/sample-target.ts' }] } },
-  { name: 'an excluded place breaks its pair', files: { 'src/flow-order/excluded.ts': [{ to: 'src/loop-limits/sample-target.ts' }] } },
+  { name: 'an excluded place breaks its pair', files: { 'src/machine-setup/excluded.ts': [{ to: 'src/cli.ts' }] } },
   { name: 'engine values import engine rules', refusedBy: 'check-3-engine-values-imports-above', files: { [`${E}/values/to-rules.ts`]: [{ to: `${E}/rules/sample-target.ts` }] } },
   { name: 'engine rules import engine values', files: { [`${E}/rules/to-values.ts`]: [{ to: `${E}/values/sample-target.ts` }] } },
   { name: 'process values import engine rules', refusedBy: 'check-3-process-values-imports-above', files: { [`${P}/spec-flow/values/to-rules.ts`]: [{ to: `${E}/rules/index.ts` }] } },
@@ -88,23 +84,23 @@ const HAND_SAMPLES: readonly Sample[] = [
   { name: 'engine values take a port library', refusedBy: 'check-3-values-library-permits', files: { [`${E}/values/to-clock.ts`]: [{ to: 'src/lib/clock/index.ts' }] } },
   { name: 'engine values take a port library type', files: { [`${E}/values/clock-type.ts`]: [{ to: 'src/lib/clock/index.ts', kind: 'type' }] } },
   { name: 'engine io takes a port library', files: { [`${E}/io/to-clock.ts`]: [{ to: 'src/lib/clock/index.ts' }] } },
-  { name: 'a folder of today imports a library inside', refusedBy: 'check-4-outside-import-through-index', files: { 'src/board/to-clock-inside.ts': [{ to: 'src/lib/clock/clock.ts' }] } },
-  { name: 'a folder of today imports a library index', files: { 'src/board/to-clock-index.ts': [{ to: 'src/lib/clock/index.ts' }] } },
+  { name: 'a folder of today imports a library inside', refusedBy: 'check-4-outside-import-through-index', files: { 'src/worktrees/to-clock-inside.ts': [{ to: 'src/lib/clock/clock.ts' }] } },
+  { name: 'a folder of today imports a library index', files: { 'src/worktrees/to-clock-index.ts': [{ to: 'src/lib/clock/index.ts' }] } },
   { name: 'a library imports a declared library inside', refusedBy: 'check-4-package-import-through-index', files: { 'src/lib/folder-lock/to-clock-inside.ts': [{ to: 'src/lib/clock/clock.ts' }] } },
   { name: 'an adapter imports an upkeep port', files: { 'src/adapters/agent-accounts/to-upkeep-port.ts': [{ to: 'src/machine-upkeep/agent-accounts/agent-accounts.port.ts' }] } },
   { name: 'an adapter imports an upkeep file inside', refusedBy: 'check-4-adapter-import-through-index', files: { 'src/adapters/agent-accounts/to-upkeep-inside.ts': [{ to: 'src/machine-upkeep/agent-accounts/account-files.ts' }] } },
   { name: 'an adapter imports a port deeper in an upkeep service', refusedBy: 'check-4-adapter-import-through-index', files: { 'src/adapters/agent-accounts/to-upkeep-deep-port.ts': [{ to: 'src/machine-upkeep/agent-accounts/inner/deep.port.ts' }] } },
   { name: 'the command line imports an upkeep port', refusedBy: 'check-4-package-import-through-index', files: { 'src/command-line/commands/to-upkeep-port.ts': [{ to: 'src/machine-upkeep/agent-accounts/agent-accounts.port.ts' }] } },
-  { name: 'a folder of today imports an upkeep port', refusedBy: 'check-4-outside-import-through-index', files: { 'src/board/to-upkeep-port.ts': [{ to: 'src/machine-upkeep/agent-accounts/agent-accounts.port.ts' }] } },
+  { name: 'a folder of today imports an upkeep port', refusedBy: 'check-4-outside-import-through-index', files: { 'src/worktrees/to-upkeep-port.ts': [{ to: 'src/machine-upkeep/agent-accounts/agent-accounts.port.ts' }] } },
   { name: 'a test imports a stand-in inside the engine', files: { 'src/run-continuity/stand-in.test.ts': [{ to: `${E}/io/documents.fixture.ts` }] } },
   { name: 'engine values use zod', files: { [`${E}/values/zod.ts`]: [{ to: `${NPM}zod` }] } },
   { name: 'a library uses zod', refusedBy: 'check-5-npm-off-row', files: { 'src/lib/clock/zod.ts': [{ to: `${NPM}zod` }] } },
-  { name: 'a production file uses vitest', refusedBy: 'check-5-test-runner-in-production', files: { 'src/board/vitest-in-production.ts': [{ to: `${NPM}vitest` }] } },
-  { name: 'a test uses vitest', files: { 'src/board/vitest.test.ts': [{ to: `${NPM}vitest` }] } },
+  { name: 'a production file uses vitest', refusedBy: 'check-5-test-runner-in-production', files: { 'src/worktrees/vitest-in-production.ts': [{ to: `${NPM}vitest` }] } },
+  { name: 'a test uses vitest', files: { 'src/worktrees/vitest.test.ts': [{ to: `${NPM}vitest` }] } },
   { name: 'the engine reads files', refusedBy: 'check-6-node-module-in-engine-or-process', files: { [`${E}/operators/files.ts`]: [{ to: `${CORE}fs` }] } },
   { name: 'a process spawns a program', refusedBy: 'check-6-node-module-in-engine-or-process', files: { [`${P}/spec-flow/io/spawn.ts`]: [{ to: `${CORE}child_process` }] } },
   { name: 'the engine joins paths', files: { [`${E}/operators/paths.ts`]: [{ to: `${CORE}path` }] } },
-  { name: 'two files import each other', refusedBy: 'check-8-file-cycle', files: { 'src/run-stops/cycle-a.ts': [{ to: 'src/run-stops/cycle-b.ts' }], 'src/run-stops/cycle-b.ts': [{ to: 'src/run-stops/cycle-a.ts' }] }, violator: 'src/run-stops/cycle-a.ts' },
+  { name: 'two files import each other', refusedBy: 'check-8-file-cycle', files: { 'src/worktrees/cycle-a.ts': [{ to: 'src/worktrees/cycle-b.ts' }], 'src/worktrees/cycle-b.ts': [{ to: 'src/worktrees/cycle-a.ts' }] }, violator: 'src/worktrees/cycle-a.ts' },
   { name: 'two files import each other as types', files: { 'src/lib/error-text/type-a.ts': [{ to: 'src/lib/error-text/type-b.ts', kind: 'type' }], 'src/lib/error-text/type-b.ts': [{ to: 'src/lib/error-text/type-a.ts', kind: 'type' }] } },
   {
     name: 'two folders of an adapter import each other as types',
@@ -116,7 +112,6 @@ const HAND_SAMPLES: readonly Sample[] = [
   { name: 'a place out of check 8 in a folder cycle', files: folderCycle(FOLDER_CYCLE_EXCLUSION.place, 'src/lib/similar-names'), violator: FOLDER_CYCLE_EXCLUSION.place },
   { name: 'the other end of a folder cycle with a place out of check 8', refusedBy: 'check-8-folder-cycle', files: folderCycle('src/lib/write-sequence', FOLDER_CYCLE_EXCLUSION.place), violator: 'src/lib/write-sequence' },
   { name: 'a place out of other checks in a folder cycle', refusedBy: 'check-8-folder-cycle', files: folderCycle(OTHER_CHECKS_EXCLUSION.place, 'src/lib/secret-redaction'), violator: OTHER_CHECKS_EXCLUSION.place },
-  { name: 'actor callbacks import actor profiles', refusedBy: T4_RULE, files: { 'src/actor-callbacks/to-profiles.ts': [{ to: 'src/actor-profiles/sample-target.ts' }] } },
   { name: 'a library imports a declared library', files: { 'src/lib/folder-lock/to-clock.ts': [{ to: 'src/lib/clock/index.ts' }] } },
   { name: 'a library with edges imports an undeclared library', refusedBy: 'check-9-lib-folder-lock-edge', files: { 'src/lib/folder-lock/to-pipeline.ts': [{ to: 'src/lib/pipeline/index.ts' }] } },
   { name: 'a library imports an undeclared library', refusedBy: 'check-9-library-edge', files: { 'src/lib/pipeline/to-clock.ts': [{ to: 'src/lib/clock/index.ts' }] } },

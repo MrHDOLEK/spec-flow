@@ -1,1 +1,1 @@
-export type ToldWords = { actor: string; words: string; hash: string };
+export type ToldWords = { asker: string; words: string; hash: string };

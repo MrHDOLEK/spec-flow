@@ -1,6 +1,6 @@
 import { createServer, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { RUN_EVENT_METADATA } from './collector-export.ts';
+import { EVENT_METADATA } from './collector-export.ts';
 
 export type ReceivedRequest = { path: string; headers: IncomingHttpHeaders; body: string };
 
@@ -54,6 +54,6 @@ function attributeOf(span: OtlpSpan, name: string): string | undefined {
 export function lastEvents(received: ReceivedRequest[]): LastEvent[] {
   return received
     .flatMap(sentSpans)
-    .map((span) => ({ name: attributeOf(span, RUN_EVENT_METADATA.event), status: attributeOf(span, RUN_EVENT_METADATA.status) }))
+    .map((span) => ({ name: attributeOf(span, EVENT_METADATA.event), status: attributeOf(span, EVENT_METADATA.status) }))
     .filter((event) => LAST_EVENT_NAME.test(event.name ?? ''));
 }

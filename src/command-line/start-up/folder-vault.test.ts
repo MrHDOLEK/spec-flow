@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { NotesBackend } from '../../core/process-engine/io/index.ts';
+import type { DocumentsBackend } from '../../core/process-engine/io/index.ts';
 import { specFlowPorts, flowOnBackend } from './index.ts';
 import { folderBackend, TRASH_FOLDER } from '../../adapters/notes-folder/index.ts';
 import { noteLockPath, type NoteLockPlace } from '../../adapters/note-write-lock/index.ts';
@@ -141,7 +141,7 @@ describe('folder vault', () => {
     const { root, vault, lock } = scratch();
     const backend = folderBackend({ root: vault, lock });
     let reads = 0;
-    const counted: NotesBackend = {
+    const counted: DocumentsBackend = {
       kind: 'folder',
       run: async (command, params) => {
         if (command === 'read') reads += 1;

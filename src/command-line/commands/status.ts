@@ -1,9 +1,6 @@
 import { parsedArguments } from '../../lib/command-help/index.ts';
-import { ACTORS, logLines } from '../../processes/spec-flow/values/index.ts';
-import { SPEC_LOG } from '../../mastra/workflows/flow-record-port.ts';
-import { type RunSnapshot, statusLine } from '../../mastra/workflows/run-store.ts';
-import { lastProgressLine, progressLines, progressLogPath } from '../../run-progress/progress-log.ts';
-import { ProgressRows, rowText } from '../../run-view/progress-rows.ts';
+import { ACTORS, logLines, type RunSnapshot, SPEC_LOG, statusLine } from '../../processes/spec-flow/api/index.ts';
+import { progressLogFile } from '../start-up/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { formedId } from './spec-id-argument.ts';
 
@@ -12,13 +9,15 @@ async function status(deps: CliDeps, positionals: string[], history: boolean): P
   if (positionals.length > 1) throw new UsageError('status takes at most one spec ID');
   if (history && !id) throw new UsageError('status --history takes one spec ID');
   if (id !== undefined) formedId(id, 'status');
-  const snapshots = await deps.store().bySpec();
+  const snapshots = await deps.store().every();
+  const claims = deps.claims();
   const latest = new Map<string, RunSnapshot>();
   for (const snapshot of snapshots) latest.set(snapshot.specId, snapshot);
   const shown = id ? [latest.get(id)].filter((snapshot): snapshot is RunSnapshot => snapshot !== undefined) : [...latest.values()];
   if (shown.length === 0) deps.print(id ? `${id}: no run` : 'no runs');
+  const { lastProgressLine, ProgressRows, progressLines, progressLogPath, rowText } = await progressLogFile();
   for (const snapshot of shown) {
-    deps.print(statusLine(snapshot));
+    deps.print(statusLine(snapshot, claims.opening.shownStatus(snapshot)));
     if (!deps.env.HOME) continue;
     const path = progressLogPath(deps.env.HOME, snapshot.specId);
     const last = lastProgressLine(path);

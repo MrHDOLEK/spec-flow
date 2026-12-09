@@ -8,8 +8,10 @@ import { finished, type SpecFlowPorts } from '../processes/spec-flow/io/index.ts
 import { BOARD, dedicatedBranchOf } from '../processes/spec-flow/values/index.ts';
 import { type ScratchFlow, scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
 import { markdownTable } from '../lib/markdown-sections/index.ts';
-import { git, repoPlace, commitClosedSpec, inLinkedWorktree, specWorktree, worktreeClose, worktreeOpen } from '../adapters/version-history/index.ts';
-import { GitSliceWorktrees } from '../mastra/workflows/developer-slices.ts';
+import { GitVersionHistory, repoPlace, commitClosedSpec, inLinkedWorktree, specWorktree, worktreeClose, worktreeOpen } from '../adapters/version-history/index.ts';
+import { gitIn, guardedTestGit } from '../adapters/version-history/git-repository.fixture.ts';
+import { DiskRepositoryFiles } from '../adapters/spec-files/index.ts';
+import { HistorySliceWorktrees } from '../processes/spec-flow/io/index.ts';
 import { sessionOperations } from '../processes/spec-flow/api/index.ts';
 import { specNew } from '../processes/spec-flow/api/index.ts';
 import { markDedicated, worktreeWanted } from '../adapters/spec-files/index.ts';
@@ -17,6 +19,8 @@ import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { installPath } from '../lib/install-root/index.ts';
 
 const REPOSITORY_LINT_CONFIG = installPath('.markdownlint-cli2.yaml');
+
+const commands = guardedTestGit();
 
 const markdownlint = (process.env.PATH ?? '')
   .split(':')
@@ -93,44 +97,44 @@ describe('flow: the worktrees', { timeout: PROCESS_TEST_MS }, () => {
     expect(worktreeWanted(ports.place.specRoot, 'noworktree')).toBe(false);
   });
 
-  it('flow: the main checkout is not a linked worktree', () => {
-    expect(inLinkedWorktree(ports.place.repo)).toBe(false);
+  it('flow: the main checkout is not a linked worktree', async () => {
+    expect(await inLinkedWorktree(commands, ports.place.repo)).toBe(false);
   });
 
-  it('flow: worktree_open makes the branch beside the repository and moves the flow into it', () => {
-    ports.place = worktreeOpen(ports.place, 'HL-1');
+  it('flow: worktree_open makes the branch beside the repository and moves the flow into it', async () => {
+    ports.place = await worktreeOpen(commands, ports.place, 'HL-1');
     worktree = join(dirname(main), 'app-HL-1');
     expect(existsSync(worktree)).toBe(true);
     expect(ports.place.repo).toBe(worktree);
     expect(ports.place.branch).toBe('HL-1');
     expect(ports.place.branchTag).toBe('HL-1');
-    expect(git(worktree, ['branch', '--show-current']).stdout).toBe('HL-1');
+    expect((await gitIn(worktree, ['branch', '--show-current'])).stdout).toBe('HL-1');
   });
 
-  it('flow: the worktree is linked', () => {
-    expect(inLinkedWorktree(ports.place.repo)).toBe(true);
+  it('flow: the worktree is linked', async () => {
+    expect(await inLinkedWorktree(commands, ports.place.repo)).toBe(true);
   });
 
   it('flow: a hook missing in the new worktree is copied there', () => {
     expect(readFileSync(join(worktree, 'docs', 'specs', 'README.md'), 'utf8')).toContain('Worktree');
   });
 
-  it('flow: an existing branch is refused', () => {
-    expect(() => worktreeOpen(ports.place, 'HL-1')).toThrow('worktree not opened');
+  it('flow: an existing branch is refused', async () => {
+    await expect(worktreeOpen(commands, ports.place, 'HL-1')).rejects.toThrow('worktree not opened');
   });
 
-  it('flow: spec_worktree finds the worktree that holds a spec', () => {
+  it('flow: spec_worktree finds the worktree that holds a spec', async () => {
     specPath = join(worktree, 'docs', 'specs', 'HL-1-a.md');
     writeFileSync(specPath, '---\nid: HL-1\nmode: session\nbranch: HL-1\n---\n\n## Log\n');
-    expect(specWorktree(main, 'HL-1')).toBe(worktree);
+    expect(await specWorktree(commands, main, 'HL-1')).toBe(worktree);
   });
 
-  it('flow: spec_worktree prints nothing for an unknown spec', () => {
-    expect(specWorktree(main, 'HL-99')).toBe('');
+  it('flow: spec_worktree prints nothing for an unknown spec', async () => {
+    expect(await specWorktree(commands, main, 'HL-99')).toBe('');
   });
 
-  it('flow: a worktree the flow did not make stays', () => {
-    expect(worktreeClose(main, dedicatedBranchOf(readFileSync(specPath, 'utf8'))).closed).toBe(true);
+  it('flow: a worktree the flow did not make stays', async () => {
+    expect((await worktreeClose(commands, main, dedicatedBranchOf(readFileSync(specPath, 'utf8')))).closed).toBe(true);
     expect(existsSync(worktree)).toBe(true);
   });
 
@@ -144,9 +148,9 @@ describe('flow: the worktrees', { timeout: PROCESS_TEST_MS }, () => {
     expect(count(specPath, 'worktree: dedicated')).toBe(1);
   });
 
-  it('flow: uncommitted files keep the worktree', () => {
+  it('flow: uncommitted files keep the worktree', async () => {
     writeFileSync(join(worktree, 'stray'), '');
-    expect(worktreeClose(worktree, dedicatedBranchOf(readFileSync(specPath, 'utf8'))).closed).toBe(false);
+    expect((await worktreeClose(commands, worktree, dedicatedBranchOf(readFileSync(specPath, 'utf8')))).closed).toBe(false);
     expect(existsSync(worktree)).toBe(true);
     rmSync(join(worktree, 'stray'));
     writeFileSync(join(main, '.git', 'info', 'exclude'), 'docs/specs/\n');
@@ -155,7 +159,7 @@ describe('flow: the worktrees', { timeout: PROCESS_TEST_MS }, () => {
   it('flow: a process running there keeps the worktree', async () => {
     busy = spawn('sleep', ['60'], { cwd: worktree, stdio: 'ignore' });
     await sleep(1000);
-    const answer = worktreeClose(worktree, dedicatedBranchOf(readFileSync(specPath, 'utf8')));
+    const answer = await worktreeClose(commands, worktree, dedicatedBranchOf(readFileSync(specPath, 'utf8')));
     busy.kill();
     await new Promise((resolve) => busy?.once('exit', resolve));
     busy = undefined;
@@ -164,11 +168,11 @@ describe('flow: the worktrees', { timeout: PROCESS_TEST_MS }, () => {
     expect(existsSync(worktree)).toBe(true);
   });
 
-  it('flow: an idle dedicated worktree is removed and the branch stays', () => {
-    const answer = worktreeClose(worktree, dedicatedBranchOf(readFileSync(specPath, 'utf8')));
+  it('flow: an idle dedicated worktree is removed and the branch stays', async () => {
+    const answer = await worktreeClose(commands, worktree, dedicatedBranchOf(readFileSync(specPath, 'utf8')));
     expect(answer.closed).toBe(true);
     expect(existsSync(worktree)).toBe(false);
-    expect(git(main, ['rev-parse', '-q', '--verify', 'refs/heads/HL-1']).code).toBe(0);
+    expect((await gitIn(main, ['rev-parse', '-q', '--verify', 'refs/heads/HL-1'])).code).toBe(0);
   });
 
   it('flow: flow files outside git move to the main checkout first', () => {
@@ -225,7 +229,7 @@ describe('spec_new', { timeout: PROCESS_TEST_MS }, () => {
     );
     expect(readdirSync(flow.ports.place.specRoot)).toEqual(['README.md']);
     expect(existsSync(join(dirname(repo), 'gate-ZZ-5'))).toBe(false);
-    expect(git(repo, ['branch', '--show-current']).stdout).toBe('main');
+    expect((await gitIn(repo, ['branch', '--show-current'])).stdout).toBe('main');
     expect(readdirSync(join(flow.vaultFolder, 'Tickets'))).toEqual(['ZZ-4-older']);
     expect(readFileSync(join(flow.vaultFolder, BOARD), 'utf8')).toBe(board);
   });
@@ -239,7 +243,7 @@ describe('spec_new', { timeout: PROCESS_TEST_MS }, () => {
   it('spec_new: auto on the default branch switches to a branch named for the ID', async () => {
     const { flow, repo } = opened();
     const answer = await specNew(flow.ports, { id: 'ZZ-9', title: 'Auto run', brief: 'Why it matters.', auto: true });
-    expect(git(repo, ['branch', '--show-current']).stdout).toBe('ZZ-9');
+    expect((await gitIn(repo, ['branch', '--show-current'])).stdout).toBe('ZZ-9');
     const spec = readFileSync(answer.spec.path, 'utf8').split('\n');
     expect(spec).toContain('branch: ZZ-9');
     expect(spec).toContain('auto: true');
@@ -256,8 +260,8 @@ describe('spec_new', { timeout: PROCESS_TEST_MS }, () => {
     expect(first).toContain('branch: ZZ-5');
     const second = await operation?.run(session, { title: 'Second thing' });
     expect(second).toContain('branch: ZZ-5');
-    expect(git(repo, ['branch', '--show-current']).stdout).toBe('ZZ-5');
-    expect(git(repo, ['rev-parse', '-q', '--verify', 'refs/heads/ZZ-6']).code).not.toBe(0);
+    expect((await gitIn(repo, ['branch', '--show-current'])).stdout).toBe('ZZ-5');
+    expect((await gitIn(repo, ['rev-parse', '-q', '--verify', 'refs/heads/ZZ-6'])).code).not.toBe(0);
   });
 
   it('spec_new: worktree opens a dedicated worktree beside the repository', async () => {
@@ -266,7 +270,7 @@ describe('spec_new', { timeout: PROCESS_TEST_MS }, () => {
     const path = join(dirname(repo), 'gate-ZZ-5');
     expect(answer.spec.path).toBe(join(path, 'docs', 'specs', 'ZZ-5-in-a-worktree.md'));
     expect(readFileSync(answer.spec.path, 'utf8').split('\n')).toContain('worktree: dedicated');
-    expect(git(path, ['branch', '--show-current']).stdout).toBe('ZZ-5');
+    expect((await gitIn(path, ['branch', '--show-current'])).stdout).toBe('ZZ-5');
   });
 
   it('spec_new: a fix enters at the developer with a plan of one task', async () => {
@@ -302,7 +306,7 @@ describe('spec_new', { timeout: PROCESS_TEST_MS }, () => {
   it('spec_new: on the default branch it switches to a new branch named for the ID', async () => {
     const { flow, repo } = opened();
     const answer = await specNew(flow.ports, { title: 'Plain change' });
-    expect(git(repo, ['branch', '--show-current']).stdout).toBe('ZZ-5');
+    expect((await gitIn(repo, ['branch', '--show-current'])).stdout).toBe('ZZ-5');
     expect(readFileSync(answer.spec.path, 'utf8').split('\n')).toContain('branch: ZZ-5');
     expect(answer.text).toContain('branch: ZZ-5\n');
   });
@@ -310,12 +314,12 @@ describe('spec_new', { timeout: PROCESS_TEST_MS }, () => {
   it('spec_new: an issue names the branch in place and in the worktree', async () => {
     const { flow, repo } = opened();
     const answer = await specNew(flow.ports, { title: 'From an issue', issue: 42 });
-    expect(git(repo, ['branch', '--show-current']).stdout).toBe('42');
+    expect((await gitIn(repo, ['branch', '--show-current'])).stdout).toBe('42');
     expect(readFileSync(answer.spec.path, 'utf8')).toContain('tags: [spec/ZZ-5, step/analyst, branch/42, status/todo]');
     const other = opened();
     const inWorktree = await specNew(other.flow.ports, { title: 'Issue worktree', issue: 43, worktree: true });
-    expect(git(join(dirname(other.repo), 'gate-43'), ['branch', '--show-current']).stdout).toBe('43');
-    expect(git(other.repo, ['branch', '--show-current']).stdout).toBe('main');
+    expect((await gitIn(join(dirname(other.repo), 'gate-43'), ['branch', '--show-current'])).stdout).toBe('43');
+    expect((await gitIn(other.repo, ['branch', '--show-current'])).stdout).toBe('main');
     expect(readFileSync(inWorktree.spec.path, 'utf8').split('\n')).toContain('branch: 43');
   });
 
@@ -331,9 +335,9 @@ describe('spec_new', { timeout: PROCESS_TEST_MS }, () => {
     testGit(repo, 'switch', '-q', '-c', 'feature/date');
     flow.ports.place = { ...flow.ports.place, branch: 'feature/date', branchTag: 'feature-date' };
     const answer = await specNew(flow.ports, { title: 'On a feature', issue: 44 });
-    expect(git(repo, ['branch', '--show-current']).stdout).toBe('feature/date');
+    expect((await gitIn(repo, ['branch', '--show-current'])).stdout).toBe('feature/date');
     expect(readFileSync(answer.spec.path, 'utf8').split('\n')).toContain('branch: feature/date');
-    expect(git(repo, ['branch', '--list', '44']).stdout).toBe('');
+    expect((await gitIn(repo, ['branch', '--list', '44'])).stdout).toBe('');
   });
 
   it('spec_new: a continue enters at the researcher with the old Why and What as the analyst work', async () => {
@@ -352,7 +356,7 @@ describe('spec_new', { timeout: PROCESS_TEST_MS }, () => {
 });
 
 describe('git without the vault key', { timeout: PROCESS_TEST_MS }, () => {
-  it('run: the run\'s git and its hooks run without SPEC_VAULT_KEY', () => {
+  it('run: the run\'s git and its hooks run without SPEC_VAULT_KEY', async () => {
     const root = scratchFlow().folder;
     const repo = join(root, 'keyless');
     gitRepo(repo);
@@ -364,8 +368,8 @@ describe('git without the vault key', { timeout: PROCESS_TEST_MS }, () => {
     const before = process.env.SPEC_VAULT_KEY;
     process.env.SPEC_VAULT_KEY = 'secret-value';
     try {
-      worktreeOpen(repoPlace(repo), 'keyless-1');
-      new GitSliceWorktrees(repo, 'main').ensure('S1');
+      await worktreeOpen(commands, await repoPlace(commands, repo), 'keyless-1');
+      await new HistorySliceWorktrees({ history: new GitVersionHistory(commands), files: new DiskRepositoryFiles() }, repo, 'main').ensure('S1');
     } finally {
       if (before === undefined) delete process.env.SPEC_VAULT_KEY;
       else process.env.SPEC_VAULT_KEY = before;
@@ -399,7 +403,7 @@ describe('record: the close commit', { timeout: PROCESS_TEST_MS }, () => {
     return { repo, spec };
   }
 
-  it("record: the close commit aligns the spec's tables first", () => {
+  it("record: the close commit aligns the spec's tables first", async () => {
     const repo = join(mkdtempSync(join(tmpdir(), 'spec-run-close-')), 'repo');
     gitRepo(repo);
     const spec = join(repo, 'docs', 'specs', 'ZZ-1-a.md');
@@ -408,26 +412,26 @@ describe('record: the close commit', { timeout: PROCESS_TEST_MS }, () => {
     testGit(repo, 'config', 'user.name', 't');
     testGit(repo, 'config', 'user.email', 't@t');
     testGit(repo, 'config', 'core.hooksPath', '/dev/null');
-    expect(commitClosedSpec(repo, spec, 'ZZ-1')).toBeUndefined();
+    expect(await commitClosedSpec(commands, repo, spec, 'ZZ-1')).toBeUndefined();
     const aligned = `# ZZ-1\n\n${markdownTable(['#', 'Result'], [['G1', '✅ ran']])}\n`;
-    expect(git(repo, ['show', 'HEAD:docs/specs/ZZ-1-a.md']).stdout).toBe(aligned.trimEnd());
+    expect((await gitIn(repo, ['show', 'HEAD:docs/specs/ZZ-1-a.md'])).stdout).toBe(aligned.trimEnd());
     expect(readFileSync(spec, 'utf8')).toBe(aligned);
   });
 
-  it('record: a close commit that a hook refuses leaves a new spec unstaged', () => {
+  it('record: a close commit that a hook refuses leaves a new spec unstaged', async () => {
     const { repo, spec } = refusingRepo();
-    expect(commitClosedSpec(repo, spec, 'ZZ-1')).toBeTruthy();
-    expect(git(repo, ['diff', '--cached', '--name-only']).stdout).toBe('');
-    expect(git(repo, ['status', '--porcelain']).stdout).toBe('?? docs/');
+    expect(await commitClosedSpec(commands, repo, spec, 'ZZ-1')).toBeTruthy();
+    expect((await gitIn(repo, ['diff', '--cached', '--name-only'])).stdout).toBe('');
+    expect((await gitIn(repo, ['status', '--porcelain'])).stdout).toBe('?? docs/');
   });
 
-  it('record: a close commit that a hook refuses leaves a changed spec unstaged', () => {
+  it('record: a close commit that a hook refuses leaves a changed spec unstaged', async () => {
     const { repo, spec } = refusingRepo();
     testGit(repo, 'add', '--', spec);
     testGit(repo, 'commit', '-q', '-m', 'spec');
     writeFileSync(spec, 'id: ZZ-1\nstatus: done\n');
-    expect(commitClosedSpec(repo, spec, 'ZZ-1')).toBeTruthy();
-    expect(git(repo, ['diff', '--cached', '--name-only']).stdout).toBe('');
-    expect(git(repo, ['status', '--porcelain']).stdout).toBe(' M docs/specs/ZZ-1-a.md');
+    expect(await commitClosedSpec(commands, repo, spec, 'ZZ-1')).toBeTruthy();
+    expect((await gitIn(repo, ['diff', '--cached', '--name-only'])).stdout).toBe('');
+    expect((await gitIn(repo, ['status', '--porcelain'])).stdout).toBe(' M docs/specs/ZZ-1-a.md');
   });
 });

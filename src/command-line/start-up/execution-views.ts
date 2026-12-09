@@ -9,6 +9,7 @@ export async function lineExecutionView(print: (line: string) => void): Promise<
 }
 
 export async function fullExecutionView(options: FullViewOptions): Promise<ExecutionViewFactory> {
-  const { terminalView } = await import('../../run-view/terminal-view.ts');
-  return terminalView(options);
+  const { terminalView } = await import('../../bridges/terminal-view/index.ts');
+  const { lineOrigin } = await import('../../adapters/progress-log-file/index.ts');
+  return terminalView({ ...options, lineOrigin });
 }

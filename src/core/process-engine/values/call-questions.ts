@@ -1,5 +1,5 @@
 import type { Redactor } from '../../../lib/secret-redaction/index.ts';
-import type { AskedQuestion, AskOwnerResult } from './owner-questions.ts';
+import type { AskedQuestion, AskHumanResult } from './human-questions.ts';
 import type { ToolCall } from './tool-calls.ts';
 
 const SHOWN_INPUT = 120;
@@ -17,9 +17,9 @@ export function shownInput(input: Readonly<Record<string, unknown>>, redactor: P
 }
 
 export function callQuestion(id: string, call: ToolCall, redactor: Pick<Redactor, 'redact'>): AskedQuestion {
-  return { id, options: [ALLOW_OPTION, DENY_OPTION], recommended: DENY_OPTION.key, ownerText: `${call.name}: ${shownInput(call.input, redactor)}` };
+  return { id, options: [ALLOW_OPTION, DENY_OPTION], recommended: DENY_OPTION.key, humanText: `${call.name}: ${shownInput(call.input, redactor)}` };
 }
 
-export function humanAllows(result: AskOwnerResult): boolean {
+export function humanAllows(result: AskHumanResult): boolean {
   return result.kind === 'answered' && result.answers[0]?.key === ALLOW_OPTION.key;
 }

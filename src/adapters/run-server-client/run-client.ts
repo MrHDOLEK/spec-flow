@@ -1,6 +1,6 @@
-import { type AnswerResult, LINE_TAKEN, type RunRequestBody, type PromptAnswer, type ViewEvent } from '../../core/process-engine/values/index.ts';
+import { type AnswerResult, LINE_TAKEN, type StartRequestBody, type PromptAnswer, type ViewEvent } from '../../core/process-engine/values/index.ts';
 import type { ExecutionView, ExecutionViewFactory } from '../../core/process-engine/io/index.ts';
-import { isModeSwitchLine } from '../../processes/spec-flow/values/index.ts';
+import { isModeSwitchLine, withEngineKeys } from '../../processes/spec-flow/values/index.ts';
 import { isLocalHost, notLocal, urlHost } from './local-hosts.ts';
 
 const EVENT_END = '\n\n';
@@ -44,7 +44,7 @@ const ANSWER_LINES: Record<Exclude<AnswerResult['kind'], 'taken' | 'refused'>, s
 };
 
 function viewEvent(data: string): ViewEvent {
-  const event = JSON.parse(data) as ViewEvent;
+  const event = withEngineKeys(JSON.parse(data)) as ViewEvent;
   if (event.kind === 'row' && typeof event.row.lastEventAt === 'string') event.row.lastEventAt = new Date(event.row.lastEventAt);
   return event;
 }
@@ -102,9 +102,10 @@ export class RunClient {
     return ((await response.json()) as { reply: string }).reply;
   }
 
-  async start(request: RunRequestBody): Promise<StartedRun> {
+  async start(request: StartRequestBody): Promise<StartedRun> {
+    const { subject, ...choice } = request;
     const created = (await (await this.#call(`${this.#options.paths.workflow}/create-run`, { method: 'POST', body: {} })).json()) as { runId: string };
-    const answer = this.#call(`${this.#options.paths.workflow}/start-async?runId=${encodeURIComponent(created.runId)}`, { method: 'POST', body: { inputData: request } })
+    const answer = this.#call(`${this.#options.paths.workflow}/start-async?runId=${encodeURIComponent(created.runId)}`, { method: 'POST', body: { inputData: { specId: subject, ...choice } } })
       .then(startAnswer)
       .catch((error: unknown): StartAnswer => (error instanceof ServerGone ? { kind: 'gone', message: error.message } : { kind: 'refused', message: String(error) }));
     return { runId: created.runId, answer };
@@ -137,7 +138,7 @@ export class RunClient {
   }
 }
 
-export type AttachOptions = { client: RunClient; view: ExecutionViewFactory; signal: AbortSignal; start?: RunRequestBody };
+export type AttachOptions = { client: RunClient; view: ExecutionViewFactory; signal: AbortSignal; start?: StartRequestBody };
 
 export async function attachRun(options: AttachOptions): Promise<void> {
   const { client } = options;

@@ -1,4 +1,4 @@
-import type { HandOffNotes } from '../io/index.ts';
+import type { HandOffDocuments } from '../io/index.ts';
 import type { Redactor } from '../../../lib/secret-redaction/index.ts';
 import { headingBlocks, sectionOf } from '../../../lib/markdown-sections/index.ts';
 
@@ -24,14 +24,14 @@ function withHandOff(work: string, heading: string, text: string): string {
   return kept.map((lines) => lines.join('\n').trim()).join('\n\n');
 }
 
-export async function writeHandOff(notes: HandOffNotes, redactor: Redactor, form: HandOffForm, write: HandOffWrite): Promise<string> {
+export async function writeHandOff(notes: HandOffDocuments, redactor: Redactor, form: HandOffForm, write: HandOffWrite): Promise<string> {
   const text = redactor.redact(write.text).trim();
   const refusal = handOffRefusal(text);
   if (refusal) return refusal;
   await notes.locked(write.document, async () => {
-    const work = sectionOf((await notes.noteText(write.document)) ?? '', form.section).join('\n').trim();
+    const work = sectionOf((await notes.documentText(write.document)) ?? '', form.section).join('\n').trim();
     await notes.setSection(write.document, form.section, withHandOff(work, form.heading(write.name), text));
   });
-  await notes.noteLog(write.document, form.writtenLine(write.name));
+  await notes.documentLog(write.document, form.writtenLine(write.name));
   return HAND_OFF_ACCEPTED;
 }

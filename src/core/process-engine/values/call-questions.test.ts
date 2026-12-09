@@ -11,6 +11,6 @@ describe('call questions', () => {
 
     const question = callQuestion('t1', call, new SecretRedactor());
 
-    expect(question.ownerText).toBe(`Bash: echo [secret: ghp_] ${'x'.repeat(SHOWN_LENGTH - 'echo [secret: ghp_] '.length)}`);
+    expect(question.humanText).toBe(`Bash: echo [secret: ghp_] ${'x'.repeat(SHOWN_LENGTH - 'echo [secret: ghp_] '.length)}`);
   });
 });

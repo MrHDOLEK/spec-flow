@@ -2,20 +2,24 @@ import { mkdtempSync, readFileSync, realpathSync, renameSync, symlinkSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { policyPlace } from '../../actor-callbacks/callback-run.fixture.ts';
-import { developerProfile, launchPolicy } from '../../actor-profiles/launch-policy.fixture.ts';
-import { suspendLine, type Suspension } from '../../run-stops/named-stops.ts';
-import { FLOW_SERVER_NAME } from '../../processes/spec-flow/values/index.ts';
-import { BROWSER_SERVER_NAME, type ActorProfile, type Effort } from '../../core/process-engine/values/index.ts';
-import type { ActorStep } from '../../actor-launch/actor-launch.ts';
-import { answering, type FakeRun, fakeRun, meteredObservation, step } from '../../actor-launch/launch-run.fixture.ts';
-import { launchActor } from '../../actor-launch/runner-choice.ts';
-import { inputHash } from '../../actor-callbacks/owner-permission.ts';
-import { claudeHome } from '../../actor-profiles/claude-home.fixture.ts';
+import { policyPlace } from '../call-target-facts/call-policy.fixture.ts';
+import { developerProfile, launchPolicy } from './launch-policy.fixture.ts';
+import { FLOW_SERVER_NAME, suspendLine, type Suspension } from '../../processes/spec-flow/values/index.ts';
+import { BROWSER_SERVER_NAME, type AgentProfile, type Effort } from '../../core/process-engine/values/index.ts';
+import { answering, type FakeRun, fakeRun, launchActor, meteredObservation, step } from './launch-run.fixture.ts';
+import { inputHash } from '../../core/process-engine/operators/index.ts';
+import { claudeHome } from './claude-home.fixture.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
 import { actorEnvironment, actorModel, actorSdkOptions, permissionGate, StallTimer, type StreamEvent, usageLimitSuspension } from './index.ts';
 import { stubBox } from './stub-claude.fixture.ts';
+import { type ClaudeAccounts, launchAccounts } from '../agent-accounts/index.ts';
+import type { LaunchStep } from './launch-run.fixture.ts';
+import type { RunLaunchPolicy } from './launch-policy.fixture.ts';
+
+function accountsIn(policy: RunLaunchPolicy, accounts: ClaudeAccounts) {
+  return launchAccounts(accounts, { home: policy.home, defaultHome: policy.claudeHome });
+}
 
 function launchLines(run: FakeRun): string[] {
   return readFileSync(run.launchLog.path, 'utf8').trimEnd().split('\n');
@@ -59,7 +63,7 @@ describe('launch', { timeout: PROCESS_TEST_MS }, () => {
     const run = fakeRun('/Users/someone/.local/bin/claude', answering('allow'));
     const options = actorSdkOptions(run, step('/tmp', 'session-7'), {});
     expect(options.pathToClaudeCodeExecutable).toBe('/Users/someone/.local/bin/claude');
-    expect(options.settings).toEqual({ disableAllHooks: true });
+    expect(options.settings).toEqual({ disableAllHooks: true, attribution: { commit: '', pr: '', sessionUrl: false }, includeGitInstructions: false });
     expect(options.permissionMode).toBe('default');
     expect(options.resume).toBe('session-7');
     expect(options.env?.SPEC_VAULT_KEY).toBeUndefined();
@@ -73,10 +77,22 @@ describe('launch', { timeout: PROCESS_TEST_MS }, () => {
     expect([boundary.permissionMode, boundary.allowDangerouslySkipPermissions]).toEqual(['bypassPermissions', true]);
   });
 
+  it("launch: the request's skills reach the options, and the run's mode keeps the launch level", () => {
+    const run = fakeRun('/Users/someone/.local/bin/claude', answering('allow'));
+
+    const options = actorSdkOptions({ ...run, permissionMode: () => 'boundary' }, step('/tmp'), { request: { skills: ['spec-flow'] } });
+
+    expect({ skills: options.skills, permissionMode: options.permissionMode, bypass: options.allowDangerouslySkipPermissions }).toEqual({
+      skills: ['spec-flow'],
+      permissionMode: 'bypassPermissions',
+      bypass: true,
+    });
+  });
+
   it('launch: model from the profile', async () => {
-    const chosen = (model?: string, effort?: Effort): ActorProfile => ({ ...developerProfile(), credentials: {}, ...(model ? { model } : {}), ...(effort ? { effort } : {}) });
-    const bare: ActorProfile = { ...chosen(), model: undefined, effort: undefined };
-    const picked = (profile: ActorProfile, owner: string, noteActor: string, role: ActorStep['role']) => {
+    const chosen = (model?: string, effort?: Effort): AgentProfile => ({ ...developerProfile(), credentials: {}, ...(model ? { model } : {}), ...(effort ? { effort } : {}) });
+    const bare: AgentProfile = { ...chosen(), model: undefined, effort: undefined };
+    const picked = (profile: AgentProfile, owner: string, noteActor: string, role: LaunchStep['role']) => {
       const options = actorModel(profile, { noteActor, role });
       return `${owner}: ${options.model ?? 'default'} ${options.effort ?? 'default'}`;
     };
@@ -261,7 +277,7 @@ describe('launch', { timeout: PROCESS_TEST_MS }, () => {
     const homes: Record<string, string> = { default: '/Users/someone/.claude', work };
     Object.assign(run, {
       policy,
-      accounts: (name: string) => (homes[name] ? { name, home: homes[name] } : { refused: `no account ${name}` }),
+      accounts: accountsIn(policy, (name) => (homes[name] ? { name, home: homes[name] } : { refused: `no account ${name}` })),
     });
     const outcome = await launchActor(run, step(box.folder));
     expect(outcome).toMatchObject({ kind: 'suspended', suspension: { stop: 'usage-limit' } });
@@ -287,7 +303,8 @@ describe('launch', { timeout: PROCESS_TEST_MS }, () => {
     const linked = join(mkdtempSync(join(tmpdir(), 'spec-run-linked-')), 'settings.json');
     renameSync(join(work, 'settings.json'), linked);
     symlinkSync(linked, join(work, 'settings.json'));
-    Object.assign(run, { policy: launchPolicy(policyPlace(), () => profile), accounts: (name: string) => ({ name, home: work }) });
+    const policy = launchPolicy(policyPlace(), () => profile);
+    Object.assign(run, { policy, accounts: accountsIn(policy, (name) => ({ name, home: work })) });
     await launchActor(run, step(box.folder));
     const argv = JSON.stringify(box.entries()[0]?.argv);
     expect(argv).toContain(join(work, '.claude.json'));
@@ -311,7 +328,7 @@ describe('launch', { timeout: PROCESS_TEST_MS }, () => {
       }
     }
     const browsers = new SeenBrowsers();
-    Object.assign(run, { browsers, policy: launchPolicy(policyPlace(), () => ({ ...developerProfile(), actor: 'researcher', mcpServers: [BROWSER_SERVER_NAME], browser: { hosts: [] } })) });
+    Object.assign(run, { browsers, policy: launchPolicy(policyPlace(), () => ({ ...developerProfile(), name: 'researcher', toolServers: [BROWSER_SERVER_NAME], browser: { hosts: [] } })) });
     await launchActor(run, { ...step(box.folder), owner: 'researcher', noteActor: 'researcher' });
     expect([added, closed, browsers.size]).toEqual([1, 1, 0]);
   });

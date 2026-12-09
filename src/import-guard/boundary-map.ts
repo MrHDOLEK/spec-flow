@@ -106,8 +106,6 @@ export const PACKAGES: readonly PackageRow[] = [
 
 export const ENTRY_FILES = ['src/cli.ts', 'src/mastra/index.ts'] as const;
 
-export const LEGACY_ENGINE = 'src/mastra/workflows';
-
 export const START_UP = `${ROOTS.commandLine}/start-up`;
 
 export type Place = { readonly path: string; readonly reason: string; readonly fileNames?: string };
@@ -119,7 +117,6 @@ export const OUTSIDE_PLACES: readonly Place[] = [
   { path: 'src/cli.ts', reason: 'the entry file of the launcher' },
   { path: 'src/mastra/index.ts', reason: 'the entry file of the workflow tool' },
   { path: 'src', fileNames: '[^/]+\\.(test|fixture|setup)\\.ts', reason: 'the tests of the entry files and the set-up of the test run' },
-  { path: LEGACY_ENGINE, reason: 'the legacy engine, until slice 13 empties it' },
   { path: 'scripts', reason: 'one-time and install tools' },
   { path: 'bin', reason: 'the launcher and its tests' },
 ];
@@ -192,40 +189,16 @@ export type LegacyUnit = {
   readonly path: string;
   readonly layer?: LegacyLayer;
   readonly mayNotImport?: readonly string[];
-  readonly importsNoUnit?: boolean;
 };
 
 export const LEGACY_UNITS: readonly LegacyUnit[] = [
   { path: 'src/cli.ts', layer: 1 },
   { path: 'src/machine-setup', layer: 1, mayNotImport: ['src/cli.ts'] },
   { path: 'src/mastra/index.ts', layer: 1, mayNotImport: ['src/cli.ts'] },
-  { path: 'src/mastra/run-wiring.ts', layer: 1, mayNotImport: ['src/cli.ts', 'src/mastra/index.ts'] },
-  { path: 'src/mastra/store-path.ts', layer: 1, mayNotImport: ['src/mastra/index.ts', 'src/mastra/run-wiring.ts'] },
   { path: 'src/mastra' },
-  { path: LEGACY_ENGINE, layer: 2 },
-  { path: 'src/actor-launch', layer: 3 },
-  { path: 'src/actor-callbacks', layer: 3 },
-  { path: 'src/actor-profiles', layer: 3 },
-  { path: 'src/actor-prompts', layer: 3 },
-  { path: 'src/mastra-agent-runner', layer: 3 },
-  { path: 'src/owner-prompts', layer: 3, mayNotImport: ['src/actor-launch'] },
-  { path: 'src/flow-order', layer: 3, mayNotImport: ['src/loop-limits'] },
-  { path: 'src/loop-limits', layer: 3 },
-  { path: 'src/context-meter', layer: 3 },
-  { path: 'src/context-hand-off', layer: 3 },
-  { path: 'src/run-progress', layer: 3 },
-  { path: 'src/run-view', layer: 3 },
-  { path: 'src/run-telemetry', layer: 3 },
-  { path: 'src/actor-operations', layer: 4 },
-  { path: 'src/flow-record', layer: 5, mayNotImport: ['src/board', 'src/worktrees'] },
-  { path: 'src/board', layer: 5, mayNotImport: ['src/worktrees'] },
-  { path: 'src/worktrees', layer: 5 },
-  { path: 'src/run-stops', layer: 7 },
-  { path: 'src/actor-stream', layer: 7, mayNotImport: ['src/actor-transcript'] },
-  { path: 'src/actor-transcript', layer: 7 },
+  { path: 'src/flow-record' },
+  { path: 'src/worktrees' },
 ];
-
-export const FORBIDDEN_FOLDER_EDGE: DeclaredEdge = { from: 'src/actor-callbacks', to: 'src/actor-profiles' };
 
 export const PROCESS_WORDS = [
   'spec',
@@ -290,7 +263,7 @@ export const NAME_RULES: readonly NameRule[] = [
 
 export const STATE_WRITE_ROOTS = ['state', 'snapshot', 'execution'] as const;
 
-export const STATE_WRITE_SCOPE: readonly string[] = [...Object.values(ROOTS), LEGACY_ENGINE];
+export const STATE_WRITE_SCOPE: readonly string[] = Object.values(ROOTS);
 
 export const HERITAGE_SCOPE: readonly string[] = ['src'];
 

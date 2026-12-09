@@ -2052,55 +2052,6 @@
         "postmortem"
       ],
       "additionalProperties": false
-    },
-    "engine": {
-      "type": "object",
-      "properties": {
-        "operators": {
-          "type": "object",
-          "properties": {
-            "routedSteps": {
-              "type": "string",
-              "enum": [
-                "legacy",
-                "engine"
-              ]
-            },
-            "agentTurn": {
-              "type": "string",
-              "enum": [
-                "legacy",
-                "engine"
-              ]
-            },
-            "parallelSteps": {
-              "type": "string",
-              "enum": [
-                "legacy",
-                "engine"
-              ]
-            },
-            "humanGate": {
-              "type": "string",
-              "enum": [
-                "legacy",
-                "engine"
-              ]
-            }
-          },
-          "required": [
-            "routedSteps",
-            "agentTurn",
-            "parallelSteps",
-            "humanGate"
-          ],
-          "additionalProperties": false
-        }
-      },
-      "required": [
-        "operators"
-      ],
-      "additionalProperties": false
     }
   },
   "required": [
@@ -2118,8 +2069,7 @@
     "permissions",
     "environment",
     "rules",
-    "actors",
-    "engine"
+    "actors"
   ],
   "additionalProperties": false
 }

@@ -2,8 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
-import { placeHoldsReal } from '../../actor-callbacks/input-paths.ts';
-import { gitLines, gitRead } from '../../actor-callbacks/git-read.ts';
+import type { CallFactsReader, CallJudge } from '../../processes/spec-flow/values/index.ts';
 import type { Environment } from '../../lib/child-environment/index.ts';
 import { RUN_SIDE_COMMANDS } from './agent-tool-rules.ts';
 
@@ -29,18 +28,18 @@ export type RunSideAnswer = { code: number; output: string };
 
 const run = promisify(execFile);
 
-export function globalHooksPath(home: string, cwd: string): string {
-  return gitRead(cwd, ['config', '--global', '--type=path', '--get', 'core.hooksPath'], { HOME: home }) || NO_HOOKS;
+export function globalHooksPath(facts: CallFactsReader, home: string, cwd: string): string {
+  return facts.gitText(cwd, ['config', '--global', '--type=path', '--get', 'core.hooksPath'], { HOME: home }) || NO_HOOKS;
 }
 
-export function configuredRemotes(worktree: string): string[] {
-  return gitLines(worktree, ['remote']);
+export function configuredRemotes(facts: CallFactsReader, worktree: string): string[] {
+  return (facts.gitText(worktree, ['remote']) ?? '').split('\n').filter((line) => line !== '');
 }
 
-export function recordedGitDir(worktree: string, commonFolder: string): string | { refused: string } {
-  const gitDir = gitRead(worktree, ['rev-parse', '--absolute-git-dir']);
+export function recordedGitDir(facts: CallFactsReader, holdsReal: CallJudge['holdsReal'], worktree: string, commonFolder: string): string | { refused: string } {
+  const gitDir = facts.gitText(worktree, ['rev-parse', '--absolute-git-dir']);
   if (gitDir === undefined) return { refused: `${worktree} is not a git worktree` };
-  if (!placeHoldsReal(commonFolder, gitDir)) return { refused: `the git folder of ${worktree}, ${gitDir}, lies outside ${commonFolder}` };
+  if (!holdsReal(commonFolder, gitDir)) return { refused: `the git folder of ${worktree}, ${gitDir}, lies outside ${commonFolder}` };
   return gitDir;
 }
 

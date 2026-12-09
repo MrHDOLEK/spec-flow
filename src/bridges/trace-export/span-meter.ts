@@ -1,5 +1,5 @@
 import { type AnySpan, type MetricsContext, type SpanOutputProcessor, SpanType } from '@mastra/core/observability';
-import type { RunMeterEvent } from '../../core/process-engine/values/index.ts';
+import type { SubjectMeterEvent } from '../../core/process-engine/values/index.ts';
 
 export const AGENT_ID_PREFIX = 'spec-run-';
 
@@ -28,7 +28,7 @@ function runKeyOf(span: AnySpan, subjectKey: string): string | undefined {
 export class SpanMeter implements SpanOutputProcessor {
   readonly name = 'spec-run-span-meter';
   readonly #subjectKey: string;
-  readonly #latest = new Map<string, RunMeterEvent>();
+  readonly #latest = new Map<string, SubjectMeterEvent>();
   #metrics: MetricsSource = () => undefined;
 
   constructor(subjectKey: string) {
@@ -39,9 +39,9 @@ export class SpanMeter implements SpanOutputProcessor {
     this.#metrics = source;
   }
 
-  readonly record = (event: RunMeterEvent): void => {
-    this.#latest.set(runKey(event.specId, event.owner), event);
-    const labels: Record<string, string> = { specId: event.specId, actor: event.actor, ...(event.slice ? { slice: event.slice } : {}) };
+  readonly record = (event: SubjectMeterEvent): void => {
+    this.#latest.set(runKey(event.subject, event.agentKey), event);
+    const labels: Record<string, string> = { specId: event.subject, actor: event.stage, ...(event.lane ? { slice: event.lane } : {}) };
     this.#metrics()?.emit(CONTEXT_METRIC, event.usedTokens, labels);
   };
 

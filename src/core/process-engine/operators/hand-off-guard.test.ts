@@ -6,7 +6,7 @@ const SERVED_WRITE_HAND_OFF = `mcp__tools__${WRITE_HAND_OFF}`;
 const SERVED_OTHER_TOOL = 'mcp__tools__read_page';
 
 function reading(usedTokens: number, limitTokens = 160_000): MeterEvent {
-  return { at: new Date(0), owner: 'writer', actor: 'writer', usedTokens, limitTokens, windowTokens: 200_000, atLimit: usedTokens >= limitTokens };
+  return { at: new Date(0), agentKey: 'writer', stage: 'writer', usedTokens, limitTokens, windowTokens: 200_000, atLimit: usedTokens >= limitTokens };
 }
 
 function guard(settings: Partial<HandOffSettings> = {}): HandOffGuard {

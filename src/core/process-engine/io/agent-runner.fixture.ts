@@ -1,4 +1,4 @@
-import type { AskedQuestion, AskOwnerResult, CallMoment, CallVerdict, ToolCall, ToolCallKind, TurnEnd } from '../values/index.ts';
+import type { AskedQuestion, AskHumanResult, CallMoment, CallVerdict, ToolCall, ToolCallKind, TurnEnd } from '../values/index.ts';
 import { turnStopOf } from '../values/index.ts';
 import type { AgentRunner, RunnerAbilities, RunnerCheck, RunnerVerdict, SpanParent, TurnHost, TurnRequest } from './index.ts';
 
@@ -90,7 +90,7 @@ export class RecordingTurnHost implements TurnHost {
     return end;
   }
 
-  async askHuman(questions: readonly AskedQuestion[]): Promise<AskOwnerResult> {
+  async askHuman(questions: readonly AskedQuestion[]): Promise<AskHumanResult> {
     this.asked.push(questions);
     return { kind: 'away', ids: questions.map((question) => question.id), reply: 'nobody answers a recording host' };
   }

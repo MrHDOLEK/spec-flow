@@ -2,13 +2,14 @@ import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { SystemClock } from '../../lib/clock/index.ts';
 import { hangupHandler } from '../../core/process-engine/runtime/index.ts';
-import { PromptQueue, type OwnerTerminal } from '../../owner-prompts/prompt-queue.ts';
+import { PromptQueue } from '../../processes/spec-flow/operators/index.ts';
+import type { HumanChannel } from '../../core/process-engine/io/index.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { actorEnvironment } from './actor-environment.ts';
 import { ActorProcesses } from './actor-processes.ts';
 import { stubBox } from './stub-claude.fixture.ts';
 
-function neverAnswering(): OwnerTerminal {
+function neverAnswering(): HumanChannel {
   return {
     present: true,
     close: () => {},
@@ -81,7 +82,7 @@ describe('launch', { timeout: PROCESS_TEST_MS }, () => {
     const exits: number[] = [];
     await hangupHandler({
       clock: new SystemClock(),
-      queue: new PromptQueue({ terminal: neverAnswering(), permissionMinutes: 10 }),
+      queue: new PromptQueue({ clock: new SystemClock(), terminal: neverAnswering(), permissionMinutes: 10 }),
       endChildren: async () => {
         await processes.endAll(3000);
       },

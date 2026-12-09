@@ -7,13 +7,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { SERVE_TOKEN_NAME } from '../../adapters/run-server-client/index.ts';
 import { configureFilePath } from '../../adapters/secret-store/index.ts';
 import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
-import type { RunRequest } from '../../mastra/workflows/run-session.ts';
-import { MemoryRunStore, newSnapshot } from '../../mastra/workflows/run-store.ts';
+import type { RunRequest } from '../../processes/spec-flow/api/index.ts';
 import { AUTONOMY } from '../../processes/spec-flow/values/index.ts';
 import { WORKFLOW_PATH } from '../start-up/index.ts';
 import { type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { command as resume } from './resume.ts';
 import { command as start } from './start.ts';
+import { memoryRunStore } from '../../processes/spec-flow/storage/run-store.fixture.ts';
+import { freshSnapshot } from '../../run-continuity/run-snapshots.fixture.ts';
+import { standInClaims } from '../../run-continuity/run-claims.fixture.ts';
 
 const SERVE_TOKEN = 'dummy-start-token-3b7d20';
 
@@ -30,11 +32,12 @@ function startPlace() {
   folders.push(folder);
   mkdirSync(join(folder, 'docs', 'specs'), { recursive: true });
   writeFileSync(join(folder, 'docs', 'specs', 'ZZ-1-print-the-date.md'), '---\nid: ZZ-1\n---\n');
-  const store = new MemoryRunStore();
+  const store = memoryRunStore();
   const requests: RunRequest[] = [];
   const err: string[] = [];
   const deps: CliDeps = {
     store: () => store,
+    claims: () => standInClaims(tmpdir()),
     flow: {
       record: async () => {
         throw new Error('not used');
@@ -102,6 +105,7 @@ function servedStartDeps(): CliDeps {
   };
   return {
     store: unused,
+    claims: unused,
     flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused },
     runSpec: unused,
     serveSession: unused,
@@ -139,7 +143,7 @@ describe('start and resume', () => {
       'ZZ-404: no spec with this ID',
     ]);
     expect(await start.run(['ZZ-1'], deps)).toBe(EXIT.done);
-    await store.put({ ...newSnapshot('ZZ-404', false), status: 'suspended' });
+    await store.save({ ...freshSnapshot('ZZ-404', false), status: 'suspended' });
     expect(await resume.run(['ZZ-404'], deps)).toBe(EXIT.done);
     expect(requests.map((request) => request.specId)).toEqual(['ZZ-1', 'ZZ-404']);
   });

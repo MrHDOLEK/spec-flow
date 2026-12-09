@@ -6,14 +6,14 @@ import { markdownTable } from '../lib/markdown-sections/index.ts';
 import { openNote } from '../processes/spec-flow/io/index.ts';
 import { type ScratchFlow, scratchFlow } from './scratch-flow.fixture.ts';
 import { type ActorContext, actorContextFor, actorOperations, actorOperationsFor, actorTools, type SessionContext, sessionOperations } from '../processes/spec-flow/api/index.ts';
-import type { ActorRole } from '../actor-launch/actor-launch.ts';
-import { ASK_REFUSALS } from '../actor-callbacks/owner-permission.ts';
-import { BRIEFS_FOLDER, briefPath, namedTools } from '../actor-operations/brief-files.ts';
+import { ASK_REFUSALS } from '../processes/spec-flow/values/index.ts';
+import { BRIEFS_FOLDER, briefPath, namedTools } from '../adapters/prompt-files/index.ts';
 import { ACTOR_NAMES, notePath, type OwnerQuestion, type Spec } from '../processes/spec-flow/values/index.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
 import { writeHandOff } from '../core/process-engine/operators/index.ts';
 import { HAND_OFF_FORM } from '../processes/spec-flow/values/index.ts';
 import { INSTALL_ROOT } from '../lib/install-root/index.ts';
+import type { TurnRole } from '../core/process-engine/values/index.ts';
 
 const SPEC_TEXT =
   '---\nid: ZZ-1\ntitle: A test\nstep: analyst\nstatus: doing\nmode: run\nbranch: feature-x\nrepo: x\nupdated: 2000-01-01\ntags: []\n---\n<!-- spec-card -->\n\n## Log\n';
@@ -131,13 +131,13 @@ describe('operations', () => {
     for (const role of ['critic', 'slice'] as const) {
       const context = actorContextFor(
         {
-          specId: 'ZZ-1',
-          actor: 'developer',
+          subject: 'ZZ-1',
+          stage: 'developer',
           role,
           step: 'critique',
           traits: { reviewsAtEnd: false, opensPullRequest: false },
           redactor: new SecretRedactor(),
-          askOwner: async () => ({ kind: 'refused', reply: 'no' }),
+          askHuman: async () => ({ kind: 'refused', reply: 'no' }),
           stop: async () => 'stopped',
           writing: (_actor, write) => write(async () => {}),
           wrote: () => {},
@@ -152,17 +152,17 @@ describe('operations', () => {
   });
 
   it('operations: an AskUserQuestion refusal names ask_owner only to a role that is served ask_owner', () => {
-    const roles: ActorRole[] = ['actor', 'critic', 'slice', 'close', 'postmortem'];
+    const roles: TurnRole[] = ['actor', 'critic', 'slice', 'close', 'postmortem'];
     const told = roles.map((role) => {
       const context = actorContextFor(
         {
-          specId: 'ZZ-1',
-          actor: 'analyst',
+          subject: 'ZZ-1',
+          stage: 'analyst',
           role,
           step: 'work',
           traits: { reviewsAtEnd: false, opensPullRequest: false },
           redactor: new SecretRedactor(),
-          askOwner: async () => ({ kind: 'refused', reply: 'no' }),
+          askHuman: async () => ({ kind: 'refused', reply: 'no' }),
           stop: async () => 'stopped',
           writing: (_actor, write) => write(async () => {}),
           wrote: () => {},

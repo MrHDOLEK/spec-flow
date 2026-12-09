@@ -34,9 +34,9 @@ versionHistoryContract('GitVersionHistory on GuardedGit', async () => {
     repository,
     outside,
     copyPath: (branch) => join(base, `copy-${branch}`),
-    change: async (path, text) => {
-      mkdirSync(dirname(join(repository, path)), { recursive: true });
-      writeFileSync(join(repository, path), text);
+    change: async (path, text, folder = repository) => {
+      mkdirSync(dirname(join(folder, path)), { recursive: true });
+      writeFileSync(join(folder, path), text);
     },
   };
 });

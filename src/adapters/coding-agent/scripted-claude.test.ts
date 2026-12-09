@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { claudeHome } from '../../actor-profiles/claude-home.fixture.ts';
+import { claudeHome } from './claude-home.fixture.ts';
 import { installPath } from '../../lib/install-root/index.ts';
 import { ACTORS, notePath } from '../../processes/spec-flow/values/index.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';

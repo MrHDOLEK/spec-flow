@@ -1,1 +1,13 @@
 export { DEFAULT_PERMISSIONS } from './permission-defaults.ts';
+export { limitVerdict } from './loop-limits.ts';
+export { urlTargetsOf } from './profile-choice.ts';
+export { stepPlacesOf } from './step-places.ts';
+export { ownerAgentCount } from './agent-count.ts';
+export { callJudge, decideCall } from './call-decision.ts';
+export { OUTSIDE_COMMANDS } from './outside-commands.ts';
+export { bashReadOnly } from './read-only-commands.ts';
+export { launchPlan, stepProfile } from './launch-plan.ts';
+export { plannedOptions } from './planned-options.ts';
+export { claudeSecretFiles, placedProfile, policyPaths } from './profile-places.ts';
+export { fileSourceRefusal, repositorySettingsRefusal } from './launch-guards.ts';
+export { decideStop } from './stop-decision.ts';

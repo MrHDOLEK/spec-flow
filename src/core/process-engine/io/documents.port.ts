@@ -1,3 +1,5 @@
+import type { DocumentsBackendKind } from '../values/index.ts';
+
 export type DocumentCommand = 'read' | 'create' | 'delete' | 'append' | 'search' | 'files' | 'folders';
 
 export type DocumentParams = Record<string, string | true>;
@@ -12,10 +14,7 @@ export type Documents = DocumentCommands & {
   write(path: string, content: string, marker: RegExp): Promise<void>;
 };
 
-export const NOTES_BACKENDS = ['obsidian', 'folder'] as const;
-export type NotesBackendKind = (typeof NOTES_BACKENDS)[number];
-
-export type NotesBackend = DocumentCommands & { kind: NotesBackendKind };
+export type DocumentsBackend = DocumentCommands & { kind: DocumentsBackendKind };
 
 const MISSING_DOCUMENT = /^Error: .*not found/m;
 const TRAILING_NEWLINES = /\n+$/;

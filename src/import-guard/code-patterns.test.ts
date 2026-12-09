@@ -141,10 +141,10 @@ const HERITAGE_SAMPLES: readonly (SourceFile & { refused: boolean })[] = [
 ];
 
 const COMPUTED_IMPORT_SAMPLES: readonly (SourceFile & { refused: boolean })[] = [
-  { path: 'src/board/load.ts', text: 'export const load = (name: string) => import(name);', refused: true },
-  { path: 'src/board/load-template.ts', text: 'export const load = (name: string) => import(`./` + name);', refused: true },
-  { path: 'src/board/load-literal.ts', text: "export const load = () => import('./cards.ts');", refused: false },
-  { path: 'src/board/load-plain-template.ts', text: 'export const load = () => import(`./cards.ts`);', refused: false },
+  { path: 'src/worktrees/load.ts', text: 'export const load = (name: string) => import(name);', refused: true },
+  { path: 'src/worktrees/load-template.ts', text: 'export const load = (name: string) => import(`./` + name);', refused: true },
+  { path: 'src/worktrees/load-literal.ts', text: "export const load = () => import('./cards.ts');", refused: false },
+  { path: 'src/worktrees/load-plain-template.ts', text: 'export const load = () => import(`./cards.ts`);', refused: false },
 ];
 
 const RUNNER_SAMPLES: readonly (SourceFile & { refused: boolean })[] = [

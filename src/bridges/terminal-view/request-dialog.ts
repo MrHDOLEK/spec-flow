@@ -51,7 +51,7 @@ export function questionItems(question: ShownQuestion): SelectItem[] {
 }
 
 function askerOf(prompt: OpenPrompt): string {
-  return prompt.owner ? `${prompt.owner} asks ` : '';
+  return prompt.agentKey ? `${prompt.agentKey} asks ` : '';
 }
 
 class OptionList implements Component {
@@ -245,7 +245,7 @@ export class RequestDialog implements Component {
 
   #answerWords(prompt: WordsPrompt, text: string): void {
     const words = text.trim();
-    this.#answerLines.set(prompt.id, [`${prompt.owner} ${ANSWERED} ${words === '' ? GO_ON : words}`]);
+    this.#answerLines.set(prompt.id, [`${prompt.agentKey} ${ANSWERED} ${words === '' ? GO_ON : words}`]);
     this.#place.prompts.answer(prompt.id, { kind: 'words', words });
   }
 
@@ -255,7 +255,7 @@ export class RequestDialog implements Component {
     const editor = new Editor(this.#place.tui, EDITOR_THEME);
     editor.onSubmit = (text) => this.#answerWords(prompt, text);
     const hint = new FixedLine(dim(`${EDITOR_KEYS} · Enter alone or Esc lets it go on`));
-    this.#show([this.#shownText(`You interrupted ${prompt.owner}. Your words for ${prompt.owner}:`), editor, hint], editor);
+    this.#show([this.#shownText(`You interrupted ${prompt.agentKey}. Your words for ${prompt.agentKey}:`), editor, hint], editor);
   }
 
   #showPermission(prompt: PermissionPrompt): void {

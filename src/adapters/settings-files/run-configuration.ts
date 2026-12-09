@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import type { Environment } from '../../lib/child-environment/index.ts';
-import type { ActorProfile } from '../../core/process-engine/values/index.ts';
 import { modeNamed } from '../../core/process-engine/rules/index.ts';
 import { PERMISSION_MODES } from '../../processes/spec-flow/io/index.ts';
+import type { AgentProfile } from '../../core/process-engine/values/index.ts';
+import { type ActorProfile, agentProfileOf } from '../../processes/spec-flow/values/index.ts';
 import type { ActorName, RunConfiguration } from './configuration-schema.ts';
 import { type EnvironmentValue, type MergedConfiguration, mergeLayers } from './layer-merge.ts';
 import { ConfigurationError, readLayer, type YamlLayer } from './yaml-layer.ts';
@@ -121,4 +122,8 @@ export function actorProfile(configuration: RunConfiguration, actor: ActorName, 
     environment: [...new Set([...configuration.environment, ...settings.environment])],
     sandbox: { ...settings.sandbox, denyRead: [...new Set([...configuration.rules.denyRead, ...settings.sandbox.denyRead])] },
   };
+}
+
+export function agentProfile(configuration: RunConfiguration, actor: ActorName, slice?: string): AgentProfile {
+  return agentProfileOf(actorProfile(configuration, actor, slice));
 }

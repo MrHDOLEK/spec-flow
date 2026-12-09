@@ -3,21 +3,24 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ActorOutcome, LaunchRun } from '../actor-launch/actor-launch.ts';
 import { ActorProcesses } from '../adapters/coding-agent/index.ts';
 import { LaunchLog } from '../adapters/coding-agent/index.ts';
-import { type Act, scriptedLaunch } from '../mastra/workflows/actor-script.fixture.ts';
-import { type FakeFlowRecord, fakeFlowRecord } from '../mastra/workflows/flow-record.fixture.ts';
-import { QUIET_SSH_AGENTS, standInRunDeps } from '../mastra/workflows/run-deps.fixture.ts';
-import type { RunWiring } from '../mastra/workflows/run-session.ts';
-import { MemoryRunStore } from '../mastra/workflows/run-store.ts';
-import { observabilityFileBeside } from '../mastra/store-path.ts';
+import { type Act, scriptedLaunch } from './actor-script.fixture.ts';
+import { type FakeFlowRecord, fakeFlowRecord } from './flow-record.fixture.ts';
+import { QUIET_SSH_AGENTS, standInRunDeps } from './run-deps.fixture.ts';
+import { type HostedRuns, LOCAL_SCOPES, type LocalOpenedRun as OpenedRun, type LocalWiring as RunWiring } from '../command-line/start-up/index.ts';
 import { EXIT_WITHIN_MS, ExecutionRegistry, serveHangup } from '../core/process-engine/runtime/index.ts';
 import { SystemClock } from '../lib/clock/index.ts';
-import { RemoteOwnerTerminal } from '../owner-prompts/remote-owner.ts';
-import { type HostedWorkflows, hostedWorkflows } from '../bridges/workflow-host/index.ts';
+import { RemoteOwnerTerminal } from '../command-line/run-server-routes/index.ts';
+import { hostedWorkflows } from '../bridges/workflow-host/index.ts';
 import { startRunServer } from '../command-line/start-up/index.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
+import { memoryRunStore } from '../processes/spec-flow/storage/run-store.fixture.ts';
+import type { RunStore } from '../processes/spec-flow/storage/index.ts';
+import { observabilityFileBeside } from '../core/process-engine/values/index.ts';
+import { launchedRunners } from '../command-line/start-up/launched-runners.fixture.ts';
+import type { ActorOutcome } from '../processes/spec-flow/values/index.ts';
+import type { LaunchRun } from '../command-line/start-up/index.ts';
 
 const TOKEN = 'dummy-hang-up-token-7c3e19';
 const WORKFLOW = '/api/workflows/specRun';
@@ -55,8 +58,8 @@ function alive(pid: number): boolean {
 
 type ServedSpecs = {
   folder: string;
-  store: MemoryRunStore;
-  served: HostedWorkflows;
+  store: RunStore;
+  served: HostedRuns;
   children: Map<string, number>;
   start(specId: string): Promise<{ ended: Promise<unknown> }>;
 };
@@ -74,7 +77,7 @@ function holdsAChild(children: Map<string, number>) {
 async function servedSpecs(): Promise<ServedSpecs> {
   const folder = mkdtempSync(join(tmpdir(), 'spec-run-served-hang-up-'));
   const redactor = new SecretRedactor();
-  const store = new MemoryRunStore();
+  const store = memoryRunStore();
   const children = new Map<string, number>();
   const records = new Map<string, FakeFlowRecord>(SPECS.map((id) => [id, fakeFlowRecord(id)]));
   const runs = new Map<string, LaunchRun>();
@@ -99,16 +102,16 @@ async function servedSpecs(): Promise<ServedSpecs> {
     progress: () => ({ event: () => {}, hold: () => {}, release: () => {} }),
     today: () => '2026-12-07',
     record: async (specId) => records.get(specId) as FakeFlowRecord,
-    launch: (run, step) => {
+    runners: launchedRunners((run, step, host) => {
       runs.set(run.specId, run);
       const launch = launchers.get(run.specId);
       if (!launch) throw new Error(`no record for ${run.specId}`);
-      return launch(run, step);
-    },
-    worktrees: () => ({ ensure: async (slice) => join(folder, slice), removeJoined: (slices) => ({ removed: slices, kept: [] }) }),
+      return launch(run, step, host);
+    }),
+    worktrees: () => ({ ensure: async (slice) => join(folder, slice), removeJoined: async (slices) => ({ removed: slices, kept: [] }) }),
     specText: async (facts) => records.get(facts.id)?.specText() ?? '',
   };
-  const served = hostedWorkflows({ registry: new ExecutionRegistry(), humanChannels: (specId) => new RemoteOwnerTerminal({ specId, questionMinutes: 10 }), parts: () => ({ sshAgents: QUIET_SSH_AGENTS, processes: new ActorProcesses() }) });
+  const served = hostedWorkflows({ scopes: LOCAL_SCOPES, registry: new ExecutionRegistry<undefined, OpenedRun>(), humanChannels: (specId) => new RemoteOwnerTerminal({ specId, questionMinutes: 10 }), parts: () => ({ sshAgents: QUIET_SSH_AGENTS, processes: new ActorProcesses() }) });
   const server = await startRunServer({
     token: TOKEN,
     host: '127.0.0.1',

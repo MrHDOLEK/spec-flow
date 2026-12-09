@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { accessSync, constants } from 'node:fs';
-import { homedir, userInfo } from 'node:os';
+import { userInfo } from 'node:os';
 import { delimiter, join } from 'node:path';
 import type { Environment } from '../lib/child-environment/index.ts';
 import { INSTALL_ROOT } from '../lib/install-root/index.ts';
@@ -54,9 +54,9 @@ export function lastLine(output: string): string {
   return output.trim().split('\n').at(-1) ?? '';
 }
 
-export function processMachineContext(env: Environment, print: (line: string) => void): MachineContext {
+export function processMachineContext(env: Environment, print: (line: string) => void, home: string): MachineContext {
   return {
-    home: env.HOME ?? homedir(),
+    home,
     repository: env.SPEC_RUN_REPOSITORY ?? TOOL_REPOSITORY,
     env,
     nodeVersion: process.version,

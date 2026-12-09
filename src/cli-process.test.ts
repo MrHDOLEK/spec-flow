@@ -4,8 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { sdkExpectedCliVersion } from './adapters/coding-agent/index.ts';
-import { specRunMastra } from './mastra/spec-run-mastra.ts';
-import { observabilityFileBeside, storeUrl } from './mastra/store-path.ts';
+import { hostMastra, planWorkflow } from './bridges/workflow-host/index.ts';
+import { FIXED_SECRET_NAMES } from './adapters/secret-store/index.ts';
+import { physicalPlan } from './core/process-engine/api/index.ts';
+import { SPEC_RUN_STEPS } from './processes/spec-flow/api/index.ts';
+import { specFlow } from './processes/spec-flow/dsl/index.ts';
+import { observabilityFileBeside } from './core/process-engine/values/index.ts';
+import { runStatePlaces } from './processes/spec-flow/values/index.ts';
 
 const CLI = join(import.meta.dirname, 'cli.ts');
 const folders: string[] = [];
@@ -33,8 +38,8 @@ describe('cli process', () => {
     const place = scratchHome();
     const ran = spawnSync(process.execPath, [CLI, 'start', 'ZZ-9'], { cwd: place.repo, env: place.env, encoding: 'utf8', timeout: 60_000 });
     expect(ran.status).not.toBe(0);
-    const url = storeUrl(place.home);
-    const reader = specRunMastra(url, undefined, { observabilityFile: observabilityFileBeside(url) });
+    const url = runStatePlaces(place.home).storeUrl;
+    const reader = hostMastra(url, { specRun: planWorkflow(physicalPlan(specFlow), SPEC_RUN_STEPS) }, { secretNames: FIXED_SECRET_NAMES, observabilityFile: observabilityFileBeside(url) });
     try {
       const store = await reader.getStorage()?.getStore('observability');
       if (!store) throw new Error('no observability store');

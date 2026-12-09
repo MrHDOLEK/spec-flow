@@ -1,14 +1,16 @@
 import type { CommandShape } from '../../lib/command-help/index.ts';
 import type { FlowParts } from '../start-up/index.ts';
-import type { EngineResult } from '../../mastra/workflows/run-engine.ts';
-import type { RunRequest } from '../../mastra/workflows/run-session.ts';
-import type { RunStore } from '../../mastra/workflows/run-store.ts';
+import type { EngineResult } from '../../core/process-engine/api/index.ts';
+import type { RunRequest } from '../../processes/spec-flow/api/index.ts';
+import type { RunClaims } from '../start-up/index.ts';
+import type { RunStore } from '../../processes/spec-flow/api/index.ts';
 import type { Redactor } from '../../lib/secret-redaction/index.ts';
 
 export { UsageError } from '../../lib/command-help/index.ts';
 
 export type CliDeps = {
   store(): RunStore;
+  claims(): RunClaims;
   flow: FlowParts;
   runSpec(request: RunRequest): Promise<EngineResult>;
   serveSession(): Promise<number>;

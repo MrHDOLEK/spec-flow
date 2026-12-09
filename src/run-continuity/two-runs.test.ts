@@ -6,13 +6,19 @@ import { Mastra } from '@mastra/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ActorProcesses } from '../adapters/coding-agent/index.ts';
 import { LaunchLog } from '../adapters/coding-agent/index.ts';
-import { ended, type Script, ScriptedTerminal, scriptedLaunch } from '../mastra/workflows/actor-script.fixture.ts';
-import { type FakeFlowRecord, fakeFlowRecord } from '../mastra/workflows/flow-record.fixture.ts';
-import { QUIET_SSH_AGENTS, standInRunDeps } from '../mastra/workflows/run-deps.fixture.ts';
-import type { RunWiring } from '../mastra/workflows/run-session.ts';
-import { MemoryRunStore, type RunSnapshot, type RunStore } from '../mastra/workflows/run-store.ts';
-import { specRun, useRunWiring } from '../bridges/workflow-host/index.ts';
+import { ended, type Script, ScriptedTerminal, scriptedLaunch } from './actor-script.fixture.ts';
+import { type FakeFlowRecord, fakeFlowRecord } from './flow-record.fixture.ts';
+import { QUIET_SSH_AGENTS, standInRunDeps } from './run-deps.fixture.ts';
+import { localRunHost, type LocalWiring as RunWiring } from '../command-line/start-up/index.ts';
+import { useHost } from '../bridges/workflow-host/index.ts';
+import { specRunWorkflows } from '../command-line/start-up/index.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
+import { memoryRunStore } from '../processes/spec-flow/storage/run-store.fixture.ts';
+import type { RunSnapshot } from '../processes/spec-flow/values/index.ts';
+import type { RunStore } from '../processes/spec-flow/storage/index.ts';
+import { launchedRunners } from '../command-line/start-up/launched-runners.fixture.ts';
+
+const { specRun } = await specRunWorkflows();
 
 const folders: string[] = [];
 
@@ -36,7 +42,7 @@ function meetingPoint(count: number): () => Promise<void> {
 }
 
 class ObservedStore implements RunStore {
-  readonly #inner = new MemoryRunStore();
+  readonly #inner = memoryRunStore();
   onPut: (snapshot: RunSnapshot) => void = () => {};
   beforeLatest: () => Promise<void> = async () => {};
 
@@ -45,13 +51,13 @@ class ObservedStore implements RunStore {
     return this.#inner.latest(specId);
   }
 
-  async put(snapshot: RunSnapshot): Promise<void> {
+  async save(snapshot: RunSnapshot): Promise<void> {
     this.onPut(snapshot);
-    await this.#inner.put(snapshot);
+    await this.#inner.save(snapshot);
   }
 
-  bySpec(): Promise<RunSnapshot[]> {
-    return this.#inner.bySpec();
+  every(): Promise<readonly RunSnapshot[]> {
+    return this.#inner.every();
   }
 }
 
@@ -79,15 +85,15 @@ function inProcessRuns(records: FakeFlowRecord[], store: RunStore, scripts: Spec
     progress: () => ({ event: () => {}, hold: () => {}, release: () => {} }),
     today: () => '2026-12-07',
     record: async (specId) => bySpec.get(specId) as FakeFlowRecord,
-    launch: (run, step) => {
+    runners: launchedRunners((run, step, host) => {
       const launch = launchers.get(run.specId);
       if (!launch) throw new Error(`no record for ${run.specId}`);
-      return launch(run, step);
-    },
-    worktrees: () => ({ ensure: async (slice) => join(folder, slice), removeJoined: (slices) => ({ removed: slices, kept: [] }) }),
+      return launch(run, step, host);
+    }),
+    worktrees: () => ({ ensure: async (slice) => join(folder, slice), removeJoined: async (slices) => ({ removed: slices, kept: [] }) }),
     specText: async (facts) => bySpec.get(facts.id)?.specText() ?? '',
   };
-  useRunWiring(async () => wired);
+  useHost(async () => localRunHost(wired));
   return { folder };
 }
 
@@ -122,7 +128,7 @@ describe('two runs stay apart', () => {
   it('two specs open at once in one process, and each run keeps its own end, its own row and its own record', async () => {
     const first = fakeFlowRecord('ZZ-1');
     const second = fakeFlowRecord('ZZ-2');
-    const store = new MemoryRunStore();
+    const store = memoryRunStore();
     const meet = meetingPoint(2);
     inProcessRuns([first, second], store, { 'ZZ-1': bothAtWorkThen(meet, blocksAtTheArchitect), 'ZZ-2': bothAtWorkThen(meet) });
 

@@ -2,10 +2,10 @@ import { type TextClock, systemTextClock } from '../../lib/clock/index.ts';
 import {
   type BoardAction,
   type NewSpecOptions,
-  type NotesBackend,
+  type DocumentsBackend,
   type SpecFlowPorts,
   type SpecRunRecord,
-  type ActorServerFactory,
+  type ToolServerFactory,
   FLOW_SERVER_NAME,
   actorContextFor,
   actorTools,
@@ -20,7 +20,8 @@ import {
 import type { DocumentCommands } from '../../core/process-engine/api/index.ts';
 import { SpawnedGit } from '../../lib/git-commands/index.ts';
 import { programGroups } from '../../lib/spawned-programs/index.ts';
-import { configuredNotesBackend, FOLDER_READ_TRIES, FOLDER_RETRY_MS, homeOf, type NotesConfiguration } from './notes-backends.ts';
+import { configuredNotesBackend, FOLDER_READ_TRIES, FOLDER_RETRY_MS, type NotesConfiguration } from './notes-backends.ts';
+import { homeOf } from './home-folder.ts';
 
 async function specFiles() {
   return import('../../adapters/spec-files/index.ts');
@@ -40,7 +41,7 @@ type FlowToolServer = ReturnType<ActorServers['sdkToolServer']>;
 
 export type FlowParts = {
   record(specId: string): Promise<SpecRunRecord>;
-  actorServer: ActorServerFactory<FlowToolServer>;
+  actorServer: ToolServerFactory<FlowToolServer>;
   newSpec(options: NewSpecOptions): Promise<string>;
   board(action: BoardAction): Promise<string>;
   specKnown(specId: string): Promise<boolean>;
@@ -68,11 +69,12 @@ export async function specFlowPorts(options: SpecFlowPortsOptions): Promise<Spec
   const { notesLintSettings } = await import('../../adapters/settings-files/index.ts');
   const vaultName = vaultNameOf(env);
   const boardLock = {
-    path: boardLockPath(lockFolderOf(env), vaultName),
+    path: boardLockPath(lockFolderOf(env, homeOf(env)), vaultName),
     tries: 240,
     waitMs: options.lockWaitMs ?? 500,
     staleMinutes: 5,
   };
+  const git = new GuardedGit(new SpawnedGit(programGroups(), env), env);
   const documents = guardedVault({
     commands: options.commands,
     folderOnDisk: env.SPEC_VAULT_DIR || undefined,
@@ -80,16 +82,16 @@ export async function specFlowPorts(options: SpecFlowPortsOptions): Promise<Spec
   });
   return {
     documents,
-    history: new GitVersionHistory(new GuardedGit(new SpawnedGit(programGroups(), env), env)),
+    history: new GitVersionHistory(git),
     vaultName,
-    place: repoPlace(options.cwd ?? process.cwd(), env.SPEC_FLOW_ROOT),
+    place: await repoPlace(git, options.cwd ?? process.cwd(), env.SPEC_FLOW_ROOT),
     clock: options.clock ?? systemTextClock,
     files: new DiskRepositoryFiles(),
     locks: recordLocks(vaultName, boardLock),
     noteRules: new MarkdownNoteRules(notesLintSettings(NOTES_LINT_FILE)),
     specFiles: diskSpecFiles,
-    branches: gitBranches,
-    closing: gitSpecClosing,
+    branches: gitBranches(git),
+    closing: gitSpecClosing(git, env),
     knowledge: new KnowledgeSource(documents),
     knowledgeRecord: vaultKnowledgeRecord,
   };
@@ -99,8 +101,8 @@ export function noRecordOpened(specId: string): string {
   return `no record of ${specId} is open in this run, so it has no actor server`;
 }
 
-function backendKind(commands: DocumentCommands): NotesBackend['kind'] | undefined {
-  return 'kind' in commands ? (commands as NotesBackend).kind : undefined;
+function backendKind(commands: DocumentCommands): DocumentsBackend['kind'] | undefined {
+  return 'kind' in commands ? (commands as DocumentsBackend).kind : undefined;
 }
 
 export async function flowOnBackend(ports: SpecFlowPorts, commands: DocumentCommands, retryMs: number | undefined): Promise<SpecFlowPorts> {
@@ -144,8 +146,8 @@ export function vaultFlowParts(options: SpecFlowPortsOptions): FlowParts {
       return specRunRecord(vaultSpecRecord(located.ports, located.spec, located.closedText), located.ports, located.spec, located.closedText);
     },
     actorServer(server) {
-      const record = opened.get(server.specId);
-      if (!record) throw new Error(noRecordOpened(server.specId));
+      const record = opened.get(server.subject);
+      if (!record) throw new Error(noRecordOpened(server.subject));
       return record.servers.sdkToolServer(FLOW_SERVER_NAME, actorTools(actorContextFor(server, record.located.ports, record.located.spec)));
     },
     async newSpec(request) {
@@ -176,7 +178,7 @@ export type ProcessVaultPlace = {
   stale?: ((line: string) => void) | undefined;
 };
 
-export function processVaultCommands(place: ProcessVaultPlace): NotesBackend {
+export function processVaultCommands(place: ProcessVaultPlace): DocumentsBackend {
   const { env } = place;
   const key = async (): Promise<string> => {
     const value = await place.key();

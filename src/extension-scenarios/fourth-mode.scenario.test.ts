@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AnswerPolicy, PermissionMode } from '../core/process-engine/rules/index.ts';
-import { fakeFlowRecord } from '../mastra/workflows/flow-record.fixture.ts';
-import { newSnapshot } from '../mastra/workflows/run-store.ts';
+import { fakeFlowRecord } from '../run-continuity/flow-record.fixture.ts';
 import { specFlow } from '../processes/spec-flow/dsl/index.ts';
 import { ACTORS, type SpecPlace, type SpecTraits } from '../processes/spec-flow/values/index.ts';
-import { beforeCall, finishedNotes, type LegacyEngine, legacyEngine, type SpecFlowCopy } from './legacy-engine.fixture.ts';
+import { beforeCall, finishedNotes, type LegacyEngine, legacyEngine, type SpecFlowCopy } from '../run-continuity/legacy-engine.fixture.ts';
+import { freshSnapshot } from '../run-continuity/run-snapshots.fixture.ts';
 
 const noShellMode: PermissionMode = {
   name: 'no-shell',
@@ -47,7 +47,7 @@ describe('fourth permission mode', () => {
   it('a fourth answer policy defined here turns agent answers off at the legacy actor entry', async () => {
     const record = fakeFlowRecord('ZZ-1', { step: 'researcher', status: 'doing', auto: 'true' });
     await finishedNotes(record, ['analyst']);
-    const made = legacyEngine(record, withFourth, { ...newSnapshot('ZZ-1', true), autonomy: untilResearcherPolicy.name });
+    const made = legacyEngine(record, withFourth, { ...freshSnapshot('ZZ-1', true), autonomy: untilResearcherPolicy.name });
     engines.push(made);
     await made.engine.baseline();
 

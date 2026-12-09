@@ -1,6 +1,0 @@
-{
-  "place": "src/core/process-engine/io",
-  "checks": [11],
-  "endsInSlice": "13",
-  "reason": "six io ports keep spec flow words until slice 13 turns check 11 on. agent-runner.port.ts holds ActorRunner with owner and noteActor. agent-tool-server.port.ts holds ActorServerContext with specId, actor and askOwner, and ActorServerFactory. documents.port.ts holds NotesBackend, NotesBackendKind and NOTES_BACKENDS. hand-off-notes.port.ts holds HandOffNotes with noteText and noteLog. liveness.port.ts holds LivenessRow with specId and owner, the stored keys of the heartbeat. meter-sink.port.ts holds RunMeterSink. index.ts exports them"
-}

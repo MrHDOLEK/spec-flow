@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { executionStatusOf, type StatusFacts } from './index.ts';
+import { executionHolds, executionStatusOf, shownStatusOf, type StatusFacts } from './index.ts';
 
 const OWN_PID = 100;
 const OTHER_PID = 200;
@@ -44,5 +44,43 @@ describe('execution status', () => {
     const read = executionStatusOf(stored, factsOf(claimed, state === 'alive' ? [OWN_PID, pid] : [OWN_PID]));
 
     expect(read).toBe(expected);
+  });
+});
+
+describe('execution holds', () => {
+  it.each([
+    { status: 'success', expected: false },
+    { status: 'ended', expected: false },
+    { status: 'suspended', expected: true },
+    { status: 'failed', expected: true },
+    { status: 'running', expected: true },
+  ] as const)('an execution read as $status holds its key: $expected', ({ status, expected }) => {
+    const stored = { id: ROW_ID, status, pid: OTHER_PID };
+
+    const holds = executionHolds(stored, factsOf(false, [OTHER_PID]));
+
+    expect(holds).toBe(expected);
+  });
+});
+
+describe('shown status', () => {
+  it.each([
+    { pid: OWN_PID, alive: [], expected: 'running' },
+    { pid: OTHER_PID, alive: [OTHER_PID], expected: 'running' },
+    { pid: OTHER_PID, alive: [], expected: 'interrupted' },
+  ] as const)('a running execution of pid $pid with live pids $alive shows $expected', ({ pid, alive, expected }) => {
+    const stored = { id: ROW_ID, status: 'running', pid } as const;
+
+    const shown = shownStatusOf(stored, factsOf(false, alive));
+
+    expect(shown).toBe(expected);
+  });
+
+  it('a stored status other than running shows as stored', () => {
+    const stored = { id: ROW_ID, status: 'suspended', pid: OTHER_PID } as const;
+
+    const shown = shownStatusOf(stored, factsOf(false, []));
+
+    expect(shown).toBe('suspended');
   });
 });

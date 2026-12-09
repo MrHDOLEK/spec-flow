@@ -1,14 +1,14 @@
 import type { Clock } from '../../../lib/clock/index.ts';
-import type { AnswerResult, OpenPrompt, ProgressEvent, PromptAnswer, RemoteOwnerChannel, RunMeter, RunRow, ViewEvent } from '../values/index.ts';
+import type { AnswerResult, OpenPrompt, ProgressEvent, PromptAnswer, RemoteHumanChannel, AgentMeter, HostedRow, ViewEvent } from '../values/index.ts';
 import type { HumanChannel, ProgressSink } from '../io/index.ts';
 import type { EngineConfig } from './engine-config.ts';
 import type { ExecutionRegistry } from './execution-registry.ts';
 import { type ExecutionHangup, type HangupCause, type HangupDecided, type HangupExit, type HangupOutcome, type HangupSignal, serveHangup } from './hang-up.ts';
 
 export type ServedChannel = HumanChannel &
-  RemoteOwnerChannel & {
+  RemoteHumanChannel & {
     progress(event: ProgressEvent): void;
-    meters(): RunMeter[];
+    meters(): AgentMeter[];
     lastEventAt(): Date | undefined;
   };
 
@@ -34,7 +34,7 @@ export type HostedStart<End> = { kind: 'busy' } | { kind: 'ended'; ownEnd: End |
 
 export type HostedHangupDecided = (hostKey: string, outcome: HangupOutcome) => void;
 
-export type StoredRow = Omit<RunRow, 'meters' | 'openPrompts' | 'lastEventAt'>;
+export type StoredRow = Omit<HostedRow, 'meters' | 'openPrompts' | 'lastEventAt'>;
 
 type Served<Scope> = { scope: Scope; hangup: ExecutionHangup; hungUp: Promise<void> | undefined };
 
@@ -187,12 +187,12 @@ export class ServedExecutions<Scope extends object, Parts, End> {
     };
   }
 
-  rowOf(stored: StoredRow): RunRow {
-    const open = this.#open(stored.specId);
-    const row: RunRow = { specId: stored.specId, runId: stored.runId, status: stored.status, meters: open?.meters() ?? [], openPrompts: open?.openPrompts().length ?? 0 };
+  rowOf(stored: StoredRow): HostedRow {
+    const open = this.#open(stored.subject);
+    const row: HostedRow = { subject: stored.subject, rowId: stored.rowId, status: stored.status, meters: open?.meters() ?? [], openPrompts: open?.openPrompts().length ?? 0 };
     if (stored.step) row.step = stored.step;
     if (stored.stop) row.stop = stored.stop;
-    const last = this.#channels.get(stored.specId)?.lastEventAt();
+    const last = this.#channels.get(stored.subject)?.lastEventAt();
     if (last) row.lastEventAt = last.toISOString();
     return row;
   }

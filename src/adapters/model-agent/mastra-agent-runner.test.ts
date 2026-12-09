@@ -6,13 +6,12 @@ import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { LocalSandbox, WORKSPACE_TOOLS } from '@mastra/core/workspace';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { inboxOf } from '../../actor-callbacks/callback-run.fixture.ts';
-import type { ActorProfile, RunnerEvent } from '../../core/process-engine/values/index.ts';
+import { inboxOf } from '../../core/process-engine/operators/words-inbox.fixture.ts';
+import type { AgentProfile, RunnerEvent } from '../../core/process-engine/values/index.ts';
 import type { RunnerStep } from '../../core/process-engine/io/index.ts';
 import { FLOW_SERVER_NAME } from '../../processes/spec-flow/values/index.ts';
 import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
-import { placedProfile } from '../../actor-profiles/profile-places.ts';
-import { stallMark } from '../../actor-launch/model-agent-launch.ts';
+import { stallMark } from './model-agent-launch.ts';
 import { dockerMounts, dockerProbeRefusal, PROBE_PREFIX } from './docker-agent-sandbox.ts';
 import { agentRun, git, profileOf, type Spot, type SpotLaunchOptions, spotLaunch, spotOf } from './agent-spot.fixture.ts';
 import { ACCEPTED_RISK_LINE, claudeTmpRoot, RUN_TMP_FOLDER } from './local-agent-sandbox.ts';
@@ -20,6 +19,7 @@ import { MAIN_CHECKOUT_REFUSAL, mastraAgentRunner, modelInputChecked } from './m
 import { NO_HOOKS, runSideOutput, runSideRefusal } from './run-side-git.ts';
 import { KEYCHAIN_SERVICES, runSeatbeltProfile } from './seatbelt-profile.ts';
 import { type ScriptedPart, type ScriptedTurn, type StandInUsage, standInModel } from './stand-in-model.fixture.ts';
+import { placedProfile } from '../../processes/spec-flow/rules/index.ts';
 
 const { FILESYSTEM, SANDBOX } = WORKSPACE_TOOLS;
 const MASTRA_MARKER = '; mastra-generated-profile (regenerated on every start)';
@@ -31,7 +31,7 @@ afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
 
-type Agent = { run: ReturnType<typeof agentRun>; prompts: unknown[]; events: RunnerEvent[]; go: (profile?: ActorProfile) => ReturnType<ReturnType<typeof mastraAgentRunner>['run']> };
+type Agent = { run: ReturnType<typeof agentRun>; prompts: unknown[]; events: RunnerEvent[]; go: (profile?: AgentProfile) => ReturnType<ReturnType<typeof mastraAgentRunner>['run']> };
 
 type AgentOptions = SpotLaunchOptions & { usage?: StandInUsage };
 
@@ -42,7 +42,7 @@ function agentOf(spot: Spot, turns: readonly ScriptedTurn[], options: AgentOptio
   const runner = mastraAgentRunner(launch);
   const go = (profile = profileOf()) => {
     const placed = placedProfile(profile, launch.places, spot.home);
-    const step: RunnerStep = { owner: 'researcher', noteActor: 'researcher', role: 'actor', step: 'work', cwd: spot.worktree, prompt: 'Do the work.', profile: placed };
+    const step: RunnerStep = { agentKey: 'researcher', stage: 'researcher', role: 'actor', step: 'work', cwd: spot.worktree, prompt: 'Do the work.', profile: placed };
     return runner.run(step, (event) => events.push(event), new AbortController().signal);
   };
   return { run: launch.run, prompts: standIn.prompts, events, go };
@@ -245,7 +245,7 @@ describe('mastra agent runner', () => {
     async () => {
       const spot = spotOf();
       const base = profileOf();
-      const reader: ActorProfile = { ...base, tools: ['Read', 'Bash'], sandbox: { ...base.sandbox, write: ['{tmp}'] } };
+      const reader: AgentProfile = { ...base, tools: ['Read', 'Bash'], sandbox: { ...base.sandbox, write: ['{tmp}'] } };
       const agent = agentOf(spot, [
         [shell('echo planted > planted.txt; echo own > "$TMPDIR/own"; cat "$TMPDIR/own"')],
         [{ tool: FILESYSTEM.WRITE_FILE, input: { path: 'written.txt', content: 'x' } }],

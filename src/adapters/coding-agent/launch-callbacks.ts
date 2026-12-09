@@ -1,36 +1,46 @@
 import type { HookCallback, HookCallbackMatcher, HookEvent, HookInput, SyncHookJSONOutput } from '@anthropic-ai/claude-agent-sdk';
-import { type ActorRole, type CallMoment, type CallVerdict, callRefusalText, type ModeName } from '../../core/process-engine/values/index.ts';
+import { type TurnRole, CALL_NOT_ALLOWED, type CallMoment, type CallVerdict, callRefusalText, type ModeName } from '../../core/process-engine/values/index.ts';
 import { callDecision, modeNamed, unknownMode } from '../../core/process-engine/rules/index.ts';
 import type { ProcessDefinition } from '../../core/process-engine/api/index.ts';
-import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
-import { DEFAULT_PERMISSIONS } from '../../processes/spec-flow/rules/index.ts';
 import type { Redactor } from '../../lib/secret-redaction/index.ts';
 import type { HandOffGuard } from '../../core/process-engine/operators/index.ts';
-import { OWNER_AWAY_AT_PERMISSION, OWNER_DENIED, OWNER_INTERRUPTED_CALL } from '../../owner-prompts/permission-reply.ts';
-import { type CallPolicy, decideCall, profileRules, toolCallKind } from '../../actor-callbacks/call-decision.ts';
+import { profileRules } from './profile-rules.ts';
+import { toolCallKindOf } from './tool-call-kinds.ts';
 import { CallbackWatch } from './callback-watch.ts';
-import { exitZeroInput, redactedToolOutput } from '../../actor-callbacks/model-input.ts';
-import { ASK_REFUSALS, askOwnerPermission, type PermissionGateRun } from '../../actor-callbacks/owner-permission.ts';
-import { requiredLine, sentBack } from '../../actor-callbacks/step-lines.ts';
-import { type TakingInbox, type ToldWordsTaker, toldWordsTaker } from '../../actor-callbacks/told-words.ts';
+import type { CallHost } from '../../core/process-engine/io/index.ts';
+import { hostedCall, humanAllowsCall } from './hosted-calls.ts';
+import { exitZeroInput, redactedToolOutput } from './model-input.ts';
+import { ownerPermissionHost, type PermissionGateRun } from '../../processes/spec-flow/io/index.ts';
+import {
+  ASK_REFUSALS,
+  type CallJudge,
+  OWNER_AWAY_AT_PERMISSION,
+  OWNER_DENIED,
+  OWNER_INTERRUPTED_CALL,
+  requiredLine,
+  sentBack,
+  TOLD_INTRO,
+} from '../../processes/spec-flow/values/index.ts';
+import { askPermission, type TakingInbox, type ToldWordsTaker, toldWordsTaker } from '../../core/process-engine/operators/index.ts';
 
 export type OwnerAnswers = Map<string, 'allow' | 'deny'>;
 
 export type CallLists = Pick<ProcessDefinition<unknown, unknown>, 'name' | 'rules' | 'permissions'>;
 
-export type CallbackStep = { owner: string; noteActor: string; role: ActorRole; step: string };
+export type CallbackStep = { owner: string; noteActor: string; role: TurnRole; step: string };
 
 export type CallbackInput = {
   run: PermissionGateRun;
   step: CallbackStep;
-  policy: CallPolicy;
+  policy: CallJudge;
   sessionId: () => string;
   permissionMinutes: number;
-  mode?: ModeName | undefined;
-  definition?: CallLists | undefined;
+  mode: ModeName;
+  definition: CallLists;
   inbox?: TakingInbox | undefined;
   modelInputRedactor?: Redactor | undefined;
   handOff?: HandOffGuard | undefined;
+  calls?: CallHost | undefined;
   written: () => readonly string[];
 };
 
@@ -59,14 +69,15 @@ const NO_DECISION: SyncHookJSONOutput = {};
 const MOMENTS: Record<GuardedEvent, CallMoment> = { PreToolUse: 'before-call', PreSkillShellCommand: 'runner-asks' };
 
 function verdictOf(callbacks: CallbackInput, event: GuardedEvent, tool: string, input: Record<string, unknown>, cwd: string): CallVerdict {
-  const definition = callbacks.definition ?? specFlow;
-  const name = callbacks.mode ?? DEFAULT_PERMISSIONS.start;
+  const { definition, mode: name } = callbacks;
   const mode = modeNamed(definition.permissions, name);
   if (mode === undefined) return { kind: 'refuse', reason: unknownMode(definition, name) };
-  const call = { kind: toolCallKind(tool), name: tool, moment: MOMENTS[event], input };
-  const profile = profileRules(decideCall(tool, input, callbacks.policy, cwd));
+  const call = { kind: toolCallKindOf(tool), name: tool, moment: MOMENTS[event], input };
+  const profile = profileRules(callbacks.policy.decide(tool, input, cwd));
   return callDecision([profile.floor, ...definition.rules, profile.lists], mode, call, { cwd });
 }
+
+type JudgedCall = { tool: string; judgedAs: string; input: Record<string, unknown>; id: string | undefined; cwd: string };
 
 function record(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
@@ -85,12 +96,32 @@ async function settle(
   }
   if (call.verdict.kind === 'pass') return decided(event, 'allow');
   if (call.verdict.kind === 'defer') return NO_DECISION;
-  const outcome = await askOwnerPermission({ run, owner: step.owner, noteActor: step.noteActor, sessionId: callbacks.sessionId }, call.tool, call.input, '');
+  const outcome = await askPermission(ownerPermissionHost({ run, owner: step.owner, noteActor: step.noteActor, sessionId: callbacks.sessionId }), { tool: call.tool, input: call.input, title: '' });
   if (outcome.kind === 'away') return { continue: false, stopReason: OWNER_AWAY_AT_PERMISSION, ...decided(event, 'deny', OWNER_AWAY_AT_PERMISSION) };
   if (outcome.kind === 'withdrawn') return decided(event, 'deny', OWNER_INTERRUPTED_CALL);
   const answer = outcome.kind === 'deny' ? 'deny' : 'allow';
   if (call.id) answers.set(call.id, answer);
   return answer === 'allow' ? decided(event, 'allow') : decided(event, 'deny', OWNER_DENIED);
+}
+
+type HostedVerdict = Exclude<CallVerdict, { kind: 'defer' }>;
+
+async function hostSettled(calls: CallHost, callbacks: CallbackInput, answers: OwnerAnswers, event: GuardedEvent, call: JudgedCall, verdict: HostedVerdict): Promise<SyncHookJSONOutput> {
+  if (verdict.kind === 'refuse') return decided(event, 'deny', callRefusalText(verdict.reason));
+  if (verdict.kind === 'pass') return decided(event, 'allow');
+  const allowed = await humanAllowsCall(calls, call.id ?? '', hostedCall(call.judgedAs, call.input, MOMENTS[event]), callbacks.run.redactor);
+  if (call.id) answers.set(call.id, allowed ? 'allow' : 'deny');
+  return allowed ? decided(event, 'allow') : decided(event, 'deny', CALL_NOT_ALLOWED);
+}
+
+async function judged(callbacks: CallbackInput, answers: OwnerAnswers, event: GuardedEvent, call: JudgedCall): Promise<SyncHookJSONOutput> {
+  const { calls } = callbacks;
+  if (calls !== undefined) {
+    const hosted = await calls.decideCall(hostedCall(call.judgedAs, call.input, MOMENTS[event]));
+    if (hosted.kind !== 'defer') return hostSettled(calls, callbacks, answers, event, call, hosted);
+  }
+  const verdict = verdictOf(callbacks, event, call.judgedAs, call.input, call.cwd);
+  return settle(callbacks, answers, event, { tool: call.tool, input: call.input, id: call.id, verdict });
 }
 
 function preToolUse(callbacks: CallbackInput, answers: OwnerAnswers, watch: CallbackWatch): HookCallback {
@@ -103,7 +134,7 @@ function preToolUse(callbacks: CallbackInput, answers: OwnerAnswers, watch: Call
     if (graced?.kind === 'deny') return decided('PreToolUse', 'deny', graced.reason);
     if (tool === 'AskUserQuestion') return decided('PreToolUse', 'deny', ASK_REFUSALS[callbacks.step.role]);
     const toolInput = record(input.tool_input);
-    const settled = await settle(callbacks, answers, 'PreToolUse', { tool, input: toolInput, id, verdict: verdictOf(callbacks, 'PreToolUse', tool, toolInput, input.cwd || callbacks.policy.cwd) });
+    const settled = await judged(callbacks, answers, 'PreToolUse', { tool, judgedAs: tool, input: toolInput, id, cwd: input.cwd || callbacks.policy.cwd });
     return withUpdatedInput(settled, exitZeroInput(tool, toolInput, callbacks.modelInputRedactor));
   };
 }
@@ -118,8 +149,7 @@ function skillShellCommand(callbacks: CallbackInput, answers: OwnerAnswers): Hoo
   return async (input: HookInput) => {
     if (input.hook_event_name !== 'PreSkillShellCommand') return {};
     const toolInput = { command: input.tool_input.command };
-    const verdict = verdictOf(callbacks, 'PreSkillShellCommand', 'Bash', toolInput, input.cwd || callbacks.policy.cwd);
-    return settle(callbacks, answers, 'PreSkillShellCommand', { tool: input.tool_name, input: toolInput, id: input.tool_use_id, verdict });
+    return judged(callbacks, answers, 'PreSkillShellCommand', { tool: input.tool_name, judgedAs: 'Bash', input: toolInput, id: input.tool_use_id, cwd: input.cwd || callbacks.policy.cwd });
   };
 }
 
@@ -162,7 +192,7 @@ export function launchCallbacks(callbacks: CallbackInput): LaunchCallbacks {
   const answers: OwnerAnswers = new Map();
   const watch = new CallbackWatch();
   const timeout = callbacks.permissionMinutes * 60 + MATCHER_SLACK_SECONDS;
-  const takeTold = toldWordsTaker(callbacks.inbox, callbacks.step.owner);
+  const takeTold = toldWordsTaker(callbacks.inbox, callbacks.step.owner, TOLD_INTRO);
   return {
     answers,
     watch,

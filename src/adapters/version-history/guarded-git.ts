@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { VAULT_KEY_NAME } from '../../core/process-engine/values/index.ts';
+import { gitWords } from '../../core/process-engine/values/index.ts';
+import { VAULT_KEY_NAME } from '../../processes/spec-flow/values/index.ts';
 import { childEnvironment } from '../../lib/child-environment/index.ts';
 import type { GitCommands, GitPlace, GitReply } from '../../lib/git-commands/index.ts';
 
@@ -21,20 +22,6 @@ function hookedEnvironment(parent: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 }
 
 export type GuardedGitAnswer = { code: number; stdout: string; stderr: string };
-
-const GLOBALS_WITH_VALUE = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env', '--exec-path']);
-
-export function gitWords(args: readonly string[]): { globals: string[]; at: number } {
-  const globals: string[] = [];
-  let at = 0;
-  while (at < args.length && (args[at] ?? '').startsWith('-')) {
-    const flag = args[at] ?? '';
-    const valued = GLOBALS_WITH_VALUE.has(flag);
-    globals.push(valued ? `${flag}=${args[at + 1] ?? ''}` : flag);
-    at += valued ? 2 : 1;
-  }
-  return { globals, at };
-}
 
 export function subcommandOf(args: readonly string[]): string {
   return args[gitWords(args).at] ?? '';

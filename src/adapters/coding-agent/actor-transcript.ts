@@ -73,18 +73,18 @@ function toolCall(owner: string, part: Part, redactor: Redactor): TranscriptEven
   if (part.type !== 'tool_use') return [];
   const id = typeof part.id === 'string' ? part.id : '';
   const name = typeof part.name === 'string' ? part.name : 'unknown';
-  return [{ kind: 'tool-call', owner, id, name, summary: inputSummary(part.input, redactor) }];
+  return [{ kind: 'tool-call', agentKey: owner, id, name, shortForm: inputSummary(part.input, redactor) }];
 }
 
 function assistantEvents(owner: string, part: Part, redactor: Redactor): TranscriptEvent[] {
-  if (part.type === 'text' && filledText(part.text)) return [{ kind: 'text', owner, text: part.text }];
+  if (part.type === 'text' && filledText(part.text)) return [{ kind: 'text', agentKey: owner, text: part.text }];
   return toolCall(owner, part, redactor);
 }
 
 function userEvents(owner: string, part: Part, redactor: Redactor): TranscriptEvent[] {
   if (part.type !== 'tool_result' || typeof part.tool_use_id !== 'string') return [];
   const summary = shortLine(firstLine(redactor.redact(resultText(part.content))));
-  return [{ kind: 'tool-result', owner, id: part.tool_use_id, ok: part.is_error !== true, summary }];
+  return [{ kind: 'tool-result', agentKey: owner, id: part.tool_use_id, ok: part.is_error !== true, shortForm: summary }];
 }
 
 function subAgentEvents(owner: string, event: StreamEvent, parent: string, redactor: Redactor): TranscriptEvent[] {
@@ -97,7 +97,7 @@ export function transcriptEvents(owner: string, event: StreamEvent, redactor: Re
   if (parent !== undefined) return subAgentEvents(owner, event, parent, redactor);
   if (event.type === STREAM_EVENT) {
     const delta = textDelta(event);
-    return delta === '' ? [] : [{ kind: 'text-delta', owner, delta }];
+    return delta === '' ? [] : [{ kind: 'text-delta', agentKey: owner, delta }];
   }
   if (event.type === 'assistant') return parts(event).flatMap((part) => assistantEvents(owner, part, redactor));
   if (event.type === 'user') return parts(event).flatMap((part) => userEvents(owner, part, redactor));

@@ -1,11 +1,24 @@
 import { existsSync } from 'node:fs';
 import type { Readable } from 'node:stream';
 import type { AgentOperations } from '../../core/process-engine/api/index.ts';
-import { ACTOR_MARKER_NAME, SESSION_SERVER_INSTRUCTIONS, SESSION_SERVER_NAME, type SessionContext, sessionTools } from '../../processes/spec-flow/api/index.ts';
+import {
+  ACTOR_MARKER_NAME,
+  type RunStore,
+  runStatePlaces,
+  runStoreOf,
+  SESSION_SERVER_INSTRUCTIONS,
+  SESSION_SERVER_NAME,
+  type SessionContext,
+  sessionTools,
+  statusLine,
+} from '../../processes/spec-flow/api/index.ts';
+import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
 import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
 import { EXIT } from '../views/index.ts';
-import { configuredNotesBackend, homeOf } from './notes-backends.ts';
+import { configuredNotesBackend } from './notes-backends.ts';
+import { homeOf } from './home-folder.ts';
 import { flowOnBackend, specFlowPorts } from './spec-flow-parts.ts';
+import { type ClaimObjects, runClaims } from './run-claims.ts';
 
 export const INSIDE_A_RUN = "inside a run, use the run's tools";
 
@@ -17,9 +30,10 @@ type NotesBackend = ReturnType<typeof configuredNotesBackend>;
 
 type KeyReader = () => Promise<string>;
 
-export type StoreFiles = Readonly<{ store: string; storeUrl: string }>;
+export type StoreFiles = Readonly<{ folder: string; store: string; storeUrl: string }>;
 
 export type ToolServerPlace = {
+  objects: ClaimObjects;
   env: NodeJS.ProcessEnv;
   places: StoreFiles;
   cwd: string;
@@ -27,6 +41,7 @@ export type ToolServerPlace = {
 };
 
 export type ToolServeOptions = {
+  objects: ClaimObjects;
   warn(line: string): void;
   env?: NodeJS.ProcessEnv;
   input?: Readable;
@@ -47,20 +62,25 @@ export async function sessionProcessCommands(env: NodeJS.ProcessEnv, cwd: string
 }
 
 export async function specFlowOperations(place: ToolServerPlace): Promise<AgentOperations> {
-  const { holdsSpec, LibsqlRunStore, statusLine } = await import('../../mastra/workflows/run-store.ts');
-  let store: InstanceType<typeof LibsqlRunStore> | undefined;
+  const { DatabaseExecutionStores } = await import('../../adapters/execution-store-database/index.ts');
+  const { objects } = place;
+  const claims = runClaims(objects, place.places.folder);
+  let store: RunStore | undefined;
   const latest = async (specId: string) => {
     if (!existsSync(place.places.store)) return undefined;
-    store ??= new LibsqlRunStore(place.places.storeUrl);
+    store ??= runStoreOf(new DatabaseExecutionStores({ url: place.places.storeUrl, redactor: new SecretRedactor(), clock: objects.clock }));
     return store.latest(specId);
   };
   const flow = await flowOnBackend(await specFlowPorts({ commands: place.commands, cwd: place.cwd, env: place.env }), place.commands, undefined);
   const context: SessionContext = {
     flow,
-    runHolds: async (specId: string) => holdsSpec(await latest(specId)),
+    runHolds: async (specId: string) => {
+      const snapshot = await latest(specId);
+      return snapshot !== undefined && claims.opening.holds(snapshot);
+    },
     runStatus: async (specId: string) => {
       const snapshot = await latest(specId);
-      return snapshot ? statusLine(snapshot) : `${specId}: no run`;
+      return snapshot ? statusLine(snapshot, claims.opening.shownStatus(snapshot)) : `${specId}: no run`;
     },
   };
   return { name: SESSION_SERVER_NAME, version: SESSION_SERVER_VERSION, instructions: SESSION_SERVER_INSTRUCTIONS, byProcess: new Map([[specFlow.name, sessionTools(context)]]) };
@@ -72,9 +92,8 @@ export async function serveAgentTools(options: ToolServeOptions): Promise<number
     options.warn(INSIDE_A_RUN);
     return EXIT.failed;
   }
-  const { statePlaces } = await import('../../mastra/store-path.ts');
   const cwd = process.cwd();
-  const operations = await specFlowOperations({ env, places: statePlaces(homeOf(env)), cwd, commands: await sessionProcessCommands(env, cwd) });
+  const operations = await specFlowOperations({ objects: options.objects, env, places: runStatePlaces(homeOf(env)), cwd, commands: await sessionProcessCommands(env, cwd) });
   const { serveToolsOverStdio } = await import('../../bridges/agent-tool-server/index.ts');
   await serveToolsOverStdio(operations, options.input ?? process.stdin);
   return EXIT.done;

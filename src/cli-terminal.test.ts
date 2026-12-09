@@ -5,8 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { sdkExpectedCliVersion } from './adapters/coding-agent/index.ts';
-import { progressLine } from './run-progress/progress-line.ts';
-import { progressLogPath } from './run-progress/progress-log.ts';
+import { progressLine, progressLogPath } from './adapters/progress-log-file/index.ts';
 
 const CLI = join(import.meta.dirname, 'cli.ts');
 const ALT_SCREEN_ON = '\u001b[?1049h';

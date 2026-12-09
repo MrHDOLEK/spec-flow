@@ -59,8 +59,7 @@
         "bin/**/*.test.ts",
         "bin/**/*.fixture.ts",
         "bin/**/*.setup.ts",
-        "bin/**/*.contract.ts",
-        "!src/mastra/*"
+        "bin/**/*.contract.ts"
       ]
     }
   ]

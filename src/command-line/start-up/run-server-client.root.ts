@@ -1,6 +1,6 @@
 import { type Redactor, SecretRedactor } from '../../lib/secret-redaction/index.ts';
 import { EXIT } from '../views/index.ts';
-import { homeOf } from './notes-backends.ts';
+import { homeOf } from './home-folder.ts';
 import { SERVER_PATHS } from './run-server.root.ts';
 
 function runServerClient() {

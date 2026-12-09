@@ -120,10 +120,10 @@ export async function specNew(base: SpecFlowPorts, request: SpecNewRequest): Pro
   if (await taken(base, id)) throw new FlowFailure(OPENING_REFUSALS.taken(id));
 
   let ports: SpecFlowPorts = { ...base, place: { ...base.place } };
-  const opened = ports.specFiles.worktreeWanted(ports.place.specRoot, worktreeWord(request)) && !ports.branches.inLinkedWorktree(ports.place.repo);
+  const opened = ports.specFiles.worktreeWanted(ports.place.specRoot, worktreeWord(request)) && !(await ports.branches.inLinkedWorktree(ports.place.repo));
   const branch = (await onDefaultBranch(ports)) ? (request.issue?.toString() ?? id) : undefined;
-  if (opened) ports = { ...ports, place: ports.branches.worktreeOpened(ports.place, branch ?? id) };
-  else if (branch) ports = { ...ports, place: ports.branches.switched(ports.place, branch) };
+  if (opened) ports = { ...ports, place: await ports.branches.worktreeOpened(ports.place, branch ?? id) };
+  else if (branch) ports = { ...ports, place: await ports.branches.switched(ports.place, branch) };
 
   const name = specNameOf(id, title);
   const summary = request.brief?.trim() || title;

@@ -6,7 +6,10 @@ import { filesUnder } from '../../adapters/notes-folder/index.ts';
 import { main } from '../../cli.ts';
 import type { CliDeps } from './cli-command.ts';
 import { command as vaultCommand, notesChangeRefusal } from './vault.ts';
-import { MemoryRunStore, newSnapshot } from '../../mastra/workflows/run-store.ts';
+import { memoryRunStore } from '../../processes/spec-flow/storage/run-store.fixture.ts';
+import { freshSnapshot } from '../../run-continuity/run-snapshots.fixture.ts';
+import type { RunStore } from '../../processes/spec-flow/storage/index.ts';
+import { standInClaims } from '../../run-continuity/run-claims.fixture.ts';
 
 const roots: string[] = [];
 
@@ -20,12 +23,12 @@ function scratch(): string {
   return root;
 }
 
-function folderNotesDeps(root: string, store: MemoryRunStore): CliDeps {
+function folderNotesDeps(root: string, store: RunStore): CliDeps {
   const home = join(root, 'home');
   mkdirSync(join(home, '.config', 'spec-run'), { recursive: true });
   writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${join(root, 'notes')}\n`);
   const env = { HOME: home, SPEC_LOCK_DIR: join(root, 'locks'), PATH: process.env.PATH };
-  return { store: () => store, env, cwd: root, print: () => {}, warn: () => {} } as unknown as CliDeps;
+  return { store: () => store, claims: () => standInClaims(tmpdir()), env, cwd: root, print: () => {}, warn: () => {} } as unknown as CliDeps;
 }
 
 const TICKET = 'Tickets/ZZ-6-on-the-folder';
@@ -43,7 +46,7 @@ function notesIn(folder: string, analyst: string): void {
 type CliRun = { code: number; out: string[]; err: string[] };
 
 function cliPlace(root: string) {
-  const store = new MemoryRunStore();
+  const store = memoryRunStore();
   const home = join(root, 'home');
   mkdirSync(join(home, '.config', 'spec-run'), { recursive: true });
   writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${join(root, 'notes')}\n`);
@@ -53,6 +56,7 @@ function cliPlace(root: string) {
     const err: string[] = [];
     const deps = {
       store: () => store,
+      claims: () => standInClaims(tmpdir()),
       env,
       cwd: root,
       print: (line: string) => out.push(line),
@@ -65,18 +69,18 @@ function cliPlace(root: string) {
 describe('vault', () => {
   it('vault transfer: the backend cannot change while a run on it is open or suspended', async () => {
     const root = scratch();
-    const store = new MemoryRunStore();
+    const store = memoryRunStore();
     const folderDeps = folderNotesDeps(root, store);
-    const deps = { store: () => store, env: { HOME: join(root, 'home') }, cwd: root } as unknown as CliDeps;
-    await store.put({ ...newSnapshot('ZZ-6', false), status: 'suspended', stop: 'clarify' });
-    await store.put({ ...newSnapshot('ZZ-5', false), status: 'success' });
+    const deps = { store: () => store, claims: () => standInClaims(tmpdir()), env: { HOME: join(root, 'home') }, cwd: root } as unknown as CliDeps;
+    await store.save({ ...freshSnapshot('ZZ-6', false), status: 'suspended', stop: 'clarify' });
+    await store.save({ ...freshSnapshot('ZZ-5', false), status: 'success' });
     expect(await notesChangeRefusal(deps, 'notes.backend', 'obsidian')).toBe(
       'config set notes.backend: refused, the notes backend is in use by an open or suspended run: ZZ-6',
     );
     expect(await notesChangeRefusal(deps, 'notes.folder', '/elsewhere')).toMatch(/: ZZ-6$/);
     expect(await notesChangeRefusal(deps, 'notes.backend', 'folder')).toBeUndefined();
     expect(await notesChangeRefusal(deps, 'limits.rounds', '3')).toBeUndefined();
-    await store.put({ ...newSnapshot('ZZ-6', false), status: 'success' });
+    await store.save({ ...freshSnapshot('ZZ-6', false), status: 'success' });
     expect(await notesChangeRefusal(deps, 'notes.backend', 'obsidian')).toBeUndefined();
     expect(await vaultCommand.run(['reindex'], folderDeps)).toBe(0);
   });

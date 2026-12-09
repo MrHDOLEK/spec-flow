@@ -1,0 +1,639 @@
+import type { Clock } from '../../../lib/clock/index.ts';
+import type { Redactor } from '../../../lib/secret-redaction/index.ts';
+import { errorText } from '../../../lib/error-text/index.ts';
+import type { HumanChannel, KeyedParts, LivenessRow, MeterSink, ProgressSink } from '../../../core/process-engine/io/index.ts';
+import {
+  type Answerer,
+  type AskedQuestion,
+  type AskHumanResult,
+  type ContextAttachment,
+  contextWhat,
+  costText,
+  type DeepReadonly,
+  DEFAULT_WAIT_FOR,
+  ENDED,
+  type HumanRequest,
+  type MeterEvent,
+  type ModeName,
+  type PermissionOutcome,
+  type PermissionSettings,
+  type PolicyFacts,
+  type ProgressEvent,
+  type SequenceEntry,
+  type ShownPermission,
+  type ToldWords,
+  type WaitingQuestion,
+  type WordsOutcome,
+} from '../../../core/process-engine/values/index.ts';
+import { HumanGate } from '../../../core/process-engine/operators/index.ts';
+import { type AnswerPolicy, nextMode, type PermissionMode } from '../../../core/process-engine/rules/index.ts';
+import type { RecordedWrite } from '../../../core/process-engine/storage/index.ts';
+import { shownStatusOf } from '../../../core/process-engine/reducers/index.ts';
+import {
+  type ActionOutcome,
+  ACTORS,
+  AUTONOMY,
+  hungUpLine,
+  interruptingText,
+  laneStartedLine,
+  type LanguageSettings,
+  logLines,
+  modeSwitchLine,
+  notWorkingText,
+  OWNER_WORDS_DETAIL,
+  type PendingPrompt,
+  permissionDetail,
+  plainBody,
+  plainLine,
+  type PromptOwner,
+  REQUEST_KIND,
+  RUN_OWNER,
+  type RunEvent,
+  runFields,
+  type RunSnapshot,
+  SPEC_LOG,
+  type SpecPlace,
+  STOP,
+  type SpecTraits,
+  statusLine,
+  suspendLine,
+  type Suspension,
+  TURN_ROLE,
+  type WrittenLine,
+} from '../values/index.ts';
+import { decideStop, DEFAULT_PERMISSIONS } from '../rules/index.ts';
+import { liveAskRoundOpen } from '../reducers/index.ts';
+import { type LaunchPolicy, type PermissionAsker, type RunMachine, runNote } from '../io/index.ts';
+import { askOwner, type AskOwnerInput } from './ask-owner.ts';
+import { NoteInbox } from './note-inbox.ts';
+import { ownerCommand, type RunPlace } from './owner-commands.ts';
+import { PromptQueue, type QueueSuspension } from './prompt-queue.ts';
+import type { SpecRunRecord } from './closing-record.ts';
+
+function plainOutcome(outcome: ActionOutcome, line: (text: string) => string): ActionOutcome {
+  if ('written' in outcome) return { written: line(outcome.written) };
+  if ('refused' in outcome) return { refused: line(outcome.refused) };
+  return { left: line(outcome.left) };
+}
+
+export type CheckedParts = {
+  readonly context: Readonly<Record<string, readonly ContextAttachment[]>>;
+  readonly sequences: Readonly<Record<string, readonly SequenceEntry[]>>;
+};
+
+export type ProcessRules = {
+  readonly permissions: readonly PermissionMode[];
+  readonly plan: CheckedParts | undefined;
+  readonly keyedParts: KeyedParts;
+  answerPolicy(name: string): AnswerPolicy<SpecPlace, SpecTraits>;
+};
+
+export type ControlScope = {
+  readonly state: DeepReadonly<RunSnapshot>;
+  apply(event: RunEvent): void;
+  save(): Promise<void>;
+};
+
+export type ClaimedLineParts = {
+  claim(note: string, line: string): WrittenLine;
+  withdraw(written: WrittenLine): void;
+  save(line: string): Promise<void>;
+};
+
+export type LineClaims = (parts: ClaimedLineParts) => RecordedWrite;
+
+export type RunControlDeps<Machine extends RunMachine = RunMachine> = {
+  record: SpecRunRecord;
+  terminal: HumanChannel;
+  permissionMinutes: number;
+  today: () => string;
+  progress: ProgressSink;
+  languages: LanguageSettings;
+  redactor: Redactor;
+  clock: Clock;
+  ownPid: number;
+  alive(pid: number): boolean;
+  machine(control: RunControl<Machine>): Machine;
+  rules: ProcessRules;
+  lineClaims: LineClaims;
+  meter?: MeterSink | undefined;
+  waitFor?: readonly string[] | undefined;
+  permissions?: PermissionSettings | undefined;
+  uid?: number | undefined;
+};
+
+const HUMAN_ANSWERS: Answerer = { kind: 'human' };
+
+type LeftQuestions = { readonly suspension: Suspension; readonly result: AskHumanResult };
+
+export class RunControl<Machine extends RunMachine = RunMachine> implements RunPlace {
+  readonly specId: string;
+  readonly redactor: Redactor;
+  readonly clock: Clock;
+  readonly agentAborts = new Set<AbortController>();
+  readonly interrupts = new Map<string, () => void>();
+  readonly promptQueue: PromptQueue;
+  readonly queue: PermissionAsker;
+  readonly own: SpecRunRecord;
+  readonly inbox: NoteInbox;
+  readonly writing: RecordedWrite;
+  readonly machine: Machine;
+  readonly #deps: RunControlDeps<Machine>;
+  readonly #scope: ControlScope;
+  readonly #grants = new Set<string>();
+  readonly #pending: PendingPrompt[] = [];
+  readonly #writes = new Map<string, Promise<void>[]>();
+  #first: Suspension | undefined;
+  #suspending: Promise<void> | undefined;
+  #hangingUp = false;
+  #hostsOpened = false;
+  #hostCalls: Promise<void> = Promise.resolve();
+  readonly #openSessions = new Set<string>();
+  readonly #highestMode: ModeName;
+  #mode: ModeName;
+
+  constructor(deps: RunControlDeps<Machine>, scope: ControlScope) {
+    this.#deps = deps;
+    this.#scope = scope;
+    this.specId = scope.state.specId;
+    this.redactor = deps.redactor;
+    this.clock = deps.clock;
+    this.writing = deps.lineClaims({
+      claim: (note, line) => {
+        const written = { note, line };
+        this.apply({ kind: 'element-added', field: 'writtenLines', element: written });
+        return written;
+      },
+      withdraw: (written) => {
+        this.apply({ kind: 'element-removed', field: 'writtenLines', element: written });
+      },
+      save: (line) => this.#saveRecord(line),
+    });
+    this.promptQueue = new PromptQueue({
+      clock: deps.clock,
+      terminal: deps.terminal,
+      permissionMinutes: deps.permissionMinutes,
+      onWait: (prompt) => this.machine.stallPaused(prompt.owner),
+      onAnswer: (prompt) => this.machine.stallResumed(prompt.owner),
+      onShow: () => deps.progress.hold(),
+      onHide: () => deps.progress.release(),
+    });
+    this.queue = { askPermission: (owner, permission) => this.#askPermission(owner, permission) };
+    this.own = this.#ownRecord(deps.record);
+    this.inbox = new NoteInbox({
+      notes: { noteLog: (note, line) => this.own.noteLog(note, line), noteText: (note) => deps.record.noteText(note) },
+      noteOf: (owner) => this.snapshot.sessions[owner]?.noteActor ?? owner,
+      told: (told) => this.#progress(told.asker, `told, waiting: ${told.words}`),
+    });
+    const permissions = deps.permissions ?? DEFAULT_PERMISSIONS;
+    this.#mode = permissions.start;
+    this.#highestMode = permissions.highest;
+    if (deps.terminal.present) deps.terminal.listen?.((line) => this.#ownerLineCaught(line));
+    deps.terminal.control?.({ interrupt: (owner) => this.interrupt(owner), switchMode: () => this.switchMode() });
+    deps.terminal.showMode?.(this.#mode);
+    this.machine = deps.machine(this);
+  }
+
+  get policy(): LaunchPolicy {
+    return this.machine.policy;
+  }
+
+  liveness(): LivenessRow[] {
+    return this.machine.liveness();
+  }
+
+  working(): string[] {
+    return this.machine.working();
+  }
+
+  contextRead(subjectKey: string, actor: string, origins: readonly string[]): void {
+    this.machine.contextRead(subjectKey, actor, origins);
+  }
+
+  inPhase<T>(name: string, work: () => Promise<T>): Promise<T> {
+    return this.machine.inPhase(name, work);
+  }
+
+  observe(observation: unknown): void {
+    this.machine.observe(observation);
+  }
+
+  release(): Promise<void> {
+    return this.machine.release();
+  }
+
+  permissionMode(): ModeName {
+    return this.#mode;
+  }
+
+  get permissionModes(): readonly PermissionMode[] {
+    return this.#deps.rules.permissions;
+  }
+
+  switchMode(): string {
+    this.#mode = nextMode(this.permissionModes, this.#mode, this.#highestMode, { uid: this.#deps.uid });
+    const line = modeSwitchLine(this.#mode);
+    this.notice(line);
+    this.#deps.terminal.showMode?.(this.#mode);
+    return line;
+  }
+
+  interrupt(owner: string): string {
+    const owners = [...this.interrupts.keys()].filter((working) => working === owner || this.viewOwner(working) === owner);
+    if (owners.length === 0) return notWorkingText(owner);
+    for (const working of owners) {
+      this.promptQueue.withdraw(working);
+      this.interrupts.get(working)?.();
+    }
+    return interruptingText(owners);
+  }
+
+  now(): Date {
+    return new Date(this.clock.now());
+  }
+
+  #progress(owner: string, what: string): void {
+    const session = this.snapshot.sessions[owner];
+    const event: ProgressEvent = {
+      at: this.now(),
+      subject: this.specId,
+      stage: session?.noteActor ?? owner,
+      step: this.snapshot.step,
+      what,
+    };
+    if (session?.role === TURN_ROLE.slice) event.lane = owner;
+    this.#deps.progress.event(event);
+  }
+
+  notice(what: string): void {
+    this.#progress(this.snapshot.actor || RUN_OWNER, what);
+  }
+
+  async #ownerLine(line: string): Promise<void> {
+    for (const shown of await ownerCommand(line, this)) this.#deps.terminal.print?.(shown);
+  }
+
+  #ownerLineCaught(line: string): void {
+    this.#ownerLine(line).catch((error: unknown) => {
+      this.#deps.terminal.print?.(`words not handled: ${errorText(error)}`);
+    });
+  }
+
+  get keyedParts(): KeyedParts {
+    return this.#deps.rules.keyedParts;
+  }
+
+  checkedPlan(): CheckedParts | undefined {
+    return this.#deps.rules.plan;
+  }
+
+  get answerPolicy(): AnswerPolicy<SpecPlace, SpecTraits> {
+    const name = this.snapshot.autonomy ?? (this.snapshot.auto ? AUTONOMY.auto : AUTONOMY.noauto);
+    return this.#deps.rules.answerPolicy(name);
+  }
+
+  agentsAnswerAt(step: string): boolean {
+    return this.answerPolicy.agentAnswersAt(this.#policyFacts(step, false));
+  }
+
+  humanAnswers(step: string, question: WaitingQuestion, humanRound = false): boolean {
+    const request: HumanRequest = { kind: REQUEST_KIND.question, subkind: question.kind, text: question.text, tags: [] };
+    return this.#answerer(step, request, humanRound).kind === 'human';
+  }
+
+  #answerer(step: string, request: HumanRequest, humanRound: boolean): Answerer {
+    if (!this.snapshot.auto) return HUMAN_ANSWERS;
+    return this.answerPolicy.answerer(request, this.#policyFacts(step, humanRound));
+  }
+
+  #policyFacts(step: string, humanRound: boolean): PolicyFacts<SpecPlace> {
+    const actors: readonly string[] = ACTORS;
+    return { step, stepIndex: actors.indexOf(step), place: { waitFor: this.#deps.waitFor ?? DEFAULT_WAIT_FOR }, humanRound };
+  }
+
+  get record(): SpecRunRecord {
+    return this.#deps.record;
+  }
+
+  get terminal(): HumanChannel {
+    return this.#deps.terminal;
+  }
+
+  today(): string {
+    return this.#deps.today();
+  }
+
+  get snapshot(): DeepReadonly<RunSnapshot> {
+    return this.#scope.state;
+  }
+
+  apply(event: RunEvent): void {
+    this.#scope.apply(event);
+  }
+
+  async save(): Promise<void> {
+    await this.#scope.save();
+  }
+
+  #shownLine(text: string): string {
+    return this.redactor.redact(plainLine(text));
+  }
+
+  #ownRecord(record: SpecRunRecord): SpecRunRecord {
+    const shownLine = (text: string): string => this.#shownLine(text);
+    const shownBody = (text: string): string => this.redactor.redact(plainBody(text));
+    const own: Partial<SpecRunRecord> = {
+      setClarify: (actor, body) => record.setClarify(actor, shownBody(body)),
+      addDecision: (line) => record.addDecision(shownLine(line)),
+      sectionLine: (actor, section, text) => record.sectionLine(actor, section, shownLine(text)),
+      appendPostmortem: (text) => record.appendPostmortem(shownBody(text)),
+      tickPostmortemAction: (action, outcome) => record.tickPostmortemAction(action, plainOutcome(outcome, shownLine)),
+      writeRowResults: (results) => record.writeRowResults(results.map((entry) => ({ ...entry, result: shownLine(entry.result) }))),
+      noteLog: async (actor, line) => {
+        const plain = shownLine(line);
+        this.wrote(actor, plain);
+        await this.writing(actor, (recorder) => record.noteLog(actor, plain, recorder));
+      },
+      bump: async (step, status, line) => {
+        const plain = shownLine(line);
+        this.wrote(SPEC_LOG, plain);
+        await this.writing(SPEC_LOG, (recorder) => record.bump(step, status, plain, recorder));
+      },
+      openNote: async (actor, critic, title) => {
+        await this.writing(actor, (recorder) => record.openNote(actor, critic, shownLine(title), recorder));
+        const count = logLines(await record.noteText(actor)).length;
+        this.apply({ kind: 'entry-set', field: 'checkedCounts', key: actor, entry: count });
+      },
+    };
+    return new Proxy(record, {
+      get: (target, name) => {
+        const value = Object.hasOwn(own, name) ? own[name as keyof SpecRunRecord] : Reflect.get(target, name);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+  }
+
+  grant(sessionId: string, inputHash: string): void {
+    this.#grants.add(`${sessionId} ${inputHash}`);
+  }
+
+  takeGrant(sessionId: string, inputHash: string): boolean {
+    return this.#grants.delete(`${sessionId} ${inputHash}`);
+  }
+
+  async noteLog(noteActor: string, line: string): Promise<void> {
+    await this.own.noteLog(noteActor, line);
+  }
+
+  hangingUp(): boolean {
+    return this.#hangingUp;
+  }
+
+  suspended(): Suspension | undefined {
+    return this.#first;
+  }
+
+  suspend(noteActor: string, suspension: Suspension): Promise<void> {
+    this.#suspending ??= this.#writeSuspension(noteActor, suspension);
+    return this.#suspending;
+  }
+
+  async #writeSuspension(noteActor: string, stopped: Suspension): Promise<void> {
+    const suspension = { ...stopped, detail: this.#shownLine(stopped.detail) };
+    this.#first = suspension;
+    this.apply({
+      kind: 'fields-set',
+      fields: {
+        stop: suspension.stop,
+        stopDetail: suspension.detail,
+        queue: [...this.#pending],
+        openQuestions: this.#pending.flatMap((prompt) => (prompt.kind === 'question' ? prompt.questions.map((question) => question.id) : [])),
+      },
+    });
+    await this.save();
+    await this.own.noteLog(noteActor, suspendLine(suspension));
+  }
+
+  async #saveRecord(line: string): Promise<void> {
+    try {
+      await this.save();
+    } catch (error) {
+      this.notice(`record of a line not saved: ${line}: ${errorText(error)}`);
+    }
+  }
+
+  wrote(actor: string, line: string): void {
+    this.#progress(actor, `log: ${line}`);
+  }
+
+  sessionStarted(owner: string, sessionId: string): void {
+    const known = this.snapshot.sessions[owner];
+    this.apply({ kind: 'entry-set', field: 'sessions', key: owner, entry: { role: TURN_ROLE.actor, noteActor: owner, ...known, sessionId } });
+    if (known?.role === TURN_ROLE.slice && known.sessionId !== sessionId) {
+      this.#written(owner, this.own.noteLog(known.noteActor, laneStartedLine(owner, known.worktree ?? '', sessionId)));
+    }
+    this.machine.activityStarted(owner);
+    this.#openSessions.add(owner);
+    this.#progress(owner, `started: session ${sessionId}`);
+    this.#written(owner, this.#showStep(owner), this.#requeueWords(owner), this.save());
+  }
+
+  #written(owner: string, ...writes: Promise<void>[]): void {
+    this.#writes.set(owner, [...(this.#writes.get(owner) ?? []), ...writes]);
+  }
+
+  #showStep(owner: string): Promise<void> {
+    const session = this.snapshot.sessions[owner];
+    const place = { specId: this.specId, actor: session?.noteActor ?? owner, step: this.snapshot.step };
+    const agent = session?.role === TURN_ROLE.slice ? { ...place, slice: owner } : place;
+    const opening = !this.#hostsOpened;
+    this.#hostsOpened = true;
+    this.#hostCalls = this.#hostCalls.then(() => this.machine.stepShown(opening, place, agent));
+    return this.#hostCalls;
+  }
+
+  stopAgents(): void {
+    for (const abort of this.agentAborts) abort.abort();
+  }
+
+  sessionClosed(owner: string): void {
+    if (!this.#openSessions.delete(owner)) return;
+    this.#progress(owner, `${ENDED}${costText(undefined)}`);
+  }
+
+  observeMeter(event: MeterEvent): void {
+    this.#progress(event.agentKey, contextWhat(event));
+    this.#deps.meter?.({ ...event, subject: this.specId });
+  }
+
+  streamed(owner: string, what: string): void {
+    if (what.startsWith(ENDED)) this.#openSessions.delete(owner);
+    this.#progress(owner, what);
+  }
+
+  async #requeueWords(owner: string): Promise<void> {
+    try {
+      await this.inbox.requeue(owner);
+    } catch (error) {
+      this.#progress(owner, `told words not read: ${errorText(error)}`);
+    }
+  }
+
+  viewOwner(owner: string): string {
+    const session = this.snapshot.sessions[owner];
+    return session?.role === TURN_ROLE.slice ? owner : (session?.noteActor ?? owner);
+  }
+
+  statusLines(): string[] {
+    const sessions = Object.entries(this.snapshot.sessions).map(([owner, session]) => ({ owner, ...session }));
+    const head = statusLine(this.snapshot, shownStatusOf(runFields(this.snapshot), { ownPid: this.#deps.ownPid, alive: (pid) => this.#deps.alive(pid) }));
+    return this.machine.activityLines(head, sessions);
+  }
+
+  finished(): string[] {
+    const current = (ACTORS as readonly string[]).indexOf(this.snapshot.actor);
+    const pastActors = this.snapshot.actor === '' ? [] : current < 0 ? [...ACTORS] : ACTORS.slice(0, current);
+    const doneSessions = Object.entries(this.snapshot.sessions)
+      .filter(([, session]) => session.done === true)
+      .map(([owner]) => owner);
+    return [...pastActors, ...doneSessions];
+  }
+
+  slicesAtWork(actor: string): string[] {
+    return this.working().filter((owner) => {
+      const session = this.snapshot.sessions[owner];
+      return session?.role === TURN_ROLE.slice && session.noteActor === actor;
+    });
+  }
+
+  known(): string[] {
+    return [...new Set<string>([...ACTORS, ...Object.keys(this.snapshot.sessions)])];
+  }
+
+  tell(owner: string, words: string): Promise<ToldWords> {
+    return this.inbox.tell(owner, words);
+  }
+
+  async settled(): Promise<void> {
+    while (this.#writes.size > 0) await Promise.all([...this.#writes.keys()].map((owner) => this.sessionSettled(owner)));
+  }
+
+  async sessionSettled(owner: string): Promise<void> {
+    for (let writes = this.#writes.get(owner); writes !== undefined; writes = this.#writes.get(owner)) {
+      this.#writes.delete(owner);
+      await Promise.all(writes);
+    }
+  }
+
+  async stopRequested(noteActor: string, name: string, line: string, entry?: string): Promise<string> {
+    const decision = decideStop(name, line, this.#answerer(noteActor, { kind: REQUEST_KIND.stop, subkind: name, text: line, tags: [] }, false));
+    if (decision.kind === 'suspend' && name === STOP.postmortemActions && entry !== undefined) this.apply({ kind: 'fields-set', fields: { postmortemEntry: entry } });
+    if (decision.kind === 'suspend') await this.suspend(noteActor, decision.suspension);
+    if (decision.kind === 'listed') await this.own.noteLog(noteActor, decision.logLine);
+    return decision.reply;
+  }
+
+  async askOwner(asker: PromptOwner, noteActor: string, questions: AskedQuestion[]): Promise<AskHumanResult> {
+    const pending: PendingPrompt = { kind: 'question', owner: asker.owner, noteActor, sessionId: asker.sessionId, questions };
+    this.#pending.push(pending);
+    this.apply({ kind: 'fields-set', fields: { openQuestions: questions.map((question) => question.id) } });
+    await this.save();
+    try {
+      const input: AskOwnerInput = {
+        record: this.own,
+        queue: this.promptQueue,
+        suspender: this,
+        asker,
+        actor: noteActor,
+        questions,
+        waits: this.#waits(noteActor, liveAskRoundOpen(await this.record.noteText(noteActor))),
+        today: this.today(),
+        languages: this.#deps.languages,
+      };
+      return await this.#questionsGate(input);
+    } finally {
+      if (!this.#first) {
+        this.#pending.splice(this.#pending.indexOf(pending), 1);
+        this.apply({ kind: 'fields-set', fields: { openQuestions: [] } });
+      }
+    }
+  }
+
+  #questionsGate(input: AskOwnerInput): Promise<AskHumanResult> {
+    return new HumanGate<AskHumanResult, AskHumanResult, LeftQuestions>('turn-questions', {
+      ask: async () => {
+        const left: { suspension?: Suspension } = {};
+        const result = await askOwner({
+          ...input,
+          suspender: {
+            suspend: async (_actor, suspension) => {
+              left.suspension = suspension;
+            },
+          },
+        });
+        return left.suspension === undefined ? { kind: 'answered', answer: result } : { kind: 'away', waiting: { suspension: left.suspension, result } };
+      },
+      hold: (waiting) => this.suspend(input.actor, waiting.suspension),
+      held: async (waiting) => waiting.result,
+      passed: async (result) => result,
+    }).pass();
+  }
+
+  #waits(noteActor: string, humanRound: boolean): (question: WaitingQuestion) => boolean {
+    return (question) => this.humanAnswers(noteActor, question, humanRound);
+  }
+
+  async #askPermission(owner: PromptOwner, permission: ShownPermission): Promise<PermissionOutcome> {
+    const noteActor = this.snapshot.sessions[owner.owner]?.noteActor ?? owner.owner;
+    const pending: PendingPrompt = {
+      kind: 'permission',
+      owner: owner.owner,
+      noteActor,
+      sessionId: owner.sessionId,
+      tool: permission.tool,
+      inputHash: permission.inputHash,
+      title: permission.title,
+      detail: permissionDetail(permission, owner.sessionId),
+    };
+    this.#pending.push(pending);
+    await this.save();
+    const outcome = await this.promptQueue.askPermission(owner, permission);
+    if (!this.#first && outcome.kind !== 'away') this.#pending.splice(this.#pending.indexOf(pending), 1);
+    return outcome;
+  }
+
+  async askWords(owner: PromptOwner, noteActor: string): Promise<WordsOutcome> {
+    const pending: PendingPrompt = { kind: 'words', owner: owner.owner, noteActor, sessionId: owner.sessionId };
+    this.#pending.push(pending);
+    await this.save();
+    const outcome = await this.promptQueue.askWords(owner);
+    if (!this.#first && outcome.kind !== 'away') this.#pending.splice(this.#pending.indexOf(pending), 1);
+    return outcome;
+  }
+
+  async hangUpChildren(): Promise<void> {
+    this.#hangingUp = true;
+    this.machine.refuseSpawns();
+    this.stopAgents();
+    await this.machine.endChildren();
+  }
+
+  async writeHeldSuspend(suspension: QueueSuspension): Promise<void> {
+    const head = this.#pending[0];
+    const detail =
+      head?.kind === 'permission'
+        ? head.detail
+        : head?.kind === 'words'
+          ? OWNER_WORDS_DETAIL
+          : this.#pending.flatMap((prompt) => (prompt.kind === 'question' ? prompt.questions.map((q) => q.id) : [])).join(', ');
+    await this.suspend(head?.noteActor ?? (await runNote(this.record, this.snapshot.actor)), { stop: suspension.stop, detail });
+    this.apply({ kind: 'fields-set', fields: { status: 'suspended' } });
+    await this.save();
+  }
+
+  async writeHungUp(cause: string): Promise<void> {
+    this.apply({ kind: 'fields-set', fields: { status: 'interrupted' } });
+    await this.own.noteLog(await runNote(this.record, this.snapshot.actor), hungUpLine(cause));
+    await this.save();
+  }
+}

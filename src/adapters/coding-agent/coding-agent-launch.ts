@@ -1,61 +1,80 @@
 import type { McpServerConfig, Options } from '@anthropic-ai/claude-agent-sdk';
 import { ClaudeSDKAgent } from '@mastra/claude';
-import { join } from 'node:path';
 import { type CallbackWatch, missedLine } from './callback-watch.ts';
 import { launchCallbacks } from './launch-callbacks.ts';
-import { type LaunchPlan, stepProfile } from '../../actor-profiles/launch-plan.ts';
-import { modeOptions } from '../../actor-profiles/profile-options.ts';
-import type { ActorServerContext } from '../../core/process-engine/io/index.ts';
-import { type ActorProfile, subjectTraceMetadata } from '../../core/process-engine/values/index.ts';
-import { FLOW_SERVER_NAME, SPEC_TRACE_KEY } from '../../processes/spec-flow/values/index.ts';
-import type { Suspension } from '../../run-stops/named-stops.ts';
-import { type ClaudeAccount, DEFAULT_ACCOUNT } from '../../machine-upkeep/agent-accounts/index.ts';
-import { CLAUDE_FOLDER, accountSecretFiles, type AccountChoice } from '../agent-accounts/index.ts';
-import { type ActorOutcome, type ActorStep, actorServerContext, type LaunchRun, promptedPlan, reviewsBuilder } from '../../actor-launch/actor-launch.ts';
-import { type LaunchLimit, launchLimit, limitEnding } from '../../actor-launch/launch-context-limit.ts';
+import type { LaunchPlan } from '../../processes/spec-flow/io/index.ts';
+import { launchOptions, modeOptions, planOptions, type ProfileOptions } from './profile-options.ts';
+import type { ToolServerContext, TurnHost, TurnRequest } from '../../core/process-engine/io/index.ts';
+import { type AgentProfile, subjectTraceMetadata, type TurnEnd, turnStopOf } from '../../core/process-engine/values/index.ts';
+import {
+  type ActorOutcome,
+  FLOW_SERVER_NAME,
+  launchedStep,
+  launchLevelChanged,
+  reviewsBuilder,
+  SPEC_TRACE_KEY,
+  stoppedTurnEnd,
+  type Suspension,
+} from '../../processes/spec-flow/values/index.ts';
+import type { ClaudeAccount } from '../../machine-upkeep/agent-accounts/agent-accounts.port.ts';
+import { actorServerContext, type CodingAgentRun, type CodingStep, type CodingTurnLaunch } from './coding-agent-run.ts';
+import { type LaunchLimit, launchLimit, limitEnding } from './launch-context-limit.ts';
 import { actorEnvironment } from './actor-environment.ts';
 import type { ChildRecord } from './actor-processes.ts';
 import { permissionGate } from './permission-gate.ts';
 import { StallTimer, stalledSuspension, toolCallOf, usageLimitSuspension } from './step-watch.ts';
+import { meterStream } from './stream-meter.ts';
 import type { StreamEvent } from './actor-stream.ts';
 import { errorText } from '../../lib/error-text/index.ts';
+import { withAuthorMarks } from './author-marks.ts';
 
 const REVIEWER_MODEL: Pick<Options, 'model' | 'effort'> = { model: 'opus', effort: 'high' };
 
-export function actorModel(profile: Pick<ActorProfile, 'model' | 'effort'> | undefined, step: Pick<ActorStep, 'role' | 'noteActor'>): Pick<Options, 'model' | 'effort'> {
+export function actorModel(profile: Pick<AgentProfile, 'model' | 'effort'> | undefined, step: Pick<CodingStep, 'role' | 'noteActor'>): Pick<Options, 'model' | 'effort'> {
   if (reviewsBuilder(step)) return REVIEWER_MODEL;
   return { ...(profile?.model ? { model: profile.model } : {}), ...(profile?.effort ? { effort: profile.effort } : {}) };
 }
 
-export function accountChoice(run: Pick<LaunchRun, 'accounts' | 'policy'>, name: string): AccountChoice {
-  if (run.accounts) return run.accounts(name);
-  return name === DEFAULT_ACCOUNT ? { name, home: run.policy.claudeHome } : { refused: `the profile names the account ${name}, and the run knows only ${DEFAULT_ACCOUNT}` };
+type RequestedLaunch = Pick<TurnRequest, 'skills' | 'launch' | 'profile'>;
+
+type RequestedSkills = Pick<TurnRequest, 'skills'>;
+
+export type PreparedPlan = { readonly plan: LaunchPlan<McpServerConfig>; readonly options: ProfileOptions };
+
+export type LaunchParts = Pick<Options, 'spawnClaudeCodeProcess' | 'canUseTool' | 'mcpServers' | 'hooks'> & {
+  prepared?: PreparedPlan | undefined;
+  account?: ClaudeAccount | undefined;
+  request?: RequestedSkills | undefined;
+};
+
+function requestedOptions(planned: Options, request: RequestedSkills | undefined): Options {
+  return request === undefined ? planned : { ...planned, skills: [...request.skills] };
 }
 
-function configFolder(run: Pick<LaunchRun, 'policy'>, account: ClaudeAccount | undefined): string | undefined {
-  const home = account?.home ?? run.policy.claudeHome;
-  return home === join(run.policy.home, CLAUDE_FOLDER) ? undefined : home;
+async function closedPlan(run: CodingAgentRun, step: CodingStep, plan: LaunchPlan<McpServerConfig>, sshAgentSocket: string | undefined): Promise<void> {
+  if (sshAgentSocket) await run.sshAgents.stop(step.owner);
+  await plan.browser?.close();
 }
 
-export type LaunchParts = Pick<Options, 'spawnClaudeCodeProcess' | 'canUseTool' | 'mcpServers' | 'hooks'> & { plan?: LaunchPlan | undefined; account?: ClaudeAccount | undefined };
-
-export function actorSdkOptions(run: LaunchRun, step: ActorStep, parts: LaunchParts): Options {
-  const { plan, account, ...given } = parts;
-  const claudeHome = configFolder(run, account);
-  const options: Options = {
+export function actorSdkOptions(run: CodingAgentRun, step: CodingStep, parts: LaunchParts): Options {
+  const { prepared, account, request, ...given } = parts;
+  const plan = prepared?.plan;
+  const claudeHome = run.accounts.configFolder(account);
+  const planned: Options = {
     cwd: step.cwd,
     pathToClaudeCodeExecutable: run.claudePath,
     settings: { disableAllHooks: true },
-    ...modeOptions(run.permissionMode?.() ?? 'ask', run.definition),
+    ...(plan ? launchOptions(plan.options.launch) : modeOptions(run.permissionMode?.() ?? 'ask', run.definition)),
     allowedTools: [`mcp__${FLOW_SERVER_NAME}__*`],
     strictMcpConfig: true,
     includePartialMessages: true,
     env: actorEnvironment(run.env, run.specId, plan ? { names: plan.profile.environment, sshAgentSocket: plan.sshAgentSocket, claudeHome } : { claudeHome }),
     ...actorModel(plan?.profile, step),
-    ...plan?.options,
-    ...given,
+    ...prepared?.options,
   };
+  const options: Options = { ...requestedOptions(planned, request), ...given };
   if (step.resumeSession) options.resume = step.resumeSession;
+  options.settings = withAuthorMarks(options.settings);
   return options;
 }
 
@@ -65,15 +84,16 @@ function unlistedServers(event: StreamEvent, listed: readonly string[]): string[
   return names.filter((name) => name !== FLOW_SERVER_NAME && !listed.includes(name));
 }
 
-type Prepared = { plan: LaunchPlan; account: ClaudeAccount; permissionMinutes: number; refused?: undefined } | { plan?: undefined; refused: string };
+type Prepared = { prepared: PreparedPlan; account: ClaudeAccount; permissionMinutes: number; refused?: undefined } | { prepared?: undefined; refused: string };
 
-async function prepared(run: LaunchRun, step: ActorStep, flowServer: McpServerConfig): Promise<Prepared> {
+async function prepared(run: CodingAgentRun, step: CodingStep, request: RequestedLaunch, flowServer: McpServerConfig): Promise<Prepared> {
+  const permissionMode = run.permissionMode?.();
+  const placedProfile = request.profile;
   const placed = { ...step, specId: run.specId };
-  const account = accountChoice(run, stepProfile(run.policy, placed).account);
+  const account = run.accounts.choose(placedProfile.account);
   if ('refused' in account) return { refused: account.refused };
   const policy = { ...run.policy, claudeHome: account.home };
-  const placedProfile = stepProfile(policy, placed);
-  const denyRead = [...new Set([...placedProfile.sandbox.denyRead, ...accountSecretFiles(account.home)])];
+  const denyRead = [...new Set([...placedProfile.sandbox.denyRead, ...run.accounts.deniedReads(account)])];
   const profile = { ...placedProfile, sandbox: { ...placedProfile.sandbox, denyRead } };
   const keyName = profile.credentials.sshKey;
   let sshAgentSocket: string | undefined;
@@ -84,15 +104,23 @@ async function prepared(run: LaunchRun, step: ActorStep, flowServer: McpServerCo
       return { refused: `the ssh agent for ${step.owner} did not start: ${errorText(error)}` };
     }
   }
-  const plan = promptedPlan(policy, placed, { profile, flowServer, sshAgentSocket, permissionMode: run.permissionMode?.(), definition: run.definition });
+  const plan = policy.planner.plan(policy, placed, { profile, sshAgentSocket, permissionMode, definition: run.definition });
   if ('refused' in plan) {
     if (sshAgentSocket) await run.sshAgents.stop(step.owner);
     return { refused: plan.refused };
   }
-  return { plan, account, permissionMinutes: policy.permissionMinutes };
+  if (plan.options.launch !== request.launch) {
+    await closedPlan(run, step, plan, sshAgentSocket);
+    return { refused: launchLevelChanged(request.launch, plan.options.launch) };
+  }
+  return { prepared: { plan, options: planOptions(plan, flowServer, policy.servers) }, account, permissionMinutes: policy.permissionMinutes };
 }
 
-export async function launchCodingAgent(run: LaunchRun, step: ActorStep): Promise<ActorOutcome> {
+export async function launchedCodingTurn(launch: CodingTurnLaunch, request: TurnRequest, host: TurnHost, signal: AbortSignal): Promise<TurnEnd> {
+  return stoppedTurnEnd(launch, await launchCodingAgent(launch.run, launchedStep(launch, request), request, host, signal), signal);
+}
+
+async function launchCodingAgent(run: CodingAgentRun, step: CodingStep, request: TurnRequest, host: TurnHost, signal: AbortSignal): Promise<ActorOutcome> {
   let sessionId = step.resumeSession ?? '';
   let child: ChildRecord | undefined;
   let launched = false;
@@ -105,10 +133,10 @@ export async function launchCodingAgent(run: LaunchRun, step: ActorStep): Promis
   let limit: LaunchLimit | undefined;
   let interrupted = false;
 
-  const baseContext = actorServerContext(run, step, () => sessionId, () => {
+  const baseContext = actorServerContext(run, host, step, () => {
     stoppedHere = true;
   }, () => limit);
-  const context: ActorServerContext = {
+  const context: ToolServerContext = {
     ...baseContext,
     wrote: (actor, line) => {
       if (actor === step.noteActor) written.push(line);
@@ -116,18 +144,19 @@ export async function launchCodingAgent(run: LaunchRun, step: ActorStep): Promis
     },
   };
   const flowServer = run.actorServer(context);
-  const ready = await prepared(run, step, flowServer);
+  const ready = await prepared(run, step, request, flowServer);
   if (ready.refused !== undefined) {
     await run.noteLog(step.noteActor, `run refused: launch: ${ready.refused}`);
     return { kind: 'failed', sessionId, reason: ready.refused };
   }
-  const { plan, account } = ready;
+  const { prepared: planned, account } = ready;
+  const { plan } = planned;
   if (plan.browser) run.browsers?.add(plan.browser);
   limit = launchLimit(run, step, { account: account.name, model: plan.profile.model }, () => abort.abort());
   const callbacks = launchCallbacks({
     run,
     step,
-    policy: plan.callPolicy,
+    policy: plan.calls,
     sessionId: () => sessionId,
     permissionMinutes: ready.permissionMinutes,
     mode: run.permissionMode?.() ?? 'ask',
@@ -135,6 +164,7 @@ export async function launchCodingAgent(run: LaunchRun, step: ActorStep): Promis
     inbox: run.inbox,
     modelInputRedactor: run.checkModelInput ? run.redactor : undefined,
     handOff: limit?.guard,
+    calls: host,
     written: () => written,
   });
   const watch: CallbackWatch = callbacks.watch;
@@ -149,10 +179,14 @@ export async function launchCodingAgent(run: LaunchRun, step: ActorStep): Promis
     run.taskMinutes,
   );
   run.stallTimers.set(step.owner, stall);
-  run.interrupts?.set(step.owner, () => {
+  const interrupt = () => {
     interrupted = true;
     abort.abort();
-  });
+  };
+  const stopped = () => (turnStopOf(signal).kind === 'interrupt' ? interrupt() : abort.abort());
+  run.interrupts?.set(step.owner, interrupt);
+  if (signal.aborted) stopped();
+  else signal.addEventListener('abort', stopped, { once: true });
 
   const onEvent = (event: StreamEvent) => {
     run.observeStream(step.owner, event);
@@ -161,17 +195,17 @@ export async function launchCodingAgent(run: LaunchRun, step: ActorStep): Promis
       failedLine ??= missedLine(miss);
       abort.abort();
     }
-    const unlisted = unlistedServers(event, plan.profile.mcpServers);
+    const unlisted = unlistedServers(event, plan.profile.toolServers);
     if (unlisted.length > 0) {
       failedLine ??= `server not in the profile: ${unlisted.join(', ')}`;
       abort.abort();
     }
     stall.seen(event);
-    limit?.meter.stream(event);
+    if (limit) meterStream(limit.meter, event);
     if (toolCallOf(event, run.redactor) && run.suspended()) abort.abort();
     if (event.type === 'system' && event.subtype === 'init' && typeof event.session_id === 'string') {
       sessionId = event.session_id;
-      run.sessionStarted(step.owner, sessionId);
+      host.sessionStarted(sessionId);
       if (child && !launched) {
         launched = true;
         run.launchLog.launched(
@@ -204,9 +238,11 @@ export async function launchCodingAgent(run: LaunchRun, step: ActorStep): Promis
       sessionId: () => sessionId,
       domains: plan.callPolicy.domains,
       answers: callbacks.answers,
+      calls: host,
     }),
-    plan,
+    prepared: planned,
     account,
+    request,
     hooks: callbacks.hooks,
   });
   const agent = new ClaudeSDKAgent({
@@ -234,6 +270,7 @@ export async function launchCodingAgent(run: LaunchRun, step: ActorStep): Promis
     stall.stop();
     run.stallTimers.delete(step.owner);
     run.interrupts?.delete(step.owner);
+    signal.removeEventListener('abort', stopped);
     if (launched && !ended) run.launchLog.ended(run.specId, sessionId, undefined);
     if (plan.sshAgentSocket) await run.sshAgents.stop(step.owner);
     if (plan.browser) {

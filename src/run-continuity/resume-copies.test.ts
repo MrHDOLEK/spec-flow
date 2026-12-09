@@ -4,16 +4,16 @@ import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { createClient } from '@libsql/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ActorOutcome } from '../actor-launch/actor-launch.ts';
 import { EXIT } from '../cli.ts';
-import { ACTORS, logLines, notePath } from '../processes/spec-flow/values/index.ts';
-import { processWiring } from '../mastra/run-wiring.ts';
-import { ScriptedTerminal } from '../mastra/workflows/actor-script.fixture.ts';
-import { SPEC_LOG } from '../mastra/workflows/flow-record-port.ts';
+import { type ActorOutcome, ACTORS, logLines, notePath } from '../processes/spec-flow/values/index.ts';
+import { processWiring } from '../command-line/start-up/index.ts';
+import { standInObjects } from './run-claims.fixture.ts';
+import { ScriptedTerminal } from './actor-script.fixture.ts';
+import { SPEC_LOG } from '../processes/spec-flow/values/index.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { SecretRedactor } from '../lib/secret-redaction/index.ts';
-import { cleanScenes, scene } from '../mastra/workflows/join-scene.fixture.ts';
-import { quietGit, SCENE_HOOK, type VaultScene } from '../mastra/workflows/vault-scene.fixture.ts';
+import { cleanScenes, scene } from './join-scene.fixture.ts';
+import { quietGit, SCENE_HOOK, type VaultScene } from './vault-scene.fixture.ts';
 import {
   NOTES_FOLDER_MARK,
   namesIn,
@@ -64,10 +64,10 @@ function placedCopy(copy: RowCopy, places: Record<string, string>, pid: number):
 }
 
 async function storeCopy(s: VaultScene, copy: RowCopy): Promise<void> {
-  const wiring = processWiring({ redactor: new SecretRedactor(), parts: s.parts(), home: s.home, env: s.env, cwd: s.repo, terminal: new ScriptedTerminal() });
+  const wiring = await processWiring({ objects: standInObjects(), redactor: new SecretRedactor(), parts: s.parts(), home: s.home, env: s.env, cwd: s.repo, terminal: new ScriptedTerminal() });
   const places = { [NOTES_FOLDER_MARK]: wiring.notesFolder, [VAULT_NAME_MARK]: wiring.vaultName, [WORKTREE_MARK]: join(s.root, 'worktree') };
-  await wiring.store.bySpec();
-  wiring.store.close();
+  await wiring.store.every();
+  wiring.stores.close();
   const row = placedCopy(copy, places, endedPid());
   const client = createClient({ url: wiring.storeUrl });
   try {

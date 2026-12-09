@@ -6,7 +6,7 @@ type ProgressLine = {
   readonly form: 'progress';
   readonly stamp: string;
   readonly step: string;
-  readonly branch?: string;
+  readonly lane?: string;
   readonly place?: string;
   readonly text: string;
 };
@@ -39,12 +39,12 @@ function readDated(text: string): DatedLine | undefined {
 function readProgress(text: string): ProgressLine | undefined {
   const found = PROGRESS_LINE.exec(text);
   if (!found) return undefined;
-  const [, stamp = '', step = '', branch, place = '', rest = ''] = found;
+  const [, stamp = '', step = '', lane, place = '', rest = ''] = found;
   return {
     form: 'progress',
     stamp,
     step,
-    ...(branch === undefined ? {} : { branch }),
+    ...(lane === undefined ? {} : { lane }),
     ...(place === NO_PLACE ? {} : { place }),
     text: rest,
   };
@@ -71,7 +71,7 @@ function written(line: LogLine): string {
     case 'dated':
       return `- ${line.stamp} — ${line.text}`;
     case 'progress': {
-      const who = line.branch === undefined ? line.step : `${line.step}/${line.branch}`;
+      const who = line.lane === undefined ? line.step : `${line.step}/${line.lane}`;
       return `${line.stamp} ${who} ${line.place ?? NO_PLACE}: ${line.text}`;
     }
     case 'fields':
@@ -84,7 +84,7 @@ export const logLineCodec: LogLineCodec = {
   write: written,
   describe: () => ({
     title: 'log lines',
-    lines: ['- <stamp> — <text>', `<stamp> <step>[/<branch>] <place or ${NO_PLACE}>: <text>`, '<stamp> <event> <name>=<value> …'],
+    lines: ['- <stamp> — <text>', `<stamp> <step>[/<lane>] <place or ${NO_PLACE}>: <text>`, '<stamp> <event> <name>=<value> …'],
     parts: [],
   }),
 };

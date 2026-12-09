@@ -1,23 +1,34 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { WORKSPACE_TOOLS } from '@mastra/core/workspace';
 import { describe, expect, it } from 'vitest';
-import { placedProfile } from '../../actor-profiles/profile-places.ts';
-import { agentRunnerContract, type CheckSituation, turnRequest } from '../../core/process-engine/io/agent-runner.contract.ts';
-import { RecordingTurnHost, type TurnScript } from '../../core/process-engine/io/agent-runner.fixture.ts';
+import { type PolicyPlace, policyPlace } from '../call-target-facts/call-policy.fixture.ts';
+import { developerProfile, launchPolicy } from '../coding-agent/launch-policy.fixture.ts';
+import { answering, type FakeRun, fakeRun } from '../coding-agent/launch-run.fixture.ts';
+import { agentRunnerContract, type CheckSituation } from '../../core/process-engine/io/agent-runner.contract.ts';
+import type { TurnScript } from '../../core/process-engine/io/agent-runner.fixture.ts';
 import type { RunnerParts, TurnRequest } from '../../core/process-engine/io/index.ts';
-import { HandOffGuard, handOffMarkingHost } from '../../core/process-engine/operators/index.ts';
-import { type MeterEvent, type ToolCallKind, WRITE_HAND_OFF } from '../../core/process-engine/values/index.ts';
+import type { AgentProfile, ToolCallKind } from '../../core/process-engine/values/index.ts';
 import { MemoryTextFiles } from '../../lib/text-files/text-files.fixture.ts';
-import { profileOf, type Spot, spotLaunch, spotOf } from './agent-spot.fixture.ts';
-import { type ModelTurnLaunch, ModelRunnerCheck, mastraTurnRunner } from './index.ts';
+import { FLOW_SERVER_NAME } from '../../processes/spec-flow/values/index.ts';
+import { ModelRunnerCheck, mastraTurnRunner } from './index.ts';
 import { type ScriptedPart, type ScriptedTurn, standInModel } from './stand-in-model.fixture.ts';
+import { type LaunchStep, modelLaunchParts, type TurnLaunch } from '../coding-agent/launch-run.fixture.ts';
+import { stepProfile } from '../../processes/spec-flow/rules/index.ts';
 
 const AGENT_TEST_MS = 60_000;
 const ROOT = '/install';
 const PINNED = '1.87.0';
 const INSTALLED: Readonly<Record<CheckSituation, string | undefined>> = { ready: PINNED, outdated: '1.86.4', missing: undefined };
-const SHELL_CALL: ScriptedPart = { tool: WORKSPACE_TOOLS.SANDBOX.EXECUTE_COMMAND, input: { command: 'true' } };
+const SHELL_CALL: ScriptedPart = { tool: WORKSPACE_TOOLS.SANDBOX.EXECUTE_COMMAND, input: { command: 'git tag zz-built' } };
 const CALLS: Partial<Record<ToolCallKind, ScriptedPart>> = { shell: SHELL_CALL };
+const OWNER = 'researcher';
+const PERMISSION_ASKED = 'permission asked: ';
+
+type BuiltTurn = { readonly launch: TurnLaunch; readonly place: PolicyPlace; readonly run: FakeRun };
 
 function turnsOf(script: TurnScript): readonly ScriptedTurn[] {
   if (script.kind === 'answers') return [[{ text: script.text }]];
@@ -35,35 +46,60 @@ function installedFiles(installed: string | undefined): MemoryTextFiles {
   return files;
 }
 
-function turnLaunch(spot: Spot, script: readonly ScriptedTurn[], extra: Partial<ModelTurnLaunch> = {}): ModelTurnLaunch {
-  return { ...spotLaunch(spot, standInModel(script).model), owner: 'researcher', noteActor: 'researcher', ...extra };
+function worktreePlace(): PolicyPlace {
+  const place = policyPlace(realpathSync(mkdtempSync(join(tmpdir(), 'spec-run-model-turn-'))));
+  const env = { PATH: process.env.PATH, HOME: place.home, GIT_CONFIG_NOSYSTEM: '1' };
+  const gitIn = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=Stand In', '-c', 'user.email=stand-in@example.com', '-c', 'core.hooksPath=/dev/null', ...args], { cwd, env, encoding: 'utf8' });
+  gitIn(place.repository, 'init', '-q');
+  gitIn(place.repository, 'commit', '-q', '--allow-empty', '-m', 'chore: start');
+  gitIn(place.repository, 'worktree', 'add', '-q', '-b', 'ZZ-1', place.worktree);
+  return place;
 }
 
-function requestIn(spot: Spot): TurnRequest {
-  const launch = spotLaunch(spot, standInModel([]).model);
-  return turnRequest(spot.worktree, placedProfile(profileOf(), launch.places, spot.home));
+function modelProfile(): AgentProfile {
+  return { ...developerProfile(), name: OWNER, runner: 'mastra-agent', toolServers: [], credentials: {} };
 }
 
-function atLimit(): MeterEvent {
-  return { at: new Date(0), owner: 'researcher', actor: 'researcher', usedTokens: 160_000, limitTokens: 160_000, windowTokens: 200_000, atLimit: true };
+function builtTurn(turns: readonly ScriptedTurn[]): BuiltTurn {
+  const place = worktreePlace();
+  const standIn = standInModel(turns);
+  const run = fakeRun('/Users/someone/.local/bin/claude', answering('deny'));
+  const quiet = tool('quiet', 'Do nothing.', {}, async () => ({ content: [] }));
+  Object.assign(run, {
+    policy: launchPolicy(place, modelProfile),
+    mastraAgent: { model: () => standIn.model, stateFolder: join(place.home, 'state') },
+    actorServer: () => createSdkMcpServer({ name: FLOW_SERVER_NAME, tools: [quiet] }),
+  });
+  const step: LaunchStep = { owner: OWNER, noteActor: OWNER, role: 'actor', step: 'work', cwd: place.worktree, prompt: 'Say done.' };
+  const profile = stepProfile(run.policy, { ...step, specId: run.specId });
+  return { launch: { run, step, profile, ended: () => {} }, place, run };
 }
 
-const spots: Spot[] = [];
+const turns: BuiltTurn[] = [];
 
 function built(script: TurnScript, situation: CheckSituation): RunnerParts {
-  const spot = spotOf();
-  spots.push(spot);
-  return { runner: mastraTurnRunner(turnLaunch(spot, turnsOf(script))), check: new ModelRunnerCheck(installedFiles(INSTALLED[situation]), ROOT) };
+  const turn = builtTurn(turnsOf(script));
+  turns.push(turn);
+  return { runner: mastraTurnRunner(turn.launch, modelLaunchParts(turn.launch)), check: new ModelRunnerCheck(installedFiles(INSTALLED[situation]), ROOT) };
+}
+
+function lastTurn(): BuiltTurn {
+  const turn = turns.at(-1);
+  if (turn === undefined) throw new Error('no runner was built before its request');
+  return turn;
+}
+
+function permissionQuestions(): number {
+  return lastTurn().run.lines.filter((line) => line.includes(PERMISSION_ASKED)).length;
 }
 
 function lastRequest(): TurnRequest {
-  const spot = spots.at(-1);
-  if (spot === undefined) throw new Error('no runner was built before its request');
-  return requestIn(spot);
+  const turn = lastTurn();
+  return { step: turn.launch.step.step, cwd: turn.place.worktree, prompt: 'Say done.', profile: turn.launch.profile, launch: 'judged', skills: [], start: 'first' };
 }
 
 describe('model runner', { timeout: AGENT_TEST_MS }, () => {
-  agentRunnerContract('mastraTurnRunner', { build: built, verdicts: { ready: 'ok', outdated: 'refused', missing: 'refused' } }, lastRequest);
+  agentRunnerContract('mastraTurnRunner', { build: built, verdicts: { ready: 'ok', outdated: 'refused', missing: 'refused' }, ownRuleQuestions: permissionQuestions }, lastRequest);
 
   it('model runner check: an installed version newer than the pin gives a warning', async () => {
     const check = new ModelRunnerCheck(installedFiles('1.87.3'), ROOT);
@@ -71,30 +107,5 @@ describe('model runner', { timeout: AGENT_TEST_MS }, () => {
     const verdict = await check.check();
 
     expect(verdict).toEqual({ kind: 'warning', message: `warning: @mastra/core 1.87.3 is newer than the version package.json pins, ${PINNED}` });
-  });
-
-  it('context hand-off: the model runner hands the written text to the host and ends the turn at the context limit, written', async () => {
-    const spot = spotOf();
-    const guard = new HandOffGuard({ name: 'researcher', tools: new Set([WRITE_HAND_OFF]), graceCalls: 3, start: 'first', raiser: { raise: () => undefined } });
-    guard.metered(atLimit());
-    const runner = mastraTurnRunner(turnLaunch(spot, [[{ tool: WRITE_HAND_OFF, input: { text: 'the plan so far' } }], [{ text: 'done' }]], { handOff: guard }));
-    const host = new RecordingTurnHost();
-
-    const end = await runner.start(requestIn(spot), host, new AbortController().signal);
-
-    expect({ end, handOffs: host.handOffs }).toEqual({ end: { kind: 'context-limit', session: host.sessions[0], handOff: 'written' }, handOffs: ['the plan so far'] });
-  });
-
-  it('context hand-off: after the hand-off message one grace call passes though the runner asks the host twice, and the next call is refused', async () => {
-    const spot = spotOf();
-    const guard = new HandOffGuard({ name: 'researcher', tools: new Set([WRITE_HAND_OFF]), graceCalls: 1, start: 'first', raiser: { raise: () => undefined } });
-    guard.metered(atLimit());
-    guard.message();
-    const runner = mastraTurnRunner(turnLaunch(spot, [[SHELL_CALL], [SHELL_CALL], [{ text: 'done' }]], { handOff: guard }));
-    const host = new RecordingTurnHost({ verdicts: { 'before-call': { kind: 'defer' } } });
-
-    await runner.start(requestIn(spot), handOffMarkingHost(host, guard), new AbortController().signal);
-
-    expect(host.events).toEqual(['call: shell', 'call: shell']);
   });
 });

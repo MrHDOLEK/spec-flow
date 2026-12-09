@@ -16,8 +16,8 @@ The decisions behind the rules live in [ADR_0002](docs/ADR/ADR_0002.md). The one
 ## Places
 
 A place is a folder, a file or a group of files that the map names. Check 2 lets each package import inside its own
-folder and the places of its *Imports* cell. It refuses any other import into a package, a folder of today, an entry
-file or the legacy engine. Checks 3, 4 and 9 narrow the *Imports* cells further.
+folder and the places of its *Imports* cell. It refuses any other import into a package, a folder of today or an entry
+file. Checks 3, 4 and 9 narrow the *Imports* cells further.
 
 | Package                        | Rank | Holds                                                                | Imports                                         |
 | ------------------------------ | ---- | -------------------------------------------------------------------- | ----------------------------------------------- |
@@ -42,7 +42,6 @@ List B. A bridge imports:
 
 - libraries and other bridges
 - engine layers other than `dsl`
-- the legacy engine, from `src/bridges/workflow-host` only
 
 List C. The command line imports:
 
@@ -50,15 +49,22 @@ List C. The command line imports:
 - engine `api` and `dsl`, and only the types of engine `runtime`
 - process `api` and `dsl`
 - adapters and bridges, from `start-up` only and only through `import()`
-- the legacy engine, from `start-up` only
+
+The start-up also names an adapter type or a bridge type in a type alias, such as
+`type RunConfiguration = import('…').RunConfiguration`. dependency-cruiser does not see a type alias, so the reviewer
+holds this form. Check 2 sees and refuses a parameter annotation such as `(x: import('…').T)`.
 
 Places outside the seven packages:
 
 - `src/import-guard/`, `src/extension-scenarios/` and `src/run-continuity/`
 - the entry files `src/cli.ts` and `src/mastra/index.ts`, and the test files at the top of `src/`
 - `scripts/` and `bin/`
-- the folders of today, until a slice moves each. Some of them are single files, such as `src/mastra/run-wiring.ts`.
-- `src/mastra/workflows/`, the legacy engine, until slice 13 empties it
+- the folders of today `src/machine-setup/`, `src/flow-record/` and `src/worktrees/`, until a slice moves each
+- `src/mastra/`, which holds only the entry file `index.ts` and its tests
+
+`src/run-continuity/` holds the test `stored names`, the owner's open rows and the recorded traces. It also holds
+the whole-run fixtures and tests, such as `vault-scene.fixture.ts` and `run-engine.test.ts`. They stay here because
+their literals hold many process words, and check 12 refuses these words in a process outside its `values` layer.
 
 No check refuses an import from a package into these outside places, so the reviewer holds these imports:
 
@@ -71,8 +77,21 @@ The command line has four parts:
 - `src/command-line/commands` holds one file per command. `command-loaders.ts` and `command-table.ts` list the
   commands, and the help and the completion read that list.
 - `src/command-line/views` holds `EXIT`, the exit codes of the commands.
-- `src/command-line/run-server-routes` holds the replies of the run server's own routes.
+- `src/command-line/run-server-routes` holds the replies of the run server's own routes. It also holds
+  `RemoteOwnerTerminal`, the human channel that these routes answer.
 - `src/command-line/start-up` holds the roots. List C says what they import.
+
+`wiringAdapters()` in `src/command-line/start-up/wiring-adapters.ts` loads every adapter and bridge that a run needs,
+through `import()`. A process loads them once and passes them to `processFlowParts` and the process wiring.
+`turnRunners` in `turn-runners.ts` picks a runner by the `runner` key of the profile.
+
+Four adapters and one bridge hold the parts of a run's terminal and files:
+
+- `prompt-files` reads the briefs and the references of an agent and builds its system prompt.
+- `progress-log-file` writes, reads and follows the progress log of a run.
+- `context-windows-file` keeps the context window of each model in a file.
+- `call-target-facts` collects the facts of this computer that the call rules judge, such as the commit rules.
+- The bridge `terminal-view` holds the terminal view, its status line and the line and view channels.
 
 `runRouteTable` in `src/command-line/start-up/run-server.root.ts` is the one list of the run server's routes. The bridge
 `workflow-host` builds its allow list and its token guard from that list. The root also passes the subject form of the
@@ -85,20 +104,51 @@ the command `explain` and passes each line through the redactor.
 
 `src/command-line/start-up` holds the objects of one process:
 
-- `processObjects()` builds `ProcessObjects`. It holds the one `ExecutionRegistry` of the process and the clock.
+- `processObjects()` builds `ProcessObjects`. It holds the one `ExecutionRegistry` of the process, the clock and the
+  folder locks, which are `EngineConfig.locks`.
+- `runClaims` in `run-claims.ts` builds the run claims on these objects. `claimExecution` of the engine's `api` claims
+  through them.
 - `hostedWorkflows` of the bridge `workflow-host` passes that registry to `ServedExecutions` of the engine's
   `runtime`, so the claims and the served executions share it.
 - `ProcessObjects.load` registers a closer for each loaded part, and `close()` runs the closers in reverse.
 - `process-signals.ts` holds `installHangup`, which hangs up the runs of the process on a hang-up signal.
   The commands `watch` and `attach` listen to the same signals, but only to stop their own view.
 
-The engine value `StatePlaces` names the state folder, the run store and the trace file. Only
-`src/command-line/start-up/agent-tool-server.root.ts` builds it, with `statePlaces` of `src/mastra/store-path.ts`. The
-other readers of the state folder call `stateFolder` or `storeUrl` of `store-path.ts` themselves. They are
-`src/mastra/run-wiring.ts`, `src/mastra/index.ts` and `src/command-line/commands/abandon.ts`.
+One run of the spec flow passes through these parts:
 
-The bridge `trace-export` sends `LivenessRow` of the engine's `io`, the heartbeat row. Each caller of `runCollector`
+- The port `RunMachine` in `src/processes/spec-flow/io/run-machine.port.ts` names what a run needs from this computer,
+  such as the launch policy, the child programs and the liveness rows.
+- `LocalRunMachine` in `src/command-line/start-up/local-run-machine.ts` answers that port with the programs, timers and
+  terminal hosts of this computer.
+- `localRunHost` in `src/command-line/start-up/local-run-wiring.ts` builds the host that opens a local run.
+- `openRun` in `src/processes/spec-flow/api/run-session.ts` claims the run, reads the spec and builds the engine.
+  `beginRun` starts or resumes it, `driveRun` runs it to a step, and `endRun` saves its end and releases the claim.
+- `RunControl` in `src/processes/spec-flow/operators/run-control.ts` holds the row of one open run and saves it. It also
+  writes the note lines and asks the owner.
+
+The engine value `StatePlaces` names the state folder, the run store and the trace file. `statePlaces` of the engine's
+`values` joins them under a home. `runStatePlaces` of the spec flow's `values` passes it the names `spec-run` and
+`spec-run.db`. These files call `runStatePlaces` with a home:
+
+- `src/command-line/start-up/process-wiring.root.ts` and `src/command-line/start-up/studio.root.ts`
+- `src/command-line/start-up/agent-tool-server.root.ts`
+- `src/run-continuity/sweep-refusal.ts` and `scripts/close-kill-sweep.ts`
+
+The spec flow keeps its run rows in the engine's `ExecutionStore`:
+
+- `RunSnapshot` and `newSnapshot` live in the spec flow's `values`, and `runStoreOf` in its `storage`.
+- `runStoreOf` opens the table `spec_run_snapshots` with the codec of the row.
+- `DatabaseExecutionStores` of the adapter `execution-store-database` serves the table. It redacts the whole row.
+- `preparedStateFolder` of the same adapter makes the state folder open to its owner only.
+
+The bridge `trace-export` sends `LivenessRow` of the engine's `io`, the heartbeat row. Each caller of `workflowCollector`
 passes `collectedWorkflow` of the bridge `workflow-host` as the source of the rows.
+
+The bridge `workflow-host` builds the step graph of the workflow `specRun` from host steps, with `planWorkflow` in
+`src/bridges/workflow-host/plan-workflow.ts`. A bridge imports no process, so `specRunWorkflows` in
+`src/command-line/start-up/spec-run-workflow.ts` passes it `physicalPlan(specFlow)` and the step table
+`SPEC_RUN_STEPS`. The engine type `HostedStepTable` names the request schema, the steps that the table drives and the
+subject of a request. The test `specRun shape` compares the built graph with the stored shape.
 
 The agent trace key is the process value `SPEC_TRACE_KEY`. An adapter passes it to the engine value
 `subjectTraceMetadata`. A bridge imports no process, so `src/cli.ts` and `src/mastra/index.ts` pass the key to
@@ -137,10 +187,17 @@ The engine's `io` layer holds the ports of an agent runner:
 - `RunnerCheck`, `AgentToolServer` and `SpanParent`
 
 Every runner joins the test `agent runner contract`, which holds it to these ports. `ScriptedRunner` in
-`agent-runner.fixture.ts`, `CodingAgentRunner` and `mastraTurnRunner` run it. A fresh request starts a new session.
+`agent-runner.fixture.ts` runs it. `CodingAgentRunner` runs it over the stub CLI, and `mastraTurnRunner` over a
+stand-in model, each with the one launch body that production uses. For these two runners, the call cases run once more
+over a host that defers each call, as the host of `SpecRunEngine` does. The runner's own rules then judge the call
+and ask the owner once. `CodingAgentRunner` takes the skills and the launch level of its options from the request. A fresh
+request starts a new session.
 The engine's `values` layer holds the one hand-off mark `handOffMarkOf` and the one refusal text `callRefusalText`.
-Check 11 refuses a runner word such as `claude`, `mastra` or `mcp` in an engine
-name. Until slice 13, check 11 skips the engine's `io`, `values` and `operators` through their place exclusions.
+Check 11 refuses a runner word such as `claude`, `mastra` or `mcp` in an engine name, and no place exclusion skips the
+engine. So `AgentProfile` names its members `name`, `lane` and `toolServers`.
+`ActorProfile` in the spec flow's `values` keeps the configuration keys `actor`, `slice` and `mcpServers`, and
+`agentProfileOf` maps it to `AgentProfile`. The adapter `settings-files` returns `ActorProfile` from `actorProfile`
+and `AgentProfile` from `agentProfile`.
 
 The engine's `operators` layer holds `CheckedSequence`. It runs named items over `write-sequence` and records each
 finished item in `sequences`. It also records an item that its check skips, and an item before the start of its range
@@ -159,10 +216,10 @@ The engine's `operators` layer also holds the two operators of step order:
 - `DecidedLoop` asks its decision for the next branch and takes it, until the decision names no branch. A branch
   that leaves the progress mark the same as often as the idle limit in a row stalls the loop.
 
-The setting `engine.operators.routedSteps` chooses the path of the legacy engine. With `engine`, `runUntil` runs on
-`RoutedSteps`, and each actor's turns run on `DecidedLoop`. With `legacy`, the old loops run. Slice 13 removes the
-setting and the old loops. The test `replay 13a` runs each recorded scenario on both paths and compares their traces.
-A trace holds these kinds:
+`SpecRunEngine` in `src/processes/spec-flow/operators/spec-run-engine.ts` runs on these operators. Its `runUntil`
+runs on `RoutedSteps`, and each actor's turns run on `DecidedLoop`. The test `replay 13a` replays each scenario. It
+compares the trace with the trace that the old loops recorded. The gzip file
+`src/run-continuity/operator-traces.json.gz` maps each scenario name to its recorded trace. A trace holds these kinds:
 
 - the launches, the questions shown to the owner and the saved rows
 - the end of each call and the worktree calls
@@ -171,8 +228,12 @@ A trace holds these kinds:
 - one combined trail of the launches, questions, saves, ends, worktree calls, acts, cards and decisions, in the order
   they happened
 
-The shadow log lists each trace line that differs between the two paths. It also lists an operator that the replay did
-not run, and an operator that the recording ran. It must stay empty.
+The shadow log lists each trace line that differs from the recorded trace. It also lists an operator that the replay
+did not run, and an operator that the recording ran. It must stay empty.
+
+Nobody rewrites a recorded trace. When the form of a line changes, `recordedTraces` in
+`src/run-continuity/operator-replay.fixture.ts` maps the old form to the new form. The reviewer holds this rule. A
+new scenario has no recorded trace, so it belongs in another test.
 
 The engine's `operators` layer also holds the three operators of a turn:
 
@@ -181,36 +242,37 @@ The engine's `operators` layer also holds the three operators of a turn:
 - `SecondOpinion` keeps the findings of an ended turn. When a fresh turn is due, it asks for one.
 - `TaskStep` runs its work parts in order until one ends the step.
 
-The setting `engine.operators.agentTurn` chooses the path of the legacy engine. With `engine`, each launch runs on
-`AgentTurn`, each critic on `SecondOpinion`, and each entry of a step on `TaskStep`. The legacy launch runs as the
-runner `LaunchedRunner` in `src/actor-launch/launched-runner.ts` until slice 13. The test `replay 13b` compares the two
-paths, as `replay 13a` does.
+In `SpecRunEngine`, each launch runs on `AgentTurn`, each critic on `SecondOpinion`, and each entry of a step on
+`TaskStep`. `CodingAgentRunner` and `mastraTurnRunner` run the launch with the `TurnHost` and the abort signal. The
+launch asks `TurnHost.decideCall` about each call first. The host of `SpecRunEngine` answers `defer`, so the launch's
+own call rules judge the call. An interrupt on the signal ends the turn `interrupted`. Any other abort ends
+it `aborted`, unless a suspension holds the run.
+The test `replay 13b` compares each replay with its recorded trace, as `replay 13a` does.
 
 The engine's `operators` layer also holds `ParallelSteps`. It asks its lead for the branches and runs them at once, at
 most as many as the lead's concurrency. It joins their results in item order after the last branch ends. A lead that
 ends runs no branch. After a branch throws, it starts no new branch.
 
-The setting `engine.operators.parallelSteps` chooses the path of the legacy engine. With `engine`, the slices that
-`runUntil` runs itself run on `ParallelSteps`. With `legacy`, the old `Promise.all` runs them. A developer round of the
-workflow host runs its slices in its own `foreach` step on both paths (`src/bridges/workflow-host/spec-run.ts`). The
-test `replay 13c` compares the two paths over the slice scenarios.
+In `SpecRunEngine`, the slices that `runUntil` runs itself run on `ParallelSteps`. A developer round of the workflow
+host runs its slices in its own `foreach` step (`src/bridges/workflow-host/plan-workflow.ts`). The test `replay 13c`
+compares the slice scenarios with their recorded traces.
 
 The engine's `operators` layer also holds `HumanGate`. It asks a human. An answer passes the gate. An away human
 holds it: the binding writes the stop's row and line, then ends the step with the held stop. A gate that asks nobody
 holds at once, and the human answers at the resume.
 
-The setting `engine.operators.humanGate` chooses the path of the legacy engine. With `engine`, each forced suspend
-that waits on a human runs on `HumanGate`. These are the questions, the permission prompts and the owner's words, in a
-turn and at the resume. They also include the hand-off question, the loop limit and the agent count. The final review,
-the paused rows, leaving auto and the post-mortem actions join them. The other stops stay outside the gate, such as a
-foreign line, `blocks`, `close-stopped` and the stops of a launch. The test `replay 13d` compares the two paths over
-the gate scenarios. Each binding names its gate, and each gate scenario lists the names that it passes. `replay 13d`
-fails on a listed name that the replay does not pass.
+In `SpecRunEngine`, each forced suspend that waits on a human runs on `HumanGate`. These are the questions, the
+permission prompts and the owner's words, in a turn and at the resume. They also include the hand-off question, the
+loop limit and the agent count. The final review, the paused rows, leaving auto and the post-mortem actions join them.
+The other stops stay outside the gate, such as a foreign line, `blocks`, `close-stopped` and the stops of a launch.
+The test `replay 13d` compares the gate scenarios with their recorded traces. Each binding names its gate, and each
+gate scenario lists the names that it passes. `replay 13d` fails on a listed name that the replay does not pass.
 
 The engine's `io` layer also holds the port `LiveExecutions`. It lists the keys of the executions that are not over.
 `liveExecutionsOver` of the engine's `api` binds it to `ExecutionStatus.live()` of the engine's `runtime`.
-`src/command-line/start-up/live-executions.ts` calls it over the legacy store. Machine upkeep reads the live executions
-only through this port.
+`src/command-line/start-up/live-executions.ts` calls it over the run store and the run claims. Machine upkeep reads
+the live executions only through this port. The command `config check` takes its held runs from this port too, and
+reads the notes backend of each from the latest row of its key.
 
 The engine's `io` layer also holds the ports of the keyed parts:
 
@@ -294,13 +356,13 @@ Two libraries meet only by one of these declared edges (check 9):
 | #  | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                  | Tool                   |
 | -- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
 | 1  | Every file under `src/` and `bin/` sits in a mapped place.                                                                                                                                                                                                                                                                                                                                                                            | dependency-cruiser     |
-| 2  | A package imports only what *Places* allows. A folder of today with a legacy layer, an entry file or the legacy engine imports none of these with a lower layer number. It also keeps its one-way pairs. The entry files have layer 1, and the legacy engine has layer 2. `src/mastra/run-wiring.ts` and `src/mastra/store-path.ts` have layer 1, and the other files of `src/mastra` outside the legacy engine have no legacy layer. | dependency-cruiser     |
+| 2  | A package imports only what *Places* allows. A folder of today with a legacy layer or an entry file imports none of these with a lower layer number. It also keeps its one-way pairs. The entry files and `src/machine-setup` have layer 1. `src/flow-record`, `src/worktrees` and the tests of `src/mastra` have no legacy layer.                                                                                                    | dependency-cruiser     |
 | 3  | An engine, process or adapter layer imports no engine layer of a higher rank. A process layer also imports no higher process layer, and an adapter layer no higher layer of its own adapter. An engine or process layer imports only the libraries of its permit list.                                                                                                                                                                | dependency-cruiser     |
 | 4  | An import into a package from outside it ends at an `index.ts`, a `.fixture.ts` or a `.contract.ts` file. An adapter can also import a `*.port.ts` file at the top of a machine upkeep service.                                                                                                                                                                                                                                       | dependency-cruiser     |
 | 5  | A package uses only the npm packages of its row. `vitest` stays out of production files.                                                                                                                                                                                                                                                                                                                                              | dependency-cruiser     |
 | 6  | The engine and a process use only `node:path` and `node:crypto` of the Node modules.                                                                                                                                                                                                                                                                                                                                                  | dependency-cruiser     |
 | 7  | The engine, a process and a pure library take the clock, randomness, timers and the global `process` through a port. They never import `process` or `node:process`, not even with `import type`.                                                                                                                                                                                                                                      | Biome plugin, own test |
-| 8  | No cycle between files, type-only imports left out. No cycle between folders of the seven packages, type-only imports counted. No import from `src/actor-callbacks/` into `src/actor-profiles/`.                                                                                                                                                                                                                                      | dependency-cruiser     |
+| 8  | No cycle between files, type-only imports left out. No cycle between folders of the seven packages, type-only imports counted.                                                                                                                                                                                                                                                                                                        | dependency-cruiser     |
 | 9  | Two libraries, two adapters or two bridges meet only by a declared edge.                                                                                                                                                                                                                                                                                                                                                              | dependency-cruiser     |
 | 10 | Only the two entry files import `src/command-line`.                                                                                                                                                                                                                                                                                                                                                                                   | dependency-cruiser     |
 | 11 | A name holds no word of a refused list: process words in a library, the engine and a bridge, engine words in a library, runner words in the engine. The check skips a leading `run` or `start` in a method name.                                                                                                                                                                                                                      | own test               |
@@ -345,16 +407,16 @@ holds these forms:
 - a word in a template string with two or more line breaks before it or after it
 - a word right after an escape sequence, such as `'\nspec'`
 
-Check 13 also covers the legacy engine `src/mastra/workflows`. It sees an assignment, a `++`, a `--` and a
-`delete`. The target of the write starts with `state`, `snapshot` or `execution`. The check skips a leading `this.`.
-It misses these forms:
+Check 13 covers the seven packages. It sees an assignment, a `++`, a `--` and a `delete`. The target of the write
+starts with `state`, `snapshot` or `execution`. The check skips a leading `this.`. It misses these forms:
 
 - a target with another first name, such as `this.#control.snapshot…` or `run.control.snapshot…`
 - a method that changes a list, such as `snapshot.writtenLines.push(…)`
 
-The legacy engine changes its row only through `RunControl.apply(event)`, which calls `ExecutionScope.apply`.
-`RunControl.snapshot` and `ExecutionScope.state` return the engine type `DeepReadonly`. So the type check refuses the
-forms that check 13 misses, at any depth. The reviewer holds a write through a cast.
+The spec flow's `RunControl` (`src/processes/spec-flow/operators/run-control.ts`) changes its row only through
+`RunControl.apply(event)`, which calls `ExecutionScope.apply`. `RunControl.snapshot` and `ExecutionScope.state` return
+the engine type `DeepReadonly`. So the type check refuses the forms that check 13 misses, at any depth. The reviewer
+holds a write through a cast.
 
 The tools run as follows:
 
@@ -383,7 +445,8 @@ More rules and the check that holds each:
 | A command is one file `src/command-line/commands/<command>.ts` that exports `command`. `command-loaders.ts` lists it, or `command-table.ts` for `completion`.     | `src/command-line/commands/command-metadata.test.ts` and the test `help lists every command`                               |
 | An import names its `.ts` extension and uses `import type` for a type. The code has no `enum`, no `namespace`, no `import … = require` and no parameter property. | `npm run typecheck`, with `allowImportingTsExtensions`, `verbatimModuleSyntax` and `erasableSyntaxOnly` in `tsconfig.json` |
 | After each change of the configuration schema, `npm run config-schema` writes `config/schema.json` again.                                                         | the test `config: schema.json is current` in `src/command-line/commands/config.test.ts`                                    |
-| On every recorded scenario, an operator path runs each side effect as often as the legacy path does, and in the same order.                                       | the tests `replay 13a` to `replay 13d` in `src/mastra/workflows/`                                                          |
+| On every recorded scenario, the engine runs each side effect as often as its recorded legacy trace does, and in the same order.                                   | the tests `replay 13a` to `replay 13d` in `src/run-continuity/`                                                            |
+| Nobody rewrites a recorded trace. `recordedTraces` maps the old form of a changed line. A new scenario belongs in another test.                                   | the reviewer                                                                                                               |
 
 ## Place exclusions
 
@@ -407,7 +470,7 @@ These are the frozen files of *Change a check*:
   `package.json`
 - the plain-language check: `.vale.ini`, `vale-styles/**`
 - the run's own checks: `config/notes.markdownlint.yaml`, `commit-check/commit-msg`
-- the six structure tests, at their moved paths: `src/actor-prompts/skill-paths.test.ts`,
+- the six structure tests, at their moved paths: `src/adapters/prompt-files/skill-paths.test.ts`,
   `src/command-line/commands/command-metadata.test.ts`, `src/command-line/commands/completion.test.ts`,
   `src/mastra/studio-script.test.ts`, `src/adapters/settings-files/configuration-schema.test.ts`,
   `src/adapters/settings-files/profile-briefs.test.ts`
@@ -423,6 +486,9 @@ Two cases allow a change to a check:
 1. A new ADR in `docs/ADR/` decides it. The new ADR can replace an older one. Nobody edits an accepted ADR to justify
    a change.
 2. A new module joins the pipeline or the engine core, and the change adds its place to the map.
+
+[ADR_0005](docs/ADR/ADR_0005.md) is such an ADR. It decides how the legacy engine and the folders of today leave the
+map and the frozen tests.
 
 The same commit changes `AGENTS.md` or a file in `docs/ADR/`. The reviewer holds this rule until slice 14. From then
 on, `commit-guard/pre-commit` refuses a commit that changes a frozen file without one of them.

@@ -1,11 +1,11 @@
 import type { ModeName } from './permission-modes.ts';
-import type { ChosenAnswer, PermissionAnswer, ShownPermission, ShownQuestion } from './owner-questions.ts';
+import type { ChosenAnswer, PermissionAnswer, ShownPermission, ShownQuestion } from './human-questions.ts';
 
 export type ViewRow = {
-  owner: string;
-  specId?: string;
-  actor: string;
-  slice?: string;
+  agentKey: string;
+  subject?: string;
+  stage: string;
+  lane?: string;
   step: string;
   usedTokens?: number;
   limitTokens?: number;
@@ -14,9 +14,9 @@ export type ViewRow = {
 };
 
 export type OpenPrompt =
-  | { id: string; specId: string; owner: string; kind: 'question'; questions: ShownQuestion[] }
-  | { id: string; specId: string; owner: string; kind: 'permission'; permission: ShownPermission; minutes: number }
-  | { id: string; specId: string; owner: string; kind: 'words' };
+  | { id: string; subject: string; agentKey: string; kind: 'question'; questions: ShownQuestion[] }
+  | { id: string; subject: string; agentKey: string; kind: 'permission'; permission: ShownPermission; minutes: number }
+  | { id: string; subject: string; agentKey: string; kind: 'words' };
 
 export type PromptAnswer =
   | { kind: 'question'; answers: ChosenAnswer[] }
@@ -24,15 +24,15 @@ export type PromptAnswer =
   | { kind: 'words'; words: string };
 
 export type TranscriptEvent =
-  | { kind: 'text-delta'; owner: string; delta: string }
-  | { kind: 'text'; owner: string; text: string; plain?: boolean }
-  | { kind: 'tool-call'; owner: string; id: string; name: string; summary: string; parent?: string }
-  | { kind: 'tool-result'; owner: string; id: string; ok: boolean; summary: string };
+  | { kind: 'text-delta'; agentKey: string; delta: string }
+  | { kind: 'text'; agentKey: string; text: string; plain?: boolean }
+  | { kind: 'tool-call'; agentKey: string; id: string; name: string; shortForm: string; parent?: string }
+  | { kind: 'tool-result'; agentKey: string; id: string; ok: boolean; shortForm: string };
 
 export type ViewEvent =
   | TranscriptEvent
   | { kind: 'row'; row: ViewRow }
-  | { kind: 'row-ended'; owner: string }
+  | { kind: 'row-ended'; agentKey: string }
   | { kind: 'line'; line: string }
   | { kind: 'prompt'; prompt: OpenPrompt }
   | { kind: 'prompt-closed'; id: string }

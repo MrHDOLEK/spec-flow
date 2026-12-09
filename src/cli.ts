@@ -21,7 +21,7 @@ import { nearestName } from './lib/similar-names/index.ts';
 import { allCommands, type CliCommand, type CliDeps, COMMAND_GROUPS, commandNamed, TOOL_NAME, UsageError } from './command-line/commands/index.ts';
 import { EXIT } from './command-line/views/index.ts';
 import type { Mastra } from '@mastra/core';
-import type { ProcessWiring } from './mastra/run-wiring.ts';
+import type { ProcessWiring } from './command-line/start-up/index.ts';
 import type { CollectorExporter, SpanMeter } from './bridges/trace-export/index.ts';
 import { errorText } from './lib/error-text/index.ts';
 import { installPath } from './lib/install-root/index.ts';
@@ -147,24 +147,28 @@ type ProcessDeps = { deps: CliDeps; shutdown(): Promise<void>; hangingUp(): bool
 const RUN_VIEW_COMMANDS: ReadonlySet<string | undefined> = new Set(['start', 'resume']);
 
 async function processDeps(command: string | undefined): Promise<ProcessDeps> {
-  const { processFlowParts, processHangupWiring, repositoryPath, runTerminal, StaleLines } = await import('./mastra/run-wiring.ts');
+  const { processFlowParts, processHangupWiring, repositoryPath, runTerminal, StaleLines, wiringAdapters } = await import('./command-line/start-up/index.ts');
   const { SecretRedactor } = await import('./lib/secret-redaction/index.ts');
   const { SpanMeter } = await import('./bridges/trace-export/index.ts');
   const { SPEC_TRACE_KEY } = await import('./processes/spec-flow/values/index.ts');
+  const { processObjects } = await import('./command-line/start-up/index.ts');
+  const objects = processObjects();
   const stale = new StaleLines();
   const redactor = new SecretRedactor();
   const meter = new SpanMeter(SPEC_TRACE_KEY);
-  const flow = processFlowParts(process.env, { stale, redactor });
+  const adapters = await wiringAdapters();
+  const flow = await processFlowParts(process.env, { stale, redactor }, adapters);
   const viewed = RUN_VIEW_COMMANDS.has(command);
   let mastra: Mastra | undefined;
   let collector: CollectorExporter | undefined;
-  const hangup = processHangupWiring(
-    { parts: flow, stale, redactor, meter: meter.record, ...(viewed ? { terminal: runTerminal(redactor) } : {}) },
+  const hangup = await processHangupWiring(
+    { objects, parts: flow, stale, redactor, meter: meter.record, adapters, ...(viewed ? { terminal: await runTerminal(redactor) } : {}) },
     { mastra: () => mastra, collector: () => collector, exit: (code) => process.exit(code) },
   );
   const { wiring } = hangup;
   const deps: CliDeps = {
     store: () => wiring().store,
+    claims: () => wiring().claims,
     flow,
     env: process.env,
     cwd: process.cwd(),
@@ -173,18 +177,19 @@ async function processDeps(command: string | undefined): Promise<ProcessDeps> {
     redactor,
     serveSession: async () => {
       const { serveAgentTools } = await import('./command-line/start-up/index.ts');
-      return serveAgentTools({ warn: (line) => process.stderr.write(`${line}\n`) });
+      return serveAgentTools({ objects, warn: (line) => process.stderr.write(`${line}\n`) });
     },
     runSpec: async (request) => {
       const { checkInstalledCli } = await import('./adapters/coding-agent/index.ts');
       const verdict = await checkInstalledCli(wiring().claudePath);
       if (verdict.kind === 'refused') return { status: 'refused', message: verdict.message };
       if (verdict.kind === 'warning') process.stderr.write(`${verdict.message}\n`);
-      const { runSpecWorkflow, useRunWiring } = await import('./bridges/workflow-host/index.ts');
-      useRunWiring(async () => wiring());
+      const { workflowResult, useHost } = await import('./bridges/workflow-host/index.ts');
+      const { localRunHost } = await import('./command-line/start-up/index.ts');
+      useHost(async () => localRunHost(wiring()));
       if (!mastra) ({ mastra, collector } = await runMastra(wiring(), meter));
       try {
-        return await runSpecWorkflow(mastra, request, repositoryPath(process.env));
+        return await workflowResult(mastra, request, repositoryPath(process.env));
       } finally {
         wiring().terminal.close();
       }
@@ -193,7 +198,7 @@ async function processDeps(command: string | undefined): Promise<ProcessDeps> {
   const shutdown = async () => {
     hangup.closeTerminal();
     if (!mastra) return;
-    const { pruneStore, shutdownWithin } = await import('./mastra/spec-run-mastra.ts');
+    const { pruneStore, shutdownWithin } = await import('./bridges/workflow-host/index.ts');
     await pruneStore(mastra);
     await shutdownWithin(mastra);
   };
@@ -201,14 +206,15 @@ async function processDeps(command: string | undefined): Promise<ProcessDeps> {
 }
 
 async function runMastra(wiring: ProcessWiring, meter: SpanMeter): Promise<{ mastra: Mastra; collector: CollectorExporter | undefined }> {
-  const { specRunMastra } = await import('./mastra/spec-run-mastra.ts');
-  const { observabilityFileBeside } = await import('./mastra/store-path.ts');
-  const { runCollector } = await import('./bridges/trace-export/index.ts');
+  const { hostMastra } = await import('./bridges/workflow-host/index.ts');
+  const { homeOf, specRunWorkflows } = await import('./command-line/start-up/index.ts');
+  const { observabilityFileBeside } = await import('./core/process-engine/api/index.ts');
+  const { workflowCollector } = await import('./bridges/trace-export/index.ts');
   const { collectedWorkflow } = await import('./bridges/workflow-host/index.ts');
   const { configuredSecretSource } = await import('./adapters/secret-store/index.ts');
-  const secrets = configuredSecretSource({ env: process.env, kind: wiring.configuration.secrets.source });
-  const collector = await runCollector(wiring.configuration.telemetry, wiring.redactor, secrets, collectedWorkflow);
-  const mastra = specRunMastra(wiring.storeUrl, undefined, {
+  const secrets = configuredSecretSource({ env: process.env, home: homeOf(process.env), kind: wiring.configuration.secrets.source });
+  const collector = await workflowCollector(wiring.configuration.telemetry, wiring.redactor, secrets, collectedWorkflow);
+  const mastra = hostMastra(wiring.storeUrl, await specRunWorkflows(), {
     secretNames: wiring.secretNames,
     redactor: wiring.redactor,
     meter,

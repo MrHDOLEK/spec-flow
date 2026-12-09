@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { type AnswerResult, type JsonStatus, type ProcessExecutions, type PromptAnswer, type RouteReply, type RouteRequest, SUBJECT_PARAM, type ViewEvent } from '../../core/process-engine/api/index.ts';
 import { type Redactor, redacted } from '../../lib/secret-redaction/index.ts';
+import { withStoredKeys } from '../../processes/spec-flow/api/index.ts';
 import { followerEvent, type SecretCheck } from './follower-events.ts';
 
 export const PROMPT_PARAM = 'id';
@@ -54,7 +55,7 @@ function progressStream(place: ReplyPlace, request: RouteRequest): RouteReply {
     start(controller) {
       const send = (event: ViewEvent) => {
         const shown = followerEvent(event, place.redactor, place.holdsSecret);
-        if (shown && !stop.signal.aborted && !cancelled) controller.enqueue(encoder.encode(`data: ${JSON.stringify(shown)}\n\n`));
+        if (shown && !stop.signal.aborted && !cancelled) controller.enqueue(encoder.encode(`data: ${JSON.stringify(withStoredKeys(shown))}\n\n`));
       };
       const unfollow = place.executions.follow(key, send);
       void place
@@ -77,8 +78,8 @@ export function routeReplies(place: ReplyPlace): RouteReplies {
   const { executions } = place;
   return {
     health: () => json({ status: 'ok', runs: executions.count() }),
-    rows: async () => json(await place.rows()),
-    prompts: (request) => json(executions.prompts(keyOf(request))),
+    rows: async () => json(withStoredKeys(await place.rows())),
+    prompts: (request) => json(withStoredKeys(executions.prompts(keyOf(request)))),
     answer: async (request) => {
       const answer: PromptAnswer | undefined = await bodyOf(request, answerSchema);
       if (!answer) return json({ kind: 'refused', message: 'the body is not an answer' }, 400);

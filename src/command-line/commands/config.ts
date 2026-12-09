@@ -1,20 +1,19 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { parsedArguments } from '../../lib/command-help/index.ts';
 import { dotted, leaves } from '../../lib/layered-settings/index.ts';
 import { ACTOR_NAMES, type ActorName, type Origin, type ConfigurationPlaces, loadConfiguration, userFile, editUserFile, setUserValue, ConfigurationError } from '../../adapters/settings-files/index.ts';
-import { ACTOR_MARKER_NAME } from '../../core/process-engine/values/index.ts';
+import { ACTOR_MARKER_NAME } from '../../processes/spec-flow/api/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { notesInUse } from '../../machine-upkeep/notes-maintenance/index.ts';
-import { liveExecutions } from '../start-up/index.ts';
-import { heldRuns, notesChangeRefusal } from './vault.ts';
+import { homeOf, liveExecutions } from '../start-up/index.ts';
+import { notesChangeRefusal } from './vault.ts';
 
 const ACTIONS = ['show', 'check', 'set', 'edit'] as const;
 type Action = (typeof ACTIONS)[number];
 
 function places(deps: CliDeps): ConfigurationPlaces {
-  return { home: deps.env.HOME ?? homedir(), cwd: deps.cwd, env: deps.env };
+  return { home: homeOf(deps.env), cwd: deps.cwd, env: deps.env };
 }
 
 function shownValue(value: unknown): string {
@@ -44,8 +43,10 @@ function show(deps: CliDeps, positionals: string[], withOrigin: boolean): number
 async function check(deps: CliDeps): Promise<number> {
   const { configuration, files } = loadConfiguration(places(deps));
   const backend = configuration.notes.backend;
-  const changed = (await heldRuns(deps.store())).filter((snapshot) => snapshot.notesBackend !== undefined && snapshot.notesBackend !== backend);
-  for (const snapshot of changed) deps.warn(`config check: notes.backend is ${backend}, and the open or suspended run ${snapshot.specId} uses ${snapshot.notesBackend}`);
+  const store = deps.store();
+  const held = await Promise.all((await liveExecutions(store, deps.claims()).keys()).map((key) => store.latest(key)));
+  const changed = held.flatMap((row) => (row?.notesBackend !== undefined && row.notesBackend !== backend ? [row] : []));
+  for (const row of changed) deps.warn(`config check: notes.backend is ${backend}, and the open or suspended run ${row.specId} uses ${row.notesBackend}`);
   if (changed.length > 0) return EXIT.failed;
   deps.print(`config: ok: ${[files.defaults, files.user, files.repository].filter(Boolean).join(', ')}`);
   return EXIT.done;
@@ -56,7 +57,7 @@ function userNotes(deps: CliDeps, text: string): string {
 }
 
 async function editChecked(deps: CliDeps, file: string): Promise<void> {
-  const held = await liveExecutions(deps.store()).keys();
+  const held = await liveExecutions(deps.store(), deps.claims()).keys();
   const before = userNotes(deps, existsSync(file) ? readFileSync(file, 'utf8') : '');
   editUserFile(places(deps), file, (copy) => {
     runEditor(deps, copy);

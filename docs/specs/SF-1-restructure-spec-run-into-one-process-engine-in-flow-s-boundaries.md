@@ -9,7 +9,7 @@ branch: SF-1
 repo: spec-flow
 vault: Tickets/SF-1-restructure-spec-run-into-one-process-engine-in-flow-s-boundaries
 created: 2026-12-07
-updated: 2026-12-08
+updated: 2026-12-09
 tags: [spec/SF-1, step/developer, branch/SF-1, status/doing]
 ---
 <!-- spec-card -->
@@ -151,16 +151,17 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 
 ### Slice 13, one agent
 
-- [ ] 48. The step graph from the physical plan — D6, Done 18 · proved by `specRun shape`
-- [ ] 49. The legacy files, the flags and `engine.operators` go, checks 11 and 19 on — D10, D22, Done 18 · proved by `specRun shape`, `stored names`
+- [x] 48. The step graph from the physical plan — D6, Done 18 · proved by `specRun shape`
+- [x] 49. The legacy files, the flags and `engine.operators` go, checks 11 and 19 on — D10, D22, Done 18 · proved by `specRun shape`, `stored names`
   - From the slice 5 frame review: `GitVersionHistory` runs on `GitCommands` (Q31). The synchronous git calls of `repoPlace`, `worktree-place.ts`, `pull-request.ts` and `developer-slices.ts:68,77` stay on the `spawnSync` wrappers `git` and `guardedGit` until their callers move: spec opening in slice 9, the close saga in slice 10 and the developer slices here. Each caller then uses `SpecFlowPorts.history`, and the wrapper `git` (`repo-place.ts:7`) goes. The three tests that import it as a setup helper (`developer-slices.test.ts:6`, `flow-record.test.ts:13`, `worktrees.test.ts:12`) take a git fixture · proved by `version history contract`, and `/usr/bin/grep -nE 'export function git\b' src/adapters/version-history/*.ts` prints nothing
   - From the slice 5 frame review: `guardedGit` stays as the one synchronous reader of guard facts, which the design keeps in `A/version-history` (analyst note `:897`). Its caller `src/actor-callbacks/git-read.ts:4` serves six synchronous callers: `launch-plan.ts:8`, `git-hook-places.ts:4`, `run-side-git.ts:6`, `run-launch-policy.ts:6`, `git-targets.ts:3` and `gh-reach.ts:2`. When the choice per actor of `launch-plan.ts` moves to `P/rules`, its caller collects the guard facts first and passes them in, because check 2 refuses `P/rules` a call into `A/version-history` · proved by `/usr/bin/grep -rlF 'guardedGit(' src` naming only `guarded-git.ts` and `git-read.ts`
   - From the slice 5 frame review: no unit of `LEGACY_UNITS` sets `importsNoUnit` since `src/spec-id` left the map. The field goes: `src/import-guard/boundary-map.ts:195`, `cruiser-rules.ts:135` and `:138`, and `boundary-samples.test.ts:31`. These are frozen check files, so a new ADR decides the change (*Change a check* in `AGENTS.md`) · proved by `cruiser wiring`, `boundary samples`, and `/usr/bin/grep -rn importsNoUnit src` prints nothing
   - From the slice 5 frame review: with the legacy engine gone, `notes-backends.test.ts:13` no longer imports `vault-scene.fixture.ts`. This ends the last check 8 cycle of `C/start-up` (D43) · proved by `npm run lint` with `src-command-line-start-up.json` gone
+  - Moved to slice 14 by ADR_0005 (Q232): seven exclusion files, with the check 8 test cycles, the commands' check 2 and the check 10 of `src/run-continuity` · proved by `place exclusions` and `npm run lint`
 
 ### Slice 14, a frame step and three lanes
 
-- [ ] 50. Frame: subpath imports, the move tool and ts-morph out, `spec-run run`, a table per process — D7, D26 · proved by the verification command whole, `two processes keep their tables`, `stored names`
+- [ ] 50. Frame: subpath imports, the move tool and ts-morph out, `spec-run run`, a table per process, the seven place exclusions of Q232 ended — D7, D26 · proved by the verification command whole, `two processes keep their tables`, `stored names`, `place exclusions` with no file of Q232 left
 - [ ] 51. Lane: `processes/research` — D7 · proved by `research definition on DirectHost`
 - [ ] 52. Lane: `processes/coding`, `adapters/test-command`, E7 — D7 · proved by `coding definition on DirectHost`, `E7 scenario`
 - [ ] 53. Lane: `README.md`, `AGENTS.md`, the commit guard, the drawing checked against the code — D12, D13, D19, D25 · proved by `commit guard refuses a frozen file`, `no place exclusions` at the join
@@ -258,3 +259,6 @@ Places: this Mac, with Obsidian open on the vault `Manager` and the plugin on `1
 - 2026-12-08 21:23 — slice 13a done at b52494e, slice 13b next
 - 2026-12-08 22:24 — slice 13b done at 13d86e8, slice 13c next
 - 2026-12-08 23:11 — slice 13c done at fd3ba47, slice 13d next
+- 2026-12-09 00:08 — slice 13d done at 28bcdd2, slice 13 next
+- 2026-12-09 00:55 — loop limit: developer rounds 12 of 5
+- 2026-12-09 00:56 — loop limit was a false stop: 8 dashes in the developer note were broken bytes, which hid the owner's extension (rounds 115); repaired, 12 of 120 rounds

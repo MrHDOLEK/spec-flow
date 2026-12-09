@@ -3,10 +3,10 @@ import { checkedDefinition, type PartKeys } from '../core/process-engine/api/ind
 import type { AgentRunner, RunnerAbilities, TurnHost, TurnRequest } from '../core/process-engine/io/index.ts';
 import { AgentTurn, ONWARD, SecondOpinion, TURN_DONE } from '../core/process-engine/operators/index.ts';
 import type { PlanNode } from '../core/process-engine/planning/index.ts';
-import type { ActorProfile, TurnEnd } from '../core/process-engine/values/index.ts';
+import type { AgentProfile, TurnEnd } from '../core/process-engine/values/index.ts';
 import { specFlow } from '../processes/spec-flow/dsl/index.ts';
 import { ACTORS, LOOP_BRANCH, loopBranchName, SPEC_KIT } from '../processes/spec-flow/values/index.ts';
-import type { SpecFlowCopy } from './legacy-engine.fixture.ts';
+import type { SpecFlowCopy } from '../run-continuity/legacy-engine.fixture.ts';
 
 const OTHER_MODEL = 'other-model';
 const WORK_TEXT = 'The store keeps one row per run.';
@@ -75,7 +75,7 @@ describe('E2 scenario', () => {
     const turns = new AgentTurn<string>({
       opening: async (turn) => turn,
       runner: () => runners[key] ?? unusedRunner(started),
-      request: (turn) => ({ step: critique, cwd: '/work', prompt: turn, profile: {} as ActorProfile, launch: 'judged', skills: [], start: 'fresh' }),
+      request: (turn) => ({ step: critique, cwd: '/work', prompt: turn, profile: {} as AgentProfile, launch: 'judged', skills: [], start: 'fresh' }),
       host: () => QUIET_HOST,
       away: async () => {},
       withdrawn: async () => {},

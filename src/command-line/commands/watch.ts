@@ -1,12 +1,6 @@
-import { homedir } from 'node:os';
 import { parsedArguments } from '../../lib/command-help/index.ts';
 import type { ExecutionViewFactory } from '../../core/process-engine/api/index.ts';
-import { readStatus } from '../../mastra/workflows/run-store.ts';
-import { followProgress } from '../../run-progress/progress-follow.ts';
-import { readProgressLine } from '../../run-progress/progress-line.ts';
-import { progressLogPath } from '../../run-progress/progress-log.ts';
-import { ProgressRows } from '../../run-view/progress-rows.ts';
-import { fullExecutionView, lineExecutionView } from '../start-up/index.ts';
+import { fullExecutionView, homeOf, lineExecutionView, progressLogFile } from '../start-up/index.ts';
 import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
@@ -33,14 +27,9 @@ const spec: CliCommandSpec = {
   ],
 };
 
-function ownerOf(line: string): string | undefined {
-  const read = readProgressLine(line);
-  return read ? (read.slice ?? read.actor) : undefined;
-}
-
 async function runStopped(deps: CliDeps, specId: string): Promise<boolean> {
   const latest = await deps.store().latest(specId);
-  return latest !== undefined && readStatus(latest) !== 'running';
+  return latest !== undefined && deps.claims().opening.statusOf(latest) !== 'running';
 }
 
 function endWhenRunStops(deps: CliDeps, specId: string, ended: AbortController, checkMs: number): NodeJS.Timeout {
@@ -67,6 +56,7 @@ export async function watchProgress(
   const actor = parsed.text('actor');
   const untilEnd = parsed.flag('until-end') === true;
   if (untilEnd && actor === undefined) throw new UsageError('watch --until-end needs --actor <name>');
+  const { followProgress, lineOrigin, ProgressRows, progressLogPath } = await progressLogFile();
   const ended = new AbortController();
   const shown = (view ?? (await lineExecutionView(deps.print)))(NO_PROMPTS);
   const rows = new ProgressRows();
@@ -82,10 +72,10 @@ export async function watchProgress(
   const runCheck = untilEnd ? endWhenRunStops(deps, id, ended, runCheckMs) : undefined;
   try {
     await followProgress({
-      path: progressLogPath(deps.env.HOME ?? homedir(), id),
+      path: progressLogPath(homeOf(deps.env), id),
       print: (line) => take(line, true),
       earlier: (line) => take(line, false),
-      ...(actor === undefined ? {} : { keep: (line: string) => ownerOf(line) === actor }),
+      ...(actor === undefined ? {} : { keep: (line: string) => lineOrigin(line)?.agentKey === actor }),
       signal: AbortSignal.any([signal, ended.signal]),
       lines: WATCH_LINES,
       pollMs,

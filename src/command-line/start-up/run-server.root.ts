@@ -1,10 +1,11 @@
 import { HOST_KEY_PARAM, type RouteTable, SUBJECT_PARAM } from '../../core/process-engine/api/index.ts';
 import type { Redactor } from '../../lib/secret-redaction/index.ts';
-import type { RunWiring } from '../../mastra/workflows/run-session.ts';
-import type { RunStore } from '../../mastra/workflows/run-store.ts';
-import { SPEC_TRACE_KEY } from '../../processes/spec-flow/api/index.ts';
+import type { HostedRuns, LocalWiring } from './local-run-wiring.ts';
+import { type RunStore, SPEC_TRACE_KEY } from '../../processes/spec-flow/api/index.ts';
 import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
 import { PROMPT_PARAM, type ReplyPlace, routeReplies } from '../run-server-routes/index.ts';
+import { servedWiring } from './served-run-wiring.ts';
+import { specRunWorkflows } from './spec-run-workflow.ts';
 
 const HEALTH_PATH = '/health';
 export const RUNS_PATH = '/spec-run/runs';
@@ -24,7 +25,6 @@ function runServerClient() {
 
 type WorkflowHost = Awaited<ReturnType<typeof workflowHost>>;
 type HostServeOptions = Parameters<WorkflowHost['serveHost']>[0];
-type HostedWorkflows = ReturnType<WorkflowHost['hostedWorkflows']>;
 
 export class ServeRefused extends Error {}
 
@@ -36,8 +36,8 @@ export type RunServerOptions = {
   observabilityFile?: string | undefined;
   store: RunStore;
   secretNames: string[];
-  wiring: RunWiring;
-  served: HostedWorkflows;
+  wiring: LocalWiring;
+  served: HostedRuns;
   redactor: Redactor;
   home: string;
   telemetry: HostServeOptions['telemetry'];
@@ -72,15 +72,16 @@ export function runRouteTable(parts: ReplyPlace): RouteTable {
 export async function startRunServer(options: RunServerOptions): Promise<RunServer> {
   const client = await runServerClient();
   if (!client.isLocalHost(options.host)) throw new ServeRefused(client.notLocal(options.host));
-  const { serveHost, storedRows } = await workflowHost();
+  const { hostMastra, serveHost, shutdownWithin, storedRows } = await workflowHost();
   const { markdownHoldsSecret } = await import('../../bridges/terminal-view/index.ts');
-  const { followProgress } = await import('../../run-progress/progress-follow.ts');
-  const { progressLogPath } = await import('../../run-progress/progress-log.ts');
-  const { shutdownWithin, specRunMastra } = await import('../../mastra/spec-run-mastra.ts');
+  const { followProgress, progressLogPath } = await import('../../adapters/progress-log-file/index.ts');
+  const { specRunHost, storedRunRow } = await import('../../processes/spec-flow/api/index.ts');
+  const { localRunWiring } = await import('./local-run-wiring.ts');
   const { served, store, home } = options;
+  const workflows = await specRunWorkflows();
   const routes = runRouteTable({
     executions: served,
-    rows: () => storedRows(served, store),
+    rows: () => storedRows(served, { every: () => store.every(), rowOf: (snapshot) => storedRunRow(snapshot, options.wiring.claims.opening.statusOf(snapshot)) }),
     redactor: options.redactor,
     holdsSecret: markdownHoldsSecret,
     followLines: (key, print, signal) => followProgress({ path: progressLogPath(home, key), print, signal, lines: HISTORY_LINES, pollMs: options.pollMs ?? PROGRESS_POLL_MS }),
@@ -92,7 +93,7 @@ export async function startRunServer(options: RunServerOptions): Promise<RunServ
     port: options.port,
     traceKey: SPEC_TRACE_KEY,
     secretNames: options.secretNames,
-    wiring: options.wiring,
+    hostOf: (meter, decided) => specRunHost(servedWiring(served, localRunWiring({ ...options.wiring, meter }), decided)),
     served,
     redactor: options.redactor,
     telemetry: options.telemetry,
@@ -100,7 +101,7 @@ export async function startRunServer(options: RunServerOptions): Promise<RunServ
     routes,
     hostPath: WORKFLOW_PATH,
     subjectForm: specFlow.subjectForm,
-    mastraOf: (place) => specRunMastra(options.storeUrl, undefined, { ...place, observabilityFile: options.observabilityFile }),
+    mastraOf: (place) => hostMastra(options.storeUrl, workflows, { ...place, observabilityFile: options.observabilityFile }),
     shutdown: (mastra) => shutdownWithin(mastra),
   });
   return { url: client.serverUrl(options.host, server.port), mastra: server.mastra, close: () => server.close() };

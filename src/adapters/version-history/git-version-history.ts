@@ -56,6 +56,18 @@ export class GitVersionHistory implements VersionHistory {
     return listed.split('\n').filter(Boolean);
   }
 
+  async branchExists(folder: string, branch: string): Promise<boolean> {
+    return (await this.#git.run(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], { cwd: folder })).code === 0;
+  }
+
+  async isAncestor(folder: string, ancestor: string, descendant: string): Promise<boolean> {
+    return (await this.#git.run(['merge-base', '--is-ancestor', ancestor, descendant], { cwd: folder })).code === 0;
+  }
+
+  deleteBranch(folder: string, branch: string): Promise<HistoryRefusal> {
+    return this.#refusal(folder, ['branch', '-d', branch]);
+  }
+
   async filesAt(folder: string, branch: string, path: string): Promise<readonly string[]> {
     const listed = (await this.#output(folder, ['ls-tree', '--name-only', branch, `${path}/`])) ?? '';
     return listed.split('\n').filter(Boolean);
@@ -78,8 +90,12 @@ export class GitVersionHistory implements VersionHistory {
     return committed;
   }
 
-  addWorkingCopy(folder: string, branch: string, path: string): Promise<HistoryRefusal> {
-    return this.#refusal(folder, ['worktree', 'add', '-q', '-b', branch, path]);
+  addWorkingCopy(folder: string, branch: string, path: string, from?: string): Promise<HistoryRefusal> {
+    return this.#refusal(folder, ['worktree', 'add', '-q', '-b', branch, path, ...(from === undefined ? [] : [from])]);
+  }
+
+  checkOutWorkingCopy(folder: string, branch: string, path: string): Promise<HistoryRefusal> {
+    return this.#refusal(folder, ['worktree', 'add', '-q', path, branch]);
   }
 
   removeWorkingCopy(folder: string, path: string): Promise<HistoryRefusal> {

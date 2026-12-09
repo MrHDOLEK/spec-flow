@@ -5,7 +5,7 @@ import { HAND_OFF_MESSAGE, HandOffGuard, type HandOffSettings } from '../../core
 import { handOffApproval, handOffProcessor } from './mastra-hand-off.ts';
 
 function reading(usedTokens: number, limitTokens = 160_000): MeterEvent {
-  return { at: new Date(0), owner: 'analyst', actor: 'analyst', usedTokens, limitTokens, windowTokens: 200_000, atLimit: usedTokens >= limitTokens };
+  return { at: new Date(0), agentKey: 'analyst', stage: 'analyst', usedTokens, limitTokens, windowTokens: 200_000, atLimit: usedTokens >= limitTokens };
 }
 
 function guard(settings: Partial<HandOffSettings> = {}): HandOffGuard {

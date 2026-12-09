@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import type { ActorProfile, CallVerdict, TurnStop } from '../values/index.ts';
+import type { AgentProfile, CallVerdict, TurnStop } from '../values/index.ts';
 import type { RunnerParts, RunnerVerdict, TurnRequest } from './index.ts';
 import { RecordingTurnHost, type TurnScript } from './agent-runner.fixture.ts';
 
 const INTERRUPT: TurnStop = { kind: 'interrupt' };
 const HANG_UP: TurnStop = { kind: 'abort', by: 'hang-up' };
 const ASK: CallVerdict = { kind: 'ask', source: 'rule' };
+const DEFER: CallVerdict = { kind: 'defer' };
 const SITUATIONS = ['ready', 'outdated', 'missing'] as const;
 const NON_EMPTY = /\S/;
 const EARLIER_SESSION = 'earlier-session';
 
-export function turnRequest(cwd: string, profile: ActorProfile): TurnRequest {
+export function turnRequest(cwd: string, profile: AgentProfile): TurnRequest {
   return { step: 'answer', cwd, prompt: 'Say done.', profile, launch: 'judged', skills: [], start: 'first' };
 }
 
@@ -21,6 +22,7 @@ export type CheckVerdictKinds = Readonly<Record<CheckSituation, RunnerVerdict['k
 export type RunnerSetUp = {
   readonly build: (script: TurnScript, situation: CheckSituation) => RunnerParts | Promise<RunnerParts>;
   readonly verdicts: CheckVerdictKinds;
+  readonly ownRuleQuestions?: () => number;
 };
 
 function expectedVerdict(kind: RunnerVerdict['kind']): unknown {
@@ -92,6 +94,27 @@ export function agentRunnerContract(name: string, setUp: RunnerSetUp, request: (
 
       expect(end.kind).toBe('failed');
     });
+
+    const ownRuleQuestions = setUp.ownRuleQuestions;
+    if (ownRuleQuestions !== undefined) {
+      it('a tool call the host defers reaches the host by its kind, at each moment it asks, before the turn ends', async () => {
+        const { runner } = await setUp.build({ kind: 'calls', call: 'shell', text: 'done' }, 'ready');
+        const host = new RecordingTurnHost({ verdict: DEFER });
+
+        await host.recordEnd(runner.start(request(), host, new AbortController().signal));
+
+        expect([...new Set(host.events)]).toEqual(['call: shell', 'end: ended']);
+      });
+
+      it("a call the host defers goes to the human once, through the runner's own rules", async () => {
+        const { runner } = await setUp.build({ kind: 'calls', call: 'shell', text: 'done' }, 'ready');
+        const host = new RecordingTurnHost({ verdict: DEFER });
+
+        await runner.start(request(), host, new AbortController().signal);
+
+        expect({ host: host.asked.length, ownRules: ownRuleQuestions() }).toEqual({ host: 0, ownRules: 1 });
+      });
+    }
 
     it.each(SITUATIONS)('the runner check gives the verdict kind its set-up names for the situation %s, with a message unless ok', async (situation) => {
       const { check } = await setUp.build({ kind: 'answers', text: 'done' }, situation);

@@ -1,7 +1,10 @@
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StreamEvent } from './actor-stream.ts';
 import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
-import { compactedLine, StallTimer } from './step-watch.ts';
+import { compactedLine, LaunchLog, StallTimer } from './step-watch.ts';
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -101,5 +104,17 @@ describe('step watch', () => {
     expect(stalls).toHaveLength(1);
     expect(stalls[0]).not.toContain('dummyv');
     expect(stalls[0]).toHaveLength(120);
+  });
+});
+
+describe('redaction', () => {
+  it('redaction: the launch log names a remembered value instead of the value', () => {
+    const redactor = new SecretRedactor();
+    redactor.remember('SPEC_VAULT_KEY', 'vault-key-value-0123456789');
+    const launchPath = join(mkdtempSync(join(tmpdir(), 'spec-run-redaction-')), 'launch.log');
+
+    new LaunchLog(launchPath, redactor).ended('ZZ-1', 'session vault-key-value-0123456789', undefined);
+
+    expect(readFileSync(launchPath, 'utf8')).toContain('session=session [secret: SPEC_VAULT_KEY] cost=none');
   });
 });

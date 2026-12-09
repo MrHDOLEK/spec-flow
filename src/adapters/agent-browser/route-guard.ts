@@ -1,4 +1,5 @@
-import { browserUrlRefusal, socketUrlRefusal } from './browser-hosts.ts';
+import { browserUrlRefusal, socketUrlRefusal } from '../../core/process-engine/rules/index.ts';
+import { BROWSER_URL_REFUSALS } from '../../processes/spec-flow/values/index.ts';
 
 export type FetchedResponse = { status(): number; headers(): Record<string, string> };
 
@@ -41,16 +42,16 @@ function redirectTarget(response: FetchedResponse, from: string): string | undef
 async function guardedRequest<Response extends FetchedResponse>(route: GuardedRoute<Response>, hosts: readonly string[]): Promise<void> {
   const request = route.request();
   const address = request.url();
-  if (browserUrlRefusal(address, hosts) !== undefined) return route.abort(BLOCKED);
+  if (browserUrlRefusal(address, hosts, BROWSER_URL_REFUSALS) !== undefined) return route.abort(BLOCKED);
   if (STREAMED_TYPES.includes(request.resourceType())) return route.continue();
   const response = await route.fetch({ maxRedirects: 0, timeout: NO_TIMEOUT });
   const target = redirectTarget(response, address);
-  if (target !== undefined && browserUrlRefusal(target, hosts) !== undefined) return route.abort(BLOCKED);
+  if (target !== undefined && browserUrlRefusal(target, hosts, BROWSER_URL_REFUSALS) !== undefined) return route.abort(BLOCKED);
   return route.fulfill({ response });
 }
 
 async function guardedSocket(socket: GuardedSocket, hosts: readonly string[]): Promise<void> {
-  const refused = socketUrlRefusal(socket.url(), hosts);
+  const refused = socketUrlRefusal(socket.url(), hosts, BROWSER_URL_REFUSALS);
   if (refused !== undefined) return socket.close({ code: POLICY_VIOLATION, reason: refused });
   socket.connectToServer();
 }

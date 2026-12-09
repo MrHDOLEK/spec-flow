@@ -1,17 +1,11 @@
-import type { Settings } from '@anthropic-ai/claude-agent-sdk';
+import type { Options, Settings } from '@anthropic-ai/claude-agent-sdk';
 
-export type AuthorMarks = {
-  readonly commit: string;
-  readonly pullRequest: string;
-  readonly sessionLink: boolean;
-  readonly gitInstructions: boolean;
+const OWNER_AUTHOR_MARKS: Pick<Settings, 'attribution' | 'includeGitInstructions'> = {
+  attribution: { commit: '', pr: '', sessionUrl: false },
+  includeGitInstructions: false,
 };
 
-export const OWNER_AUTHOR_MARKS: AuthorMarks = { commit: '', pullRequest: '', sessionLink: false, gitInstructions: false };
-
-export function authorMarkSettings(marks: AuthorMarks): Pick<Settings, 'attribution' | 'includeGitInstructions'> {
-  return {
-    attribution: { commit: marks.commit, pr: marks.pullRequest, sessionUrl: marks.sessionLink },
-    includeGitInstructions: marks.gitInstructions,
-  };
+export function withAuthorMarks(settings: Options['settings']): Options['settings'] {
+  if (typeof settings === 'string') return settings;
+  return { ...settings, ...OWNER_AUTHOR_MARKS };
 }

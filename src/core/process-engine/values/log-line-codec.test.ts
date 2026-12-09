@@ -43,7 +43,7 @@ describe('log line codec', () => {
 
     const expected: LogLine[] = [
       { form: 'dated', stamp: '2026-12-03 10:00', text: 'opened' },
-      { form: 'progress', stamp: '2026-12-03 10:00:00', step: 'lead', branch: 'B1', text: 'log: started' },
+      { form: 'progress', stamp: '2026-12-03 10:00:00', step: 'lead', lane: 'B1', text: 'log: started' },
       {
         form: 'fields',
         stamp: '2026-12-03T10:00:00.000Z',

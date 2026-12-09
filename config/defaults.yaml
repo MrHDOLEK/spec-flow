@@ -97,12 +97,6 @@ serve:
   host: 127.0.0.1
   port: 4112
   answerWaitMinutes: 30
-engine:
-  operators:
-    routedSteps: engine
-    agentTurn: engine
-    parallelSteps: engine
-    humanGate: engine
 actors:
   analyst:
     runner: claude-code

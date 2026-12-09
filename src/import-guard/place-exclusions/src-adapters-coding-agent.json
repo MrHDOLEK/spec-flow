@@ -1,6 +1,8 @@
 {
   "place": "src/adapters/coding-agent",
-  "checks": [2, 8, 9],
-  "endsInSlice": "13",
-  "reason": "check 2: coding-agent-launch.ts:6-15, launch-callbacks.ts:5-15, permission-gate.ts:2-6 and step-watch.ts:4 and :7 import the folders of today actor-profiles, actor-launch, actor-callbacks, owner-prompts, run-stops and context-meter, the process dsl and rules, and the index of M/agent-accounts, until slice 13b turns the launch into AgentTurn and slice 13 deletes the folders of today. Check 8: the folder cycles run back through src/actor-launch, src/actor-profiles, src/context-meter, src/run-progress and P/io, until slice 13. Check 9: coding-agent-launch.ts:13 imports CLAUDE_FOLDER and accountSecretFiles of A/agent-accounts, until C/start-up passes the account folder in, in slice 9"
+  "checks": [
+    8
+  ],
+  "endsInSlice": "14",
+  "reason": "Check 8: launch-run.fixture.ts imports the adapter model-agent, and the tests and agent-spot.fixture.ts of model-agent import the fixtures of this place back. Slice 14 ends this cycle."
 }

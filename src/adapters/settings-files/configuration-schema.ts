@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { NOTES_BACKENDS } from '../../core/process-engine/io/index.ts';
+import { DOCUMENTS_BACKENDS } from '../../core/process-engine/values/index.ts';
 import { permissionSettings } from '../../core/process-engine/rules/index.ts';
 import { ENGINE_SETTINGS, positiveWhole } from '../../core/process-engine/values/index.ts';
 import { PERMISSION_MODES } from '../../processes/spec-flow/io/index.ts';
 import { SPEC_FLOW_SETTINGS } from '../../processes/spec-flow/values/index.ts';
 
 export { ACTOR_NAMES, actorSettingsSchema } from '../../processes/spec-flow/values/index.ts';
-export type { ActorName, ActorSettings } from '../../processes/spec-flow/values/index.ts';
+export type { ActorName, ActorProfile, ActorSettings } from '../../processes/spec-flow/values/index.ts';
 
 const accountSettings = z
   .object({
@@ -25,7 +25,7 @@ const otlpEndpoint = z
 const ADAPTER_SETTINGS = {
   notes: z
     .object({
-      backend: z.enum(NOTES_BACKENDS),
+      backend: z.enum(DOCUMENTS_BACKENDS),
       vault: z.string().min(1),
       folder: z.string().min(1).optional(),
     })

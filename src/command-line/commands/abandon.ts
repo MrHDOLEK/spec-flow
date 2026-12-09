@@ -1,9 +1,8 @@
-import { homedir } from 'node:os';
 import { parsedArguments } from '../../lib/command-help/index.ts';
 import { lockHolder } from '../../lib/folder-lock/index.ts';
-import { stateFolder } from '../../mastra/store-path.ts';
-import { madeRunLockFolder, runLockReleased, runLockTaken } from '../../mastra/workflows/run-claim.ts';
-import { holdsSpec, readStatus, type RunSnapshot, type RunStore, statusLine } from '../../mastra/workflows/run-store.ts';
+import { lockPathOf } from '../../core/process-engine/api/index.ts';
+import { type RunSnapshot, type RunStore, statusLine } from '../../processes/spec-flow/api/index.ts';
+import type { RunClaims } from '../start-up/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
 import { SPEC_ID_ARGUMENT } from './start.ts';
@@ -20,11 +19,11 @@ const spec: CliCommandSpec = {
 
 type RunLock = { taken: true; release: () => void } | { taken: false; owner: number };
 
-function runLock(home: string, specId: string): RunLock {
-  const folder = madeRunLockFolder(stateFolder(home), specId);
+function runLock(claims: RunClaims, specId: string): RunLock {
+  const lock = lockPathOf(claims.lockFolder, specId);
   const token = `${specId}-abandon-${process.pid}`;
-  if (!runLockTaken(folder, token)) return { taken: false, owner: lockHolder(folder) };
-  return { taken: true, release: () => runLockReleased(folder, token) };
+  if (!claims.opening.take(lock, token)) return { taken: false, owner: lockHolder(lock) };
+  return { taken: true, release: () => claims.opening.release(lock, token) };
 }
 
 function lockHeldLine(specId: string, owner: number): string {
@@ -32,32 +31,33 @@ function lockHeldLine(specId: string, owner: number): string {
   return `${specId}: ${holder} holds the run lock. Stop it first.`;
 }
 
-async function endedRun(specId: string, store: RunStore, deps: CliDeps): Promise<number> {
+async function endedRun(specId: string, store: RunStore, claims: RunClaims, deps: CliDeps): Promise<number> {
   const latest = await store.latest(specId);
-  if (latest === undefined || !holdsSpec(latest)) {
+  if (latest === undefined || !claims.opening.holds(latest)) {
     deps.warn(`${specId}: no open run`);
     return EXIT.failed;
   }
-  if (readStatus(latest) === 'running') {
+  if (claims.opening.statusOf(latest) === 'running') {
     deps.warn(`${specId}: the run is running in pid ${latest.pid}. Stop it first.`);
     return EXIT.failed;
   }
   const ended: RunSnapshot = { ...latest, status: 'ended' };
-  await store.put(ended);
-  deps.print(statusLine(ended));
+  await store.save(ended);
+  deps.print(statusLine(ended, ended.status));
   return EXIT.done;
 }
 
 async function abandon(args: string[], deps: CliDeps): Promise<number> {
   const parsed = parsedArguments(spec, args);
   const specId = formedId(oneId(parsed.positionals, 'abandon'), 'abandon');
-  const lock = runLock(deps.env.HOME || homedir(), specId);
+  const claims = deps.claims();
+  const lock = runLock(claims, specId);
   if (!lock.taken) {
     deps.warn(lockHeldLine(specId, lock.owner));
     return EXIT.failed;
   }
   try {
-    return await endedRun(specId, deps.store(), deps);
+    return await endedRun(specId, deps.store(), claims, deps);
   } finally {
     lock.release();
   }

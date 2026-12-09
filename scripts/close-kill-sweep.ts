@@ -6,9 +6,11 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { scriptedClaude } from '../src/adapters/coding-agent/scripted-claude.fixture.ts';
 import { installPath } from '../src/lib/install-root/index.ts';
-import { stateFolder, storeUrl } from '../src/mastra/store-path.ts';
-import { LibsqlRunStore, type RunSnapshot } from '../src/mastra/workflows/run-store.ts';
-import { CLOSE_ITEM, CLOSE_SEQUENCE } from '../src/processes/spec-flow/values/index.ts';
+import { DatabaseExecutionStores } from '../src/adapters/execution-store-database/index.ts';
+import { SystemClock } from '../src/lib/clock/index.ts';
+import { SecretRedactor } from '../src/lib/secret-redaction/index.ts';
+import { type RunStore, runStoreOf } from '../src/processes/spec-flow/storage/index.ts';
+import { CLOSE_ITEM, CLOSE_SEQUENCE, type RunSnapshot, runStatePlaces } from '../src/processes/spec-flow/values/index.ts';
 import { sweepRefusal } from '../src/run-continuity/sweep-refusal.ts';
 
 const CLOSE_ORDER: readonly string[] = Object.values(CLOSE_ITEM);
@@ -56,7 +58,7 @@ function sweepPlace(specId: string, home: string, repo: string): SweepPlace {
   const env = { ...withoutOwnerKeys(process.env), HOME: home, SPEC_LOCK_DIR: process.env.SPEC_LOCK_DIR ?? join(OWNER_HOME, '.cache', 'spec-flow') };
   const refusal = sweepRefusal({ home, repo, env }, { home: OWNER_HOME, env: process.env });
   if (refusal !== undefined) throw new Error(`close-kill-sweep: refused: ${refusal}`);
-  mkdirSync(stateFolder(home), { recursive: true });
+  mkdirSync(runStatePlaces(home).folder, { recursive: true });
   const folder = mkdtempSync(join(tmpdir(), 'close-kill-sweep-'));
   return { specId, home, repo, folder, env: { ...env, SPEC_RUN_CLAUDE_PATH: scriptedClaude(join(folder, 'bin')) } };
 }
@@ -84,7 +86,7 @@ async function killed(launch: Launch): Promise<void> {
   await launch.exit;
 }
 
-async function killedAfter(item: string, launch: Launch, store: LibsqlRunStore, specId: string): Promise<KillEnd> {
+async function killedAfter(item: string, launch: Launch, store: RunStore, specId: string): Promise<KillEnd> {
   const deadline = Date.now() + KILL_DEADLINE_MS;
   for (;;) {
     const before = running(launch);
@@ -122,13 +124,15 @@ function shown(verdict: Verdict): string {
 
 class CloseKillSweep {
   readonly #place: SweepPlace;
-  readonly #store: LibsqlRunStore;
+  readonly #stores: DatabaseExecutionStores;
+  readonly #store: RunStore;
   #kills = 0;
   #command: 'start' | 'resume' = 'start';
 
   constructor(place: SweepPlace) {
     this.#place = place;
-    this.#store = new LibsqlRunStore(storeUrl(place.home));
+    this.#stores = new DatabaseExecutionStores({ url: runStatePlaces(place.home).storeUrl, redactor: new SecretRedactor(), clock: new SystemClock() });
+    this.#store = runStoreOf(this.#stores);
   }
 
   async #row(): Promise<RunSnapshot | undefined> {
@@ -178,7 +182,7 @@ class CloseKillSweep {
   }
 
   close(): void {
-    this.#store.close();
+    this.#stores.close();
   }
 }
 

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { ActorRole, ContextLimitEnd } from '../../../core/process-engine/values/index.ts';
+import type { TurnRole, ContextLimitEnd } from '../../../core/process-engine/values/index.ts';
 import { CRITIC_RESTARTED } from './hand-off-lines.ts';
 import { contextLimitLine, handOffName, handOffQuestion } from './hand-off-texts.ts';
 
 describe('hand-off texts', () => {
-  it.each<[ActorRole, string, string | undefined]>([
+  it.each<[TurnRole, string, string | undefined]>([
     ['slice', 'S1', 'S1'],
     ['actor', 'analyst', 'analyst'],
     ['critic', 'analyst-critic', undefined],

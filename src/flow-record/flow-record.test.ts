@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { emptyReadsLeft, folderVault, setEmptyReads } from '../adapters/notes-folder/folder-vault.fixture.ts';
 import { systemTextClock } from '../lib/clock/index.ts';
 import { markdownTable } from '../lib/markdown-sections/index.ts';
@@ -9,7 +9,8 @@ import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
 import { guardedVault } from '../adapters/note-write-lock/index.ts';
 import { type GhStandIn, ghStandIn, repoViewJson } from '../adapters/version-history/gh-stand-in.fixture.ts';
 import { autoAnswers, finished, noteLog, openNote, sectionLine, setSection } from '../processes/spec-flow/io/index.ts';
-import { autoPrCheck, openPullRequest, git, repoPlace } from '../adapters/version-history/index.ts';
+import { autoPrCheck, openPullRequest, repoPlace } from '../adapters/version-history/index.ts';
+import { gitIn, guardedTestGit } from '../adapters/version-history/git-repository.fixture.ts';
 import { notePath, pausedRows, type RepoPlace, type Spec, withRowResults } from '../processes/spec-flow/values/index.ts';
 import { type ScratchFlow, scratchFlow } from './scratch-flow.fixture.ts';
 import { resolveSpec } from '../adapters/spec-files/index.ts';
@@ -100,20 +101,20 @@ describe('flow: the record', { timeout: PROCESS_TEST_MS }, () => {
   });
 
   it('flow: a resolve in another checkout than the first one resolves the spec of that checkout', async () => {
-    const checkout = (name: string, title: string): string => {
+    const checkout = async (name: string, title: string): Promise<string> => {
       const repo = join(flow.folder, name);
       mkdirSync(join(repo, 'docs', 'specs'), { recursive: true });
-      git(repo, ['init', '-q']);
+      await gitIn(repo, ['init', '-q']);
       const text = SPEC_TEXT.replace('title: A test', `title: ${title}`).replace('repo: x\n', `repo: x\nvault: ${spec.ticketFolder}\n`);
       writeFileSync(join(repo, 'docs', 'specs', 'ZZ-1-a-test.md'), text);
       return repo;
     };
-    const first = checkout('first-checkout', 'First');
-    const other = checkout('other-checkout', 'Other');
-    const contextIn = (cwd: string): SpecFlowPorts =>
-      ({ ...flow.ports, documents: guardedVault({ commands: folderVault(fake), retryMs: 0 }), place: repoPlace(cwd) });
-    const firstContext = contextIn(first);
-    const otherContext = contextIn(other);
+    const first = await checkout('first-checkout', 'First');
+    const other = await checkout('other-checkout', 'Other');
+    const contextIn = async (cwd: string): Promise<SpecFlowPorts> =>
+      ({ ...flow.ports, documents: guardedVault({ commands: folderVault(fake), retryMs: 0 }), place: await repoPlace(guardedTestGit(), cwd) });
+    const firstContext = await contextIn(first);
+    const otherContext = await contextIn(other);
     expect(await resolveSpec(otherContext, 'ZZ-1')).toMatchObject({ title: 'Other', path: join(other, 'docs', 'specs', 'ZZ-1-a-test.md') });
     expect(await resolveSpec(firstContext, 'ZZ-1')).toMatchObject({ title: 'First', path: join(first, 'docs', 'specs', 'ZZ-1-a-test.md') });
   });
@@ -306,32 +307,32 @@ describe('flow: the record', { timeout: PROCESS_TEST_MS }, () => {
       ports.place.branch = 'feature-x';
     });
 
-    it('flow: no pull request without the hook line', () => {
+    it('flow: no pull request without the hook line', async () => {
       writeFileSync(readme(), '');
-      expect(autoPrCheck(ports.place).ok).toBe(false);
+      expect((await autoPrCheck(guardedTestGit(), ports.place)).ok).toBe(false);
     });
 
-    it('flow: a pull request with the hook line, on a feature branch', () => {
+    it('flow: a pull request with the hook line, on a feature branch', async () => {
       writeFileSync(readme(), '## Project hook\n- **Auto PR:** yes\n');
-      expect(autoPrCheck(ports.place).ok).toBe(true);
+      expect((await autoPrCheck(guardedTestGit(), ports.place)).ok).toBe(true);
     });
 
-    it('flow: no pull request from the default branch', () => {
+    it('flow: no pull request from the default branch', async () => {
       ports.place.branch = 'main';
-      expect(autoPrCheck(ports.place).ok).toBe(false);
+      expect((await autoPrCheck(guardedTestGit(), ports.place)).ok).toBe(false);
     });
 
-    it('flow: no pull request from a local-only repository', () => {
+    it('flow: no pull request from a local-only repository', async () => {
       ports.place.branch = 'feature-x';
       mkdirSync(join(repo(), '.git', 'local-only'), { recursive: true });
       writeFileSync(join(repo(), '.git', 'local-only', 'pre-push'), '');
-      expect(autoPrCheck(ports.place).ok).toBe(false);
+      expect((await autoPrCheck(guardedTestGit(), ports.place)).ok).toBe(false);
     });
 
-    it('flow: no pull request without a remote', () => {
+    it('flow: no pull request without a remote', async () => {
       rmSync(join(repo(), '.git', 'local-only', 'pre-push'));
       spawnSync('git', ['-C', repo(), 'remote', 'remove', 'origin']);
-      expect(autoPrCheck(ports.place).ok).toBe(false);
+      expect((await autoPrCheck(guardedTestGit(), ports.place)).ok).toBe(false);
       ports.place = keep;
     });
   });
@@ -464,7 +465,6 @@ describe('record: the pull request', { timeout: PROCESS_TEST_MS }, () => {
   const folders: string[] = [];
   const text = { title: '- ZZ-1 A test', body: 'Spec ZZ-1' };
 
-  afterEach(() => vi.unstubAllEnvs());
   afterAll(() => {
     for (const folder of folders) rmSync(folder, { recursive: true, force: true });
   });
@@ -474,7 +474,11 @@ describe('record: the pull request', { timeout: PROCESS_TEST_MS }, () => {
     expect(answer.status).toBe(0);
   }
 
-  function developRepo(): { place: RepoPlace; stand: GhStandIn } {
+  function pullRequest(env: NodeJS.ProcessEnv, place: RepoPlace): Promise<string> {
+    return openPullRequest(guardedTestGit(env), env, place, text);
+  }
+
+  function developRepo(): { place: RepoPlace; stand: GhStandIn; env: NodeJS.ProcessEnv } {
     const flow = scratchFlow();
     folders.push(flow.folder);
     const repo = join(flow.folder, 'repo');
@@ -482,88 +486,86 @@ describe('record: the pull request', { timeout: PROCESS_TEST_MS }, () => {
     quietCommit(repo, 'first');
     writeFileSync(join(flow.specRoot, 'README.md'), '## Project hook\n- **Auto PR:** yes\n');
     const stand = ghStandIn(flow.folder, repo, repoViewJson('PRIVATE', 'develop'));
-    return { place: { ...flow.ports.place, repo, repoName: 'repo', branch: 'develop', branchTag: 'develop' }, stand };
+    return { place: { ...flow.ports.place, repo, repoName: 'repo', branch: 'develop', branchTag: 'develop' }, stand, env: { ...process.env, ...stand.env } };
   }
 
-  it('record: the pull request refuses the default branch that gh names, and main and master, with no origin/HEAD', () => {
-    const { place, stand } = developRepo();
-    expect(git(place.repo, ['symbolic-ref', 'refs/remotes/origin/HEAD']).code).not.toBe(0);
-    expect(openPullRequest(place, text)).toBe(
+  it('record: the pull request refuses the default branch that gh names, and main and master, with no origin/HEAD', async () => {
+    const { place, stand, env } = developRepo();
+    expect((await gitIn(place.repo, ['symbolic-ref', 'refs/remotes/origin/HEAD'])).code).not.toBe(0);
+    expect(await pullRequest(env, place)).toBe(
       'no pull request: develop is the default branch of acme/print-date, or main or master: it is not pushed',
     );
     for (const branch of ['main', 'master']) {
-      expect(openPullRequest({ ...place, branch }, text)).toMatch(new RegExp(`^no pull request: ${branch} is the default branch`));
+      expect(await pullRequest(env, { ...place, branch })).toMatch(new RegExp(`^no pull request: ${branch} is the default branch`));
     }
     expect(readFileSync(stand.log, 'utf8')).not.toContain('pr create');
-    expect(git(stand.remote, ['for-each-ref']).stdout).toBe('');
+    expect((await gitIn(stand.remote, ['for-each-ref'])).stdout).toBe('');
   });
 
-  it('record: the pull request refuses an origin whose URL names no repository', () => {
-    const { place, stand } = developRepo();
+  it('record: the pull request refuses an origin whose URL names no repository', async () => {
+    const { place, stand, env } = developRepo();
     spawnSync('git', ['-C', place.repo, 'remote', 'set-url', 'origin', '/nowhere']);
-    expect(openPullRequest({ ...place, branch: 'feature-x' }, text)).toBe(
+    expect(await pullRequest(env, { ...place, branch: 'feature-x' })).toBe(
       "no pull request: origin's URL '/nowhere' names no repository that gh can read",
     );
     expect(readFileSync(stand.log, 'utf8')).toBe('');
   });
 
-  it('record: the pull request refuses a repository view that names no default branch', () => {
-    const { place, stand } = developRepo();
-    vi.stubEnv('GH_VIEW', repoViewJson('PRIVATE', ''));
-    expect(openPullRequest({ ...place, branch: 'feature-x' }, text)).toBe(
+  it('record: the pull request refuses a repository view that names no default branch', async () => {
+    const { place, stand, env } = developRepo();
+    expect(await pullRequest({ ...env, GH_VIEW: repoViewJson('PRIVATE', '') }, { ...place, branch: 'feature-x' })).toBe(
       'no pull request: gh repo view acme/print-date --json visibility,defaultBranchRef named no default branch: feature-x is not pushed',
     );
     expect(readFileSync(stand.log, 'utf8')).not.toContain('pr create');
-    expect(git(stand.remote, ['for-each-ref']).stdout).toBe('');
+    expect((await gitIn(stand.remote, ['for-each-ref'])).stdout).toBe('');
   });
 
-  it('record: the pull request refuses an origin that pushes to another URL than the one gh reads', () => {
-    const { place, stand } = developRepo();
+  it('record: the pull request refuses an origin that pushes to another URL than the one gh reads', async () => {
+    const { place, stand, env } = developRepo();
     const other = join(dirname(stand.remote), 'other.git');
     spawnSync('git', ['init', '-q', '--bare', other]);
     spawnSync('git', ['-C', place.repo, 'checkout', '-q', '-b', 'feature-x']);
     quietCommit(place.repo, 'work');
     spawnSync('git', ['-C', place.repo, 'config', 'remote.origin.pushurl', other]);
-    expect(openPullRequest({ ...place, branch: 'feature-x' }, text)).toBe(
+    expect(await pullRequest(env, { ...place, branch: 'feature-x' })).toBe(
       `no pull request: origin pushes to '${other}', which is not acme/print-date that gh reads: feature-x is not pushed`,
     );
     expect(readFileSync(stand.log, 'utf8')).toBe('');
-    expect(git(other, ['for-each-ref']).stdout).toBe('');
+    expect((await gitIn(other, ['for-each-ref'])).stdout).toBe('');
   });
 
-  it('record: the pull request refuses an origin that an insteadOf rule sends to another repository', () => {
-    const { place, stand } = developRepo();
+  it('record: the pull request refuses an origin that an insteadOf rule sends to another repository', async () => {
+    const { place, stand, env } = developRepo();
     spawnSync('git', ['-C', place.repo, 'checkout', '-q', '-b', 'feature-x']);
     quietCommit(place.repo, 'work');
     spawnSync('git', ['-C', place.repo, 'config', 'url.git@github.com:acme/public.git.insteadOf', 'git@github.com:acme/print-date.git']);
-    expect(openPullRequest({ ...place, branch: 'feature-x' }, text)).toBe(
+    expect(await pullRequest(env, { ...place, branch: 'feature-x' })).toBe(
       "no pull request: origin pushes to 'git@github.com:acme/public.git', which is not acme/print-date that gh reads: feature-x is not pushed",
     );
     expect(readFileSync(stand.log, 'utf8')).toBe('');
-    expect(git(stand.remote, ['for-each-ref']).stdout).toBe('');
+    expect((await gitIn(stand.remote, ['for-each-ref'])).stdout).toBe('');
   });
 
-  it('record: the pull request logs the open pull request of the branch and creates no second one', () => {
-    const { place, stand } = developRepo();
-    vi.stubEnv('GH_PRS', '[{"url":"https://example.invalid/pull/3"}]');
+  it('record: the pull request logs the open pull request of the branch and creates no second one', async () => {
+    const { place, stand, env } = developRepo();
     spawnSync('git', ['-C', place.repo, 'checkout', '-q', '-b', 'feature-x']);
     quietCommit(place.repo, 'work');
-    expect(openPullRequest({ ...place, branch: 'feature-x' }, text)).toBe('pull request: https://example.invalid/pull/3, already open');
+    expect(await pullRequest({ ...env, GH_PRS: '[{"url":"https://example.invalid/pull/3"}]' }, { ...place, branch: 'feature-x' })).toBe('pull request: https://example.invalid/pull/3, already open');
     expect(readFileSync(stand.log, 'utf8')).not.toContain('pr create');
   });
 
-  it("record: the pull request pushes the branch by its full ref and passes origin's repository to both gh calls", () => {
-    const { place, stand } = developRepo();
+  it("record: the pull request pushes the branch by its full ref and passes origin's repository to both gh calls", async () => {
+    const { place, stand, env } = developRepo();
     spawnSync('git', ['-C', place.repo, 'checkout', '-q', '-b', 'feature-x']);
     quietCommit(place.repo, 'work');
     spawnSync('git', ['-C', place.repo, 'tag', 'feature-x', 'develop']);
-    expect(openPullRequest({ ...place, branch: 'feature-x' }, text)).toBe('pull request: https://example.invalid/pull/7');
+    expect(await pullRequest(env, { ...place, branch: 'feature-x' })).toBe('pull request: https://example.invalid/pull/7');
     expect(readFileSync(stand.log, 'utf8').split('\n').map((line) => line.split(' | ')[1] ?? '')).toEqual([
       'repo view acme/print-date --json visibility,defaultBranchRef',
       'pr list --head feature-x --repo acme/print-date --json url',
       'pr create --repo acme/print-date --head feature-x --title - ZZ-1 A test --body Spec ZZ-1',
       '',
     ]);
-    expect(git(stand.remote, ['for-each-ref', '--format=%(refname)']).stdout).toBe('refs/heads/feature-x');
+    expect((await gitIn(stand.remote, ['for-each-ref', '--format=%(refname)'])).stdout).toBe('refs/heads/feature-x');
   });
 });

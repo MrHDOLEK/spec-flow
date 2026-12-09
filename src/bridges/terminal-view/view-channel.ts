@@ -47,20 +47,20 @@ export class ViewChannel implements HumanChannel {
   }
 
   async words(asker: string, signal: AbortSignal): Promise<string> {
-    const answer = await this.#ask((id) => ({ id, specId: this.#subject, owner: asker, kind: 'words' }), signal);
+    const answer = await this.#ask((id) => ({ id, subject: this.#subject, agentKey: asker, kind: 'words' }), signal);
     if (answer.kind !== 'words') throw new Error(`no words for ${asker}`);
     return answer.words;
   }
 
   async choose(question: ShownQuestion, signal: AbortSignal, asker = ''): Promise<ChosenAnswer> {
-    const answer = await this.#ask((id) => ({ id, specId: this.#subject, owner: asker, kind: 'question', questions: [question] }), signal);
+    const answer = await this.#ask((id) => ({ id, subject: this.#subject, agentKey: asker, kind: 'question', questions: [question] }), signal);
     const chosen = answer.kind === 'question' ? answer.answers[0] : undefined;
     if (!chosen) throw new Error(`no answer to ${question.id}`);
     return chosen;
   }
 
   async allowOrDeny(permission: ShownPermission, minutes: number, signal: AbortSignal, asker = ''): Promise<PermissionAnswer> {
-    const answer = await this.#ask((id) => ({ id, specId: this.#subject, owner: asker, kind: 'permission', permission, minutes }), signal);
+    const answer = await this.#ask((id) => ({ id, subject: this.#subject, agentKey: asker, kind: 'permission', permission, minutes }), signal);
     if (answer.kind !== 'permission') throw new Error(`no answer to the permission for ${permission.tool}`);
     return answer.answer;
   }

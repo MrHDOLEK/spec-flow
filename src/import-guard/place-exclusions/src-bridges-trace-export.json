@@ -1,6 +1,8 @@
 {
   "place": "src/bridges/trace-export",
-  "checks": [8, 11],
-  "endsInSlice": "13",
-  "reason": "check 8: run-telemetry.test.ts imports src/mastra, src/cli.ts, src/owner-prompts and the legacy engine, and src/actor-launch and src/mastra import this place back, until slice 13 removes the legacy engine and the folders of today. Check 11: the names that moved from src/run-telemetry keep their spec flow words until slice 13 turns check 11 on. They are RUN_EVENT_METADATA, RunOutcome and runWorkflowId of collector-export.ts, specTraceId, specTracingOptions and startInSpecTrace of spec-trace.ts, runCollector of run-collector.ts, and the file names run-collector, run-telemetry.test and spec-trace. index.ts exports all but specTracingOptions and runWorkflowId"
+  "checks": [
+    8
+  ],
+  "endsInSlice": "14",
+  "reason": "Check 8: trace-export.test.ts imports the bridge workflow-host, which imports this place by its declared edge. Slice 14 ends this cycle."
 }

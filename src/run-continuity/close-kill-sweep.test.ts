@@ -5,9 +5,12 @@ import { basename, dirname, join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { userFile } from '../adapters/settings-files/index.ts';
 import { installPath } from '../lib/install-root/index.ts';
-import { stateFolder, storeUrl } from '../mastra/store-path.ts';
-import { LibsqlRunStore, newSnapshot } from '../mastra/workflows/run-store.ts';
-import { CLOSE_ITEM, CLOSE_SEQUENCE } from '../processes/spec-flow/values/index.ts';
+import { DatabaseExecutionStores } from '../adapters/execution-store-database/index.ts';
+import { SystemClock } from '../lib/clock/index.ts';
+import { SecretRedactor } from '../lib/secret-redaction/index.ts';
+import { runStoreOf } from '../processes/spec-flow/storage/index.ts';
+import { CLOSE_ITEM, CLOSE_SEQUENCE, runStatePlaces } from '../processes/spec-flow/values/index.ts';
+import { freshSnapshot } from './run-snapshots.fixture.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { sweepRefusal } from './sweep-refusal.ts';
 
@@ -32,12 +35,13 @@ function withNotesFolder(home: string, folder: string): string {
 
 async function homeWithRow(done: readonly string[]): Promise<string> {
   const home = withNotesFolder(scratchHome(), '~/notes');
-  mkdirSync(stateFolder(home), { recursive: true });
-  const store = new LibsqlRunStore(storeUrl(home));
+  const places = runStatePlaces(home);
+  mkdirSync(places.folder, { recursive: true });
+  const stores = new DatabaseExecutionStores({ url: places.storeUrl, redactor: new SecretRedactor(), clock: new SystemClock() });
   try {
-    await store.put({ ...newSnapshot('ZZ-1', false), sequences: { [CLOSE_SEQUENCE]: { done, facts: {} } } });
+    await runStoreOf(stores).save({ ...freshSnapshot('ZZ-1', false), sequences: { [CLOSE_SEQUENCE]: { done, facts: {} } } });
   } finally {
-    store.close();
+    stores.close();
   }
   return home;
 }

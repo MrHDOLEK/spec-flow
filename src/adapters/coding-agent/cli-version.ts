@@ -1,7 +1,6 @@
 import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { compareVersions, parseVersion, versionText } from '../../lib/version-order/index.ts';
@@ -46,12 +45,12 @@ export function sdkExpectedCliVersion(): string {
   return manifest.claudeCodeVersion ?? '';
 }
 
-export function installedCliPath(home: string = homedir()): string {
+export function installedCliPath(home: string): string {
   return join(home, '.local', 'bin', 'claude');
 }
 
 export async function checkInstalledCli(
-  executable: string = installedCliPath(),
+  executable: string,
   expected: string = sdkExpectedCliVersion(),
 ): Promise<CliVersionVerdict> {
   try {

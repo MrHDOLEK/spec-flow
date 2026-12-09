@@ -1,6 +1,8 @@
 {
   "place": "src/bridges/workflow-host",
-  "checks": [8, 11],
-  "endsInSlice": "13",
-  "reason": "check 8: spec-run.ts, served-wiring.ts, route-allow-list.ts and host-server.ts import the legacy engine, whose vault-scene.fixture.ts imports C/start-up, which loads this place back, and spec-run.test.ts and served-wiring.test.ts close more folder cycles through the folders of today, until slice 13 removes the legacy engine. Check 11: spec-run.ts keeps the names specRun, runSpecWorkflow and useRunWiring and its file name until slice 13 builds the step graphs from the physical plans. spec-run.test.ts keeps its file name. index.ts exports them"
+  "checks": [
+    8
+  ],
+  "endsInSlice": "14",
+  "reason": "Check 8: mastra-host.ts, plan-workflow.ts and host-server.ts import the bridge trace-export by the declared edge, and trace-export.test.ts imports this place back. Slice 14 ends this cycle."
 }

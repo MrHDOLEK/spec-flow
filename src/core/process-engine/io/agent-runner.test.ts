@@ -1,10 +1,10 @@
-import type { ActorProfile } from '../values/index.ts';
+import type { AgentProfile } from '../values/index.ts';
 import { agentRunnerContract, type CheckSituation, turnRequest } from './agent-runner.contract.ts';
 import { FixedRunnerCheck, ScriptedRunner } from './agent-runner.fixture.ts';
 import type { RunnerVerdict } from './index.ts';
 
-const PROFILE: ActorProfile = {
-  actor: 'stand-in',
+const PROFILE: AgentProfile = {
+  name: 'stand-in',
   runner: 'claude-code',
   account: 'default',
   prompt: { brief: 'stand-in', references: [] },
@@ -14,7 +14,7 @@ const PROFILE: ActorProfile = {
   ask: [],
   sandbox: { kind: 'local', write: [], read: [], denyRead: [], denyWrite: [], domains: [] },
   browser: { hosts: [] },
-  mcpServers: [],
+  toolServers: [],
   plugins: [],
   skills: [],
   environment: [],

@@ -7,10 +7,10 @@ import { EXIT } from '../../cli.ts';
 import { specFlowPorts, NO_VAULT_KEY, notesFrom, processVaultCommands, vaultFlowParts } from './index.ts';
 import { lockedNote } from '../../processes/spec-flow/io/index.ts';
 import { ACTORS, notePath } from '../../processes/spec-flow/values/index.ts';
-import type { NotesBackendKind } from '../../core/process-engine/io/index.ts';
+import type { DocumentsBackendKind } from '../../core/process-engine/values/index.ts';
 import { notesIndexFile } from '../../adapters/notes-search-index/index.ts';
 import { sessionVaultCommands } from './agent-tool-server.root.ts';
-import { type VaultScene, vaultScene } from '../../mastra/workflows/vault-scene.fixture.ts';
+import { type VaultScene, vaultScene } from '../../run-continuity/vault-scene.fixture.ts';
 import { loadConfiguration } from '../../adapters/settings-files/index.ts';
 import { STAND_IN_KEY, type PluginStandIn, startPluginStandIn } from '../../adapters/notes-vault-plugin/plugin-stand-in.fixture.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
@@ -38,7 +38,7 @@ function configurationOf(s: VaultScene, cwd: string) {
   return () => loadConfiguration({ home: s.home, cwd, env: s.env }).configuration;
 }
 
-async function sceneOn(kind: NotesBackendKind): Promise<VaultScene> {
+async function sceneOn(kind: DocumentsBackendKind): Promise<VaultScene> {
   const s = vaultScene();
   scenes.push(s);
   let pluginUrl: string | undefined;
