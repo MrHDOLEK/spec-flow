@@ -2,14 +2,14 @@ import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { decideCall, placedProfile, policyPaths } from '../../processes/spec-flow/rules/index.ts';
+import { decideCall, placedProfile, policyPaths } from '#processes/spec-flow/rules';
 import { COMMIT_CHECK, SYSTEM_CALL_FACTS } from './call-policy.fixture.ts';
 import { startCommitRules } from './index.ts';
-import type { AgentProfile, PathPlaces } from '../../core/process-engine/values/index.ts';
-import type { CallPolicy } from '../../processes/spec-flow/values/index.ts';
-import { ACTOR_NAMES, agentProfile, loadConfiguration } from '../settings-files/index.ts';
-import { urlTargetsOf } from '../../processes/spec-flow/rules/index.ts';
-import { INSTALL_ROOT } from '../../lib/install-root/index.ts';
+import type { AgentProfile, PathPlaces } from '#engine/values';
+import type { CallPolicy } from '#processes/spec-flow/values';
+import { ACTOR_NAMES, agentProfile, loadConfiguration } from '#adapters/settings-files';
+import { urlTargetsOf } from '#processes/spec-flow/rules';
+import { INSTALL_ROOT } from '#lib/install-root';
 
 type TraceCall = { actor: (typeof ACTOR_NAMES)[number]; source: string; command: string };
 

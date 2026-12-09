@@ -1,4 +1,4 @@
-import { type TextClock, systemTextClock } from '../../lib/clock/index.ts';
+import { type TextClock, systemTextClock } from '#lib/clock';
 import {
   type BoardAction,
   type NewSpecOptions,
@@ -16,19 +16,19 @@ import {
   specNew,
   specRunRecord,
   vaultSpecRecord,
-} from '../../processes/spec-flow/api/index.ts';
-import type { DocumentCommands } from '../../core/process-engine/api/index.ts';
-import { SpawnedGit } from '../../lib/git-commands/index.ts';
-import { programGroups } from '../../lib/spawned-programs/index.ts';
+} from '#processes/spec-flow/api';
+import type { DocumentCommands } from '#engine/api';
+import { SpawnedGit } from '#lib/git-commands';
+import { programGroups } from '#lib/spawned-programs';
 import { configuredNotesBackend, FOLDER_READ_TRIES, FOLDER_RETRY_MS, type NotesConfiguration } from './notes-backends.ts';
 import { homeOf } from './home-folder.ts';
 
 async function specFiles() {
-  return import('../../adapters/spec-files/index.ts');
+  return import('#adapters/spec-files');
 }
 
 async function actorServers() {
-  return import('../../adapters/coding-agent/index.ts');
+  return import('#adapters/coding-agent');
 }
 
 type LocatedSpec = Awaited<ReturnType<Awaited<ReturnType<typeof specFiles>>['locateSpec']>>;
@@ -60,13 +60,13 @@ export type SpecFlowPortsOptions = {
 
 export async function specFlowPorts(options: SpecFlowPortsOptions): Promise<SpecFlowPorts> {
   const env = options.env ?? process.env;
-  const { vaultNameOf } = await import('../../adapters/notes-vault-plugin/index.ts');
-  const { guardedVault, lockFolderOf, recordLocks } = await import('../../adapters/note-write-lock/index.ts');
-  const { GitVersionHistory, GuardedGit, gitBranches, gitSpecClosing, repoPlace } = await import('../../adapters/version-history/index.ts');
-  const { DiskRepositoryFiles, diskSpecFiles } = await import('../../adapters/spec-files/index.ts');
-  const { KnowledgeSource, vaultKnowledgeRecord } = await import('../../adapters/vault-knowledge/index.ts');
-  const { MarkdownNoteRules, NOTES_LINT_FILE } = await import('../../adapters/note-lint/index.ts');
-  const { notesLintSettings } = await import('../../adapters/settings-files/index.ts');
+  const { vaultNameOf } = await import('#adapters/notes-vault-plugin');
+  const { guardedVault, lockFolderOf, recordLocks } = await import('#adapters/note-write-lock');
+  const { GitVersionHistory, GuardedGit, gitBranches, gitSpecClosing, repoPlace } = await import('#adapters/version-history');
+  const { DiskRepositoryFiles, diskSpecFiles } = await import('#adapters/spec-files');
+  const { KnowledgeSource, vaultKnowledgeRecord } = await import('#adapters/vault-knowledge');
+  const { MarkdownNoteRules, NOTES_LINT_FILE } = await import('#adapters/note-lint');
+  const { notesLintSettings } = await import('#adapters/settings-files');
   const vaultName = vaultNameOf(env);
   const boardLock = {
     path: boardLockPath(lockFolderOf(env, homeOf(env)), vaultName),
@@ -107,8 +107,8 @@ function backendKind(commands: DocumentCommands): DocumentsBackend['kind'] | und
 
 export async function flowOnBackend(ports: SpecFlowPorts, commands: DocumentCommands, retryMs: number | undefined): Promise<SpecFlowPorts> {
   if (backendKind(commands) !== 'folder') return ports;
-  const { guardedVault } = await import('../../adapters/note-write-lock/index.ts');
-  const { KnowledgeSource } = await import('../../adapters/vault-knowledge/index.ts');
+  const { guardedVault } = await import('#adapters/note-write-lock');
+  const { KnowledgeSource } = await import('#adapters/vault-knowledge');
   const documents = guardedVault({
     commands,
     folderOnDisk: ports.documents.folderOnDisk,

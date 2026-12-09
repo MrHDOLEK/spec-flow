@@ -1,4 +1,4 @@
-import type { Clock } from '../clock/index.ts';
+import type { Clock } from '#lib/clock';
 
 export type ProgramStart = {
   readonly command: string;

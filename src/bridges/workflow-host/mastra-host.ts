@@ -3,9 +3,9 @@ import type { ObservabilityExporter } from '@mastra/core/observability';
 import { SimpleAuth } from '@mastra/core/server';
 import { MastraCompositeStore, type PruneResult, type RetentionConfig } from '@mastra/core/storage';
 import { LibSQLStore } from '@mastra/libsql';
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
-import { type HangupExit, SHUTDOWN_LIMIT_MS } from '../../core/process-engine/runtime/index.ts';
-import { hostObservability, observabilityStore, type SpanMeter } from '../trace-export/index.ts';
+import type { Redactor } from '#lib/secret-redaction';
+import { type HangupExit, SHUTDOWN_LIMIT_MS } from '#engine/runtime';
+import { hostObservability, observabilityStore, type SpanMeter } from '#bridges/trace-export';
 
 type MastraConfig = NonNullable<ConstructorParameters<typeof Mastra>[0]>;
 

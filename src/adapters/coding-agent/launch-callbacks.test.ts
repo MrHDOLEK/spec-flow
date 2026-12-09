@@ -4,17 +4,17 @@ import { join } from 'node:path';
 import type { HookCallback, HookInput } from '@anthropic-ai/claude-agent-sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { permissionGate } from './permission-gate.ts';
-import { bashReadOnly, callJudge, decideCall, DEFAULT_PERMISSIONS } from '../../processes/spec-flow/rules/index.ts';
-import { startCommitRules } from '../call-target-facts/index.ts';
-import { callbackRun } from '../../processes/spec-flow/operators/callback-run.fixture.ts';
-import { callPolicy, policyPlace } from '../call-target-facts/call-policy.fixture.ts';
-import { inboxOf } from '../../core/process-engine/operators/words-inbox.fixture.ts';
+import { bashReadOnly, callJudge, decideCall, DEFAULT_PERMISSIONS } from '#processes/spec-flow/rules';
+import { startCommitRules } from '#adapters/call-target-facts';
+import { callbackRun } from '#processes/spec-flow/operators/callback-run.fixture.ts';
+import { callPolicy, policyPlace } from '#adapters/call-target-facts/call-policy.fixture.ts';
+import { inboxOf } from '#engine/operators/words-inbox.fixture.ts';
 import { CallbackWatch, missedLine } from './callback-watch.ts';
 import { type CallbackInput, launchCallbacks } from './launch-callbacks.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
-import { ASK_IN_RESULT, HAND_OFF_TOOLS, OWNER_DENIED, TOLD_INTRO } from '../../processes/spec-flow/values/index.ts';
-import { HAND_OFF_MESSAGE, HandOffGuard, inputHash } from '../../core/process-engine/operators/index.ts';
-import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
+import { SecretRedactor } from '#lib/secret-redaction';
+import { ASK_IN_RESULT, HAND_OFF_TOOLS, OWNER_DENIED, TOLD_INTRO } from '#processes/spec-flow/values';
+import { HAND_OFF_MESSAGE, HandOffGuard, inputHash } from '#engine/operators';
+import { specFlow } from '#processes/spec-flow/dsl';
 
 const SIGNAL = { signal: new AbortController().signal };
 

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { TOOL_APM_FOLDER } from '../adapters/coding-agent/index.ts';
+import { TOOL_APM_FOLDER } from '#adapters/coding-agent';
 import { lastLine, type MachineContext, onPath, runTool, toolProject } from './machine-context.ts';
 import { done, type PartState, type SetupPart, wanting } from './setup-part.ts';
 

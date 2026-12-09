@@ -1,5 +1,5 @@
-import type { KeyedParts, ProcessDefinition } from '../../../core/process-engine/api/index.ts';
-import { ExecutionScope, RecordedAppend } from '../../../core/process-engine/runtime/index.ts';
+import type { KeyedParts, ProcessDefinition } from '#engine/api';
+import { ExecutionScope, RecordedAppend } from '#engine/runtime';
 import type { RunMachine } from '../io/index.ts';
 import { RunControl, type RunControlDeps } from '../operators/index.ts';
 import type { RunSnapshot, SpecPlace, SpecTraits, WrittenLine } from '../values/index.ts';

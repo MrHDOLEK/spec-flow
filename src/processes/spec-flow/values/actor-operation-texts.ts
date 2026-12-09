@@ -1,4 +1,4 @@
-import { escapeRegex } from '../../../lib/regex-literal/index.ts';
+import { escapeRegex } from '#lib/regex-literal';
 
 const HAND_OFF_ROLES: ReadonlySet<string> = new Set(['actor', 'slice']);
 const READING_ROLES: ReadonlySet<string> = new Set(['critic', 'slice']);

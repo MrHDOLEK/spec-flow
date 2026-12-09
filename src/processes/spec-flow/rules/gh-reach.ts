@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { gitLines } from './git-lines.ts';
 import { gitHost, hostedRepository } from './git-hosts.ts';
-import { expandHome } from '../../../core/process-engine/rules/index.ts';
+import { expandHome } from '#engine/rules';
 import { placeHoldsReal } from './input-paths.ts';
 import {
   type CallFactsReader,

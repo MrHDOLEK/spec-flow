@@ -1,6 +1,6 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import type { DocumentCommand, DocumentCommands, DocumentParams } from '../../core/process-engine/io/index.ts';
+import type { DocumentCommand, DocumentCommands, DocumentParams } from '#engine/io';
 
 export const PLUGIN_URL = 'http://127.0.0.1:27124/mcp';
 export const PLUGIN_EXECUTE_TOOL = 'execute';

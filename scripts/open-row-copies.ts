@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { installPath } from '../src/lib/install-root/index.ts';
+import { installPath } from '#lib/install-root';
 import { namesIn, redactedRow, type RowCopy, type StoredRow } from '../src/run-continuity/open-row-copies/row-redaction.ts';
 
 const LIVE_STORE = join(homedir(), '.local', 'state', 'spec-run', 'spec-run.db');

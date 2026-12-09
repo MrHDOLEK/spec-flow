@@ -1,5 +1,5 @@
 import type { AskedQuestion, AskHumanResult, TurnRole } from '../values/index.ts';
-import type { Redactor } from '../../../lib/secret-redaction/index.ts';
+import type { Redactor } from '#lib/secret-redaction';
 import type { HandOffDocuments } from './hand-off-documents.port.ts';
 import type { RecordedWrite } from '../storage/index.ts';
 

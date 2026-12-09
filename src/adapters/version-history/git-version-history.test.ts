@@ -3,9 +3,9 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { onTestFinished } from 'vitest';
-import { versionHistoryContract } from '../../core/process-engine/io/version-history.contract.ts';
-import { SpawnedGit } from '../../lib/git-commands/index.ts';
-import { programGroups } from '../../lib/spawned-programs/index.ts';
+import { versionHistoryContract } from '#engine/io/version-history.contract.ts';
+import { SpawnedGit } from '#lib/git-commands';
+import { programGroups } from '#lib/spawned-programs';
 import { GitVersionHistory, GuardedGit } from './index.ts';
 
 function quietHome(base: string): NodeJS.ProcessEnv {

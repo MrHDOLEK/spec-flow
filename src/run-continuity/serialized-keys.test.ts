@@ -1,15 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import type { ExecutionStore, ExecutionStoreFactory, StateCodec, StoredExecution } from '../core/process-engine/storage/index.ts';
-import type { LivenessRow } from '../core/process-engine/io/index.ts';
-import { type ProcessExecutions, type RouteRequest, SUBJECT_PARAM } from '../core/process-engine/api/index.ts';
-import type { AskedQuestion, HostedRow, OpenPrompt, ViewEvent } from '../core/process-engine/values/index.ts';
-import { actorShapes, askedQuestions, newSnapshot, type RunSnapshot, withEngineKeys, withStoredKeys } from '../processes/spec-flow/values/index.ts';
-import { runStoreOf } from '../processes/spec-flow/api/index.ts';
-import { routeReplies } from '../command-line/run-server-routes/index.ts';
-import { CollectorExporter, EVENT_METADATA } from '../bridges/trace-export/index.ts';
-import { otlpReceiver, type OtlpReceiver } from '../bridges/trace-export/otlp-receiver.fixture.ts';
-import { SecretRedactor } from '../lib/secret-redaction/index.ts';
+import type { ExecutionStore, ExecutionStoreFactory, StateCodec, StoredExecution } from '#engine/storage';
+import type { LivenessRow } from '#engine/io';
+import { type ProcessExecutions, type RouteRequest, SUBJECT_PARAM } from '#engine/api';
+import type { AskedQuestion, HostedRow, OpenPrompt, ViewEvent } from '#engine/values';
+import { actorShapes, askedQuestions, newSnapshot, type RunSnapshot, withEngineKeys, withStoredKeys } from '#processes/spec-flow/values';
+import { runStoreOf } from '#processes/spec-flow/api';
+import { routeReplies } from '#command-line/run-server-routes';
+import { CollectorExporter, EVENT_METADATA } from '#bridges/trace-export';
+import { otlpReceiver, type OtlpReceiver } from '#bridges/trace-export/otlp-receiver.fixture.ts';
+import { SecretRedactor } from '#lib/secret-redaction';
 
 const AT = new Date('2026-12-09T10:00:00.000Z');
 

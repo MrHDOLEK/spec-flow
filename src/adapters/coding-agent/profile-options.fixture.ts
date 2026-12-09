@@ -1,9 +1,9 @@
 import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
-import type { PermissionMode } from '../../core/process-engine/rules/index.ts';
-import type { AgentProfile, ModeName } from '../../core/process-engine/values/index.ts';
-import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
-import { plannedOptions } from '../../processes/spec-flow/rules/index.ts';
-import type { ConfiguredServer, ModeLists } from '../../processes/spec-flow/values/index.ts';
+import type { PermissionMode } from '#engine/rules';
+import type { AgentProfile, ModeName } from '#engine/values';
+import { specFlow } from '#processes/spec-flow/dsl';
+import { plannedOptions } from '#processes/spec-flow/rules';
+import type { ConfiguredServer, ModeLists } from '#processes/spec-flow/values';
 import { claudeHomeFacts } from './claude-home.ts';
 import { type ProfileOptions, planOptions } from './profile-options.ts';
 

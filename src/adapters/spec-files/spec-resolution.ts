@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import type { SpecFlowPorts } from '../../processes/spec-flow/io/index.ts';
-import { BOARD, FlowFailure, INDEX_MARKER, SPEC_CARD, type Spec, fieldOf, frontmatterHas, linesOf, mapFrontmatter, repositoryRelative } from '../../processes/spec-flow/values/index.ts';
+import type { SpecFlowPorts } from '#processes/spec-flow/io';
+import { BOARD, FlowFailure, INDEX_MARKER, SPEC_CARD, type Spec, fieldOf, frontmatterHas, linesOf, mapFrontmatter, repositoryRelative } from '#processes/spec-flow/values';
 import { readSpecLines, writeSpecLines } from './spec-file.ts';
 
 export async function specCheck(ports: SpecFlowPorts): Promise<void> {

@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { HostedStepTable } from '../../../core/process-engine/api/index.ts';
-import type { DocumentsBackendKind, SequenceFacts } from '../../../core/process-engine/values/index.ts';
+import type { HostedStepTable } from '#engine/api';
+import type { DocumentsBackendKind, SequenceFacts } from '#engine/values';
 import { ARCHIVE_FACT, archivePlaceRefusal, backendChanged, isRunStep, notesFolderChanged, type RunSnapshot, specIdSchema, vaultChanged } from '../values/index.ts';
 
 export const runRequestSchema = z.object({

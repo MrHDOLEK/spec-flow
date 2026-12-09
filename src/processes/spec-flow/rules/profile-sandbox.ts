@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { AgentSandbox } from '../../../core/process-engine/values/index.ts';
+import type { AgentSandbox } from '#engine/values';
 import { CLAUDE_HOME_READS, type PlannedSandbox } from '../values/index.ts';
 import { homeToolReads } from './home-tool-reads.ts';
 import { OUTSIDE_COMMANDS } from './outside-commands.ts';

@@ -1,5 +1,5 @@
-import { browserUrlRefusal, socketUrlRefusal } from '../../core/process-engine/rules/index.ts';
-import { BROWSER_URL_REFUSALS } from '../../processes/spec-flow/values/index.ts';
+import { browserUrlRefusal, socketUrlRefusal } from '#engine/rules';
+import { BROWSER_URL_REFUSALS } from '#processes/spec-flow/values';
 
 export type FetchedResponse = { status(): number; headers(): Record<string, string> };
 

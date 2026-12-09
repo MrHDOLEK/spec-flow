@@ -1,5 +1,5 @@
-import { parsedArguments, completionScript, type Shell, SHELLS } from '../../lib/command-help/index.ts';
-import { nearestName } from '../../lib/similar-names/index.ts';
+import { parsedArguments, completionScript, type Shell, SHELLS } from '#lib/command-help';
+import { nearestName } from '#lib/similar-names';
 import { type CliCommand, type CliCommandSpec, EXIT, TOOL_NAME, UsageError } from './cli-command.ts';
 import { LISTED_COMMANDS, loadedCommands } from './command-loaders.ts';
 

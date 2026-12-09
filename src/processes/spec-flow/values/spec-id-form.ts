@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { SubjectForm } from '../../../core/process-engine/values/index.ts';
+import type { SubjectForm } from '#engine/values';
 
 const SPEC_ID = /^[A-Z]{2,5}-[0-9]+$/;
 

@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { escapeRegex } from '../../../lib/regex-literal/index.ts';
+import { escapeRegex } from '#lib/regex-literal';
 
 export const WILDCARD_CHARS = /[*?[]/;
 const WILDCARD_STARS = /(\*\*|\*)/;

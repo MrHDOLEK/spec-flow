@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { askPermission } from '../../core/process-engine/operators/index.ts';
-import { ownerPermissionHost, type PermissionGateRun } from '../../processes/spec-flow/io/index.ts';
-import { type CallJudge, OWNER_AWAY_AT_PERMISSION, OWNER_DENIED, OWNER_INTERRUPTED_CALL } from '../../processes/spec-flow/values/index.ts';
-import type { CallHost } from '../../core/process-engine/io/index.ts';
-import { CALL_NOT_ALLOWED, type CallVerdict, callQuestion, callRefusalText, humanAllows, type ToolCall } from '../../core/process-engine/values/index.ts';
+import { askPermission } from '#engine/operators';
+import { ownerPermissionHost, type PermissionGateRun } from '#processes/spec-flow/io';
+import { type CallJudge, OWNER_AWAY_AT_PERMISSION, OWNER_DENIED, OWNER_INTERRUPTED_CALL } from '#processes/spec-flow/values';
+import type { CallHost } from '#engine/io';
+import { CALL_NOT_ALLOWED, type CallVerdict, callQuestion, callRefusalText, humanAllows, type ToolCall } from '#engine/values';
 import { LISTED_TOOL_PREFIX, RUN_SIDE_COMMANDS, type RuleForm, type RulePlaces, ruleForm, toolCallKind } from './agent-tool-rules.ts';
 
 export type ApprovalVerdict = { allowed: true } | { allowed: false; message: string; away?: boolean };

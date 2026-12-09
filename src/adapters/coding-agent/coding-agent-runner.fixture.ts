@@ -3,12 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished } from 'vitest';
 import { answering, type FakeRun, fakeRun, step } from './launch-run.fixture.ts';
-import type { TurnRequest } from '../../core/process-engine/io/index.ts';
+import type { TurnRequest } from '#engine/io';
 import { CodingAgentRunner } from './coding-agent-runner.ts';
 import { type StubBox, stubBox } from './stub-claude.fixture.ts';
-import type { ActorOutcome } from '../../processes/spec-flow/values/index.ts';
+import type { ActorOutcome } from '#processes/spec-flow/values';
 import type { TurnLaunch } from './launch-run.fixture.ts';
-import { stepProfile } from '../../processes/spec-flow/rules/index.ts';
+import { stepProfile } from '#processes/spec-flow/rules';
 
 export function workFolder(): string {
   const folder = mkdtempSync(join(tmpdir(), 'spec-run-turn-'));

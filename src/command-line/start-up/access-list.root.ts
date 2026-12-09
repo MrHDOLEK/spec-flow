@@ -1,17 +1,17 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Environment } from '../../lib/child-environment/index.ts';
-import { type ActorContext, type ActorName, actorOperationsFor } from '../../processes/spec-flow/api/index.ts';
-import { type AgentProfile, BROWSER_SERVER_NAME, type ModeName, type TurnRole } from '../../core/process-engine/api/index.ts';
-import { type ConfiguredServer, FLOW_SERVER_NAME, type LaunchPlan, type ProfileStep } from '../../processes/spec-flow/api/index.ts';
-import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
+import type { Environment } from '#lib/child-environment';
+import { type ActorContext, type ActorName, actorOperationsFor } from '#processes/spec-flow/api';
+import { type AgentProfile, BROWSER_SERVER_NAME, type ModeName, type TurnRole } from '#engine/api';
+import { type ConfiguredServer, FLOW_SERVER_NAME, type LaunchPlan, type ProfileStep } from '#processes/spec-flow/api';
+import { specFlow } from '#processes/spec-flow/dsl';
 import { notesPlace, runLaunchPolicy, stepPlaces } from './run-launch-policy.ts';
 import { repositoryPath } from './process-wiring.root.ts';
 import { homeOf } from './home-folder.ts';
 import { type WiringAdapters, wiringAdapters } from './wiring-adapters.ts';
 
-type RunConfiguration = import('../../adapters/settings-files/index.ts').RunConfiguration;
+type RunConfiguration = import('#adapters/settings-files').RunConfiguration;
 
 type ServerEntry = { name: string; kind: string; tools?: string[] };
 
@@ -57,9 +57,9 @@ const HOME_PREFIX = '~/';
 const PUBLIC_KEY_SUFFIX = '.pub';
 
 async function accessAdapters() {
-  const { browserToolNames } = await import('../../adapters/agent-browser/index.ts');
-  const { secretSource } = await import('../../adapters/secret-store/index.ts');
-  const { modeOptions } = await import('../../adapters/coding-agent/index.ts');
+  const { browserToolNames } = await import('#adapters/agent-browser');
+  const { secretSource } = await import('#adapters/secret-store');
+  const { modeOptions } = await import('#adapters/coding-agent');
   return { browserToolNames, secretSource, modeOptions, wiring: await wiringAdapters() };
 }
 

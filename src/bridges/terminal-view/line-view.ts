@@ -1,4 +1,4 @@
-import type { ExecutionViewFactory } from '../../core/process-engine/io/index.ts';
+import type { ExecutionViewFactory } from '#engine/io';
 
 export function lineView(print: (line: string) => void): ExecutionViewFactory {
   return () => ({

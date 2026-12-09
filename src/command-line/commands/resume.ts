@@ -1,4 +1,4 @@
-import { parsedArguments } from '../../lib/command-help/index.ts';
+import { parsedArguments } from '#lib/command-help';
 import type { CliCommand, CliCommandSpec, CliDeps } from './cli-command.ts';
 import { oneId } from './spec-id-argument.ts';
 import { AUTO_OPTIONS, autoChoice, runSpecCommand, SPEC_ID_ARGUMENT } from './start.ts';

@@ -1,5 +1,5 @@
-import type { WordsInbox } from '../../../core/process-engine/operators/index.ts';
-import { checkWords, type ToldWords } from '../../../core/process-engine/values/index.ts';
+import type { WordsInbox } from '#engine/operators';
+import { checkWords, type ToldWords } from '#engine/values';
 import { undeliveredWords, withoutTold } from '../reducers/index.ts';
 import { OWNER_TOLD_DELIVERED, toldHash, toldLine } from '../values/index.ts';
 

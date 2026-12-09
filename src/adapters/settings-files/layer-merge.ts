@@ -1,4 +1,4 @@
-import { modeNamed } from '../../core/process-engine/rules/index.ts';
+import { modeNamed } from '#engine/rules';
 import {
   ANY_KEY,
   dotted,
@@ -12,8 +12,8 @@ import {
   setAt,
   type SettingsTree,
   WideningRefusal,
-} from '../../lib/layered-settings/index.ts';
-import { PERMISSION_MODES } from '../../processes/spec-flow/io/index.ts';
+} from '#lib/layered-settings';
+import { PERMISSION_MODES } from '#processes/spec-flow/io';
 import { configurationSchema, type RunConfiguration } from './configuration-schema.ts';
 import { ConfigurationError, type ConfigurationPath, type LayerName, type YamlLayer } from './yaml-layer.ts';
 

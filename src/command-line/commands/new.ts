@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { parsedArguments } from '../../lib/command-help/index.ts';
-import { isSpecId, specNewRefusal } from '../../processes/spec-flow/api/index.ts';
+import { parsedArguments } from '#lib/command-help';
+import { isSpecId, specNewRefusal } from '#processes/spec-flow/api';
 import { type CliCommand, type CliCommandSpec, EXIT, UsageError } from './cli-command.ts';
 
 function fileText(path: string | undefined, option: string): string | undefined {

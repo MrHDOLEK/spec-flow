@@ -1,4 +1,4 @@
-import { errorText } from '../../../lib/error-text/index.ts';
+import { errorText } from '#lib/error-text';
 import type { PostAction } from '../io/index.ts';
 import type { ActionAttachment, ActionFacts, ActionReport, PlaceFacts, SequenceEntry, SequenceFacts } from '../values/index.ts';
 import type { CheckedItem } from './checked-sequence.ts';

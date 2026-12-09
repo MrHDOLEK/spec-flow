@@ -1,5 +1,5 @@
 import { basename } from 'node:path';
-import { Pipeline } from '../../../lib/pipeline/index.ts';
+import { Pipeline } from '#lib/pipeline';
 import type { SpecFlowPorts } from './spec-flow-ports.ts';
 import {
   BACKLOG_MARKER,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { TranscriptEvent } from '../../core/process-engine/values/index.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
+import type { TranscriptEvent } from '#engine/values';
+import { SecretRedactor } from '#lib/secret-redaction';
 import { LiveTranscript, STREAM_LINES } from './live-transcript.ts';
 import { trimmed } from './rendered-lines.fixture.ts';
 

@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { PATH_TOOLS, parseRule } from './permission-rules.ts';
-import { type AgentProfile, type AgentSandbox, type PathPlaces, PATH_TOKENS } from '../../../core/process-engine/values/index.ts';
+import { type AgentProfile, type AgentSandbox, type PathPlaces, PATH_TOKENS } from '#engine/values';
 import { CLAUDE_SETTINGS_FILES, CLAUDE_STATE_FILE, GIT_LINK, GIT_PARTS_THAT_RUN_CODE, NESTED_GIT_FOLDERS, POLICY_FILES_IN_A_REPOSITORY, USER_POLICY_FOLDER } from '../values/index.ts';
 
 export function placed(path: string, places: PathPlaces, home: string): string {

@@ -1,16 +1,16 @@
 import type { HookCallback, HookCallbackMatcher, HookEvent, HookInput, SyncHookJSONOutput } from '@anthropic-ai/claude-agent-sdk';
-import { type TurnRole, CALL_NOT_ALLOWED, type CallMoment, type CallVerdict, callRefusalText, type ModeName } from '../../core/process-engine/values/index.ts';
-import { callDecision, modeNamed, unknownMode } from '../../core/process-engine/rules/index.ts';
-import type { ProcessDefinition } from '../../core/process-engine/api/index.ts';
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
-import type { HandOffGuard } from '../../core/process-engine/operators/index.ts';
+import { type TurnRole, CALL_NOT_ALLOWED, type CallMoment, type CallVerdict, callRefusalText, type ModeName } from '#engine/values';
+import { callDecision, modeNamed, unknownMode } from '#engine/rules';
+import type { ProcessDefinition } from '#engine/api';
+import type { Redactor } from '#lib/secret-redaction';
+import type { HandOffGuard } from '#engine/operators';
 import { profileRules } from './profile-rules.ts';
 import { toolCallKindOf } from './tool-call-kinds.ts';
 import { CallbackWatch } from './callback-watch.ts';
-import type { CallHost } from '../../core/process-engine/io/index.ts';
+import type { CallHost } from '#engine/io';
 import { hostedCall, humanAllowsCall } from './hosted-calls.ts';
 import { exitZeroInput, redactedToolOutput } from './model-input.ts';
-import { ownerPermissionHost, type PermissionGateRun } from '../../processes/spec-flow/io/index.ts';
+import { ownerPermissionHost, type PermissionGateRun } from '#processes/spec-flow/io';
 import {
   ASK_REFUSALS,
   type CallJudge,
@@ -20,8 +20,8 @@ import {
   requiredLine,
   sentBack,
   TOLD_INTRO,
-} from '../../processes/spec-flow/values/index.ts';
-import { askPermission, type TakingInbox, type ToldWordsTaker, toldWordsTaker } from '../../core/process-engine/operators/index.ts';
+} from '#processes/spec-flow/values';
+import { askPermission, type TakingInbox, type ToldWordsTaker, toldWordsTaker } from '#engine/operators';
 
 export type OwnerAnswers = Map<string, 'allow' | 'deny'>;
 

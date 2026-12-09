@@ -4,12 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MastraModelConfig } from '@mastra/core/llm';
 import { onTestFinished } from 'vitest';
-import { callbackRun } from '../../processes/spec-flow/operators/callback-run.fixture.ts';
-import { callJudgeOf, SYSTEM_CALL_FACTS } from '../call-target-facts/call-policy.fixture.ts';
-import { inboxOf } from '../../core/process-engine/operators/words-inbox.fixture.ts';
-import { developerProfile } from '../coding-agent/launch-policy.fixture.ts';
-import type { AgentProfile } from '../../core/process-engine/values/index.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
+import { callbackRun } from '#processes/spec-flow/operators/callback-run.fixture.ts';
+import { callJudgeOf, SYSTEM_CALL_FACTS } from '#adapters/call-target-facts/call-policy.fixture.ts';
+import { inboxOf } from '#engine/operators/words-inbox.fixture.ts';
+import { developerProfile } from '#adapters/coding-agent/launch-policy.fixture.ts';
+import type { AgentProfile } from '#engine/values';
+import { SecretRedactor } from '#lib/secret-redaction';
 import { agentTmpFolder } from './local-agent-sandbox.ts';
 import type { MastraAgentHost, MastraAgentLaunch } from './mastra-agent-runner.ts';
 

@@ -9,6 +9,7 @@ import {
   HERITAGE_SCOPE,
   LAYERS,
   NAME_RULES,
+  type PackageKind,
   PLUGIN_CHECKS,
   PORT_ONLY_SCOPE,
   PROCESSES,
@@ -17,6 +18,7 @@ import {
   STATE_WRITER_LAYER,
   STATE_WRITE_ROOTS,
   STATE_WRITE_SCOPE,
+  SUBPATH_NAMES,
   TOOL_PATHS,
 } from './boundary-map.ts';
 import { globalUses } from './global-uses.ts';
@@ -93,14 +95,20 @@ function engineLayerOf(path: string): string | undefined {
   return LAYERS.find((layer) => inside(path, `${ROOTS.engine}/${layer}`));
 }
 
+function importedPath(file: string, source: string): string | undefined {
+  if (source.startsWith('.')) return normalize(join(dirname(file), source));
+  const kind = (Object.keys(SUBPATH_NAMES) as PackageKind[]).find((candidate) => source.startsWith(`${SUBPATH_NAMES[candidate]}/`));
+  return kind === undefined ? undefined : normalize(`${ROOTS[kind]}${source.slice(SUBPATH_NAMES[kind].length)}`);
+}
+
 export function foreignHeritage(files: readonly SourceFile[], exclusions: readonly PlaceExclusion[]): string[] {
   return files
     .filter((file) => HERITAGE_SCOPE.some((place) => inside(file.path, place)))
     .filter(outsideExclusions(14, exclusions))
     .flatMap((file) =>
       sourceFacts(file.path, file.text).heritage.flatMap(({ name, source }) => {
-        if (source === undefined || !source.startsWith('.')) return [];
-        const target = engineLayerOf(normalize(join(dirname(file.path), source)));
+        const path = source === undefined ? undefined : importedPath(file.path, source);
+        const target = path === undefined ? undefined : engineLayerOf(path);
         if (target === undefined || target === engineLayerOf(file.path)) return [];
         return [`${file.path}: ${name} of the engine layer ${target} is extended outside its layer`];
       }),

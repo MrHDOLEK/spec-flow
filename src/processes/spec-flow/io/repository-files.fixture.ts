@@ -1,4 +1,4 @@
-import { MemoryTextFiles } from '../../../lib/text-files/text-files.fixture.ts';
+import { MemoryTextFiles } from '#lib/text-files/text-files.fixture.ts';
 import { linesOf, SPEC_CARD } from '../values/index.ts';
 import type { RepositoryFiles } from './spec-flow-ports.ts';
 

@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { briefPath, PROMPTS_FOLDER, REFERENCES_FOLDER, referencePath } from './brief-files.ts';
-import type { AgentProfile } from '../../core/process-engine/values/index.ts';
-import type { LanguageSettings } from '../../processes/spec-flow/values/index.ts';
-import { ACTOR_NAMES, type ActorName, LANGUAGES_HEADING, languageLines } from '../../processes/spec-flow/values/index.ts';
-import { INSTALL_ROOT } from '../../lib/install-root/index.ts';
+import type { AgentProfile } from '#engine/values';
+import type { LanguageSettings } from '#processes/spec-flow/values';
+import { ACTOR_NAMES, type ActorName, LANGUAGES_HEADING, languageLines } from '#processes/spec-flow/values';
+import { INSTALL_ROOT } from '#lib/install-root';
 
 export const BASE_PROMPT = `${PROMPTS_FOLDER}/base.md`;
 export const TOOL_REPOSITORY = INSTALL_ROOT;

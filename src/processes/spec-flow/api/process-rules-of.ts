@@ -1,4 +1,4 @@
-import { answerPolicyNamed, checkedDefinition, type KeyedParts, partKeysOf, type ProcessDefinition } from '../../../core/process-engine/api/index.ts';
+import { answerPolicyNamed, checkedDefinition, type KeyedParts, partKeysOf, type ProcessDefinition } from '#engine/api';
 import type { SpecPlace, SpecTraits } from '../values/index.ts';
 import type { ProcessRules } from '../operators/index.ts';
 

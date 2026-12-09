@@ -1,6 +1,6 @@
-import { SystemClock } from '../../lib/clock/index.ts';
-import type { EngineResult, ExecutionClaims, ExecutionHost, HumanChannel, KeyedParts, ProgressSink, VersionHistory } from '../../core/process-engine/api/index.ts';
-import type { ServedExecutions } from '../../core/process-engine/runtime/index.ts';
+import { SystemClock } from '#lib/clock';
+import type { EngineResult, ExecutionClaims, ExecutionHost, HumanChannel, KeyedParts, ProgressSink, VersionHistory } from '#engine/api';
+import type { ServedExecutions } from '#engine/runtime';
 import {
   type DocumentsBackendKind,
   type OpenedRun,
@@ -15,14 +15,14 @@ import {
   type SpecFacts,
   type SpecRunRecord,
   specRunHost,
-} from '../../processes/spec-flow/api/index.ts';
-import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
+} from '#processes/spec-flow/api';
+import { specFlow } from '#processes/spec-flow/dsl';
 import { localRunControl, type LocalRunDeps, type LocalRunMachine } from './local-run-machine.ts';
 import type { TurnRunners } from './turn-runners.ts';
 
-type ActorProcesses = import('../../adapters/coding-agent/index.ts').ActorProcesses;
+type ActorProcesses = import('#adapters/coding-agent').ActorProcesses;
 
-export type LocalTracing = import('../../adapters/coding-agent/index.ts').RunObservation['tracingContext'];
+export type LocalTracing = import('#adapters/coding-agent').RunObservation['tracingContext'];
 
 export type LocalParts = { processes: ActorProcesses; sshAgents: RunSshAgents };
 

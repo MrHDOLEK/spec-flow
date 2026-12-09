@@ -2,10 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { decideCall } from '../../processes/spec-flow/rules/index.ts';
-import type { CallPolicy } from '../../processes/spec-flow/values/index.ts';
+import { decideCall } from '#processes/spec-flow/rules';
+import type { CallPolicy } from '#processes/spec-flow/values';
 import { callPolicy, type PolicyPlace, policyPlace } from './call-policy.fixture.ts';
-import { OUTSIDE_COMMANDS } from '../../processes/spec-flow/rules/index.ts';
+import { OUTSIDE_COMMANDS } from '#processes/spec-flow/rules';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 
 const GITHUB_REMOTES = { origin: 'https://github.com/acme/print-date.git', upstream: 'git@github.com:acme/print-date.git' };

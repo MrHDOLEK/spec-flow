@@ -1,7 +1,7 @@
 import type { ObservabilityExporter, SpanOutputProcessor } from '@mastra/core/observability';
 import { ObservabilityStorageDuckDB } from '@mastra/duckdb';
 import { Observability } from '@mastra/observability';
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
+import type { Redactor } from '#lib/secret-redaction';
 import { BriefDuckDBAccess } from './brief-duckdb-access.ts';
 import { LogRedactingStorageExporter } from './log-redaction.ts';
 import type { SpanMeter } from './span-meter.ts';

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { SystemClock } from '../../lib/clock/index.ts';
+import { SystemClock } from '#lib/clock';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,17 +9,17 @@ import { createStep, createWorkflow } from '@mastra/core/workflows';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { exitAfterShutdown, hostMastra, type MastraPlace, shutdownWithin } from './mastra-host.ts';
-import { FIXED_SECRET_NAMES } from '../../adapters/secret-store/index.ts';
-import { EXIT_WITHIN_MS, hangupHandler } from '../../core/process-engine/runtime/index.ts';
-import type { HumanChannel } from '../../core/process-engine/io/index.ts';
-import { PromptQueue } from '../../processes/spec-flow/operators/index.ts';
+import { FIXED_SECRET_NAMES } from '#adapters/secret-store';
+import { EXIT_WITHIN_MS, hangupHandler } from '#engine/runtime';
+import type { HumanChannel } from '#engine/io';
+import { PromptQueue } from '#processes/spec-flow/operators';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
-import { CollectorExporter, SpanMeter, startInSubjectTrace, subjectTraceId, workflowCollector } from '../trace-export/index.ts';
-import { lastEvents, type OtlpReceiver, otlpReceiver } from '../trace-export/otlp-receiver.fixture.ts';
-import { subjectTraceMetadata } from '../../core/process-engine/values/index.ts';
-import { SPEC_TRACE_KEY } from '../../processes/spec-flow/values/index.ts';
-import { installPath } from '../../lib/install-root/index.ts';
+import { SecretRedactor } from '#lib/secret-redaction';
+import { CollectorExporter, SpanMeter, startInSubjectTrace, subjectTraceId, workflowCollector } from '#bridges/trace-export';
+import { lastEvents, type OtlpReceiver, otlpReceiver } from '#bridges/trace-export/otlp-receiver.fixture.ts';
+import { subjectTraceMetadata } from '#engine/values';
+import { SPEC_TRACE_KEY } from '#processes/spec-flow/values';
+import { installPath } from '#lib/install-root';
 
 const cleanups: Array<() => Promise<void> | void> = [];
 

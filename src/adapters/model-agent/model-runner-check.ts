@@ -1,7 +1,7 @@
 import { join } from 'node:path';
-import type { RunnerCheck, RunnerVerdict } from '../../core/process-engine/io/index.ts';
-import type { TextFiles } from '../../lib/text-files/index.ts';
-import { compareVersions, parseVersion, type Version } from '../../lib/version-order/index.ts';
+import type { RunnerCheck, RunnerVerdict } from '#engine/io';
+import type { TextFiles } from '#lib/text-files';
+import { compareVersions, parseVersion, type Version } from '#lib/version-order';
 
 const MODEL_PACKAGE = '@mastra/core';
 

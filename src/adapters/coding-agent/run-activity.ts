@@ -1,5 +1,5 @@
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
-import { ageText, costText, oneLine, shortText } from '../../core/process-engine/values/index.ts';
+import type { Redactor } from '#lib/secret-redaction';
+import { ageText, costText, oneLine, shortText } from '#engine/values';
 import { streamCost, streamProgress, streamToolCalls } from './stream-progress.ts';
 
 export type ActivitySession = { owner: string; role: string; noteActor: string; sessionId: string };

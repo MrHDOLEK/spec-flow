@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { ModelWindows } from '../../core/process-engine/io/index.ts';
+import type { ModelWindows } from '#engine/io';
 
 const CONTEXT_WINDOWS_FILE = 'context-windows.json';
 

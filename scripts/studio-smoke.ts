@@ -5,8 +5,8 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
-import { INSTALL_ROOT } from '../src/lib/install-root/index.ts';
-import { programGroups, type StartedProgram } from '../src/lib/spawned-programs/index.ts';
+import { INSTALL_ROOT } from '#lib/install-root';
+import { programGroups, type StartedProgram } from '#lib/spawned-programs';
 
 const WORKFLOW = 'specRun';
 const HOST = '127.0.0.1';

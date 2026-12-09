@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { compareCliVersion, installedCliPath, parseCliVersion, sdkExpectedCliVersion } from '../adapters/coding-agent/index.ts';
-import { loadConfiguration } from '../adapters/settings-files/index.ts';
-import { configureFilePath } from '../adapters/secret-store/index.ts';
+import { compareCliVersion, installedCliPath, parseCliVersion, sdkExpectedCliVersion } from '#adapters/coding-agent';
+import { loadConfiguration } from '#adapters/settings-files';
+import { configureFilePath } from '#adapters/secret-store';
 import { type MachineContext, onPath, runTool, toolProject } from './machine-context.ts';
 import { done, type PartState, type SetupPart, wanting } from './setup-part.ts';
 

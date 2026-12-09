@@ -2,8 +2,8 @@ import { spawnSync } from 'node:child_process';
 import { accessSync, constants } from 'node:fs';
 import { userInfo } from 'node:os';
 import { delimiter, join } from 'node:path';
-import type { Environment } from '../lib/child-environment/index.ts';
-import { INSTALL_ROOT } from '../lib/install-root/index.ts';
+import type { Environment } from '#lib/child-environment';
+import { INSTALL_ROOT } from '#lib/install-root';
 
 export const TOOL_REPOSITORY = INSTALL_ROOT;
 

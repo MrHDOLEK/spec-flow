@@ -2,9 +2,9 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, w
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Language } from '../../core/process-engine/values/index.ts';
-import { folderBackend } from '../notes-folder/index.ts';
-import { noteLockPath, type NoteLockPlace } from '../note-write-lock/index.ts';
+import type { Language } from '#engine/values';
+import { folderBackend } from '#adapters/notes-folder';
+import { noteLockPath, type NoteLockPlace } from '#adapters/note-write-lock';
 import { createClient } from '@libsql/client';
 import { matchingStatement, NotesIndex, notesIndexFile } from './notes-index.ts';
 

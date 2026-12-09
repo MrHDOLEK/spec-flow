@@ -1,4 +1,4 @@
-import type { HangupSignal } from '../../core/process-engine/runtime/index.ts';
+import type { HangupSignal } from '#engine/runtime';
 
 const HANGUP_SIGNALS: readonly HangupSignal[] = ['SIGHUP', 'SIGTERM', 'SIGINT'];
 

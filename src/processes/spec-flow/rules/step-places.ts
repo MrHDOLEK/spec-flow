@@ -1,5 +1,5 @@
 import { basename, dirname } from 'node:path';
-import type { PathPlaces } from '../../../core/process-engine/values/index.ts';
+import type { PathPlaces } from '#engine/values';
 import type { StepGitFacts } from '../values/index.ts';
 
 const GIT_FOLDER = '.git';

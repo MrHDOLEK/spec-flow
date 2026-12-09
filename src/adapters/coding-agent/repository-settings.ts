@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CLAUDE_SETTINGS_FILES, type SettingsFileFacts } from '../../processes/spec-flow/values/index.ts';
+import { CLAUDE_SETTINGS_FILES, type SettingsFileFacts } from '#processes/spec-flow/values';
 
 const SETTINGS_FOLDER = '.claude';
 

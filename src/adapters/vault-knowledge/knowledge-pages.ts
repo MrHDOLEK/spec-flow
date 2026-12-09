@@ -1,4 +1,4 @@
-import type { KnowledgeAnswer, KnowledgeTicket, SpecFlowPorts } from '../../processes/spec-flow/io/index.ts';
+import type { KnowledgeAnswer, KnowledgeTicket, SpecFlowPorts } from '#processes/spec-flow/io';
 import {
   KNOWLEDGE_PAGES,
   KNOWLEDGE_REPOS,
@@ -10,10 +10,10 @@ import {
   knowledgeStopReason,
   knowledgeTopics,
 } from './knowledge-names.ts';
-import { escapeRegex } from '../../lib/regex-literal/index.ts';
-import { Pipeline, StageRefused } from '../../lib/pipeline/index.ts';
-import { isSpecId } from '../../processes/spec-flow/values/index.ts';
-import type { Documents } from '../../core/process-engine/io/index.ts';
+import { escapeRegex } from '#lib/regex-literal';
+import { Pipeline, StageRefused } from '#lib/pipeline';
+import { isSpecId } from '#processes/spec-flow/values';
+import type { Documents } from '#engine/io';
 
 export const VAULT_SILENT = 'the vault did not answer';
 

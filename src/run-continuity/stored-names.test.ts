@@ -6,7 +6,7 @@ import { createClient } from '@libsql/client';
 import { Mastra } from '@mastra/core';
 import { afterEach, describe, expect, expectTypeOf, it } from 'vitest';
 import { z } from 'zod';
-import { ActorProcesses, LaunchLog, missedLine } from '../adapters/coding-agent/index.ts';
+import { ActorProcesses, LaunchLog, missedLine } from '#adapters/coding-agent';
 import {
   ACTORS,
   ARCHIVE_FACT,
@@ -33,35 +33,35 @@ import {
   toldHash,
   toldLine,
   withFlags,
-} from '../processes/spec-flow/values/index.ts';
-import { actorOperations, sessionLine, sessionTools } from '../processes/spec-flow/api/index.ts';
-import { RUNNERS, type RowStatus, type Sequences, subjectTraceMetadata } from '../core/process-engine/values/index.ts';
-import { sequencesAfter } from '../core/process-engine/reducers/index.ts';
-import { specFlowPorts } from '../command-line/start-up/index.ts';
+} from '#processes/spec-flow/values';
+import { actorOperations, sessionLine, sessionTools } from '#processes/spec-flow/api';
+import { RUNNERS, type RowStatus, type Sequences, subjectTraceMetadata } from '#engine/values';
+import { sequencesAfter } from '#engine/reducers';
+import { specFlowPorts } from '#command-line/start-up';
 import { scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
-import { specOf } from '../adapters/spec-files/index.ts';
-import { extensionLine, limitReason, type LimitKind } from '../processes/spec-flow/values/index.ts';
-import { ACCEPTED_RISK_LINE } from '../adapters/model-agent/index.ts';
+import { specOf } from '#adapters/spec-files';
+import { extensionLine, limitReason, type LimitKind } from '#processes/spec-flow/values';
+import { ACCEPTED_RISK_LINE } from '#adapters/model-agent';
 import { ended, ScriptedTerminal, scriptedLaunch, type Script } from './actor-script.fixture.ts';
-import { keptSliceLines } from '../processes/spec-flow/reducers/index.ts';
+import { keptSliceLines } from '#processes/spec-flow/reducers';
 import { fakeFlowRecord, type FakeFlowRecord } from './flow-record.fixture.ts';
 import { standInRunDeps } from './run-deps.fixture.ts';
-import { localRunHost, type LocalWiring as RunWiring } from '../command-line/start-up/index.ts';
-import { useHost } from '../bridges/workflow-host/index.ts';
-import { specRunWorkflows } from '../command-line/start-up/index.ts';
-import { progressLine, progressLogPath, readProgressLine } from '../adapters/progress-log-file/index.ts';
-import { actorSettingsSchema, configurationSchema, environmentValues, REPOSITORY_FILE_NAME, userFile } from '../adapters/settings-files/index.ts';
-import { decideStop } from '../processes/spec-flow/rules/index.ts';
-import { AGENT_ID_PREFIX, CONTEXT_ATTRIBUTES, CONTEXT_METRIC, HEARTBEAT, lastEventName, EVENT_METADATA, subjectTraceId } from '../bridges/trace-export/index.ts';
-import { SecretRedactor } from '../lib/secret-redaction/index.ts';
-import { noteLockPath } from '../adapters/note-write-lock/index.ts';
+import { localRunHost, type LocalWiring as RunWiring } from '#command-line/start-up';
+import { useHost } from '#bridges/workflow-host';
+import { specRunWorkflows } from '#command-line/start-up';
+import { progressLine, progressLogPath, readProgressLine } from '#adapters/progress-log-file';
+import { actorSettingsSchema, configurationSchema, environmentValues, REPOSITORY_FILE_NAME, userFile } from '#adapters/settings-files';
+import { decideStop } from '#processes/spec-flow/rules';
+import { AGENT_ID_PREFIX, CONTEXT_ATTRIBUTES, CONTEXT_METRIC, HEARTBEAT, lastEventName, EVENT_METADATA, subjectTraceId } from '#bridges/trace-export';
+import { SecretRedactor } from '#lib/secret-redaction';
+import { noteLockPath } from '#adapters/note-write-lock';
 import type { RowCopy } from './open-row-copies/row-redaction.ts';
-import { memoryRunStore } from '../processes/spec-flow/storage/run-store.fixture.ts';
+import { memoryRunStore } from '#processes/spec-flow/storage/run-store.fixture.ts';
 import { freshSnapshot } from './run-snapshots.fixture.ts';
-import { runStoreOf } from '../processes/spec-flow/storage/index.ts';
-import { DatabaseExecutionStores } from '../adapters/execution-store-database/index.ts';
-import { claimExecution } from '../core/process-engine/api/index.ts';
-import { SystemClock } from '../lib/clock/index.ts';
+import { runStoreOf } from '#processes/spec-flow/storage';
+import { DatabaseExecutionStores } from '#adapters/execution-store-database';
+import { claimExecution } from '#engine/api';
+import { SystemClock } from '#lib/clock';
 import { launchedRunners } from './launched-runners.fixture.ts';
 
 const { specRun } = await specRunWorkflows();

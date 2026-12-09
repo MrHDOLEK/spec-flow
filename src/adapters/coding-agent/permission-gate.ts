@@ -1,11 +1,11 @@
 import type { CanUseTool, PermissionResult } from '@anthropic-ai/claude-agent-sdk';
-import { askPermission } from '../../core/process-engine/operators/index.ts';
-import { ownerPermissionHost, type PermissionGateRun } from '../../processes/spec-flow/io/index.ts';
-import { OWNER_AWAY_AT_PERMISSION, OWNER_DENIED, OWNER_INTERRUPTED_CALL } from '../../processes/spec-flow/values/index.ts';
-import { domainListed } from '../../core/process-engine/rules/index.ts';
+import { askPermission } from '#engine/operators';
+import { ownerPermissionHost, type PermissionGateRun } from '#processes/spec-flow/io';
+import { OWNER_AWAY_AT_PERMISSION, OWNER_DENIED, OWNER_INTERRUPTED_CALL } from '#processes/spec-flow/values';
+import { domainListed } from '#engine/rules';
 import type { OwnerAnswers } from './launch-callbacks.ts';
-import { type TurnRole, CALL_NOT_ALLOWED, callRefusalText, type PermissionOutcome } from '../../core/process-engine/values/index.ts';
-import type { CallHost } from '../../core/process-engine/io/index.ts';
+import { type TurnRole, CALL_NOT_ALLOWED, callRefusalText, type PermissionOutcome } from '#engine/values';
+import type { CallHost } from '#engine/io';
 import { hostedCall, humanAllowsCall } from './hosted-calls.ts';
 
 export type PermissionGateInput = {

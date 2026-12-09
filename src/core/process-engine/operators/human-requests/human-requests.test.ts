@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ManualClock } from '../../../../lib/clock/index.ts';
+import { ManualClock } from '#lib/clock';
 import type { HumanChannel } from '../../io/index.ts';
 import type { AskedRequest, ChosenAnswer, PermissionAnswer, ShownPermission, ShownQuestion } from '../../values/index.ts';
 import { ProcessComposer } from '../../api/index.ts';

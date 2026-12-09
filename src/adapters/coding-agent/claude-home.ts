@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ClaudeHomeFacts } from '../../processes/spec-flow/values/index.ts';
+import type { ClaudeHomeFacts } from '#processes/spec-flow/values';
 
 type InstalledPlugins = { plugins?: Record<string, { installPath?: unknown }[]> };
 

@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { CallbackWatch } from './callback-watch.ts';
 import { compactedLine, StallTimer, toolCallOf, usageLimitSuspension } from './step-watch.ts';
 import type { StreamEvent } from './actor-stream.ts';
-import { ContextMeter } from '../../core/process-engine/operators/index.ts';
+import { ContextMeter } from '#engine/operators';
 import { meterStream } from './stream-meter.ts';
-import type { MeterReading } from '../../core/process-engine/values/index.ts';
+import type { MeterReading } from '#engine/values';
 import { streamProgress } from './stream-progress.ts';
 import { RunActivity } from './run-activity.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
+import { SecretRedactor } from '#lib/secret-redaction';
 import { inputSummary, transcriptEvents } from './actor-transcript.ts';
 
 function streamed(event: Record<string, unknown>, parent: string | null = null): StreamEvent {

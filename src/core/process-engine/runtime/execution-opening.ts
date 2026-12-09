@@ -1,4 +1,4 @@
-import type { LockPolicy } from '../../../lib/folder-lock/index.ts';
+import type { LockPolicy } from '#lib/folder-lock';
 import { executionHolds, executionStatusOf, shownStatusOf, type StatusFacts, type StatusFields } from '../reducers/index.ts';
 import { firstRefusal, type Guard } from '../rules/index.ts';
 import type { OpeningRefusal, RowStatus } from '../values/index.ts';

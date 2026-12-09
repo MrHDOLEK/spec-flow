@@ -1,4 +1,4 @@
-import type { LiveExecutions } from '../../core/process-engine/io/index.ts';
+import type { LiveExecutions } from '#engine/io';
 
 const NOTES_PATH = /^notes(\.|$)/;
 

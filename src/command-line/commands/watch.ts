@@ -1,7 +1,7 @@
-import { parsedArguments } from '../../lib/command-help/index.ts';
-import type { ExecutionViewFactory } from '../../core/process-engine/api/index.ts';
+import { parsedArguments } from '#lib/command-help';
+import type { ExecutionViewFactory } from '#engine/api';
 import { fullExecutionView, homeOf, lineExecutionView, progressLogFile } from '../start-up/index.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
+import { SecretRedactor } from '#lib/secret-redaction';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
 

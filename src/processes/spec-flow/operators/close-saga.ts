@@ -1,5 +1,5 @@
-import { CheckedSequence, type CheckedItem } from '../../../core/process-engine/operators/index.ts';
-import type { SequenceFacts } from '../../../core/process-engine/values/index.ts';
+import { CheckedSequence, type CheckedItem } from '#engine/operators';
+import type { SequenceFacts } from '#engine/values';
 import { CLOSE_FACT, CLOSE_ITEM, CLOSE_SEQUENCE, type CloseItem, SPEC_NOT_CLOSED } from '../values/index.ts';
 
 export type CloseWork = {

@@ -5,13 +5,13 @@ import { basename, join } from 'node:path';
 import { createClient } from '@libsql/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EXIT } from '../cli.ts';
-import { type ActorOutcome, ACTORS, logLines, notePath } from '../processes/spec-flow/values/index.ts';
-import { processWiring } from '../command-line/start-up/index.ts';
+import { type ActorOutcome, ACTORS, logLines, notePath } from '#processes/spec-flow/values';
+import { processWiring } from '#command-line/start-up';
 import { standInObjects } from './run-claims.fixture.ts';
 import { ScriptedTerminal } from './actor-script.fixture.ts';
-import { SPEC_LOG } from '../processes/spec-flow/values/index.ts';
+import { SPEC_LOG } from '#processes/spec-flow/values';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
-import { SecretRedactor } from '../lib/secret-redaction/index.ts';
+import { SecretRedactor } from '#lib/secret-redaction';
 import { cleanScenes, scene } from './join-scene.fixture.ts';
 import { quietGit, SCENE_HOOK, type VaultScene } from './vault-scene.fixture.ts';
 import {

@@ -1,5 +1,5 @@
-import { SecretRedactor } from '../lib/secret-redaction/index.ts';
-import { SystemClock } from '../lib/clock/index.ts';
+import { SecretRedactor } from '#lib/secret-redaction';
+import { SystemClock } from '#lib/clock';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -10,7 +10,7 @@ import {
   REQUEST_KIND,
   suspendLine,
   type Suspension,
-} from '../processes/spec-flow/values/index.ts';
+} from '#processes/spec-flow/values';
 import {
   type AskedQuestion,
   type ChosenAnswer,
@@ -19,15 +19,15 @@ import {
   type ShownPermission,
   type ShownQuestion,
   type WaitingQuestion,
-} from '../core/process-engine/values/index.ts';
-import { answerPolicyNamed } from '../core/process-engine/api/index.ts';
-import { specFlow } from '../processes/spec-flow/dsl/index.ts';
-import { askOwner, PromptQueue, type RunSuspender } from '../processes/spec-flow/operators/index.ts';
-import type { ClarifyRecord } from '../processes/spec-flow/io/index.ts';
-import { hangupHandler, type HangupSignal } from '../core/process-engine/runtime/index.ts';
-import { LineChannel } from '../bridges/terminal-view/index.ts';
-import { permissionReply } from '../adapters/coding-agent/index.ts';
-import type { HumanChannel } from '../core/process-engine/io/index.ts';
+} from '#engine/values';
+import { answerPolicyNamed } from '#engine/api';
+import { specFlow } from '#processes/spec-flow/dsl';
+import { askOwner, PromptQueue, type RunSuspender } from '#processes/spec-flow/operators';
+import type { ClarifyRecord } from '#processes/spec-flow/io';
+import { hangupHandler, type HangupSignal } from '#engine/runtime';
+import { LineChannel } from '#bridges/terminal-view';
+import { permissionReply } from '#adapters/coding-agent';
+import type { HumanChannel } from '#engine/io';
 
 const AUTO_CHOICE = answerPolicyNamed(specFlow, AUTONOMY.auto);
 

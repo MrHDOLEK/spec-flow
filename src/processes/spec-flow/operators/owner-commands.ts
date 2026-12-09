@@ -1,5 +1,5 @@
-import type { ToldWords } from '../../../core/process-engine/values/index.ts';
-import { errorText } from '../../../lib/error-text/index.ts';
+import type { ToldWords } from '#engine/values';
+import { errorText } from '#lib/error-text';
 import { finishedTold, HELP_LINES, nameTheTold, TELL_USAGE, toldEachReply, toldOneReply } from '../values/index.ts';
 
 export type RunPlace = {

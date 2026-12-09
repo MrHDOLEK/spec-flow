@@ -1,10 +1,10 @@
 import type { McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import type { TurnHost } from '../core/process-engine/io/index.ts';
-import { type ActorOutcome, isSpecTraits } from '../processes/spec-flow/values/index.ts';
-import type { LaunchRun, LaunchStep } from '../command-line/start-up/index.ts';
-import { actorServerContext } from '../adapters/coding-agent/index.ts';
+import type { TurnHost } from '#engine/io';
+import { type ActorOutcome, isSpecTraits } from '#processes/spec-flow/values';
+import type { LaunchRun, LaunchStep } from '#command-line/start-up';
+import { actorServerContext } from '#adapters/coding-agent';
 
 export type ToolAct = {
   step: LaunchStep;

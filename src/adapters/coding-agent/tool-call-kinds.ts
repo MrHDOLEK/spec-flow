@@ -1,4 +1,4 @@
-import type { ToolCallKind } from '../../core/process-engine/values/index.ts';
+import type { ToolCallKind } from '#engine/values';
 
 const AGENT_TOOL_PREFIX = 'mcp__';
 

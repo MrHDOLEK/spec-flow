@@ -1,6 +1,6 @@
-import { explainedLines, partKeysOf } from '../../core/process-engine/api/index.ts';
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
-import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
+import { explainedLines, partKeysOf } from '#engine/api';
+import type { Redactor } from '#lib/secret-redaction';
+import { specFlow } from '#processes/spec-flow/dsl';
 import { specFlowKeyedParts } from './keyed-parts.ts';
 
 export async function explainedSpec(specId: string, redactor: Redactor): Promise<readonly string[]> {

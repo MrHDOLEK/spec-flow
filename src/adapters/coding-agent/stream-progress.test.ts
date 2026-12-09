@@ -2,9 +2,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ProgressEvent } from '../../core/process-engine/values/index.ts';
-import { ProgressPrinter, progressLogPath, shortWhat } from '../progress-log-file/index.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
+import type { ProgressEvent } from '#engine/values';
+import { ProgressPrinter, progressLogPath, shortWhat } from '#adapters/progress-log-file';
+import { SecretRedactor } from '#lib/secret-redaction';
 import { RunActivity } from './run-activity.ts';
 import { streamProgress } from './stream-progress.ts';
 

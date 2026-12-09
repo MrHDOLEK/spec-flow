@@ -1,7 +1,7 @@
-import type { ActionPorts, PostAction, PostActionFactory } from '../../core/process-engine/io/index.ts';
-import { notFound } from '../../core/process-engine/io/index.ts';
-import type { ActionFacts, ActionReport } from '../../core/process-engine/values/index.ts';
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
+import type { ActionPorts, PostAction, PostActionFactory } from '#engine/io';
+import { notFound } from '#engine/io';
+import type { ActionFacts, ActionReport } from '#engine/values';
+import type { Redactor } from '#lib/secret-redaction';
 import { archiveLink, archivedPath, archivePagePath, archivePageText, isMarkdownFile, withinDepth } from './spec-kit-layout.ts';
 
 type ArchiveParts = { readonly key: string; readonly folder: string; readonly place: string; readonly redactor: Redactor };

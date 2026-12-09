@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { installPath } from '../src/lib/install-root/index.ts';
+import { installPath } from '#lib/install-root';
 
 type LockEntry = { version?: string; optional?: boolean; os?: string[]; cpu?: string[] };
 

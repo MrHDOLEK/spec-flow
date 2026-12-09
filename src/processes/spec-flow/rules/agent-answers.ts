@@ -1,4 +1,4 @@
-import type { Answerer, HumanRequest, PolicyFacts } from '../../../core/process-engine/values/index.ts';
+import type { Answerer, HumanRequest, PolicyFacts } from '#engine/values';
 import { LISTED_STOP, REQUEST_KIND, type SpecPlace, type SpecTraits } from '../values/index.ts';
 import { questionWaits, specFlowFloor } from './spec-flow-floor.ts';
 

@@ -1,5 +1,5 @@
 import { type AnySpan, type MetricsContext, type SpanOutputProcessor, SpanType } from '@mastra/core/observability';
-import type { SubjectMeterEvent } from '../../core/process-engine/values/index.ts';
+import type { SubjectMeterEvent } from '#engine/values';
 
 export const AGENT_ID_PREFIX = 'spec-run-';
 

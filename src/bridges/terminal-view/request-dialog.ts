@@ -1,7 +1,7 @@
 import { type Component, Container, Editor, Input, type SelectItem, SelectList, Text, type TUI, truncateToWidth } from '@earendil-works/pi-tui';
-import { answerLine, checkWords, type ChosenAnswer, type QuestionOption, type ShownQuestion, shownDescription, shownLabel, shownQuestionText, type OpenPrompt } from '../../core/process-engine/values/index.ts';
-import type { ViewPrompts } from '../../core/process-engine/io/index.ts';
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
+import { answerLine, checkWords, type ChosenAnswer, type QuestionOption, type ShownQuestion, shownDescription, shownLabel, shownQuestionText, type OpenPrompt } from '#engine/values';
+import type { ViewPrompts } from '#engine/io';
+import type { Redactor } from '#lib/secret-redaction';
 import { FixedLine } from './fixed-line.ts';
 import { dim, EDITOR_THEME, LIST_THEME } from './view-styles.ts';
 

@@ -1,4 +1,4 @@
-import type { AgentProfile, TurnRole, PathPlaces } from '../../../core/process-engine/values/index.ts';
+import type { AgentProfile, TurnRole, PathPlaces } from '#engine/values';
 import type { CallFactsReader } from './call-facts.ts';
 import type { CommitRules } from './commit-rules.ts';
 import type { ProfileChoice } from './profile-choices.ts';

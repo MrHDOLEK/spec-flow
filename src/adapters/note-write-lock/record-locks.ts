@@ -1,6 +1,6 @@
 import { dirname } from 'node:path';
-import type { RecordLocks } from '../../processes/spec-flow/io/index.ts';
-import type { BoardLockSettings } from '../../processes/spec-flow/values/index.ts';
+import type { RecordLocks } from '#processes/spec-flow/io';
+import type { BoardLockSettings } from '#processes/spec-flow/values';
 import { underBoardLock } from './board-lock.ts';
 import { withNoteLock } from './note-lock.ts';
 

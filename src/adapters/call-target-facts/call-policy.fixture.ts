@@ -1,11 +1,11 @@
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { callJudge } from '../../processes/spec-flow/rules/index.ts';
-import type { CallPolicy } from '../../processes/spec-flow/values/index.ts';
-import type { CallJudge } from '../../processes/spec-flow/values/index.ts';
-import { gitRead } from '../version-history/index.ts';
-import { installPath } from '../../lib/install-root/index.ts';
+import { callJudge } from '#processes/spec-flow/rules';
+import type { CallPolicy } from '#processes/spec-flow/values';
+import type { CallJudge } from '#processes/spec-flow/values';
+import { gitRead } from '#adapters/version-history';
+import { installPath } from '#lib/install-root';
 import { startCommitRules } from './commit-rules.ts';
 import { systemCallFacts } from './system-call-facts.ts';
 

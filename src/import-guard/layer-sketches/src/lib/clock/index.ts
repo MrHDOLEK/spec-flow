@@ -1,1 +1,1 @@
-export type { Clock } from '../../../../../lib/clock/index.ts';
+export type { Clock } from '#lib/clock';

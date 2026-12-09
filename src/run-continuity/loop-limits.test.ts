@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CRITIC_RESTARTED } from '../processes/spec-flow/values/index.ts';
-import { extensionLine, LOOP_LIMITS } from '../processes/spec-flow/values/index.ts';
-import { limitVerdict } from '../processes/spec-flow/rules/index.ts';
+import { CRITIC_RESTARTED } from '#processes/spec-flow/values';
+import { extensionLine, LOOP_LIMITS } from '#processes/spec-flow/values';
+import { limitVerdict } from '#processes/spec-flow/rules';
 
 function log(...lines: string[]): string {
   return ['## Log', ...lines.map((line, index) => `- 2026-12-03 10:${String(index).padStart(2, '0')} — ${line}`)].join(

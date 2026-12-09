@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { cruise, type ICruiseResult } from 'dependency-cruiser';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { INSTALL_ROOT, installPath } from '../../lib/install-root/index.ts';
+import { INSTALL_ROOT, installPath } from '#lib/install-root';
 import { LAYERS, ROOTS } from '../boundary-map.ts';
 import { cruiserOptions, cruiserRuleSet } from '../cruiser-rules.ts';
 import './src/core/process-engine/api/process-composer.ts';

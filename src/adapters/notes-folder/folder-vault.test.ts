@@ -2,8 +2,8 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished } from 'vitest';
-import { documentsContract } from '../../core/process-engine/io/documents.contract.ts';
-import { guardedVault } from '../note-write-lock/index.ts';
+import { documentsContract } from '#engine/io/documents.contract.ts';
+import { guardedVault } from '#adapters/note-write-lock';
 import { folderBackend } from './index.ts';
 
 documentsContract('guardedVault on folderBackend', () => {

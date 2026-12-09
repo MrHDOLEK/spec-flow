@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SecretRedactor } from '../../../lib/secret-redaction/index.ts';
+import { SecretRedactor } from '#lib/secret-redaction';
 import { callQuestion, type ToolCall } from './index.ts';
 
 const SECRET = `ghp_${'b'.repeat(36)}`;

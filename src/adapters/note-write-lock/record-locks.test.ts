@@ -2,8 +2,8 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished } from 'vitest';
-import { recordLocksContract } from '../../processes/spec-flow/io/record-locks.contract.ts';
-import { boardLockPath } from '../../processes/spec-flow/values/index.ts';
+import { recordLocksContract } from '#processes/spec-flow/io/record-locks.contract.ts';
+import { boardLockPath } from '#processes/spec-flow/values';
 import { recordLocks } from './record-locks.ts';
 
 recordLocksContract('recordLocks', () => {

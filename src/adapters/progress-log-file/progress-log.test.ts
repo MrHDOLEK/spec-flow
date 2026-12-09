@@ -3,12 +3,12 @@ import { dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ProgressEvent } from '../../core/process-engine/values/index.ts';
+import type { ProgressEvent } from '#engine/values';
 import { followProgress } from './progress-follow.ts';
 import { progressLine, progressLineFields } from './progress-line.ts';
 import { progressLogPath } from './progress-log.ts';
 import { ProgressPrinter } from './progress-printer.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
+import { SecretRedactor } from '#lib/secret-redaction';
 
 const folders: string[] = [];
 

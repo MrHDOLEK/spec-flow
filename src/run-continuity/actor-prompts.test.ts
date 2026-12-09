@@ -3,12 +3,12 @@ import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BASE_PROMPT, actorSystemPrompt, briefPath, referencePath } from '../adapters/prompt-files/index.ts';
-import type { Language } from '../core/process-engine/values/index.ts';
-import type { LanguageSettings } from '../processes/spec-flow/values/index.ts';
-import { ACTOR_NAMES, agentProfile, loadConfiguration } from '../adapters/settings-files/index.ts';
-import { languageLines, stepMessage } from '../processes/spec-flow/values/index.ts';
-import { INSTALL_ROOT } from '../lib/install-root/index.ts';
+import { BASE_PROMPT, actorSystemPrompt, briefPath, referencePath } from '#adapters/prompt-files';
+import type { Language } from '#engine/values';
+import type { LanguageSettings } from '#processes/spec-flow/values';
+import { ACTOR_NAMES, agentProfile, loadConfiguration } from '#adapters/settings-files';
+import { languageLines, stepMessage } from '#processes/spec-flow/values';
+import { INSTALL_ROOT } from '#lib/install-root';
 
 const REPOSITORY = INSTALL_ROOT;
 

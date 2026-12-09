@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { checkedDefinition, type PartKeys } from '../core/process-engine/api/index.ts';
-import type { AgentRunner, RunnerAbilities, TurnHost, TurnRequest } from '../core/process-engine/io/index.ts';
-import { AgentTurn, ONWARD, SecondOpinion, TURN_DONE } from '../core/process-engine/operators/index.ts';
-import type { PlanNode } from '../core/process-engine/planning/index.ts';
-import type { AgentProfile, TurnEnd } from '../core/process-engine/values/index.ts';
-import { specFlow } from '../processes/spec-flow/dsl/index.ts';
-import { ACTORS, LOOP_BRANCH, loopBranchName, SPEC_KIT } from '../processes/spec-flow/values/index.ts';
+import { checkedDefinition, type PartKeys } from '#engine/api';
+import type { AgentRunner, RunnerAbilities, TurnHost, TurnRequest } from '#engine/io';
+import { AgentTurn, ONWARD, SecondOpinion, TURN_DONE } from '#engine/operators';
+import type { PlanNode } from '#engine/planning';
+import type { AgentProfile, TurnEnd } from '#engine/values';
+import { specFlow } from '#processes/spec-flow/dsl';
+import { ACTORS, LOOP_BRANCH, loopBranchName, SPEC_KIT } from '#processes/spec-flow/values';
 import type { SpecFlowCopy } from '../run-continuity/legacy-engine.fixture.ts';
 
 const OTHER_MODEL = 'other-model';

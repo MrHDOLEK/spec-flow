@@ -1,8 +1,8 @@
 import { basename, resolve } from 'node:path';
-import { gitWords } from '../../../core/process-engine/values/index.ts';
+import { gitWords } from '#engine/values';
 import { type CallFactsReader, type CommitRules, GIT_DRY_RUN } from '../values/index.ts';
 import { commandWords, leadingAssignments } from './read-only-commands.ts';
-import type { Segment, Word } from '../../../lib/shell-words/index.ts';
+import type { Segment, Word } from '#lib/shell-words';
 
 export type CommitOutcome = { kind: 'refuse'; reason: string } | { kind: 'ask' } | undefined;
 

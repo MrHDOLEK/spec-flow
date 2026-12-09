@@ -1,5 +1,5 @@
-import { errorText } from '../../../lib/error-text/index.ts';
-import type { AgentProfile, PathPlaces } from '../../../core/process-engine/values/index.ts';
+import { errorText } from '#lib/error-text';
+import type { AgentProfile, PathPlaces } from '#engine/values';
 import type { LanguageSettings, LaunchFacts, PlannedLaunch, ProfileStep } from '../values/index.ts';
 import { launchPlan, stepProfile } from '../rules/index.ts';
 import type { BrowserHandle, LaunchPlan, LaunchPlanner, LaunchPolicy, PlanRequest } from './launch-planner.port.ts';

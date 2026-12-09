@@ -1,4 +1,4 @@
-import type { PermissionMode } from '../../../core/process-engine/rules/index.ts';
+import type { PermissionMode } from '#engine/rules';
 import { BOUNDARY_AS_ROOT } from '../values/index.ts';
 
 const ROOT_UID = 0;

@@ -1,16 +1,16 @@
 import { join } from 'node:path';
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { describe, expect, it } from 'vitest';
-import { claudeSecretFiles, decideCall, placedProfile, policyPaths } from '../../processes/spec-flow/rules/index.ts';
-import { SYSTEM_CALL_FACTS } from '../call-target-facts/call-policy.fixture.ts';
-import { type PathPlaces, BROWSER_SERVER_NAME } from '../../core/process-engine/values/index.ts';
-import { FLOW_SERVER_NAME, BOUNDARY_AS_ROOT } from '../../processes/spec-flow/values/index.ts';
-import { ACTOR_NAMES, agentProfile, loadConfiguration } from '../settings-files/index.ts';
+import { claudeSecretFiles, decideCall, placedProfile, policyPaths } from '#processes/spec-flow/rules';
+import { SYSTEM_CALL_FACTS } from '#adapters/call-target-facts/call-policy.fixture.ts';
+import { type PathPlaces, BROWSER_SERVER_NAME } from '#engine/values';
+import { FLOW_SERVER_NAME, BOUNDARY_AS_ROOT } from '#processes/spec-flow/values';
+import { ACTOR_NAMES, agentProfile, loadConfiguration } from '#adapters/settings-files';
 import { claudeHome } from './claude-home.fixture.ts';
 import { type ProfileLaunch, launchedProfileOptions } from './profile-options.fixture.ts';
 import type { ProfileOptions } from './profile-options.ts';
-import { INSTALL_ROOT } from '../../lib/install-root/index.ts';
-import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
+import { INSTALL_ROOT } from '#lib/install-root';
+import { specFlow } from '#processes/spec-flow/dsl';
 
 const REPOSITORY = INSTALL_ROOT;
 const FLOW_SERVER = createSdkMcpServer({ name: FLOW_SERVER_NAME, tools: [] });

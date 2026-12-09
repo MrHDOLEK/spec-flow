@@ -1,12 +1,12 @@
-import type { CommandShape } from '../../lib/command-help/index.ts';
+import type { CommandShape } from '#lib/command-help';
 import type { FlowParts } from '../start-up/index.ts';
-import type { EngineResult } from '../../core/process-engine/api/index.ts';
-import type { RunRequest } from '../../processes/spec-flow/api/index.ts';
+import type { EngineResult } from '#engine/api';
+import type { RunRequest } from '#processes/spec-flow/api';
 import type { RunClaims } from '../start-up/index.ts';
-import type { RunStore } from '../../processes/spec-flow/api/index.ts';
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
+import type { RunStore } from '#processes/spec-flow/api';
+import type { Redactor } from '#lib/secret-redaction';
 
-export { UsageError } from '../../lib/command-help/index.ts';
+export { UsageError } from '#lib/command-help';
 
 export type CliDeps = {
   store(): RunStore;

@@ -1,7 +1,7 @@
 import { repositoryPath } from './process-wiring.root.ts';
 import type { ClaimObjects } from './run-claims.ts';
-import { observabilityFileBeside } from '../../core/process-engine/api/index.ts';
-import { runStatePlaces } from '../../processes/spec-flow/api/index.ts';
+import { observabilityFileBeside } from '#engine/api';
+import { runStatePlaces } from '#processes/spec-flow/api';
 import { studioWiring } from './studio-wiring.ts';
 import { type HostedMastra, specRunWorkflows } from './spec-run-workflow.ts';
 import { localRunHost } from './local-run-wiring.ts';
@@ -10,16 +10,16 @@ import { homeOf } from './home-folder.ts';
 export type StudioParts = {
   readonly objects: ClaimObjects;
   readonly env: NodeJS.ProcessEnv;
-  readonly meter: import('../../bridges/trace-export/index.ts').SpanMeter;
+  readonly meter: import('#bridges/trace-export').SpanMeter;
   readonly wiringOf?: typeof studioWiring;
 };
 
 export async function studioMastra({ objects, env, meter, wiringOf = studioWiring }: StudioParts): Promise<HostedMastra> {
-  const { loadConfiguration } = await import('../../adapters/settings-files/index.ts');
-  const { configuredSecretSource, STUDIO_TOKEN_NAME, secretNames } = await import('../../adapters/secret-store/index.ts');
-  const { preparedStateFolder } = await import('../../adapters/execution-store-database/index.ts');
-  const { workflowCollector } = await import('../../bridges/trace-export/index.ts');
-  const { collectedWorkflow, hostMastra, studioServer, useHost } = await import('../../bridges/workflow-host/index.ts');
+  const { loadConfiguration } = await import('#adapters/settings-files');
+  const { configuredSecretSource, STUDIO_TOKEN_NAME, secretNames } = await import('#adapters/secret-store');
+  const { preparedStateFolder } = await import('#adapters/execution-store-database');
+  const { workflowCollector } = await import('#bridges/trace-export');
+  const { collectedWorkflow, hostMastra, studioServer, useHost } = await import('#bridges/workflow-host');
   const home = homeOf(env);
   const cwd = repositoryPath(env);
   const places = runStatePlaces(home);

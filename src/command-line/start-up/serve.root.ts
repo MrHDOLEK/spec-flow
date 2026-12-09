@@ -1,5 +1,5 @@
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
-import { observabilityFileBeside } from '../../core/process-engine/api/index.ts';
+import { SecretRedactor } from '#lib/secret-redaction';
+import { observabilityFileBeside } from '#engine/api';
 import { RemoteOwnerTerminal } from '../run-server-routes/index.ts';
 import { EXIT } from '../views/index.ts';
 import { homeOf } from './home-folder.ts';
@@ -17,11 +17,11 @@ export type ServeParts = {
 export type ServedRunsPlace = { home: string; cwd: string; env: Record<string, string | undefined>; questionMinutes: number };
 
 export async function servedRuns(objects: ProcessObjects, place: ServedRunsPlace) {
-  const { ActorProcesses } = await import('../../adapters/coding-agent/index.ts');
-  const { ActorSshAgents } = await import('../../adapters/key-agent/index.ts');
-  const { absentLineChannel } = await import('../../bridges/terminal-view/index.ts');
+  const { ActorProcesses } = await import('#adapters/coding-agent');
+  const { ActorSshAgents } = await import('#adapters/key-agent');
+  const { absentLineChannel } = await import('#bridges/terminal-view');
   const { processWiring } = await import('./process-wiring.root.ts');
-  const { hostedWorkflows } = await import('../../bridges/workflow-host/index.ts');
+  const { hostedWorkflows } = await import('#bridges/workflow-host');
   const { LOCAL_SCOPES } = await import('./local-run-wiring.ts');
   const redactor = new SecretRedactor();
   const wiring = await processWiring({ objects, redactor, terminal: absentLineChannel(redactor), home: place.home, cwd: place.cwd, env: place.env, print: () => {} });
@@ -37,10 +37,10 @@ export async function servedRuns(objects: ProcessObjects, place: ServedRunsPlace
 
 export async function serveRuns(parts: ServeParts): Promise<number> {
   const home = homeOf(parts.env);
-  const { loadConfiguration } = await import('../../adapters/settings-files/index.ts');
-  const { configuredSecretSource } = await import('../../adapters/secret-store/index.ts');
-  const { checkInstalledCli } = await import('../../adapters/coding-agent/index.ts');
-  const { SERVE_TOKEN_NAME } = await import('../../adapters/run-server-client/index.ts');
+  const { loadConfiguration } = await import('#adapters/settings-files');
+  const { configuredSecretSource } = await import('#adapters/secret-store');
+  const { checkInstalledCli } = await import('#adapters/coding-agent');
+  const { SERVE_TOKEN_NAME } = await import('#adapters/run-server-client');
   const { configuration } = loadConfiguration({ home, cwd: parts.cwd, env: parts.env });
   const objects = processObjects();
   const { wiring, served } = await servedRuns(objects, { home, cwd: parts.cwd, env: parts.env, questionMinutes: configuration.serve.answerWaitMinutes });

@@ -54,6 +54,37 @@ The start-up also names an adapter type or a bridge type in a type alias, such a
 `type RunConfiguration = import('…').RunConfiguration`. dependency-cruiser does not see a type alias, so the reviewer
 holds this form. Check 2 sees and refuses a parameter annotation such as `(x: import('…').T)`.
 
+An import into a package from outside it names the package by its `#` name. The `imports` field of `package.json`
+maps each name to an `index.ts`:
+
+| Name                           | File                                       |
+| ------------------------------ | ------------------------------------------ |
+| `#lib/<concept>`               | `src/lib/<concept>/index.ts`               |
+| `#engine/<layer>`              | `src/core/process-engine/<layer>/index.ts` |
+| `#processes/<process>/<layer>` | `src/processes/<process>/<layer>/index.ts` |
+| `#machine-upkeep/<service>`    | `src/machine-upkeep/<service>/index.ts`    |
+| `#adapters/<adapter>`          | `src/adapters/<adapter>/index.ts`          |
+| `#adapters/<adapter>/<layer>`  | `src/adapters/<adapter>/<layer>/index.ts`  |
+| `#bridges/<bridge>`            | `src/bridges/<bridge>/index.ts`            |
+| `#command-line/<part>`         | `src/command-line/<part>/index.ts`         |
+
+These rules hold the names:
+
+- A name that ends in `.fixture.ts`, `.contract.ts` or `.port.ts` names that file, such as
+  `#engine/io/documents.contract.ts`. Check 4 still decides which of these files a place can import.
+- The field lists an ending only for a package whose file of that ending another place imports. knip refuses an
+  entry that no import uses.
+- An import inside one package stays relative, such as `../values/index.ts` inside the engine. The reviewer holds
+  this rule and the use of the `#` names.
+- `tsconfig.json` repeats the field as `paths`, because the bundler of `mastra dev` reads only `paths`. If the
+  bundler cannot resolve a name, `npm run studio:smoke` fails.
+- `SUBPATH_NAMES` in the map lists the first part of each name. Check 14 reads it.
+- The test `subpath names match in every list` holds that the field, `paths` and `SUBPATH_NAMES` name the same `#`
+  names with the same targets.
+- dependency-cruiser refuses an import that it cannot resolve, in any file under `src/`, `bin/` or `scripts/`. The
+  rule `check-4-unresolved-import` holds this. So a `#` name with `..` fails the lint, although the type check
+  accepts it.
+
 Places outside the seven packages:
 
 - `src/import-guard/`, `src/extension-scenarios/` and `src/run-continuity/`
@@ -517,7 +548,6 @@ Run each command in the Nix shell of `shell.nix`, from the repository root:
 nix-shell --run 'npm run lint'
 nix-shell --run "npm test -- -t '<name>'"
 nix-shell --run 'vale AGENTS.md README.md'
-nix-shell --run "node scripts/folder-move.ts <old path> <new path> --imports-only <list file>"
 ```
 
 `docs/specs/README.md` holds the full verification command. dependency-cruiser prints the warning

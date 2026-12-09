@@ -1,9 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { FolderLocks, type LockPolicy } from '../../lib/folder-lock/index.ts';
-import { SystemClock } from '../../lib/clock/index.ts';
-import { alive } from '../../lib/spawned-programs/index.ts';
+import { FolderLocks, type LockPolicy } from '#lib/folder-lock';
+import { SystemClock } from '#lib/clock';
+import { alive } from '#lib/spawned-programs';
 
 const noteLocks = new FolderLocks({ clock: new SystemClock(), alive, ownPid: process.pid });
 

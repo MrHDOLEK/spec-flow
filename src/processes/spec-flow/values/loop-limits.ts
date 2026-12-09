@@ -1,4 +1,4 @@
-import { escapeRegex } from '../../../lib/regex-literal/index.ts';
+import { escapeRegex } from '#lib/regex-literal';
 import { CRITIC_RESTARTED, HAND_OFF_MISSING, HAND_OFF_WRITTEN } from './hand-off-lines.ts';
 import { WORK_STARTED } from './live-ask-texts.ts';
 import { datedLine } from './note-format.ts';

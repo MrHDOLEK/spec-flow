@@ -1,4 +1,4 @@
-import type { Clock } from '../clock/index.ts';
+import type { Clock } from '#lib/clock';
 
 export type WaitEnd<Reply> = { readonly kind: 'settled'; readonly reply: Reply } | { readonly kind: 'expired' } | { readonly kind: 'withdrawn' };
 

@@ -1,7 +1,7 @@
 import type { ProcessInputStepArgs } from '@mastra/core/processors';
 import { describe, expect, it } from 'vitest';
-import { type MeterEvent, WRITE_HAND_OFF } from '../../core/process-engine/values/index.ts';
-import { HAND_OFF_MESSAGE, HandOffGuard, type HandOffSettings } from '../../core/process-engine/operators/index.ts';
+import { type MeterEvent, WRITE_HAND_OFF } from '#engine/values';
+import { HAND_OFF_MESSAGE, HandOffGuard, type HandOffSettings } from '#engine/operators';
 import { handOffApproval, handOffProcessor } from './mastra-hand-off.ts';
 
 function reading(usedTokens: number, limitTokens = 160_000): MeterEvent {

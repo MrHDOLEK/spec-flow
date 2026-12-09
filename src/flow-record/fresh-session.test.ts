@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { freshSessionPrompt } from '../processes/spec-flow/io/index.ts';
+import { freshSessionPrompt } from '#processes/spec-flow/io';
 
 const NOTE = [
   '# Analyst',

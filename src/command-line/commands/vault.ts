@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
-import { parsedArguments } from '../../lib/command-help/index.ts';
+import { parsedArguments } from '#lib/command-help';
 import { type ConfiguredNotes, homeOf, liveExecutions, notesIndexFailed, type SettingsPlace, transferFiles, type UserSettings, userSettings, vaultNotes } from '../start-up/index.ts';
-import { exportNotes, importNotes, notesChangeRefusal as notesChange, TransferRefused } from '../../machine-upkeep/notes-maintenance/index.ts';
+import { exportNotes, importNotes, notesChangeRefusal as notesChange, TransferRefused } from '#machine-upkeep/notes-maintenance';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 
 const ACTIONS = ['reindex', 'search', 'export', 'import'] as const;

@@ -1,11 +1,11 @@
 import { type AnyExportedSpan, type AnySpan, SpanType, TracingEventType } from '@mastra/core/observability';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
+import { SecretRedactor } from '#lib/secret-redaction';
 import { collectorExporter, metadataOnly } from './collector-export.ts';
 import { lastEvents, type OtlpReceiver, otlpReceiver } from './otlp-receiver.fixture.ts';
-import { subjectTraceMetadata } from '../../core/process-engine/values/index.ts';
-import { SPEC_TRACE_KEY } from '../../processes/spec-flow/values/index.ts';
+import { subjectTraceMetadata } from '#engine/values';
+import { SPEC_TRACE_KEY } from '#processes/spec-flow/values';
 import { SpanRedaction } from './span-redaction.ts';
 
 const cleanups: Array<() => Promise<void> | void> = [];

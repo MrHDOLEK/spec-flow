@@ -1,5 +1,5 @@
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
-import type { LivenessSource } from '../../core/process-engine/io/index.ts';
+import type { Redactor } from '#lib/secret-redaction';
+import type { LivenessSource } from '#engine/io';
 import { type CollectorExporter, type CollectorSecrets, collectorExporter, type TelemetrySettings } from './collector-export.ts';
 
 export type CollectedWorkflow = { readonly id: string; readonly liveness: LivenessSource };

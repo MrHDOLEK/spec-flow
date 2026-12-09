@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { policyPlace } from '../../adapters/call-target-facts/call-policy.fixture.ts';
-import { answering, fakeRun, launchActor, step } from '../../adapters/coding-agent/launch-run.fixture.ts';
-import { developerProfile, launchPolicy } from '../../adapters/coding-agent/launch-policy.fixture.ts';
-import { stubBox } from '../../adapters/coding-agent/stub-claude.fixture.ts';
+import { policyPlace } from '#adapters/call-target-facts/call-policy.fixture.ts';
+import { answering, fakeRun, launchActor, step } from '#adapters/coding-agent/launch-run.fixture.ts';
+import { developerProfile, launchPolicy } from '#adapters/coding-agent/launch-policy.fixture.ts';
+import { stubBox } from '#adapters/coding-agent/stub-claude.fixture.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { turnRunners } from './turn-runners.ts';
 import { wiringAdapters } from './wiring-adapters.ts';

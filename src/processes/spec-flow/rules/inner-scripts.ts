@@ -1,7 +1,7 @@
 import { basename } from 'node:path';
 import { commandWords } from './read-only-commands.ts';
 import { NIX_SHELL_RUN } from '../values/index.ts';
-import type { Segment, Word } from '../../../lib/shell-words/index.ts';
+import type { Segment, Word } from '#lib/shell-words';
 
 export type InnerScript = { text: string } | { unknown: true };
 

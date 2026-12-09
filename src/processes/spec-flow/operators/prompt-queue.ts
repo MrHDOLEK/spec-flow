@@ -1,7 +1,7 @@
-import type { HumanChannel } from '../../../core/process-engine/io/index.ts';
-import { HumanRequests, type RequestsSuspension } from '../../../core/process-engine/operators/index.ts';
-import type { PermissionOutcome, QuestionsOutcome, ShownPermission, ShownQuestion, WordsOutcome } from '../../../core/process-engine/values/index.ts';
-import type { Clock } from '../../../lib/clock/index.ts';
+import type { HumanChannel } from '#engine/io';
+import { HumanRequests, type RequestsSuspension } from '#engine/operators';
+import type { PermissionOutcome, QuestionsOutcome, ShownPermission, ShownQuestion, WordsOutcome } from '#engine/values';
+import type { Clock } from '#lib/clock';
 import { type PromptOwner, QUEUE_STOPS, type QueuedPrompt, type QueueStop } from '../values/index.ts';
 
 export type QueueSuspension = RequestsSuspension<QueuedPrompt, QueueStop>;

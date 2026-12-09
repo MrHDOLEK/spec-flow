@@ -1,5 +1,5 @@
-import { parsedArguments } from '../../lib/command-help/index.ts';
-import { ACTOR_MARKER_NAME } from '../../processes/spec-flow/api/index.ts';
+import { parsedArguments } from '#lib/command-help';
+import { ACTOR_MARKER_NAME } from '#processes/spec-flow/api';
 import { type CliCommand, type CliCommandSpec, EXIT } from './cli-command.ts';
 
 const spec: CliCommandSpec = {

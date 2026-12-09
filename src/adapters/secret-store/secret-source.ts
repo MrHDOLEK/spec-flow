@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { closeSync, fstatSync, openSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import type { Environment } from '../../lib/child-environment/index.ts';
+import type { Environment } from '#lib/child-environment';
 
 const run = promisify(execFile);
 

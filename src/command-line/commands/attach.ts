@@ -1,6 +1,6 @@
-import { parsedArguments } from '../../lib/command-help/index.ts';
-import type { ExecutionViewFactory } from '../../core/process-engine/api/index.ts';
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
+import { parsedArguments } from '#lib/command-help';
+import type { ExecutionViewFactory } from '#engine/api';
+import type { Redactor } from '#lib/secret-redaction';
 import { type AttachPlace, attachToServer, fullExecutionView, lineExecutionView } from '../start-up/index.ts';
 import type { CliCommand, CliCommandSpec, CliDeps } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';

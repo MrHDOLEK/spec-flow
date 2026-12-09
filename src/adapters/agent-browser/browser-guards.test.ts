@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { browserUrlRefusal } from '../../core/process-engine/rules/index.ts';
-import { BROWSER_URL_REFUSALS } from '../../processes/spec-flow/values/index.ts';
+import { browserUrlRefusal } from '#engine/rules';
+import { BROWSER_URL_REFUSALS } from '#processes/spec-flow/values';
 import { type FetchedResponse, type GuardedRoute, type GuardedSocket, guardBrowserContext } from './route-guard.ts';
 
 const HOSTS = ['localhost:5173', 'docs.example.com'];

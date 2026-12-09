@@ -1,7 +1,7 @@
 import type { ChunkType } from '@mastra/core/stream';
 import type { ProcessInputStepArgs, ProcessLLMRequestArgs, ProcessOutputStreamArgs, Processor } from '@mastra/core/processors';
-import type { ToldWordsTaker } from '../../core/process-engine/operators/index.ts';
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
+import type { ToldWordsTaker } from '#engine/operators';
+import type { Redactor } from '#lib/secret-redaction';
 
 const KEPT_KEYS = new Set(['type', 'role', 'toolCallId', 'toolName', 'mediaType', 'id']);
 

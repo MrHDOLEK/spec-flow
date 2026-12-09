@@ -1,4 +1,4 @@
-import type { Locks } from '../../../lib/folder-lock/index.ts';
+import type { Locks } from '#lib/folder-lock';
 import type { HumanChannel } from '../io/index.ts';
 
 export type HumanChannelFactory<Channel extends HumanChannel = HumanChannel> = (key: string) => Channel;

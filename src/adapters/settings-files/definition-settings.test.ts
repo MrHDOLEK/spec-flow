@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
+import { specFlow } from '#processes/spec-flow/dsl';
 import { configurationSchema } from './configuration-schema.ts';
 
 describe('definition settings', () => {

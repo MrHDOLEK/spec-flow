@@ -1,4 +1,4 @@
-import type { TurnRole } from '../../../core/process-engine/values/index.ts';
+import type { TurnRole } from '#engine/values';
 
 const ASK_THROUGH_ASK_OWNER = 'Ask through ask_owner, after the question is in ## Clarify';
 export const ASK_IN_RESULT = 'Your step asks the owner nothing. Put the question in your result: the one who started you asks the owner.';

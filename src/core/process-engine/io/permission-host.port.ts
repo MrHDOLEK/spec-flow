@@ -1,4 +1,4 @@
-import type { Redactor } from '../../../lib/secret-redaction/index.ts';
+import type { Redactor } from '#lib/secret-redaction';
 import type { PermissionOutcome, ShownPermission } from '../values/index.ts';
 
 export interface PermissionHost {

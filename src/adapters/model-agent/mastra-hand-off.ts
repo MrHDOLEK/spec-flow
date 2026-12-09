@@ -1,5 +1,5 @@
 import type { ProcessInputStepArgs, ProcessInputStepResult, Processor } from '@mastra/core/processors';
-import type { HandOffGuard } from '../../core/process-engine/operators/index.ts';
+import type { HandOffGuard } from '#engine/operators';
 
 type HandOffVerdict = { allowed: true } | { allowed: false; message: string };
 

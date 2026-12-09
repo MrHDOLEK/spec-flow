@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { type CliDeps, EXIT, main, type Screens } from './cli.ts';
 import { PROCESS_TEST_MS } from './process-test-timeout.fixture.ts';
-import { installPath } from './lib/install-root/index.ts';
+import { installPath } from '#lib/install-root';
 
 const PLAIN: Screens = { out: { width: 80, colour: false }, err: { width: 80, colour: false } };
 const COLOURED: Screens = { out: { width: 80, colour: true }, err: { width: 80, colour: true } };

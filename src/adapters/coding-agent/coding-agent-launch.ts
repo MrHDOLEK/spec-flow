@@ -2,10 +2,10 @@ import type { McpServerConfig, Options } from '@anthropic-ai/claude-agent-sdk';
 import { ClaudeSDKAgent } from '@mastra/claude';
 import { type CallbackWatch, missedLine } from './callback-watch.ts';
 import { launchCallbacks } from './launch-callbacks.ts';
-import type { LaunchPlan } from '../../processes/spec-flow/io/index.ts';
+import type { LaunchPlan } from '#processes/spec-flow/io';
 import { launchOptions, modeOptions, planOptions, type ProfileOptions } from './profile-options.ts';
-import type { ToolServerContext, TurnHost, TurnRequest } from '../../core/process-engine/io/index.ts';
-import { type AgentProfile, subjectTraceMetadata, type TurnEnd, turnStopOf } from '../../core/process-engine/values/index.ts';
+import type { ToolServerContext, TurnHost, TurnRequest } from '#engine/io';
+import { type AgentProfile, subjectTraceMetadata, type TurnEnd, turnStopOf } from '#engine/values';
 import {
   type ActorOutcome,
   FLOW_SERVER_NAME,
@@ -15,8 +15,8 @@ import {
   SPEC_TRACE_KEY,
   stoppedTurnEnd,
   type Suspension,
-} from '../../processes/spec-flow/values/index.ts';
-import type { ClaudeAccount } from '../../machine-upkeep/agent-accounts/agent-accounts.port.ts';
+} from '#processes/spec-flow/values';
+import type { ClaudeAccount } from '#machine-upkeep/agent-accounts/agent-accounts.port.ts';
 import { actorServerContext, type CodingAgentRun, type CodingStep, type CodingTurnLaunch } from './coding-agent-run.ts';
 import { type LaunchLimit, launchLimit, limitEnding } from './launch-context-limit.ts';
 import { actorEnvironment } from './actor-environment.ts';
@@ -25,7 +25,7 @@ import { permissionGate } from './permission-gate.ts';
 import { StallTimer, stalledSuspension, toolCallOf, usageLimitSuspension } from './step-watch.ts';
 import { meterStream } from './stream-meter.ts';
 import type { StreamEvent } from './actor-stream.ts';
-import { errorText } from '../../lib/error-text/index.ts';
+import { errorText } from '#lib/error-text';
 import { withAuthorMarks } from './author-marks.ts';
 
 const REVIEWER_MODEL: Pick<Options, 'model' | 'effort'> = { model: 'opus', effort: 'high' };

@@ -4,8 +4,8 @@ import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { sdkExpectedCliVersion } from './adapters/coding-agent/index.ts';
-import { progressLine, progressLogPath } from './adapters/progress-log-file/index.ts';
+import { sdkExpectedCliVersion } from '#adapters/coding-agent';
+import { progressLine, progressLogPath } from '#adapters/progress-log-file';
 
 const CLI = join(import.meta.dirname, 'cli.ts');
 const ALT_SCREEN_ON = '\u001b[?1049h';

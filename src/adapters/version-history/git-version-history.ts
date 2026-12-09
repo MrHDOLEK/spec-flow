@@ -1,5 +1,5 @@
-import type { HistoryPlace, HistoryRefusal, VersionHistory, WorkingCopy } from '../../core/process-engine/io/index.ts';
-import type { GitCommands } from '../../lib/git-commands/index.ts';
+import type { HistoryPlace, HistoryRefusal, VersionHistory, WorkingCopy } from '#engine/io';
+import type { GitCommands } from '#lib/git-commands';
 
 const TRAILING_NEWLINES = /\n+$/;
 const COPY_LINE = 'worktree ';

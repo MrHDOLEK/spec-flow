@@ -1,4 +1,4 @@
-import type { LockPolicy } from '../../../lib/folder-lock/index.ts';
+import type { LockPolicy } from '#lib/folder-lock';
 
 export const RUN_LOCK_POLICY: LockPolicy = {
   holderFile: 'inside',

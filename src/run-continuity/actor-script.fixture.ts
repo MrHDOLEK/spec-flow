@@ -1,10 +1,10 @@
-import { type AskedPermission, askPermission } from '../core/process-engine/operators/index.ts';
-import { ownerPermissionHost } from '../processes/spec-flow/io/index.ts';
-import type { HumanChannel, TurnHost } from '../core/process-engine/io/index.ts';
-import type { AskedQuestion, AskHumanResult, ChosenAnswer, PermissionAnswer, ShownQuestion } from '../core/process-engine/values/index.ts';
-import type { ActorOutcome, Suspension } from '../processes/spec-flow/values/index.ts';
+import { type AskedPermission, askPermission } from '#engine/operators';
+import { ownerPermissionHost } from '#processes/spec-flow/io';
+import type { HumanChannel, TurnHost } from '#engine/io';
+import type { AskedQuestion, AskHumanResult, ChosenAnswer, PermissionAnswer, ShownQuestion } from '#engine/values';
+import type { ActorOutcome, Suspension } from '#processes/spec-flow/values';
 import type { FakeFlowRecord } from './flow-record.fixture.ts';
-import type { LaunchRun, LaunchStep } from '../command-line/start-up/index.ts';
+import type { LaunchRun, LaunchStep } from '#command-line/start-up';
 
 export class ScriptedTerminal implements HumanChannel {
   readonly present: boolean;

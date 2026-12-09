@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
-import { pathInside } from '../../core/process-engine/rules/index.ts';
+import { pathInside } from '#engine/rules';
 import { gitRead } from './git-read.ts';
 
 export type HookPlaceInput = { home: string; cwd: string };

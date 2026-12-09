@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { physicalPlan } from '../../core/process-engine/api/index.ts';
-import { SPEC_RUN_STEPS } from '../../processes/spec-flow/api/index.ts';
-import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
+import { physicalPlan } from '#engine/api';
+import { SPEC_RUN_STEPS } from '#processes/spec-flow/api';
+import { specFlow } from '#processes/spec-flow/dsl';
 import { planWorkflow } from './plan-workflow.ts';
 
 describe('plan', () => {

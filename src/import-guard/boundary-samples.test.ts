@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { cruise, type ICruiseResult, type IViolation } from 'dependency-cruiser';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { INSTALL_ROOT } from '../lib/install-root/index.ts';
+import { INSTALL_ROOT, installPath } from '#lib/install-root';
 import { LEGACY_UNITS, type LegacyUnit } from './boundary-map.ts';
 import { cruiserOptions, cruiserRuleSet, legacyRuleName } from './cruiser-rules.ts';
 import { isFilePlace } from './place-paths.ts';
@@ -17,6 +17,7 @@ const OTHER_CHECKS_EXCLUSION = { place: 'src/lib/version-order', checks: [2 as c
 const SAMPLE_EXCLUSIONS = [OWN_EXCLUSION, FOLDER_CYCLE_EXCLUSION, OTHER_CHECKS_EXCLUSION];
 const NPM = 'npm:';
 const CORE = 'node:';
+const SUBPATH = '#';
 
 function targetFile(path: string): string {
   return isFilePlace(path) ? path : `${path}/sample-target.ts`;
@@ -92,9 +93,12 @@ const HAND_SAMPLES: readonly Sample[] = [
   { name: 'an adapter imports a port deeper in an upkeep service', refusedBy: 'check-4-adapter-import-through-index', files: { 'src/adapters/agent-accounts/to-upkeep-deep-port.ts': [{ to: 'src/machine-upkeep/agent-accounts/inner/deep.port.ts' }] } },
   { name: 'the command line imports an upkeep port', refusedBy: 'check-4-package-import-through-index', files: { 'src/command-line/commands/to-upkeep-port.ts': [{ to: 'src/machine-upkeep/agent-accounts/agent-accounts.port.ts' }] } },
   { name: 'a folder of today imports an upkeep port', refusedBy: 'check-4-outside-import-through-index', files: { 'src/worktrees/to-upkeep-port.ts': [{ to: 'src/machine-upkeep/agent-accounts/agent-accounts.port.ts' }] } },
+  { name: 'the engine names an adapter by a # name with ..', refusedBy: 'check-4-unresolved-import', files: { [`${E}/values/to-adapter-by-dots.ts`]: [{ to: '#engine/../../adapters/coding-agent', kind: 'type' }] } },
+  { name: 'an adapter names the engine values by a # name', files: { 'src/adapters/spec-files/to-values-by-name.ts': [{ to: '#engine/values' }] } },
   { name: 'a test imports a stand-in inside the engine', files: { 'src/run-continuity/stand-in.test.ts': [{ to: `${E}/io/documents.fixture.ts` }] } },
   { name: 'engine values use zod', files: { [`${E}/values/zod.ts`]: [{ to: `${NPM}zod` }] } },
   { name: 'a library uses zod', refusedBy: 'check-5-npm-off-row', files: { 'src/lib/clock/zod.ts': [{ to: `${NPM}zod` }] } },
+  { name: 'a library uses an npm subpath', refusedBy: 'check-5-npm-off-row', files: { 'src/lib/clock/observability.ts': [{ to: `${NPM}@mastra/core/observability` }] }, violator: 'src/lib/clock/observability.ts' },
   { name: 'a production file uses vitest', refusedBy: 'check-5-test-runner-in-production', files: { 'src/worktrees/vitest-in-production.ts': [{ to: `${NPM}vitest` }] } },
   { name: 'a test uses vitest', files: { 'src/worktrees/vitest.test.ts': [{ to: `${NPM}vitest` }] } },
   { name: 'the engine reads files', refusedBy: 'check-6-node-module-in-engine-or-process', files: { [`${E}/operators/files.ts`]: [{ to: `${CORE}fs` }] } },
@@ -127,11 +131,16 @@ const HAND_SAMPLES: readonly Sample[] = [
 
 const SAMPLES: readonly Sample[] = [...legacySamples(), ...HAND_SAMPLES];
 
+function specifierOf(from: string, to: string): string {
+  if (to.startsWith(SUBPATH)) return to;
+  const path = relative(dirname(from), to);
+  return path.startsWith('.') ? path : `./${path}`;
+}
+
 function importLine(from: string, edge: Edge, index: number): string {
   if (edge.to.startsWith(NPM)) return `import '${edge.to.slice(NPM.length)}';`;
   if (edge.to.startsWith(CORE)) return `import '${edge.to}';`;
-  const path = relative(dirname(from), edge.to);
-  const specifier = path.startsWith('.') ? path : `./${path}`;
+  const specifier = specifierOf(from, edge.to);
   if (edge.kind === 'type') return `import type { Sample as Sample${index} } from '${specifier}';\nexport type Used${index} = Sample${index};`;
   if (edge.kind === 'dynamic') return `export const load${index} = () => import('${specifier}');`;
   return `import { sample as sample${index} } from '${specifier}';\nexport const used${index} = sample${index};`;
@@ -142,9 +151,11 @@ function sampleTree(root: string): void {
   for (const sample of SAMPLES) {
     for (const [from, edges] of Object.entries(sample.files)) {
       files.set(from, [...(files.get(from) ?? []), ...edges]);
-      for (const edge of edges) if (!edge.to.includes(':') && !files.has(edge.to)) files.set(edge.to, []);
+      for (const edge of edges) if (!edge.to.includes(':') && !edge.to.startsWith(SUBPATH) && !files.has(edge.to)) files.set(edge.to, []);
     }
   }
+  const { imports } = JSON.parse(readFileSync(installPath('package.json'), 'utf8')) as { imports: Record<string, string> };
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ imports }));
   for (const [path, edges] of files) {
     mkdirSync(join(root, dirname(path)), { recursive: true });
     writeFileSync(join(root, path), ['export const sample = 1;', 'export type Sample = number;', ...edges.map((edge, index) => importLine(path, edge, index))].join('\n'));

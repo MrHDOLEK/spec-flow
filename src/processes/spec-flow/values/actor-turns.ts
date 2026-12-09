@@ -1,4 +1,4 @@
-import type { AgentProfile, TurnRole, ContextLimitEnd, SessionStart } from '../../../core/process-engine/values/index.ts';
+import type { AgentProfile, TurnRole, ContextLimitEnd, SessionStart } from '#engine/values';
 import type { Suspension } from './named-stops.ts';
 
 export type ActorStep<Tracing = unknown> = {

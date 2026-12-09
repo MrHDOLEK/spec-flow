@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
-import type { DocumentsBackend, DocumentCommand, DocumentParams } from '../../core/process-engine/io/index.ts';
-import { type NoteLockPlace, withNoteLock } from '../note-write-lock/index.ts';
+import type { DocumentsBackend, DocumentCommand, DocumentParams } from '#engine/io';
+import { type NoteLockPlace, withNoteLock } from '#adapters/note-write-lock';
 
 export const TRASH_FOLDER = '.trash';
 export const NO_MATCHES = 'No matches found.';

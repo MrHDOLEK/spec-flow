@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Mastra } from '@mastra/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
-import { otlpReceiver } from '../bridges/trace-export/otlp-receiver.fixture.ts';
+import { otlpReceiver } from '#bridges/trace-export/otlp-receiver.fixture.ts';
 
 const NAMES = ['HOME', 'PATH', 'SPEC_FLOW_ROOT', 'SPEC_VAULT_KEY'] as const;
 const saved = Object.fromEntries(NAMES.map((name) => [name, process.env[name]]));

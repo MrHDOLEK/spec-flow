@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { MemoryDocuments } from '../../core/process-engine/io/documents.fixture.ts';
-import { MemoryVersionHistory } from '../../core/process-engine/io/version-history.fixture.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
+import { MemoryDocuments } from '#engine/io/documents.fixture.ts';
+import { MemoryVersionHistory } from '#engine/io/version-history.fixture.ts';
+import { SecretRedactor } from '#lib/secret-redaction';
 import { specKitArchive } from './spec-kit-archive.ts';
 import { specKitSource } from './spec-kit-source.ts';
 

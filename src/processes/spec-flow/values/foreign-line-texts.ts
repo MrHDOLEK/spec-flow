@@ -1,4 +1,4 @@
-import type { DocumentLine } from '../../../core/process-engine/values/index.ts';
+import type { DocumentLine } from '#engine/values';
 
 export function foreignMessage(specId: string, foreign: readonly DocumentLine[]): string {
   const named = foreign.map((entry) => `  ${entry.document}: ${entry.line}`).join('\n');

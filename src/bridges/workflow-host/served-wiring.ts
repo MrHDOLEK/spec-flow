@@ -1,6 +1,6 @@
-import type { HostedRow } from '../../core/process-engine/values/index.ts';
-import { type HostedScopes, ServedExecutions, type ServedExecutionsOptions, type StoredRow } from '../../core/process-engine/runtime/index.ts';
-import type { EngineResult } from '../../core/process-engine/api/index.ts';
+import type { HostedRow } from '#engine/values';
+import { type HostedScopes, ServedExecutions, type ServedExecutionsOptions, type StoredRow } from '#engine/runtime';
+import type { EngineResult } from '#engine/api';
 
 export type HostedWorkflows<Scope extends object = object, Parts = unknown> = ServedExecutions<Scope, Parts, EngineResult>;
 

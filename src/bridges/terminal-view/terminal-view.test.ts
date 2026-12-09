@@ -2,9 +2,9 @@ import { PassThrough } from 'node:stream';
 import { stripTerminalSequences, type Terminal } from '@earendil-works/pi-tui';
 import { describe, expect, it } from 'vitest';
 import { LineChannel, lineView, ViewChannel } from './index.ts';
-import { contextWhat } from '../../core/process-engine/values/index.ts';
-import { lineOrigin, progressLine, showProgress } from '../../adapters/progress-log-file/index.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
+import { contextWhat } from '#engine/values';
+import { lineOrigin, progressLine, showProgress } from '#adapters/progress-log-file';
+import { SecretRedactor } from '#lib/secret-redaction';
 import { statusText } from './status-line.ts';
 import { terminalView } from './terminal-view.ts';
 

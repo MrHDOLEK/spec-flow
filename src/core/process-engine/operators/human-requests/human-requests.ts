@@ -1,5 +1,5 @@
-import type { Clock } from '../../../../lib/clock/index.ts';
-import { DeadlineWaits, type WaitEnd } from '../../../../lib/deadline-waits/index.ts';
+import type { Clock } from '#lib/clock';
+import { DeadlineWaits, type WaitEnd } from '#lib/deadline-waits';
 import type { HumanChannel } from '../../io/index.ts';
 import type { AskedKind, AskedRequest, AwayReason, ChosenAnswer, RequestOutcome, RequestRecord, WordsOutcome } from '../../values/index.ts';
 

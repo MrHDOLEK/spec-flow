@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process';
-import { SystemClock } from '../clock/index.ts';
+import { SystemClock } from '#lib/clock';
 import { type GroupSignal, NodeSpawnedPrograms, type ProgramStart } from './spawned-programs.ts';
 
 function spawnInGroup(program: ProgramStart): ChildProcess {

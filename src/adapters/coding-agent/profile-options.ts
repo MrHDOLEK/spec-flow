@@ -1,8 +1,8 @@
 import type { McpServerConfig, Options, SandboxSettings, SettingSource } from '@anthropic-ai/claude-agent-sdk';
-import { modeNamed } from '../../core/process-engine/rules/index.ts';
-import type { AgentProfile, LaunchLevel, ModeName } from '../../core/process-engine/values/index.ts';
-import type { LaunchPlan } from '../../processes/spec-flow/io/index.ts';
-import type { ConfiguredServer, PlannedOptions } from '../../processes/spec-flow/values/index.ts';
+import { modeNamed } from '#engine/rules';
+import type { AgentProfile, LaunchLevel, ModeName } from '#engine/values';
+import type { LaunchPlan } from '#processes/spec-flow/io';
+import type { ConfiguredServer, PlannedOptions } from '#processes/spec-flow/values';
 import type { CallLists } from './launch-callbacks.ts';
 
 export type ModeOptions = Pick<Options, 'permissionMode' | 'allowDangerouslySkipPermissions'>;

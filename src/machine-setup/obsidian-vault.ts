@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { obsidianVaultFolder } from '../adapters/notes-vault-plugin/index.ts';
+import { obsidianVaultFolder } from '#adapters/notes-vault-plugin';
 import { lastLine, type MachineContext, onPath, runTool, toolProject } from './machine-context.ts';
 import { userConfiguration } from './machine-reports.ts';
 import { done, type PartState, type SetupPart, wanting } from './setup-part.ts';

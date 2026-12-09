@@ -3,13 +3,13 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EXIT, main, type CliDeps } from '../../cli.ts';
-import { BOUNDARY_AS_ROOT } from '../../processes/spec-flow/values/index.ts';
-import { actorProfile, loadConfiguration, SCHEMA_FILE, schemaText } from '../../adapters/settings-files/index.ts';
+import { BOUNDARY_AS_ROOT } from '#processes/spec-flow/values';
+import { actorProfile, loadConfiguration, SCHEMA_FILE, schemaText } from '#adapters/settings-files';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
-import { memoryRunStore } from '../../processes/spec-flow/storage/run-store.fixture.ts';
+import { SecretRedactor } from '#lib/secret-redaction';
+import { memoryRunStore } from '#processes/spec-flow/storage/run-store.fixture.ts';
 import { freshSnapshot } from '../../run-continuity/run-snapshots.fixture.ts';
-import type { RunStore } from '../../processes/spec-flow/storage/index.ts';
+import type { RunStore } from '#processes/spec-flow/storage';
 import { standInClaims } from '../../run-continuity/run-claims.fixture.ts';
 
 type Scene = { home: string; repo: string; userFile: string; repoFile: string; out: string[]; err: string[]; store: RunStore; deps: CliDeps };

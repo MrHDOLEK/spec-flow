@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { Clock } from '../clock/index.ts';
+import type { Clock } from '#lib/clock';
 
 const PID_FILE = 'pid';
 const TOKEN_FILE = 'owner';

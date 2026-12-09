@@ -1,6 +1,6 @@
 import type { StreamEvent } from './actor-stream.ts';
-import type { TranscriptEvent } from '../../core/process-engine/values/index.ts';
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
+import type { TranscriptEvent } from '#engine/values';
+import type { Redactor } from '#lib/secret-redaction';
 
 const SUMMARY_CHARACTERS = 120;
 const ELLIPSIS = '…';

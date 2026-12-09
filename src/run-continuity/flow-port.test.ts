@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { nextActor } from '../processes/spec-flow/values/index.ts';
-import { type Actor, finished } from '../processes/spec-flow/values/index.ts';
+import { nextActor } from '#processes/spec-flow/values';
+import { type Actor, finished } from '#processes/spec-flow/values';
 import { folderRecord, type FolderRecord } from './folder-record.fixture.ts';
-import { bumpActor, checkLoop, extendLimit, type GuardResult } from '../processes/spec-flow/io/index.ts';
+import { bumpActor, checkLoop, extendLimit, type GuardResult } from '#processes/spec-flow/io';
 
 type Scene = {
   record: FolderRecord;

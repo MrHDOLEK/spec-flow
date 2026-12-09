@@ -1,7 +1,7 @@
 import { type Component, ProcessTerminal, Spacer, type Terminal, Text, TuiMainScreen } from '@earendil-works/pi-tui';
-import type { ExecutionView, ExecutionViewFactory, ViewPrompts } from '../../core/process-engine/io/index.ts';
-import { type ModeName, rowWho, type ViewEvent, type ViewRow } from '../../core/process-engine/values/index.ts';
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
+import type { ExecutionView, ExecutionViewFactory, ViewPrompts } from '#engine/io';
+import { type ModeName, rowWho, type ViewEvent, type ViewRow } from '#engine/values';
+import type { Redactor } from '#lib/secret-redaction';
 import { FixedLine } from './fixed-line.ts';
 import { LiveTranscript } from './live-transcript.ts';
 import { RequestDialog } from './request-dialog.ts';

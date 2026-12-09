@@ -2,10 +2,10 @@ import type { Mastra } from '@mastra/core';
 import type { TracingContext } from '@mastra/core/observability';
 import { createStep, createWorkflow, type DefaultEngineType, type Step } from '@mastra/core/workflows';
 import { z } from 'zod';
-import { errorText } from '../../lib/error-text/index.ts';
-import type { LivenessRow } from '../../core/process-engine/io/index.ts';
-import type { EngineResult, ExecutionHost, HostedExecution, HostedStepTable, HostStep } from '../../core/process-engine/api/index.ts';
-import { type CollectedWorkflow, startInSubjectTrace } from '../trace-export/index.ts';
+import { errorText } from '#lib/error-text';
+import type { LivenessRow } from '#engine/io';
+import type { EngineResult, ExecutionHost, HostedExecution, HostedStepTable, HostStep } from '#engine/api';
+import { type CollectedWorkflow, startInSubjectTrace } from '#bridges/trace-export';
 
 const WORKFLOW_ID = 'specRun';
 

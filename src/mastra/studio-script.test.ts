@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { INSTALL_ROOT } from '../lib/install-root/index.ts';
+import { INSTALL_ROOT } from '#lib/install-root';
 
 const project = realpathSync(INSTALL_ROOT);
 

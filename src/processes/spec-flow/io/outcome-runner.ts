@@ -1,4 +1,4 @@
-import type { AgentRunner, RunnerAbilities, TurnHost, TurnRequest } from '../../../core/process-engine/io/index.ts';
+import type { AgentRunner, RunnerAbilities, TurnHost, TurnRequest } from '#engine/io';
 import { type ActorOutcome, reportedEnd, type TurnLaunch } from '../values/index.ts';
 
 export type OutcomeTurn = (request: TurnRequest, host: TurnHost, signal: AbortSignal) => Promise<ActorOutcome>;

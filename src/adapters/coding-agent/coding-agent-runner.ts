@@ -1,5 +1,5 @@
-import type { AgentRunner, RunnerAbilities, RunnerCheck, RunnerVerdict, TurnHost, TurnRequest } from '../../core/process-engine/io/index.ts';
-import type { TurnEnd } from '../../core/process-engine/values/index.ts';
+import type { AgentRunner, RunnerAbilities, RunnerCheck, RunnerVerdict, TurnHost, TurnRequest } from '#engine/io';
+import type { TurnEnd } from '#engine/values';
 import type { CodingTurnLaunch } from './coding-agent-run.ts';
 import { checkInstalledCli, sdkExpectedCliVersion } from './cli-version.ts';
 import { launchedCodingTurn } from './coding-agent-launch.ts';

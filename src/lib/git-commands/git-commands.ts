@@ -1,4 +1,4 @@
-import type { SpawnedPrograms } from '../spawned-programs/index.ts';
+import type { SpawnedPrograms } from '#lib/spawned-programs';
 
 export type GitPlace = {
   readonly cwd?: string;

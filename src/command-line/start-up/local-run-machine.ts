@@ -1,7 +1,7 @@
-import type { Environment } from '../../lib/child-environment/index.ts';
-import { type Clock, SystemClock } from '../../lib/clock/index.ts';
-import { alive } from '../../lib/spawned-programs/index.ts';
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
+import type { Environment } from '#lib/child-environment';
+import { type Clock, SystemClock } from '#lib/clock';
+import { alive } from '#lib/spawned-programs';
+import type { Redactor } from '#lib/secret-redaction';
 import {
   type HumanChannel,
   type KeyedParts,
@@ -14,8 +14,8 @@ import {
   type ProcessDefinition,
   type ProgressSink,
   type RecordedWrite,
-} from '../../core/process-engine/api/index.ts';
-import type { ExecutionScope } from '../../core/process-engine/runtime/index.ts';
+} from '#engine/api';
+import type { ExecutionScope } from '#engine/runtime';
 import {
   type AgentShown,
   type LanguageSettings,
@@ -33,26 +33,26 @@ import {
   type StepShown,
   type Suspension,
   scopedRunControl,
-} from '../../processes/spec-flow/api/index.ts';
-import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
+} from '#processes/spec-flow/api';
+import { specFlow } from '#processes/spec-flow/dsl';
 import type { RunLaunchPolicy } from './launch-planner.ts';
 import type { LaunchRun } from './turn-runners.ts';
 import type { WiringAdapters } from './wiring-adapters.ts';
 
-type CodingAgentTypes = typeof import('../../adapters/coding-agent/index.ts');
-type ActorProcesses = import('../../adapters/coding-agent/index.ts').ActorProcesses;
-type ActorServerFactory = import('../../adapters/coding-agent/index.ts').ActorServerFactory;
-type ContextLimitPlace = import('../../adapters/coding-agent/index.ts').ContextLimitPlace;
-type LaunchLog = import('../../adapters/coding-agent/index.ts').LaunchLog;
-type RunObservation = import('../../adapters/coding-agent/index.ts').RunObservation;
+type CodingAgentTypes = typeof import('#adapters/coding-agent');
+type ActorProcesses = import('#adapters/coding-agent').ActorProcesses;
+type ActorServerFactory = import('#adapters/coding-agent').ActorServerFactory;
+type ContextLimitPlace = import('#adapters/coding-agent').ContextLimitPlace;
+type LaunchLog = import('#adapters/coding-agent').LaunchLog;
+type RunObservation = import('#adapters/coding-agent').RunObservation;
 type StallTimer = InstanceType<CodingAgentTypes['StallTimer']>;
 type RunActivity = InstanceType<CodingAgentTypes['RunActivity']>;
-type StreamEvent = import('../../adapters/coding-agent/index.ts').StreamEvent;
-type ClaudeAccounts = import('../../adapters/agent-accounts/index.ts').ClaudeAccounts;
-type LaunchAccounts = import('../../adapters/agent-accounts/index.ts').LaunchAccounts;
-type MastraAgentHost = import('../../adapters/model-agent/index.ts').MastraAgentHost;
-type ProgressRows = import('../../adapters/progress-log-file/index.ts').ProgressRows;
-type TerminalHosts = import('../../adapters/terminal-panels/index.ts').TerminalHosts;
+type StreamEvent = import('#adapters/coding-agent').StreamEvent;
+type ClaudeAccounts = import('#adapters/agent-accounts').ClaudeAccounts;
+type LaunchAccounts = import('#adapters/agent-accounts').LaunchAccounts;
+type MastraAgentHost = import('#adapters/model-agent').MastraAgentHost;
+type ProgressRows = import('#adapters/progress-log-file').ProgressRows;
+type TerminalHosts = import('#adapters/terminal-panels').TerminalHosts;
 
 export type MachineAdapters = Pick<WiringAdapters, 'codingAgent' | 'agentAccounts' | 'progressLogFile' | 'traceExport'>;
 

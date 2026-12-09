@@ -1,10 +1,10 @@
 import { writeFileSync } from 'node:fs';
-import { noteLog, setSection } from '../processes/spec-flow/io/index.ts';
-import { notePath } from '../processes/spec-flow/values/index.ts';
+import { noteLog, setSection } from '#processes/spec-flow/io';
+import { notePath } from '#processes/spec-flow/values';
 import { folderRecord, type FolderRecord } from './folder-record.fixture.ts';
-import type { RecordLocks } from '../processes/spec-flow/io/index.ts';
-import type { SpecRunRecord } from '../processes/spec-flow/operators/index.ts';
-import type { BoardColumn } from '../processes/spec-flow/values/index.ts';
+import type { RecordLocks } from '#processes/spec-flow/io';
+import type { SpecRunRecord } from '#processes/spec-flow/operators';
+import type { BoardColumn } from '#processes/spec-flow/values';
 
 export type FakeFlowRecord = SpecRunRecord & {
   folder: FolderRecord;

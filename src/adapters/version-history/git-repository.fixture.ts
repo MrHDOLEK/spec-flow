@@ -1,6 +1,6 @@
-import type { GitCommands } from '../../lib/git-commands/index.ts';
-import { SpawnedGit } from '../../lib/git-commands/index.ts';
-import { programGroups } from '../../lib/spawned-programs/index.ts';
+import type { GitCommands } from '#lib/git-commands';
+import { SpawnedGit } from '#lib/git-commands';
+import { programGroups } from '#lib/spawned-programs';
 import { GuardedGit } from './guarded-git.ts';
 import { type GitAnswer, gitAnswer } from './repo-place.ts';
 

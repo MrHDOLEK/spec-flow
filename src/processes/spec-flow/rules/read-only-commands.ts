@@ -1,7 +1,7 @@
 import { basename, dirname } from 'node:path';
 import { sedReadOnly } from './sed-script.ts';
 import { GH_READ_GROUPS } from '../values/index.ts';
-import { readShell, type Segment, type ShellList, type Word } from '../../../lib/shell-words/index.ts';
+import { readShell, type Segment, type ShellList, type Word } from '#lib/shell-words';
 
 type ArgsCheck = (args: string[]) => boolean;
 

@@ -15,7 +15,7 @@ lives in the Obsidian vault `Manager`, not here. The process is the skill `skill
 - **Verification:** one command from the repository root, in the Nix shell of `shell.nix`:
 
   ```bash
-  nix-shell --run 'npm test && npm run typecheck && bash bin/launcher.test.sh && npm run lint && npm run knip && markdownlint-cli2 && vale AGENTS.md README.md'
+  nix-shell --run 'npm test && npm run typecheck && bash bin/launcher.test.sh && npm run lint && npm run knip && npm run studio:smoke && markdownlint-cli2 && vale AGENTS.md README.md'
   ```
 
 - **Single test:** `nix-shell --run "npm test -- -t '<name>'"`.

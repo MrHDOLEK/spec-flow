@@ -1,4 +1,4 @@
-import type { DocumentsBackendKind } from '../../../core/process-engine/values/index.ts';
+import type { DocumentsBackendKind } from '#engine/values';
 
 export function backendChanged(specId: string, suspendedOn: DocumentsBackendKind, now: DocumentsBackendKind): string {
   return `${specId}: the run was suspended on the ${suspendedOn} notes backend, and notes.backend is now ${now}. Set it back with spec-run config set notes.backend ${suspendedOn}`;

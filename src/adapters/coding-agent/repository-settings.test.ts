@@ -2,12 +2,12 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { AgentProfile } from '../../core/process-engine/values/index.ts';
+import type { AgentProfile } from '#engine/values';
 import { claudeHome } from './claude-home.fixture.ts';
 import { repositorySettingsFacts } from './repository-settings.ts';
 import { claudeHomeFacts } from './claude-home.ts';
-import { fileSourceRefusal, repositorySettingsRefusal } from '../../processes/spec-flow/rules/index.ts';
-import type { ConfiguredServer, SecretSourceKind } from '../../processes/spec-flow/values/index.ts';
+import { fileSourceRefusal, repositorySettingsRefusal } from '#processes/spec-flow/rules';
+import type { ConfiguredServer, SecretSourceKind } from '#processes/spec-flow/values';
 
 const PROFILE: AgentProfile = {
   name: 'developer',

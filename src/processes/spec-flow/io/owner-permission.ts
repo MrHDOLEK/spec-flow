@@ -1,6 +1,6 @@
-import type { PermissionHost } from '../../../core/process-engine/io/index.ts';
-import type { PermissionOutcome, ShownPermission } from '../../../core/process-engine/values/index.ts';
-import type { Redactor } from '../../../lib/secret-redaction/index.ts';
+import type { PermissionHost } from '#engine/io';
+import type { PermissionOutcome, ShownPermission } from '#engine/values';
+import type { Redactor } from '#lib/secret-redaction';
 import { permissionAnswerLine, permissionAskedLine, type PromptOwner, QUEUE_STOPS, type Suspension } from '../values/index.ts';
 
 export type PermissionAsker = { askPermission(owner: PromptOwner, permission: ShownPermission): Promise<PermissionOutcome> };

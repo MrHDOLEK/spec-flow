@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { allowListOf } from '../../bridges/workflow-host/index.ts';
-import { type ProcessExecutions, type ServedRoute, SUBJECT_PARAM } from '../../core/process-engine/api/index.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
-import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
+import { allowListOf } from '#bridges/workflow-host';
+import { type ProcessExecutions, type ServedRoute, SUBJECT_PARAM } from '#engine/api';
+import { SecretRedactor } from '#lib/secret-redaction';
+import { specFlow } from '#processes/spec-flow/dsl';
 import { runRouteTable, WORKFLOW_PATH } from './run-server.root.ts';
 
 const GOOD_SUBJECT = 'ZZ-1';

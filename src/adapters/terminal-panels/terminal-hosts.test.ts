@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { hostStandIn, type HostStandIn } from './host-stand-in.fixture.ts';
 import { terminalHosts } from './terminal-hosts.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
-import { installPath } from '../../lib/install-root/index.ts';
+import { installPath } from '#lib/install-root';
 
 const folders: string[] = [];
 

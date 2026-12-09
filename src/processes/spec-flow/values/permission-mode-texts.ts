@@ -1,4 +1,4 @@
-import type { ModeName } from '../../../core/process-engine/values/index.ts';
+import type { ModeName } from '#engine/values';
 
 export const BOUNDARY_AS_ROOT = 'the boundary permission mode does not run as root: start spec-run as a user without root rights, or use ask or auto';
 

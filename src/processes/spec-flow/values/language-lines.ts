@@ -1,4 +1,4 @@
-import { LANGUAGE_NAMES, type Language } from '../../../core/process-engine/values/index.ts';
+import { LANGUAGE_NAMES, type Language } from '#engine/values';
 
 export type LanguageSettings = { owner: Language; record: Language; knowledge: Language };
 

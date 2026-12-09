@@ -1,4 +1,4 @@
-import type { ChosenAnswer } from '../../../core/process-engine/values/index.ts';
+import type { ChosenAnswer } from '#engine/values';
 import { type ActionOutcome, NO_TICK } from '../values/index.ts';
 
 export type ActionTick = { action: string; outcome: ActionOutcome };

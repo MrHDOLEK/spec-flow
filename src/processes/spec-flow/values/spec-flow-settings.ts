@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EFFORTS, placedPaths, positiveWhole, RUNNERS, SANDBOX_KINDS, type SettingsShape, settingNames } from '../../../core/process-engine/values/index.ts';
+import { EFFORTS, placedPaths, positiveWhole, RUNNERS, SANDBOX_KINDS, type SettingsShape, settingNames } from '#engine/values';
 
 export const ACTOR_NAMES = ['analyst', 'researcher', 'architect', 'developer', 'qa', 'critic', 'close', 'postmortem'] as const;
 export type ActorName = (typeof ACTOR_NAMES)[number];

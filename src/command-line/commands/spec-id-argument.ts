@@ -1,4 +1,4 @@
-import { badSpecId, isSpecId } from '../../processes/spec-flow/api/index.ts';
+import { badSpecId, isSpecId } from '#processes/spec-flow/api';
 import { UsageError } from './cli-command.ts';
 
 export function oneId(positionals: string[], command: string): string {

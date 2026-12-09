@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { ProgressSink } from '../core/process-engine/io/index.ts';
-import { type ChosenAnswer, contextOf, contextWhat, type OpenPrompt, type PermissionAnswer, type ProgressEvent, type AgentMeter } from '../core/process-engine/values/index.ts';
-import { ExecutionRegistry } from '../core/process-engine/runtime/index.ts';
-import { LOCAL_SCOPES, type LocalOpenedRun as OpenedRun, type LocalParts, type LocalTracing } from '../command-line/start-up/index.ts';
-import type { LocalRunMachine } from '../command-line/start-up/index.ts';
-import { openRun, type RunWiring, storedRunRow } from '../processes/spec-flow/api/index.ts';
-import { unreservedHost } from '../processes/spec-flow/values/index.ts';
-import { hostedWorkflows, storedRows } from '../bridges/workflow-host/index.ts';
-import { servedWiring } from '../command-line/start-up/index.ts';
-import { memoryRunStore } from '../processes/spec-flow/storage/run-store.fixture.ts';
+import type { ProgressSink } from '#engine/io';
+import { type ChosenAnswer, contextOf, contextWhat, type OpenPrompt, type PermissionAnswer, type ProgressEvent, type AgentMeter } from '#engine/values';
+import { ExecutionRegistry } from '#engine/runtime';
+import { LOCAL_SCOPES, type LocalOpenedRun as OpenedRun, type LocalParts, type LocalTracing } from '#command-line/start-up';
+import type { LocalRunMachine } from '#command-line/start-up';
+import { openRun, type RunWiring, storedRunRow } from '#processes/spec-flow/api';
+import { unreservedHost } from '#processes/spec-flow/values';
+import { hostedWorkflows, storedRows } from '#bridges/workflow-host';
+import { servedWiring } from '#command-line/start-up';
+import { memoryRunStore } from '#processes/spec-flow/storage/run-store.fixture.ts';
 import { freshSnapshot } from './run-snapshots.fixture.ts';
 
 class RecordingChannel {

@@ -1,4 +1,4 @@
-import type { ContextHit, ContextSource, Documents } from '../../core/process-engine/io/index.ts';
+import type { ContextHit, ContextSource, Documents } from '#engine/io';
 import { KNOWLEDGE_PAGES, KNOWLEDGE_TOPICS, knowledgeListing, knowledgeNamesIn } from './knowledge-names.ts';
 import { NOTE_MISSING, VAULT_SILENT, knowledgeRead, knowledgeSearch } from './knowledge-pages.ts';
 

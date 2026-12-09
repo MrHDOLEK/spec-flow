@@ -1,7 +1,7 @@
 import { basename, dirname } from 'node:path';
-import type { SpecFlowPorts } from '../../processes/spec-flow/io/index.ts';
-import type { Documents, VersionHistory } from '../../core/process-engine/io/index.ts';
-import { isSpecId, KNOWLEDGE_PAGES } from '../../processes/spec-flow/values/index.ts';
+import type { SpecFlowPorts } from '#processes/spec-flow/io';
+import type { Documents, VersionHistory } from '#engine/io';
+import { isSpecId, KNOWLEDGE_PAGES } from '#processes/spec-flow/values';
 
 export { KNOWLEDGE_PAGES };
 export const KNOWLEDGE_TOPICS = 'Knowledge/Topics';

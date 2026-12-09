@@ -1,6 +1,6 @@
-import { alignedMarkdown } from '../../../lib/markdown-sections/index.ts';
-import { ImmediatePipeline } from '../../../lib/pipeline/index.ts';
-import type { TextFiles } from '../../../lib/text-files/index.ts';
+import { alignedMarkdown } from '#lib/markdown-sections';
+import { ImmediatePipeline } from '#lib/pipeline';
+import type { TextFiles } from '#lib/text-files';
 
 const MISSING_FILE_CODE = 'ENOENT';
 

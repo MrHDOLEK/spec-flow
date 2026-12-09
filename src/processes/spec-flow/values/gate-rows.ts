@@ -1,5 +1,5 @@
 import type { RowResult } from './record-results.ts';
-import { alignTables } from '../../../lib/markdown-sections/index.ts';
+import { alignTables } from '#lib/markdown-sections';
 
 export type PausedRow = { line: string; command: string };
 

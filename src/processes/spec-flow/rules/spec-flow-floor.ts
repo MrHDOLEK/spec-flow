@@ -1,5 +1,5 @@
-import type { FloorCase, HumanFloor } from '../../../core/process-engine/rules/index.ts';
-import { ALWAYS_WAITING_KINDS, DECISION_KINDS, type HumanRequest, type PolicyFacts } from '../../../core/process-engine/values/index.ts';
+import type { FloorCase, HumanFloor } from '#engine/rules';
+import { ALWAYS_WAITING_KINDS, DECISION_KINDS, type HumanRequest, type PolicyFacts } from '#engine/values';
 import { type Actor, ACTORS, OWNER_ONLY_KINDS, REQUEST_KIND, type SpecPlace } from '../values/index.ts';
 
 const FLOOR_WORDS: readonly RegExp[] = [/\bmust not\b/i, /\bsecrets?\b/i, /\bpush(?:es|ed|ing)?\b/i, /\bpaid\b/i];

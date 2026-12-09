@@ -1,7 +1,7 @@
 export async function wiringAdapters() {
-  const { claudeAccounts, launchAccounts } = await import('../../adapters/agent-accounts/index.ts');
-  const { browserProfileFolder, browserProfilesRoot, browserServer, listsEvaluate } = await import('../../adapters/agent-browser/index.ts');
-  const { startCommitRules, systemCallFacts } = await import('../../adapters/call-target-facts/index.ts');
+  const { claudeAccounts, launchAccounts } = await import('#adapters/agent-accounts');
+  const { browserProfileFolder, browserProfilesRoot, browserServer, listsEvaluate } = await import('#adapters/agent-browser');
+  const { startCommitRules, systemCallFacts } = await import('#adapters/call-target-facts');
   const {
     ActorProcesses,
     actorEnvironment,
@@ -19,22 +19,22 @@ export async function wiringAdapters() {
     StallTimer,
     stalledSuspension,
     transcriptEvents,
-  } = await import('../../adapters/coding-agent/index.ts');
-  const { accountWindows, contextWindowsPath, FileModelWindows } = await import('../../adapters/context-windows-file/index.ts');
-  const { DatabaseExecutionStores, preparedStateFolder } = await import('../../adapters/execution-store-database/index.ts');
-  const { ActorSshAgents } = await import('../../adapters/key-agent/index.ts');
-  const { mastraTurnRunner } = await import('../../adapters/model-agent/index.ts');
-  const { obsidianVaultFolder } = await import('../../adapters/notes-vault-plugin/index.ts');
-  const { ProgressPrinter, ProgressRows, progressLogPath, rowText, showProgress } = await import('../../adapters/progress-log-file/index.ts');
-  const { actorSystemPrompt } = await import('../../adapters/prompt-files/index.ts');
-  const { RunTmpFolders, systemTmpRoot } = await import('../../adapters/scratch-folders/index.ts');
-  const { lazySecretSource, secretNames, vaultKeyReader } = await import('../../adapters/secret-store/index.ts');
-  const { ACTOR_NAMES, agentProfile, loadConfiguration, notesFolderOf } = await import('../../adapters/settings-files/index.ts');
-  const { DiskRepositoryFiles } = await import('../../adapters/spec-files/index.ts');
-  const { terminalHosts } = await import('../../adapters/terminal-panels/index.ts');
-  const { gitRead, launchGitFacts, stepGitFacts } = await import('../../adapters/version-history/index.ts');
-  const { terminalLineChannel, ViewChannel } = await import('../../bridges/terminal-view/index.ts');
-  const { genericChildSpan } = await import('../../bridges/trace-export/index.ts');
+  } = await import('#adapters/coding-agent');
+  const { accountWindows, contextWindowsPath, FileModelWindows } = await import('#adapters/context-windows-file');
+  const { DatabaseExecutionStores, preparedStateFolder } = await import('#adapters/execution-store-database');
+  const { ActorSshAgents } = await import('#adapters/key-agent');
+  const { mastraTurnRunner } = await import('#adapters/model-agent');
+  const { obsidianVaultFolder } = await import('#adapters/notes-vault-plugin');
+  const { ProgressPrinter, ProgressRows, progressLogPath, rowText, showProgress } = await import('#adapters/progress-log-file');
+  const { actorSystemPrompt } = await import('#adapters/prompt-files');
+  const { RunTmpFolders, systemTmpRoot } = await import('#adapters/scratch-folders');
+  const { lazySecretSource, secretNames, vaultKeyReader } = await import('#adapters/secret-store');
+  const { ACTOR_NAMES, agentProfile, loadConfiguration, notesFolderOf } = await import('#adapters/settings-files');
+  const { DiskRepositoryFiles } = await import('#adapters/spec-files');
+  const { terminalHosts } = await import('#adapters/terminal-panels');
+  const { gitRead, launchGitFacts, stepGitFacts } = await import('#adapters/version-history');
+  const { terminalLineChannel, ViewChannel } = await import('#bridges/terminal-view');
+  const { genericChildSpan } = await import('#bridges/trace-export');
   return {
     agentAccounts: { claudeAccounts, launchAccounts },
     agentBrowser: { browserProfileFolder, browserProfilesRoot, browserServer, listsEvaluate },

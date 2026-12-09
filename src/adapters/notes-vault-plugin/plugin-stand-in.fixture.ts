@@ -3,8 +3,8 @@ import type { AddressInfo } from 'node:net';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
-import { folderVault } from '../notes-folder/folder-vault.fixture.ts';
-import type { DocumentCommand, DocumentParams } from '../../core/process-engine/io/index.ts';
+import { folderVault } from '#adapters/notes-folder/folder-vault.fixture.ts';
+import type { DocumentCommand, DocumentParams } from '#engine/io';
 
 export type PluginCall = { command: string; vault?: string; params: Record<string, string>; flags: string[] };
 

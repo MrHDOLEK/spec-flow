@@ -1,5 +1,5 @@
-import type { GitCommands } from '../../lib/git-commands/index.ts';
-import { branchTagOf, isDefaultBranch, type RepoPlace, repoPlaceAt } from '../../processes/spec-flow/values/index.ts';
+import type { GitCommands } from '#lib/git-commands';
+import { branchTagOf, isDefaultBranch, type RepoPlace, repoPlaceAt } from '#processes/spec-flow/values';
 
 export type GitAnswer = { code: number; stdout: string; stderr: string };
 

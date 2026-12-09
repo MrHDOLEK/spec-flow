@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sectionOf } from '../../../lib/markdown-sections/index.ts';
+import { sectionOf } from '#lib/markdown-sections';
 import { ACTORS } from '../values/index.ts';
 import { LINE_SECTION, SPEC_RECORDS_CONTRACT } from '../values/record-samples.fixture.ts';
 import type { FlowRecord } from './spec-records.port.ts';

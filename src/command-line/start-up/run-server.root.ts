@@ -1,8 +1,8 @@
-import { HOST_KEY_PARAM, type RouteTable, SUBJECT_PARAM } from '../../core/process-engine/api/index.ts';
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
+import { HOST_KEY_PARAM, type RouteTable, SUBJECT_PARAM } from '#engine/api';
+import type { Redactor } from '#lib/secret-redaction';
 import type { HostedRuns, LocalWiring } from './local-run-wiring.ts';
-import { type RunStore, SPEC_TRACE_KEY } from '../../processes/spec-flow/api/index.ts';
-import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
+import { type RunStore, SPEC_TRACE_KEY } from '#processes/spec-flow/api';
+import { specFlow } from '#processes/spec-flow/dsl';
 import { PROMPT_PARAM, type ReplyPlace, routeReplies } from '../run-server-routes/index.ts';
 import { servedWiring } from './served-run-wiring.ts';
 import { specRunWorkflows } from './spec-run-workflow.ts';
@@ -16,11 +16,11 @@ const HISTORY_LINES = 200;
 const PROGRESS_POLL_MS = 250;
 
 function workflowHost() {
-  return import('../../bridges/workflow-host/index.ts');
+  return import('#bridges/workflow-host');
 }
 
 function runServerClient() {
-  return import('../../adapters/run-server-client/index.ts');
+  return import('#adapters/run-server-client');
 }
 
 type WorkflowHost = Awaited<ReturnType<typeof workflowHost>>;
@@ -73,9 +73,9 @@ export async function startRunServer(options: RunServerOptions): Promise<RunServ
   const client = await runServerClient();
   if (!client.isLocalHost(options.host)) throw new ServeRefused(client.notLocal(options.host));
   const { hostMastra, serveHost, shutdownWithin, storedRows } = await workflowHost();
-  const { markdownHoldsSecret } = await import('../../bridges/terminal-view/index.ts');
-  const { followProgress, progressLogPath } = await import('../../adapters/progress-log-file/index.ts');
-  const { specRunHost, storedRunRow } = await import('../../processes/spec-flow/api/index.ts');
+  const { markdownHoldsSecret } = await import('#bridges/terminal-view');
+  const { followProgress, progressLogPath } = await import('#adapters/progress-log-file');
+  const { specRunHost, storedRunRow } = await import('#processes/spec-flow/api');
   const { localRunWiring } = await import('./local-run-wiring.ts');
   const { served, store, home } = options;
   const workflows = await specRunWorkflows();

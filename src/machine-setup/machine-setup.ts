@@ -6,7 +6,7 @@ import { notesPart } from './obsidian-vault.ts';
 import { launcherPart, mcpPart } from './session-registration.ts';
 import { type PartState, type SetupPart, wanting } from './setup-part.ts';
 import { configurationPart, herdrTemplatePart } from './user-files.ts';
-import { errorText } from '../lib/error-text/index.ts';
+import { errorText } from '#lib/error-text';
 
 export type InstallOptions = { check: boolean };
 

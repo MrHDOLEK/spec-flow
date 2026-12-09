@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ManualClock } from '../clock/index.ts';
+import type { ManualClock } from '#lib/clock';
 import { HALF_MADE_GRACE_MS, type LockPolicy, type Locks, type StrayOwnPid } from './index.ts';
 
 const FIRST_PID = 101;

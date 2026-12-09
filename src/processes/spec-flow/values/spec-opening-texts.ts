@@ -1,4 +1,4 @@
-import { markdownTable } from '../../../lib/markdown-sections/index.ts';
+import { markdownTable } from '#lib/markdown-sections';
 import { linesOf, SPEC_CARD } from './spec-file-text.ts';
 import { RUN_MODE } from './progress-texts.ts';
 

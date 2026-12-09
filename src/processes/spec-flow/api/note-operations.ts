@@ -1,6 +1,6 @@
-import { notFound } from '../../../core/process-engine/io/index.ts';
-import type { LineRecorder } from '../../../core/process-engine/storage/index.ts';
-import { errorText } from '../../../lib/error-text/index.ts';
+import { notFound } from '#engine/io';
+import type { LineRecorder } from '#engine/storage';
+import { errorText } from '#lib/error-text';
 import type { SpecFlowPorts } from '../io/index.ts';
 import { noteLog, sectionLine, setSection } from '../io/index.ts';
 import {

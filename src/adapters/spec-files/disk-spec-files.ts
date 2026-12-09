@@ -1,5 +1,5 @@
 import { readdirSync } from 'node:fs';
-import type { SpecFiles } from '../../processes/spec-flow/io/index.ts';
+import type { SpecFiles } from '#processes/spec-flow/io';
 import { hook, resolveSpec, specCheck, vaultOpen } from './spec-resolution.ts';
 import { markDedicated, worktreeWanted } from './worktree-lines.ts';
 

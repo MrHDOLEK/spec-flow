@@ -2,11 +2,11 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, st
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { loadConfiguration } from '../../adapters/settings-files/index.ts';
+import { loadConfiguration } from '#adapters/settings-files';
 import { runLaunchPolicy } from './run-launch-policy.ts';
 import { wiringAdapters } from './wiring-adapters.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
-import type { ProfileStep } from '../../processes/spec-flow/values/index.ts';
+import type { ProfileStep } from '#processes/spec-flow/values';
 
 const folders: string[] = [];
 

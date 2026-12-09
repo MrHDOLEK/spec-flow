@@ -2,17 +2,17 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } fro
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import { folderVault } from '../adapters/notes-folder/folder-vault.fixture.ts';
-import { guardedVault, recordLocks } from '../adapters/note-write-lock/index.ts';
-import { MarkdownNoteRules, NOTES_LINT_FILE } from '../adapters/note-lint/index.ts';
-import { DiskRepositoryFiles, diskSpecFiles } from '../adapters/spec-files/index.ts';
-import { gitBranches, gitSpecClosing } from '../adapters/version-history/index.ts';
-import { guardedTestGit } from '../adapters/version-history/git-repository.fixture.ts';
-import { KnowledgeSource, vaultKnowledgeRecord } from '../adapters/vault-knowledge/index.ts';
-import { MemoryVersionHistory } from '../core/process-engine/io/version-history.fixture.ts';
-import type { TextClock } from '../lib/clock/index.ts';
-import type { RecordLocks, SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
-import { BOARD, type BoardLockSettings, boardLockPath, branchTagOf } from '../processes/spec-flow/values/index.ts';
+import { folderVault } from '#adapters/notes-folder/folder-vault.fixture.ts';
+import { guardedVault, recordLocks } from '#adapters/note-write-lock';
+import { MarkdownNoteRules, NOTES_LINT_FILE } from '#adapters/note-lint';
+import { DiskRepositoryFiles, diskSpecFiles } from '#adapters/spec-files';
+import { gitBranches, gitSpecClosing } from '#adapters/version-history';
+import { guardedTestGit } from '#adapters/version-history/git-repository.fixture.ts';
+import { KnowledgeSource, vaultKnowledgeRecord } from '#adapters/vault-knowledge';
+import { MemoryVersionHistory } from '#engine/io/version-history.fixture.ts';
+import type { TextClock } from '#lib/clock';
+import type { RecordLocks, SpecFlowPorts } from '#processes/spec-flow/io';
+import { BOARD, type BoardLockSettings, boardLockPath, branchTagOf } from '#processes/spec-flow/values';
 
 export const SCRATCH_CLOCK: TextClock = {
   now: () => '2026-12-03 10:00',

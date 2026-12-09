@@ -1,5 +1,5 @@
 import type { ClarifyRecord } from '../io/index.ts';
-import { type AskedQuestion, type AskHumanResult, checkWords, type ChosenAnswer, type Language, LANGUAGE_NAMES, type QuestionOption, type ShownQuestion, type WaitingQuestion } from '../../../core/process-engine/values/index.ts';
+import { type AskedQuestion, type AskHumanResult, checkWords, type ChosenAnswer, type Language, LANGUAGE_NAMES, type QuestionOption, type ShownQuestion, type WaitingQuestion } from '#engine/values';
 import type { LanguageSettings } from '../values/index.ts';
 import {
   ASSUMED_WORDS,

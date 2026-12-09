@@ -2,7 +2,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import type { AgentOperation } from '../../core/process-engine/api/index.ts';
+import type { AgentOperation } from '#engine/api';
 import { sdkToolServer } from './sdk-tool-server.ts';
 
 const ECHO: AgentOperation = {

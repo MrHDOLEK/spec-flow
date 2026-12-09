@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parserOptions, type CommandShape, parsedOptionsOf, subcommandsOf } from '../../lib/command-help/index.ts';
+import { parserOptions, type CommandShape, parsedOptionsOf, subcommandsOf } from '#lib/command-help';
 import { COMMAND_GROUPS } from './cli-command.ts';
 import { allCommands } from './command-table.ts';
 

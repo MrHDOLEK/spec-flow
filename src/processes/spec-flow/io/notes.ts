@@ -1,5 +1,5 @@
-import { notFound } from '../../../core/process-engine/io/index.ts';
-import type { LineRecorder } from '../../../core/process-engine/storage/index.ts';
+import { notFound } from '#engine/io';
+import type { LineRecorder } from '#engine/storage';
 import type { SpecFlowPorts } from './spec-flow-ports.ts';
 import {
   ACTORS,

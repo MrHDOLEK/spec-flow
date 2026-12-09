@@ -1,4 +1,4 @@
-import type { SequenceFacts } from '../../../core/process-engine/values/index.ts';
+import type { SequenceFacts } from '#engine/values';
 import type { Actor } from './actor-names.ts';
 
 export const SPEC_STEPS = 'spec';

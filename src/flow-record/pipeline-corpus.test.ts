@@ -2,15 +2,15 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { folderVault } from '../adapters/notes-folder/folder-vault.fixture.ts';
-import { filesUnder, replaceFile } from '../adapters/notes-folder/index.ts';
-import { NotesIndex } from '../adapters/notes-search-index/index.ts';
-import { knowledgeWrite } from '../adapters/vault-knowledge/index.ts';
-import { MemoryVersionHistory } from '../core/process-engine/io/version-history.fixture.ts';
-import { MemoryTextFiles } from '../lib/text-files/text-files.fixture.ts';
-import { exportNotes, importNotes } from '../machine-upkeep/notes-maintenance/index.ts';
-import { alignFileTables, boardInit, boardRebuild, bump, moveCard, setSection } from '../processes/spec-flow/io/index.ts';
-import type { Spec } from '../processes/spec-flow/values/index.ts';
+import { folderVault } from '#adapters/notes-folder/folder-vault.fixture.ts';
+import { filesUnder, replaceFile } from '#adapters/notes-folder';
+import { NotesIndex } from '#adapters/notes-search-index';
+import { knowledgeWrite } from '#adapters/vault-knowledge';
+import { MemoryVersionHistory } from '#engine/io/version-history.fixture.ts';
+import { MemoryTextFiles } from '#lib/text-files/text-files.fixture.ts';
+import { exportNotes, importNotes } from '#machine-upkeep/notes-maintenance';
+import { alignFileTables, boardInit, boardRebuild, bump, moveCard, setSection } from '#processes/spec-flow/io';
+import type { Spec } from '#processes/spec-flow/values';
 import { type ScratchFlow, scratchFlow } from './scratch-flow.fixture.ts';
 
 const CORPUS_BOARD = [

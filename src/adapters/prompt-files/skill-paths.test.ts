@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BRIEFS_FOLDER, REFERENCES_FOLDER } from './brief-files.ts';
-import { ACTOR_NAMES } from '../../processes/spec-flow/values/index.ts';
-import { INSTALL_ROOT } from '../../lib/install-root/index.ts';
+import { ACTOR_NAMES } from '#processes/spec-flow/values';
+import { INSTALL_ROOT } from '#lib/install-root';
 
 const REPOSITORY = INSTALL_ROOT;
 const SKILL_FOLDER = join(REPOSITORY, 'skill');

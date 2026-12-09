@@ -1,4 +1,4 @@
-import type { ShownPermission, ShownQuestion } from '../../../core/process-engine/values/index.ts';
+import type { ShownPermission, ShownQuestion } from '#engine/values';
 
 export type PromptOwner = { owner: string; sessionId: string };
 

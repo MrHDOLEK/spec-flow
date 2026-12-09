@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEDICATED_LINE, type WorktreeWord, linesOf, mapFrontmatter } from '../../processes/spec-flow/values/index.ts';
+import { DEDICATED_LINE, type WorktreeWord, linesOf, mapFrontmatter } from '#processes/spec-flow/values';
 import { readSpecLines, writeSpecLines } from './spec-file.ts';
 
 export function worktreeWanted(specRoot: string, word: WorktreeWord): boolean {

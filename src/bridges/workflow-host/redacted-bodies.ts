@@ -1,5 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
-import { type Redactor, redacted } from '../../lib/secret-redaction/index.ts';
+import { type Redactor, redacted } from '#lib/secret-redaction';
 
 export function redactedBodies(redactor: Redactor): MiddlewareHandler {
   return async (c, next) => {

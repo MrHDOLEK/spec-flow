@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StreamEvent } from './actor-stream.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
+import { SecretRedactor } from '#lib/secret-redaction';
 import { compactedLine, LaunchLog, StallTimer } from './step-watch.ts';
 
 const SECOND = 1000;

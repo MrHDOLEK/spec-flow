@@ -3,12 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createClient } from '@libsql/client';
 import { describe, expect, it, onTestFinished } from 'vitest';
-import type { StateCodec } from '../../core/process-engine/storage/index.ts';
-import type { RowStatus } from '../../core/process-engine/values/index.ts';
-import { executionStoreContract } from '../../core/process-engine/storage/execution-store.contract.ts';
-import { ManualClock } from '../../lib/clock/index.ts';
-import { installPath } from '../../lib/install-root/index.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
+import type { StateCodec } from '#engine/storage';
+import type { RowStatus } from '#engine/values';
+import { executionStoreContract } from '#engine/storage/execution-store.contract.ts';
+import { ManualClock } from '#lib/clock';
+import { installPath } from '#lib/install-root';
+import { SecretRedactor } from '#lib/secret-redaction';
 import { DatabaseExecutionStores } from './index.ts';
 
 const TABLE = 'noted_executions';

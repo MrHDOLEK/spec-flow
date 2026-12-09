@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseDocument } from 'yaml';
-import { ACTOR_MARKER_NAME } from '../../processes/spec-flow/api/index.ts';
+import { ACTOR_MARKER_NAME } from '#processes/spec-flow/api';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { type AccountHomes, accountHomes, homeOf, type UserSettings, userSettings } from '../start-up/index.ts';
 

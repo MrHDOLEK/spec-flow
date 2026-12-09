@@ -1,5 +1,5 @@
-import { stopDecision, type StopNames } from '../../../core/process-engine/rules/index.ts';
-import type { Answerer } from '../../../core/process-engine/values/index.ts';
+import { stopDecision, type StopNames } from '#engine/rules';
+import type { Answerer } from '#engine/values';
 import {
   ACTOR_CALLED_STOPS,
   LISTED_PUSH_REPLY,

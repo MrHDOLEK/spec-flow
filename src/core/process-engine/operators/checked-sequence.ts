@@ -1,4 +1,4 @@
-import { inSequence, type ItemMark, type SequenceItem } from '../../../lib/write-sequence/index.ts';
+import { inSequence, type ItemMark, type SequenceItem } from '#lib/write-sequence';
 import type { SequenceEvent, SequenceFacts, SequenceProgress } from '../values/index.ts';
 
 export type CheckedItem = {

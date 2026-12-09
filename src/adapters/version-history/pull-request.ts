@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { VAULT_KEY_NAME } from '../../processes/spec-flow/values/index.ts';
-import { childEnvironment } from '../../lib/child-environment/index.ts';
-import type { GitCommands } from '../../lib/git-commands/index.ts';
+import { VAULT_KEY_NAME } from '#processes/spec-flow/values';
+import { childEnvironment } from '#lib/child-environment';
+import type { GitCommands } from '#lib/git-commands';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { RepoPlace } from '../../processes/spec-flow/values/index.ts';
+import type { RepoPlace } from '#processes/spec-flow/values';
 import { type GitAnswer, gitAnswer, gitCommonDir, onDefaultBranch } from './repo-place.ts';
 
 export type PullRequestText = { title: string; body: string };

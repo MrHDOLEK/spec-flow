@@ -1,7 +1,7 @@
 import { basename } from 'node:path';
 import { closedToolFolders } from './home-tool-reads.ts';
 import { ACTOR_MARKER_NAME } from '../values/index.ts';
-import { browserUrlRefusal, domainListed, pathInside } from '../../../core/process-engine/rules/index.ts';
+import { browserUrlRefusal, domainListed, pathInside } from '#engine/rules';
 import {
   BROWSER_TOOL_PREFIX,
   BROWSER_URL_REFUSALS,
@@ -21,7 +21,7 @@ import { type OutsideJudgement, outsideJudgement } from './outside-commands.ts';
 import { bashAllowed, bashParts, ruleMatches, segmentCandidates } from './permission-rules.ts';
 import { commandWords, PS_ENVIRONMENT } from './read-only-commands.ts';
 import { refuse } from './refusal.ts';
-import type { Segment } from '../../../lib/shell-words/index.ts';
+import type { Segment } from '#lib/shell-words';
 
 export const META_TOOLS: readonly string[] = ['ToolSearch'];
 

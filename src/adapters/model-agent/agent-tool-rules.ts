@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { WORKSPACE_TOOLS } from '@mastra/core/workspace';
-import { expandHome } from '../../core/process-engine/rules/index.ts';
-import type { ToolCallKind } from '../../core/process-engine/values/index.ts';
+import { expandHome } from '#engine/rules';
+import type { ToolCallKind } from '#engine/values';
 
 export type RuleForm = { tool: string; input: Record<string, unknown>; shellCwd?: string; written?: string };
 

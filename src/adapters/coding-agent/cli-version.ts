@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
-import { compareVersions, parseVersion, versionText } from '../../lib/version-order/index.ts';
+import { compareVersions, parseVersion, versionText } from '#lib/version-order';
 
 export type CliVersionVerdict =
   | { kind: 'ok' }

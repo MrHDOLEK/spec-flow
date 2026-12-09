@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { ViewEvent } from '../../core/process-engine/api/index.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
-import { markdownHoldsSecret } from '../../bridges/terminal-view/index.ts';
+import type { ViewEvent } from '#engine/api';
+import { SecretRedactor } from '#lib/secret-redaction';
+import { markdownHoldsSecret } from '#bridges/terminal-view';
 import { followerEvent } from './follower-events.ts';
 
 describe('follower events', () => {

@@ -158,7 +158,7 @@ import {
   sinceLastEntry,
   slicesBack,
 } from '../reducers/index.ts';
-import { acceptedCounts, foreignLines, lineCountsOf } from '../../../core/process-engine/reducers/index.ts';
+import { acceptedCounts, foreignLines, lineCountsOf } from '#engine/reducers';
 import {
   type ActionAttachment,
   type ActionReport,
@@ -178,7 +178,7 @@ import {
   type TurnEnd,
   type TurnRole,
   type WordsOutcome,
-} from '../../../core/process-engine/values/index.ts';
+} from '#engine/values';
 import {
   type ActionItemParts,
   actionReportLine,
@@ -209,9 +209,9 @@ import {
   type TurnParts,
   turnSkills,
   withActionItems,
-} from '../../../core/process-engine/operators/index.ts';
-import type { TurnHost, TurnRequest } from '../../../core/process-engine/io/index.ts';
-import { modeNamed } from '../../../core/process-engine/rules/index.ts';
+} from '#engine/operators';
+import type { TurnHost, TurnRequest } from '#engine/io';
+import { modeNamed } from '#engine/rules';
 import { CLOSE_STEP_ITEMS, type CloseWork, closeSaga } from './close-saga.ts';
 import type { RunControl } from './run-control.ts';
 

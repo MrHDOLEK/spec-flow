@@ -1,8 +1,8 @@
-import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
-import { type LaunchPolicy, launchPlannerOf } from '../../processes/spec-flow/api/index.ts';
+import { specFlow } from '#processes/spec-flow/dsl';
+import { type LaunchPolicy, launchPlannerOf } from '#processes/spec-flow/api';
 import type { WiringAdapters } from './wiring-adapters.ts';
 
-type BrowserConfig = import('../../adapters/agent-browser/index.ts').BrowserServer['config'];
+type BrowserConfig = import('#adapters/agent-browser').BrowserServer['config'];
 
 export type RunLaunchPolicy = LaunchPolicy<BrowserConfig>;
 

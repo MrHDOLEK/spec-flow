@@ -1,20 +1,20 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { specKitArchive, specKitSource } from '../adapters/spec-kit-files/index.ts';
-import type { KeyedParts } from '../core/process-engine/api/index.ts';
-import { notFound } from '../core/process-engine/io/index.ts';
-import type { MemoryVersionHistory } from '../core/process-engine/io/version-history.fixture.ts';
-import { sequencesAfter } from '../core/process-engine/reducers/index.ts';
-import type { SequenceFacts } from '../core/process-engine/values/index.ts';
-import { SecretRedactor } from '../lib/secret-redaction/index.ts';
+import { specKitArchive, specKitSource } from '#adapters/spec-kit-files';
+import type { KeyedParts } from '#engine/api';
+import { notFound } from '#engine/io';
+import type { MemoryVersionHistory } from '#engine/io/version-history.fixture.ts';
+import { sequencesAfter } from '#engine/reducers';
+import type { SequenceFacts } from '#engine/values';
+import { SecretRedactor } from '#lib/secret-redaction';
 import { ScriptedTerminal } from '../run-continuity/actor-script.fixture.ts';
 import { type FakeFlowRecord, fakeFlowRecord } from '../run-continuity/flow-record.fixture.ts';
-import { specFlow } from '../processes/spec-flow/dsl/index.ts';
-import { ARCHIVE_QUESTION, CLOSE_ITEM, CLOSE_SEQUENCE, lineText, logLines, SPEC_KIT } from '../processes/spec-flow/values/index.ts';
+import { specFlow } from '#processes/spec-flow/dsl';
+import { ARCHIVE_QUESTION, CLOSE_ITEM, CLOSE_SEQUENCE, lineText, logLines, SPEC_KIT } from '#processes/spec-flow/values';
 import { finishedNotes, type LegacyEngine, legacyEngine } from '../run-continuity/legacy-engine.fixture.ts';
 import { freshSnapshot } from '../run-continuity/run-snapshots.fixture.ts';
-import type { RunSnapshot } from '../processes/spec-flow/values/index.ts';
+import type { RunSnapshot } from '#processes/spec-flow/values';
 
 const CONSTITUTION = 'Every module holds one concept.';
 

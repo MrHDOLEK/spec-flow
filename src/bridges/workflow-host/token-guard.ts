@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { MiddlewareHandler } from 'hono';
-import type { RouteTable } from '../../core/process-engine/api/index.ts';
+import type { RouteTable } from '#engine/api';
 import { openPaths } from './route-allow-list.ts';
 
 export const TOKEN_NEEDED = 'this route needs the server token';

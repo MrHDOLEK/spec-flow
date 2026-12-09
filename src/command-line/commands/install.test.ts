@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CliDeps } from './cli-command.ts';
 import { command as installCommand } from './install.ts';
-import { installPath } from '../../lib/install-root/index.ts';
+import { installPath } from '#lib/install-root';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 
 const roots: string[] = [];

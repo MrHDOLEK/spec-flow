@@ -1,6 +1,6 @@
-import type { EngineResult } from '../../core/process-engine/api/index.ts';
-import type { HostedHangupDecided, ServedExecutions } from '../../core/process-engine/runtime/index.ts';
-import type { OpenedRun, RunMachine, RunWiring } from '../../processes/spec-flow/api/index.ts';
+import type { EngineResult } from '#engine/api';
+import type { HostedHangupDecided, ServedExecutions } from '#engine/runtime';
+import type { OpenedRun, RunMachine, RunWiring } from '#processes/spec-flow/api';
 
 export function servedWiring<Machine extends RunMachine, Parts, Tracing>(
   served: ServedExecutions<OpenedRun<Machine, Tracing>, Parts, EngineResult>,

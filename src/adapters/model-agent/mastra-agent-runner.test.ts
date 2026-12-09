@@ -6,11 +6,11 @@ import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { LocalSandbox, WORKSPACE_TOOLS } from '@mastra/core/workspace';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { inboxOf } from '../../core/process-engine/operators/words-inbox.fixture.ts';
-import type { AgentProfile, RunnerEvent } from '../../core/process-engine/values/index.ts';
-import type { RunnerStep } from '../../core/process-engine/io/index.ts';
-import { FLOW_SERVER_NAME } from '../../processes/spec-flow/values/index.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
+import { inboxOf } from '#engine/operators/words-inbox.fixture.ts';
+import type { AgentProfile, RunnerEvent } from '#engine/values';
+import type { RunnerStep } from '#engine/io';
+import { FLOW_SERVER_NAME } from '#processes/spec-flow/values';
+import { SecretRedactor } from '#lib/secret-redaction';
 import { stallMark } from './model-agent-launch.ts';
 import { dockerMounts, dockerProbeRefusal, PROBE_PREFIX } from './docker-agent-sandbox.ts';
 import { agentRun, git, profileOf, type Spot, type SpotLaunchOptions, spotLaunch, spotOf } from './agent-spot.fixture.ts';
@@ -19,7 +19,7 @@ import { MAIN_CHECKOUT_REFUSAL, mastraAgentRunner, modelInputChecked } from './m
 import { NO_HOOKS, runSideOutput, runSideRefusal } from './run-side-git.ts';
 import { KEYCHAIN_SERVICES, runSeatbeltProfile } from './seatbelt-profile.ts';
 import { type ScriptedPart, type ScriptedTurn, type StandInUsage, standInModel } from './stand-in-model.fixture.ts';
-import { placedProfile } from '../../processes/spec-flow/rules/index.ts';
+import { placedProfile } from '#processes/spec-flow/rules';
 
 const { FILESYSTEM, SANDBOX } = WORKSPACE_TOOLS;
 const MASTRA_MARKER = '; mastra-generated-profile (regenerated on every start)';

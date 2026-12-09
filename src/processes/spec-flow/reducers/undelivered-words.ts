@@ -1,4 +1,4 @@
-import type { ToldWords } from '../../../core/process-engine/values/index.ts';
+import type { ToldWords } from '#engine/values';
 import { lineText, logLines, OWNER_KEY_MARK, OWNER_TOLD, OWNER_TOLD_DELIVERED, toldHash } from '../values/index.ts';
 
 type ToldEntry = { owner: string; words: string };

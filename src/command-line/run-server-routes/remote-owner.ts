@@ -19,7 +19,7 @@ import {
   type TranscriptEvent,
   type ViewEvent,
   type ViewRow,
-} from '../../core/process-engine/api/index.ts';
+} from '#engine/api';
 
 const OTHER = 'other';
 

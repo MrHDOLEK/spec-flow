@@ -1,5 +1,5 @@
-import type { Language } from '../../core/process-engine/api/index.ts';
-import type { DocumentsBackend, DocumentsBackendKind } from '../../processes/spec-flow/api/index.ts';
+import type { Language } from '#engine/api';
+import type { DocumentsBackend, DocumentsBackendKind } from '#processes/spec-flow/api';
 
 export const FOLDER_READ_TRIES = 2;
 export const FOLDER_RETRY_MS = 100;
@@ -18,7 +18,7 @@ export type NotesPlaces = {
 };
 
 async function notesSearchIndex() {
-  return import('../../adapters/notes-search-index/index.ts');
+  return import('#adapters/notes-search-index');
 }
 
 type NotesIndex = InstanceType<Awaited<ReturnType<typeof notesSearchIndex>>['NotesIndex']>;
@@ -37,15 +37,15 @@ function staleToError(line: string): void {
 
 export async function notesFrom(settings: NotesSettings, language: Language, places: NotesPlaces): Promise<ConfiguredNotes> {
   const vaultName = places.env.SPEC_VAULT || settings.vault;
-  const { pluginConnection, vaultNameOf } = await import('../../adapters/notes-vault-plugin/index.ts');
+  const { pluginConnection, vaultNameOf } = await import('#adapters/notes-vault-plugin');
   if (settings.backend === 'obsidian') {
     const connection = pluginConnection({ key: places.key, vaultName, ...(places.pluginUrl ? { url: places.pluginUrl } : {}) });
     return { backend: { kind: 'obsidian', run: connection.run }, settings, vaultName, folder: undefined, index: undefined };
   }
-  const { notesFolderOf } = await import('../../adapters/settings-files/index.ts');
+  const { notesFolderOf } = await import('#adapters/settings-files');
   const { NotesIndex, notesIndexFile } = await notesSearchIndex();
-  const { folderBackend } = await import('../../adapters/notes-folder/index.ts');
-  const { lockFolderOf } = await import('../../adapters/note-write-lock/index.ts');
+  const { folderBackend } = await import('#adapters/notes-folder');
+  const { lockFolderOf } = await import('#adapters/note-write-lock');
   const folder = notesFolderOf(settings, places.home);
   const index = new NotesIndex({ file: notesIndexFile(places.home), root: folder, language, stale: places.stale ?? staleToError });
   const lock = { folder: lockFolderOf(places.env, places.home), vault: vaultNameOf(places.env) };

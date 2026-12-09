@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ACTOR_CALLED_STOPS, type ActorCalledStop, NAMED_STOPS, stopOfSuspendLine, suspendLine } from '../processes/spec-flow/values/index.ts';
-import { decideStop } from '../processes/spec-flow/rules/index.ts';
+import { ACTOR_CALLED_STOPS, type ActorCalledStop, NAMED_STOPS, stopOfSuspendLine, suspendLine } from '#processes/spec-flow/values';
+import { decideStop } from '#processes/spec-flow/rules';
 
 const EXTRA_FILE_LIST =
   'clarify, reopened, blocks, gate-step, loop-limit, red-rounds, agents-over-5, public-push, postmortem-actions, permission-prompt, stalled, final-review, close-stopped, usage-limit, foreign-line, context-limit, owner-words';

@@ -1,4 +1,4 @@
-import { handOffMarkOf, type ReachedLimit, type TurnEnd, turnStopOf } from '../../../core/process-engine/values/index.ts';
+import { handOffMarkOf, type ReachedLimit, type TurnEnd, turnStopOf } from '#engine/values';
 import type { ActorOutcome } from './actor-turns.ts';
 
 type EndedLaunch = { ended(outcome: ActorOutcome): void };

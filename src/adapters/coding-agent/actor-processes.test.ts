@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { SystemClock } from '../../lib/clock/index.ts';
-import { hangupHandler } from '../../core/process-engine/runtime/index.ts';
-import { PromptQueue } from '../../processes/spec-flow/operators/index.ts';
-import type { HumanChannel } from '../../core/process-engine/io/index.ts';
+import { SystemClock } from '#lib/clock';
+import { hangupHandler } from '#engine/runtime';
+import { PromptQueue } from '#processes/spec-flow/operators';
+import type { HumanChannel } from '#engine/io';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { actorEnvironment } from './actor-environment.ts';
 import { ActorProcesses } from './actor-processes.ts';

@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { parsedArguments } from '../../lib/command-help/index.ts';
-import { dotted, leaves } from '../../lib/layered-settings/index.ts';
-import { ACTOR_MARKER_NAME, ACTOR_NAMES, type ActorName } from '../../processes/spec-flow/api/index.ts';
+import { parsedArguments } from '#lib/command-help';
+import { dotted, leaves } from '#lib/layered-settings';
+import { ACTOR_MARKER_NAME, ACTOR_NAMES, type ActorName } from '#processes/spec-flow/api';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
-import { notesInUse } from '../../machine-upkeep/notes-maintenance/index.ts';
+import { notesInUse } from '#machine-upkeep/notes-maintenance';
 import { homeOf, liveExecutions, type UserSettings, userSettings } from '../start-up/index.ts';
 import { notesChangeRefusal } from './vault.ts';
 

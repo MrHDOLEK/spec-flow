@@ -1,13 +1,13 @@
-import { SystemClock } from '../lib/clock/index.ts';
-import { SecretRedactor } from '../lib/secret-redaction/index.ts';
+import { SystemClock } from '#lib/clock';
+import { SecretRedactor } from '#lib/secret-redaction';
 import { rmSync } from 'node:fs';
 import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
-import { HELP_LINES, OWNER_TOLD, OWNER_TOLD_DELIVERED, toldHash } from '../processes/spec-flow/values/index.ts';
-import { checkWords, type ShownQuestion, type ToldWords } from '../core/process-engine/values/index.ts';
+import { HELP_LINES, OWNER_TOLD, OWNER_TOLD_DELIVERED, toldHash } from '#processes/spec-flow/values';
+import { checkWords, type ShownQuestion, type ToldWords } from '#engine/values';
 import { fakeFlowRecord, type FakeFlowRecord } from './flow-record.fixture.ts';
-import { askOwner, NoteInbox, ownerCommand, PromptQueue, type RunPlace } from '../processes/spec-flow/operators/index.ts';
-import { LineChannel } from '../bridges/terminal-view/index.ts';
+import { askOwner, NoteInbox, ownerCommand, PromptQueue, type RunPlace } from '#processes/spec-flow/operators';
+import { LineChannel } from '#bridges/terminal-view';
 
 const records: FakeFlowRecord[] = [];
 

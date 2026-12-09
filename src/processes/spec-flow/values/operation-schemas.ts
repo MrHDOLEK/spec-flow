@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { type AskedQuestion, DECISION_KINDS } from '../../../core/process-engine/values/index.ts';
+import { type AskedQuestion, DECISION_KINDS } from '#engine/values';
 import { ACTORS } from './actor-names.ts';
 import { HAND_OFF_TEXT_DESCRIPTION, HAND_OFF_TOOL_DESCRIPTION } from './hand-off-texts.ts';
 import { NAMED_STOPS } from './named-stops.ts';

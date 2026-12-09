@@ -3,10 +3,10 @@ import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { GitCommands } from '../../lib/git-commands/index.ts';
-import { DiskRepositoryFiles } from '../spec-files/index.ts';
-import { HistorySliceWorktrees } from '../../processes/spec-flow/io/index.ts';
-import { keptSliceLines } from '../../processes/spec-flow/reducers/index.ts';
+import type { GitCommands } from '#lib/git-commands';
+import { DiskRepositoryFiles } from '#adapters/spec-files';
+import { HistorySliceWorktrees } from '#processes/spec-flow/io';
+import { keptSliceLines } from '#processes/spec-flow/reducers';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { gitIn, guardedTestGit } from './git-repository.fixture.ts';
 import { GitVersionHistory } from './index.ts';

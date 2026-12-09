@@ -1,5 +1,5 @@
-import { type AgentProfile, BROWSER_SERVER_NAME, type ModeName, type PathPlaces } from '../../../core/process-engine/values/index.ts';
-import type { PermissionMode } from '../../../core/process-engine/rules/index.ts';
+import { type AgentProfile, BROWSER_SERVER_NAME, type ModeName, type PathPlaces } from '#engine/values';
+import type { PermissionMode } from '#engine/rules';
 import type { CallPolicy, LaunchFacts, ModeLists, PlannedLaunch, PlanPolicy, ProfilePolicy, ProfileStep } from '../values/index.ts';
 import { callJudge } from './call-decision.ts';
 import { fileSourceRefusal, repositorySettingsRefusal } from './launch-guards.ts';

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Redactor } from '../../../lib/secret-redaction/index.ts';
+import type { Redactor } from '#lib/secret-redaction';
 import type { PermissionHost } from '../io/index.ts';
 import { type PermissionOutcome, type ShownPermission, shownInput } from '../values/index.ts';
 import { HumanGate } from './human-gate.ts';

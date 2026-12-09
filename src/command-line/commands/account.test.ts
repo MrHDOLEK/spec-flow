@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EXIT, main, type CliDeps } from '../../cli.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
-import { memoryRunStore } from '../../processes/spec-flow/storage/run-store.fixture.ts';
+import { SecretRedactor } from '#lib/secret-redaction';
+import { memoryRunStore } from '#processes/spec-flow/storage/run-store.fixture.ts';
 import { standInClaims } from '../../run-continuity/run-claims.fixture.ts';
 
 function scene() {

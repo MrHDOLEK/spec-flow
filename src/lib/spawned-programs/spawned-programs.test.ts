@@ -1,7 +1,7 @@
 import type { ChildProcess } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
-import { ManualClock } from '../clock/index.ts';
+import { ManualClock } from '#lib/clock';
 import { type GroupSignal, NodeSpawnedPrograms, type ProgramStart, programGroups } from './index.ts';
 import { spawnedProgramsContract } from './spawned-programs.contract.ts';
 

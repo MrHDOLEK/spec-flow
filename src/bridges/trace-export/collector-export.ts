@@ -10,8 +10,8 @@ import {
   TracingEventType,
 } from '@mastra/core/observability';
 import { OtelExporter } from '@mastra/otel-exporter';
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
-import type { LivenessRow, LivenessSource } from '../../core/process-engine/io/index.ts';
+import type { Redactor } from '#lib/secret-redaction';
+import type { LivenessRow, LivenessSource } from '#engine/io';
 import { CONTEXT_ATTRIBUTES } from './span-meter.ts';
 
 function heartbeatRow(row: LivenessRow): object {

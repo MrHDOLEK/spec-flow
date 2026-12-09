@@ -1,4 +1,4 @@
-import { type ExecutionHangup, type HangupDecided, type HangupExit, type HangupSteps, hangupHandler } from '../../../core/process-engine/runtime/index.ts';
+import { type ExecutionHangup, type HangupDecided, type HangupExit, type HangupSteps, hangupHandler } from '#engine/runtime';
 import type { QueueSuspension, RunControl } from '../operators/index.ts';
 
 export function runHangupSteps(control: RunControl, exit: HangupExit, decided?: HangupDecided): HangupSteps<QueueSuspension> {

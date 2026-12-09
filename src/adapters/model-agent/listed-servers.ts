@@ -5,7 +5,7 @@ import type { MastraMCPServerDefinition } from '@mastra/mcp';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import type { AgentToolServer } from '../../core/process-engine/io/index.ts';
+import type { AgentToolServer } from '#engine/io';
 import { LISTED_TOOL_PREFIX } from './agent-tool-rules.ts';
 
 export type ListedTools = { tools: ToolsInput; close(): Promise<void> };

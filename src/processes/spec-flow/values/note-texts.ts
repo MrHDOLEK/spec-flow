@@ -1,4 +1,4 @@
-import { escapeRegex } from '../../../lib/regex-literal/index.ts';
+import { escapeRegex } from '#lib/regex-literal';
 import type { Actor } from './actor-names.ts';
 import { FlowFailure } from './flow-failure.ts';
 import { ACTORS } from './actor-names.ts';

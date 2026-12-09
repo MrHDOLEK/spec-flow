@@ -1,4 +1,4 @@
-import { sectionOf } from '../../../lib/markdown-sections/index.ts';
+import { sectionOf } from '#lib/markdown-sections';
 import { ACTORS, type Actor } from './actor-names.ts';
 
 export const LOG_LINE = /^- [0-9-]+ [0-9:]+ — /;

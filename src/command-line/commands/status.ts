@@ -1,5 +1,5 @@
-import { parsedArguments } from '../../lib/command-help/index.ts';
-import { ACTORS, logLines, type RunSnapshot, SPEC_LOG, statusLine } from '../../processes/spec-flow/api/index.ts';
+import { parsedArguments } from '#lib/command-help';
+import { ACTORS, logLines, type RunSnapshot, SPEC_LOG, statusLine } from '#processes/spec-flow/api';
 import { progressLogFile } from '../start-up/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { formedId } from './spec-id-argument.ts';

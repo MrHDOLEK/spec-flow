@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { claudeHome } from './claude-home.fixture.ts';
-import { installPath } from '../../lib/install-root/index.ts';
-import { ACTORS, notePath } from '../../processes/spec-flow/values/index.ts';
+import { installPath } from '#lib/install-root';
+import { ACTORS, notePath } from '#processes/spec-flow/values';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
-import { ACTOR_NAMES, actorProfile, loadConfiguration } from '../settings-files/index.ts';
+import { ACTOR_NAMES, actorProfile, loadConfiguration } from '#adapters/settings-files';
 import { scriptedClaude } from './scripted-claude.fixture.ts';
 
 const CLI = installPath('src', 'cli.ts');

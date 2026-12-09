@@ -1,7 +1,7 @@
-import type { TurnHost } from '../core/process-engine/io/index.ts';
-import { type ActorOutcome, launchedStep } from '../processes/spec-flow/values/index.ts';
-import { outcomeRunner } from '../processes/spec-flow/io/index.ts';
-import type { LaunchRun, LaunchStep, TurnRunners } from '../command-line/start-up/index.ts';
+import type { TurnHost } from '#engine/io';
+import { type ActorOutcome, launchedStep } from '#processes/spec-flow/values';
+import { outcomeRunner } from '#processes/spec-flow/io';
+import type { LaunchRun, LaunchStep, TurnRunners } from '#command-line/start-up';
 
 export type StepLaunch = (run: LaunchRun, step: LaunchStep, host: TurnHost) => Promise<ActorOutcome>;
 

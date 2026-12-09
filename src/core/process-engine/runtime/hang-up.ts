@@ -1,4 +1,4 @@
-import type { Clock } from '../../../lib/clock/index.ts';
+import type { Clock } from '#lib/clock';
 
 export type HangupSignal = 'SIGHUP' | 'SIGTERM' | 'SIGINT';
 

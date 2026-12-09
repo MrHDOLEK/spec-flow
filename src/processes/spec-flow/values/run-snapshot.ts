@@ -7,8 +7,8 @@ import type {
   StateEvent,
   StateNames,
   StatePlaces,
-} from '../../../core/process-engine/values/index.ts';
-import { statePlaces } from '../../../core/process-engine/values/index.ts';
+} from '#engine/values';
+import { statePlaces } from '#engine/values';
 import type { NamedStop } from './named-stops.ts';
 
 export type PendingPrompt =

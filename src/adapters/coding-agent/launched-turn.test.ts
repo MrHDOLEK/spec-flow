@@ -1,18 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { policyPlace } from '../call-target-facts/call-policy.fixture.ts';
+import { policyPlace } from '#adapters/call-target-facts/call-policy.fixture.ts';
 import { hookedBox } from './hooked-claude.fixture.ts';
 import { developerProfile, launchPolicy } from './launch-policy.fixture.ts';
 import { answering, fakeRun, standInHost, step } from './launch-run.fixture.ts';
-import type { TurnHost, TurnRequest } from '../../core/process-engine/io/index.ts';
-import type { AgentProfile, TurnStop } from '../../core/process-engine/values/index.ts';
+import type { TurnHost, TurnRequest } from '#engine/io';
+import type { AgentProfile, TurnStop } from '#engine/values';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { CodingAgentRunner } from './coding-agent-runner.ts';
 import { stubBox } from './stub-claude.fixture.ts';
-import type { ActorOutcome } from '../../processes/spec-flow/values/index.ts';
+import type { ActorOutcome } from '#processes/spec-flow/values';
 import type { LaunchRun, TurnLaunch } from './launch-run.fixture.ts';
-import { stepProfile } from '../../processes/spec-flow/rules/index.ts';
+import { stepProfile } from '#processes/spec-flow/rules';
 
 const INTERRUPT: TurnStop = { kind: 'interrupt' };
 const HUMAN_AWAY: TurnStop = { kind: 'abort', by: 'execution-stop' };

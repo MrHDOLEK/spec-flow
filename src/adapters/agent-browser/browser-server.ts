@@ -5,11 +5,11 @@ import type { AgentBrowser } from '@mastra/agent-browser';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CallToolRequestSchema, type CallToolResult, ListToolsRequestSchema, type Tool } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import type { AgentToolServer } from '../../core/process-engine/io/index.ts';
-import { BROWSER_SERVER_NAME } from '../../core/process-engine/values/index.ts';
-import { errorText } from '../../lib/error-text/index.ts';
-import { browserUrlRefusal } from '../../core/process-engine/rules/index.ts';
-import { BROWSER_TOOL_PREFIX, BROWSER_URL_REFUSALS } from '../../processes/spec-flow/values/index.ts';
+import type { AgentToolServer } from '#engine/io';
+import { BROWSER_SERVER_NAME } from '#engine/values';
+import { errorText } from '#lib/error-text';
+import { browserUrlRefusal } from '#engine/rules';
+import { BROWSER_TOOL_PREFIX, BROWSER_URL_REFUSALS } from '#processes/spec-flow/values';
 import { guardBrowserContext } from './route-guard.ts';
 
 export const EVALUATE_TOOL = 'browser_evaluate';

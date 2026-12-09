@@ -1,5 +1,5 @@
-import { modeNamed, pathInside, type PermissionMode, unknownMode } from '../../../core/process-engine/rules/index.ts';
-import { type AgentProfile, BROWSER_SERVER_NAME, type ModeName } from '../../../core/process-engine/values/index.ts';
+import { modeNamed, pathInside, type PermissionMode, unknownMode } from '#engine/rules';
+import { type AgentProfile, BROWSER_SERVER_NAME, type ModeName } from '#engine/values';
 import {
   type ClaudeHomeFacts,
   type ConfiguredServer,

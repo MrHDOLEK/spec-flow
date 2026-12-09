@@ -1,12 +1,12 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { onTestFinished } from 'vitest';
-import { specOf } from '../adapters/spec-files/index.ts';
-import type { Documents } from '../core/process-engine/io/index.ts';
-import { MemoryDocuments } from '../core/process-engine/io/documents.fixture.ts';
+import { specOf } from '#adapters/spec-files';
+import type { Documents } from '#engine/io';
+import { MemoryDocuments } from '#engine/io/documents.fixture.ts';
 import { scratchFlow } from './scratch-flow.fixture.ts';
-import { type FlowRecord, vaultSpecRecord } from '../processes/spec-flow/io/index.ts';
-import { specRecordsContract } from '../processes/spec-flow/io/spec-records.contract.ts';
+import { type FlowRecord, vaultSpecRecord } from '#processes/spec-flow/io';
+import { specRecordsContract } from '#processes/spec-flow/io/spec-records.contract.ts';
 
 const SPEC_FILE = 'ZZ-1-a-test.md';
 const SPEC_TEXT = ['---', 'id: ZZ-1', 'title: a test', 'step: analyst', 'status: todo', '---', '', '## Log', ''].join('\n');

@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { gitWords } from '../../core/process-engine/values/index.ts';
-import { VAULT_KEY_NAME } from '../../processes/spec-flow/values/index.ts';
-import { childEnvironment } from '../../lib/child-environment/index.ts';
-import type { GitCommands, GitPlace, GitReply } from '../../lib/git-commands/index.ts';
+import { gitWords } from '#engine/values';
+import { VAULT_KEY_NAME } from '#processes/spec-flow/values';
+import { childEnvironment } from '#lib/child-environment';
+import type { GitCommands, GitPlace, GitReply } from '#lib/git-commands';
 
 export const PLANTED_CONFIG_OFF = ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '--no-optional-locks'];
 const FSMONITOR_OFF = ['-c', 'core.fsmonitor=false', '--no-optional-locks'];

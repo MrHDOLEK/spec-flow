@@ -1,9 +1,9 @@
-import { loadConfiguration } from '../adapters/settings-files/index.ts';
-import { runLaunchPolicy, wiringAdapters } from '../command-line/start-up/index.ts';
-import type { LocalRunDeps } from '../command-line/start-up/index.ts';
-import type { RunSshAgents } from '../processes/spec-flow/io/index.ts';
-import { SecretRedactor } from '../lib/secret-redaction/index.ts';
-import { processObjects, type RunClaims, runClaims } from '../command-line/start-up/index.ts';
+import { loadConfiguration } from '#adapters/settings-files';
+import { runLaunchPolicy, wiringAdapters } from '#command-line/start-up';
+import type { LocalRunDeps } from '#command-line/start-up';
+import type { RunSshAgents } from '#processes/spec-flow/io';
+import { SecretRedactor } from '#lib/secret-redaction';
+import { processObjects, type RunClaims, runClaims } from '#command-line/start-up';
 
 export type StandInRunDeps = Pick<LocalRunDeps, 'taskMinutes' | 'sshAgents' | 'sshKey' | 'policy' | 'progress' | 'hosts' | 'languages' | 'redactor' | 'adapters'> & { claims: RunClaims };
 

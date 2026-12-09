@@ -1,7 +1,7 @@
-import type { ToolServerContext } from '../../../core/process-engine/io/index.ts';
+import type { ToolServerContext } from '#engine/io';
 import type { ActorContext } from './actor-operations.ts';
 import type { SpecFlowPorts } from '../io/index.ts';
-import type { AskHumanResult } from '../../../core/process-engine/values/index.ts';
+import type { AskHumanResult } from '#engine/values';
 import { askedQuestions, isSpecTraits, OWN_SCOPE_ROLES, type Spec } from '../values/index.ts';
 
 export function ownerReply(result: AskHumanResult): string {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { callDecision, type RuleVerdict, type ToolCallRule } from '../../../core/process-engine/rules/index.ts';
-import type { CallFacts, CallMoment, CallVerdict } from '../../../core/process-engine/values/index.ts';
+import { callDecision, type RuleVerdict, type ToolCallRule } from '#engine/rules';
+import type { CallFacts, CallMoment, CallVerdict } from '#engine/values';
 import { BOUNDARY_AS_ROOT } from '../values/index.ts';
 import { askMode } from './ask.mode.ts';
 import { autoMode } from './auto.mode.ts';

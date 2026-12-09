@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { SequenceRecord } from '../../../core/process-engine/operators/index.ts';
-import { sequencesAfter } from '../../../core/process-engine/reducers/index.ts';
-import { NO_PROGRESS, type Sequences } from '../../../core/process-engine/values/index.ts';
+import type { SequenceRecord } from '#engine/operators';
+import { sequencesAfter } from '#engine/reducers';
+import { NO_PROGRESS, type Sequences } from '#engine/values';
 import { CLOSE_ITEM, CLOSE_SEQUENCE, type CloseItem } from '../values/index.ts';
 import { CLOSE_STEP_ITEMS, type CloseWork, closeSaga } from './close-saga.ts';
 

@@ -1,5 +1,5 @@
-import type { ExecutionView } from '../../core/process-engine/io/index.ts';
-import { ageText, contextOf, costText, ENDED, rowWho, STARTED, tokensText, type ViewEvent, type ViewRow } from '../../core/process-engine/values/index.ts';
+import type { ExecutionView } from '#engine/io';
+import { ageText, contextOf, costText, ENDED, rowWho, STARTED, tokensText, type ViewEvent, type ViewRow } from '#engine/values';
 import { costOf, readProgressLine } from './progress-line.ts';
 
 export function rowText(row: ViewRow, now: Date): string {

@@ -1,5 +1,5 @@
-import type { ExecutionView, ExecutionViewFactory, HumanChannel, HumanControls, IdleLine } from '../../core/process-engine/io/index.ts';
-import type { ChosenAnswer, ModeName, OpenPrompt, PermissionAnswer, PromptAnswer, ShownPermission, ShownQuestion, TranscriptEvent, ViewEvent } from '../../core/process-engine/values/index.ts';
+import type { ExecutionView, ExecutionViewFactory, HumanChannel, HumanControls, IdleLine } from '#engine/io';
+import type { ChosenAnswer, ModeName, OpenPrompt, PermissionAnswer, PromptAnswer, ShownPermission, ShownQuestion, TranscriptEvent, ViewEvent } from '#engine/values';
 
 export type ViewChannelOptions = { subject?: string; view: ExecutionViewFactory };
 

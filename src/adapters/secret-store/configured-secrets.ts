@@ -1,4 +1,4 @@
-import type { Environment } from '../../lib/child-environment/index.ts';
+import type { Environment } from '#lib/child-environment';
 import { type SecretSource, type SecretSourceKind, secretSource } from './secret-source.ts';
 import { keyFilePath } from './vault-key.ts';
 

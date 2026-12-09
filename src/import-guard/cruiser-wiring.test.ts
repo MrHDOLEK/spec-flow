@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { IFlattenedRuleSet } from 'dependency-cruiser';
 import extractDepcruiseConfig from 'dependency-cruiser/config-utl/extract-depcruise-config';
 import { describe, expect, it } from 'vitest';
-import { installPath } from '../lib/install-root/index.ts';
+import { installPath } from '#lib/install-root';
 import { cruiserOptions, cruiserRuleSet } from './cruiser-rules.ts';
 import { placeExclusions } from './place-exclusions.ts';
 

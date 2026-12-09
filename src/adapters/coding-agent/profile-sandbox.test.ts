@@ -1,14 +1,14 @@
 import { join } from 'node:path';
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { describe, expect, it } from 'vitest';
-import { type PathPlaces, BROWSER_SERVER_NAME } from '../../core/process-engine/values/index.ts';
-import { FLOW_SERVER_NAME } from '../../processes/spec-flow/values/index.ts';
-import { agentProfile, loadConfiguration, ACTOR_NAMES } from '../settings-files/index.ts';
-import { claudeSecretFiles, OUTSIDE_COMMANDS, placedProfile, policyPaths } from '../../processes/spec-flow/rules/index.ts';
+import { type PathPlaces, BROWSER_SERVER_NAME } from '#engine/values';
+import { FLOW_SERVER_NAME } from '#processes/spec-flow/values';
+import { agentProfile, loadConfiguration, ACTOR_NAMES } from '#adapters/settings-files';
+import { claudeSecretFiles, OUTSIDE_COMMANDS, placedProfile, policyPaths } from '#processes/spec-flow/rules';
 import { claudeHome } from './claude-home.fixture.ts';
 import { type ProfileLaunch, launchedProfileOptions } from './profile-options.fixture.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
-import { INSTALL_ROOT } from '../../lib/install-root/index.ts';
+import { INSTALL_ROOT } from '#lib/install-root';
 
 const REPOSITORY = INSTALL_ROOT;
 const PLACES: PathPlaces = {

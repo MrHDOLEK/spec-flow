@@ -2,18 +2,18 @@ import { mkdtempSync, readFileSync, realpathSync, renameSync, symlinkSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { policyPlace } from '../call-target-facts/call-policy.fixture.ts';
+import { policyPlace } from '#adapters/call-target-facts/call-policy.fixture.ts';
 import { developerProfile, launchPolicy } from './launch-policy.fixture.ts';
-import { FLOW_SERVER_NAME, suspendLine, type Suspension } from '../../processes/spec-flow/values/index.ts';
-import { BROWSER_SERVER_NAME, type AgentProfile, type Effort } from '../../core/process-engine/values/index.ts';
+import { FLOW_SERVER_NAME, suspendLine, type Suspension } from '#processes/spec-flow/values';
+import { BROWSER_SERVER_NAME, type AgentProfile, type Effort } from '#engine/values';
 import { answering, type FakeRun, fakeRun, launchActor, meteredObservation, step } from './launch-run.fixture.ts';
-import { inputHash } from '../../core/process-engine/operators/index.ts';
+import { inputHash } from '#engine/operators';
 import { claudeHome } from './claude-home.fixture.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
+import { SecretRedactor } from '#lib/secret-redaction';
 import { actorEnvironment, actorModel, actorSdkOptions, permissionGate, StallTimer, type StreamEvent, usageLimitSuspension } from './index.ts';
 import { stubBox } from './stub-claude.fixture.ts';
-import { type ClaudeAccounts, launchAccounts } from '../agent-accounts/index.ts';
+import { type ClaudeAccounts, launchAccounts } from '#adapters/agent-accounts';
 import type { LaunchStep } from './launch-run.fixture.ts';
 import type { RunLaunchPolicy } from './launch-policy.fixture.ts';
 

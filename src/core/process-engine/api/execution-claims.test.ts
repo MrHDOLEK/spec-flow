@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LockPolicy, Locks } from '../../../lib/folder-lock/index.ts';
+import type { LockPolicy, Locks } from '#lib/folder-lock';
 import type { RowStatus } from '../values/index.ts';
 import { claimExecution, ExecutionRegistry, executionClaims } from './index.ts';
 

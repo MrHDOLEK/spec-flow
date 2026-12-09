@@ -1,7 +1,7 @@
 import { realpathSync, writeFileSync } from 'node:fs';
 import { z } from 'zod';
 import { configurationSchema } from './configuration-schema.ts';
-import { installPath } from '../../lib/install-root/index.ts';
+import { installPath } from '#lib/install-root';
 
 export const SCHEMA_FILE = installPath('config', 'schema.json');
 

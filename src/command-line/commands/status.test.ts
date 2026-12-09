@@ -4,11 +4,11 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EXIT, type CliDeps } from './cli-command.ts';
 import { command as statusCommand } from './status.ts';
-import type { ProgressEvent } from '../../core/process-engine/values/index.ts';
-import { contextWhat } from '../../core/process-engine/values/index.ts';
-import { lastProgressLine, ProgressPrinter, progressLogPath } from '../../adapters/progress-log-file/index.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
-import { memoryRunStore } from '../../processes/spec-flow/storage/run-store.fixture.ts';
+import type { ProgressEvent } from '#engine/values';
+import { contextWhat } from '#engine/values';
+import { lastProgressLine, ProgressPrinter, progressLogPath } from '#adapters/progress-log-file';
+import { SecretRedactor } from '#lib/secret-redaction';
+import { memoryRunStore } from '#processes/spec-flow/storage/run-store.fixture.ts';
 import { freshSnapshot } from '../../run-continuity/run-snapshots.fixture.ts';
 import { standInClaims } from '../../run-continuity/run-claims.fixture.ts';
 

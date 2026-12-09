@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { gitRead } from './git-read.ts';
 import { gitHookPlaces } from './git-hook-places.ts';
-import type { LaunchFacts, StepGitFacts } from '../../processes/spec-flow/values/index.ts';
+import type { LaunchFacts, StepGitFacts } from '#processes/spec-flow/values';
 
 export function stepGitFacts(cwd: string): StepGitFacts {
   const worktree = gitRead(cwd, ['rev-parse', '--show-toplevel']) ?? cwd;

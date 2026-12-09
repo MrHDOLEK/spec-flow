@@ -1,9 +1,9 @@
 import { applyFixes, type Configuration, type LintError } from 'markdownlint';
 import { lint } from 'markdownlint/sync';
-import type { NoteRules } from '../../processes/spec-flow/io/index.ts';
-import { FlowFailure, SUMMARY_PART_LINES } from '../../processes/spec-flow/values/index.ts';
-import { alignTables } from '../../lib/markdown-sections/index.ts';
-import { installPath } from '../../lib/install-root/index.ts';
+import type { NoteRules } from '#processes/spec-flow/io';
+import { FlowFailure, SUMMARY_PART_LINES } from '#processes/spec-flow/values';
+import { alignTables } from '#lib/markdown-sections';
+import { installPath } from '#lib/install-root';
 
 export const NOTES_LINT_FILE = installPath('config', 'notes.markdownlint.yaml');
 

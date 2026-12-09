@@ -1,5 +1,5 @@
-import { type LiveExecutions, liveExecutionsOver } from '../../core/process-engine/api/index.ts';
-import { type RunSnapshot, type RunStore, runFields } from '../../processes/spec-flow/api/index.ts';
+import { type LiveExecutions, liveExecutionsOver } from '#engine/api';
+import { type RunSnapshot, type RunStore, runFields } from '#processes/spec-flow/api';
 import type { RunClaims } from './run-claims.ts';
 
 export function liveExecutions(store: RunStore, claims: RunClaims): LiveExecutions {

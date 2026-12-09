@@ -1,4 +1,4 @@
-import { ResourceScope } from '../../../lib/resource-scope/index.ts';
+import { ResourceScope } from '#lib/resource-scope';
 import { evolve } from '../reducers/index.ts';
 import type { DeepReadonly, StateEvent } from '../values/index.ts';
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { errorText } from '../../../lib/error-text/index.ts';
+import { errorText } from '#lib/error-text';
 import type { ContextSource } from '../io/index.ts';
 import type { FoundText, KnowledgeTexts } from '../values/index.ts';
 import type { AgentOperation } from './agent-operations.ts';

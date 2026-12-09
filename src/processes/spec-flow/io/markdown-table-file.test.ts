@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MemoryTextFiles } from '../../../lib/text-files/text-files.fixture.ts';
+import { MemoryTextFiles } from '#lib/text-files/text-files.fixture.ts';
 import { alignFileTables } from './markdown-table-file.ts';
 
 const PAGE = 'docs/page.md';

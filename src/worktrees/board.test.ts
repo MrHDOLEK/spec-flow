@@ -1,12 +1,12 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
-import { BOARD, type Spec } from '../processes/spec-flow/values/index.ts';
+import type { SpecFlowPorts } from '#processes/spec-flow/io';
+import { BOARD, type Spec } from '#processes/spec-flow/values';
 import { type ScratchFlow, scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
-import { resolveSpec } from '../adapters/spec-files/index.ts';
-import { specNew } from '../processes/spec-flow/api/index.ts';
-import { boardInit, boardRebuild, moveCard } from '../processes/spec-flow/io/index.ts';
+import { resolveSpec } from '#adapters/spec-files';
+import { specNew } from '#processes/spec-flow/api';
+import { boardInit, boardRebuild, moveCard } from '#processes/spec-flow/io';
 
 const SPEC_TEXT =
   '---\nid: ZZ-1\ntitle: A test\nstep: developer\nstatus: doing\nbranch: main\nrepo: x\nupdated: 2000-01-01\ntags: []\n---\n<!-- spec-card -->\n\n## Log\n';

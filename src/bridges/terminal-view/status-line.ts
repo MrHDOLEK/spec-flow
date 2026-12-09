@@ -1,5 +1,5 @@
 import { type Component, truncateToWidth } from '@earendil-works/pi-tui';
-import { ageText, costText, type ModeName, rowWho, tokensText, type ViewRow } from '../../core/process-engine/values/index.ts';
+import { ageText, costText, type ModeName, rowWho, tokensText, type ViewRow } from '#engine/values';
 import { dim } from './view-styles.ts';
 
 const SEPARATOR = ' · ';

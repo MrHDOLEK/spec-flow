@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
-import { type ClaudeAccount, DEFAULT_ACCOUNT } from '../../machine-upkeep/agent-accounts/agent-accounts.port.ts';
+import { type ClaudeAccount, DEFAULT_ACCOUNT } from '#machine-upkeep/agent-accounts/agent-accounts.port.ts';
 
 export const ACCOUNT_MARKER = '.spec-run-account';
 export const ACCOUNT_HOME_PREFIX = '.claude-account-';

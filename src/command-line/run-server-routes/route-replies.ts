@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { type AnswerResult, type JsonStatus, type ProcessExecutions, type PromptAnswer, type RouteReply, type RouteRequest, SUBJECT_PARAM, type ViewEvent } from '../../core/process-engine/api/index.ts';
-import { type Redactor, redacted } from '../../lib/secret-redaction/index.ts';
-import { withStoredKeys } from '../../processes/spec-flow/api/index.ts';
+import { type AnswerResult, type JsonStatus, type ProcessExecutions, type PromptAnswer, type RouteReply, type RouteRequest, SUBJECT_PARAM, type ViewEvent } from '#engine/api';
+import { type Redactor, redacted } from '#lib/secret-redaction';
+import { withStoredKeys } from '#processes/spec-flow/api';
 import { followerEvent, type SecretCheck } from './follower-events.ts';
 
 export const PROMPT_PARAM = 'id';

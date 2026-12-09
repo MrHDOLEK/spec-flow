@@ -1,6 +1,6 @@
-import type { CallHost } from '../../core/process-engine/io/index.ts';
-import { type CallMoment, callQuestion, humanAllows, type ToolCall } from '../../core/process-engine/values/index.ts';
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
+import type { CallHost } from '#engine/io';
+import { type CallMoment, callQuestion, humanAllows, type ToolCall } from '#engine/values';
+import type { Redactor } from '#lib/secret-redaction';
 import { toolCallKindOf } from './tool-call-kinds.ts';
 
 export function hostedCall(tool: string, input: Record<string, unknown>, moment: CallMoment): ToolCall {

@@ -1,16 +1,16 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { claudeHome } from './claude-home.fixture.ts';
-import type { AgentProfile } from '../../core/process-engine/values/index.ts';
-import { agentProfile, loadConfiguration } from '../settings-files/index.ts';
-import { COMMIT_CHECK, type PolicyPlace, SYSTEM_CALL_FACTS } from '../call-target-facts/call-policy.fixture.ts';
-import { startCommitRules } from '../call-target-facts/index.ts';
-import { INSTALL_ROOT } from '../../lib/install-root/index.ts';
-import { type BrowserServer, browserProfileFolder, browserServer, listsEvaluate } from '../agent-browser/index.ts';
-import { launchGitFacts } from '../version-history/index.ts';
-import { actorSystemPrompt } from '../prompt-files/index.ts';
-import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
-import { type LaunchPolicy, launchPlannerOf } from '../../processes/spec-flow/io/index.ts';
+import type { AgentProfile } from '#engine/values';
+import { agentProfile, loadConfiguration } from '#adapters/settings-files';
+import { COMMIT_CHECK, type PolicyPlace, SYSTEM_CALL_FACTS } from '#adapters/call-target-facts/call-policy.fixture.ts';
+import { startCommitRules } from '#adapters/call-target-facts';
+import { INSTALL_ROOT } from '#lib/install-root';
+import { type BrowserServer, browserProfileFolder, browserServer, listsEvaluate } from '#adapters/agent-browser';
+import { launchGitFacts } from '#adapters/version-history';
+import { actorSystemPrompt } from '#adapters/prompt-files';
+import { specFlow } from '#processes/spec-flow/dsl';
+import { type LaunchPolicy, launchPlannerOf } from '#processes/spec-flow/io';
 import { claudeHomeFacts, repositorySettingsFacts } from './index.ts';
 
 type BrowserConfig = BrowserServer['config'];

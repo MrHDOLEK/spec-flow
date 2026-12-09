@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import type { CallFactsReader, GitOverrides } from '../../processes/spec-flow/values/index.ts';
+import type { CallFactsReader, GitOverrides } from '#processes/spec-flow/values';
 
 export type GitRead = (cwd: string, args: readonly string[], overrides?: GitOverrides) => string | undefined;
 

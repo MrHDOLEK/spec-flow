@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HandOffDocuments } from '../io/index.ts';
-import { SecretRedactor } from '../../../lib/secret-redaction/index.ts';
+import { SecretRedactor } from '#lib/secret-redaction';
 import { type HandOffForm, type HandOffWrite, writeHandOff } from './hand-off-writing.ts';
 
 const FORM: HandOffForm = { section: 'Findings', heading: (name) => `### Hand-off: ${name}`, writtenLine: (name) => `hand-off written: ${name}` };

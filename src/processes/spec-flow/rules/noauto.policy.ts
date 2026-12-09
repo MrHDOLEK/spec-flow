@@ -1,4 +1,4 @@
-import type { AnswerPolicy } from '../../../core/process-engine/rules/index.ts';
+import type { AnswerPolicy } from '#engine/rules';
 import { AUTONOMY, type SpecPlace, type SpecTraits } from '../values/index.ts';
 import { HUMAN } from './agent-answers.ts';
 

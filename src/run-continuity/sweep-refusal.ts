@@ -1,8 +1,8 @@
 import { realpathSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
-import { loadConfiguration, notesFolderOf } from '../adapters/settings-files/index.ts';
-import { obsidianVaultFolder } from '../adapters/notes-vault-plugin/index.ts';
-import { runStatePlaces } from '../processes/spec-flow/values/index.ts';
+import { loadConfiguration, notesFolderOf } from '#adapters/settings-files';
+import { obsidianVaultFolder } from '#adapters/notes-vault-plugin';
+import { runStatePlaces } from '#processes/spec-flow/values';
 
 type SweepTarget = { readonly home: string; readonly repo: string; readonly env: NodeJS.ProcessEnv };
 

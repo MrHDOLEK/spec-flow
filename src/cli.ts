@@ -16,18 +16,18 @@ import {
   type ToolShape,
   unknownOptionError,
   VERSION_OPTION,
-} from './lib/command-help/index.ts';
-import { nearestName } from './lib/similar-names/index.ts';
-import { allCommands, type CliCommand, type CliDeps, COMMAND_GROUPS, commandNamed, TOOL_NAME, UsageError } from './command-line/commands/index.ts';
-import { EXIT } from './command-line/views/index.ts';
+} from '#lib/command-help';
+import { nearestName } from '#lib/similar-names';
+import { allCommands, type CliCommand, type CliDeps, COMMAND_GROUPS, commandNamed, TOOL_NAME, UsageError } from '#command-line/commands';
+import { EXIT } from '#command-line/views';
 import type { Mastra } from '@mastra/core';
-import type { ProcessWiring } from './command-line/start-up/index.ts';
-import type { CollectorExporter, SpanMeter } from './bridges/trace-export/index.ts';
-import { errorText } from './lib/error-text/index.ts';
-import { installPath } from './lib/install-root/index.ts';
+import type { ProcessWiring } from '#command-line/start-up';
+import type { CollectorExporter, SpanMeter } from '#bridges/trace-export';
+import { errorText } from '#lib/error-text';
+import { installPath } from '#lib/install-root';
 
-export { EXIT } from './command-line/views/index.ts';
-export type { CliCommand, CliDeps } from './command-line/commands/index.ts';
+export { EXIT } from '#command-line/views';
+export type { CliCommand, CliDeps } from '#command-line/commands';
 
 const TOOL: ToolShape = {
   name: TOOL_NAME,
@@ -147,11 +147,11 @@ type ProcessDeps = { deps: CliDeps; shutdown(): Promise<void>; hangingUp(): bool
 const RUN_VIEW_COMMANDS: ReadonlySet<string | undefined> = new Set(['start', 'resume']);
 
 async function processDeps(command: string | undefined): Promise<ProcessDeps> {
-  const { processFlowParts, processHangupWiring, repositoryPath, runTerminal, StaleLines, wiringAdapters } = await import('./command-line/start-up/index.ts');
-  const { SecretRedactor } = await import('./lib/secret-redaction/index.ts');
-  const { SpanMeter } = await import('./bridges/trace-export/index.ts');
-  const { SPEC_TRACE_KEY } = await import('./processes/spec-flow/values/index.ts');
-  const { processObjects } = await import('./command-line/start-up/index.ts');
+  const { processFlowParts, processHangupWiring, repositoryPath, runTerminal, StaleLines, wiringAdapters } = await import('#command-line/start-up');
+  const { SecretRedactor } = await import('#lib/secret-redaction');
+  const { SpanMeter } = await import('#bridges/trace-export');
+  const { SPEC_TRACE_KEY } = await import('#processes/spec-flow/values');
+  const { processObjects } = await import('#command-line/start-up');
   const objects = processObjects();
   const stale = new StaleLines();
   const redactor = new SecretRedactor();
@@ -177,17 +177,17 @@ async function processDeps(command: string | undefined): Promise<ProcessDeps> {
     warn: (line) => process.stderr.write(`${line}\n`),
     redactor,
     serveSession: async () => {
-      const { serveAgentTools } = await import('./command-line/start-up/index.ts');
+      const { serveAgentTools } = await import('#command-line/start-up');
       return serveAgentTools({ objects, warn: (line) => process.stderr.write(`${line}\n`) });
     },
     installMachine: (options) => installedMachine(options, print),
     runSpec: async (request) => {
-      const { checkInstalledCli } = await import('./adapters/coding-agent/index.ts');
+      const { checkInstalledCli } = await import('#adapters/coding-agent');
       const verdict = await checkInstalledCli(wiring().claudePath);
       if (verdict.kind === 'refused') return { status: 'refused', message: verdict.message };
       if (verdict.kind === 'warning') process.stderr.write(`${verdict.message}\n`);
-      const { workflowResult, useHost } = await import('./bridges/workflow-host/index.ts');
-      const { localRunHost } = await import('./command-line/start-up/index.ts');
+      const { workflowResult, useHost } = await import('#bridges/workflow-host');
+      const { localRunHost } = await import('#command-line/start-up');
       useHost(async () => localRunHost(wiring()));
       if (!mastra) ({ mastra, collector } = await runMastra(wiring(), meter));
       try {
@@ -200,7 +200,7 @@ async function processDeps(command: string | undefined): Promise<ProcessDeps> {
   const shutdown = async () => {
     hangup.closeTerminal();
     if (!mastra) return;
-    const { pruneStore, shutdownWithin } = await import('./bridges/workflow-host/index.ts');
+    const { pruneStore, shutdownWithin } = await import('#bridges/workflow-host');
     await pruneStore(mastra);
     await shutdownWithin(mastra);
   };
@@ -208,19 +208,19 @@ async function processDeps(command: string | undefined): Promise<ProcessDeps> {
 }
 
 async function installedMachine(options: { check: boolean }, print: (line: string) => void): Promise<boolean> {
-  const { homeOf } = await import('./command-line/start-up/index.ts');
+  const { homeOf } = await import('#command-line/start-up');
   const { processMachineContext } = await import('./machine-setup/machine-context.ts');
   const { installMachine } = await import('./machine-setup/machine-setup.ts');
   return installMachine(processMachineContext(process.env, print, homeOf(process.env)), options);
 }
 
 async function runMastra(wiring: ProcessWiring, meter: SpanMeter): Promise<{ mastra: Mastra; collector: CollectorExporter | undefined }> {
-  const { hostMastra } = await import('./bridges/workflow-host/index.ts');
-  const { homeOf, specRunWorkflows } = await import('./command-line/start-up/index.ts');
-  const { observabilityFileBeside } = await import('./core/process-engine/api/index.ts');
-  const { workflowCollector } = await import('./bridges/trace-export/index.ts');
-  const { collectedWorkflow } = await import('./bridges/workflow-host/index.ts');
-  const { configuredSecretSource } = await import('./adapters/secret-store/index.ts');
+  const { hostMastra } = await import('#bridges/workflow-host');
+  const { homeOf, specRunWorkflows } = await import('#command-line/start-up');
+  const { observabilityFileBeside } = await import('#engine/api');
+  const { workflowCollector } = await import('#bridges/trace-export');
+  const { collectedWorkflow } = await import('#bridges/workflow-host');
+  const { configuredSecretSource } = await import('#adapters/secret-store');
   const secrets = configuredSecretSource({ env: process.env, home: homeOf(process.env), kind: wiring.configuration.secrets.source });
   const collector = await workflowCollector(wiring.configuration.telemetry, wiring.redactor, secrets, collectedWorkflow);
   const mastra = hostMastra(wiring.storeUrl, await specRunWorkflows(), {

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { FixedLine } from '../../bridges/terminal-view/index.ts';
-import { allowListOf } from '../../bridges/workflow-host/index.ts';
-import { type OpenPrompt, type OwnRoute, type ProcessExecutions, SUBJECT_PARAM } from '../../core/process-engine/api/index.ts';
-import { toolHelp } from '../../lib/command-help/index.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
-import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
+import { FixedLine } from '#bridges/terminal-view';
+import { allowListOf } from '#bridges/workflow-host';
+import { type OpenPrompt, type OwnRoute, type ProcessExecutions, SUBJECT_PARAM } from '#engine/api';
+import { toolHelp } from '#lib/command-help';
+import { SecretRedactor } from '#lib/secret-redaction';
+import { specFlow } from '#processes/spec-flow/dsl';
 import { RUNS_PATH, runRouteTable, WORKFLOW_PATH } from '../start-up/index.ts';
 import { type CliCommand, type CliDeps, COMMAND_GROUPS, EXIT, TOOL_NAME } from './cli-command.ts';
 import { loadedCommand, loadedCommands } from './command-loaders.ts';

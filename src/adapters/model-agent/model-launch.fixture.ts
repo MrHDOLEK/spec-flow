@@ -1,7 +1,7 @@
-import type { AgentRunner, TurnRequest } from '../../core/process-engine/io/index.ts';
-import type { ActorOutcome } from '../../processes/spec-flow/values/index.ts';
-import { actorServerContext, type CodingAgentRun, CodingAgentRunner, launchLimit } from '../coding-agent/index.ts';
-import { launchActor as codingLaunchActor, type LaunchStep, type TurnLaunch as CodingTurnLaunch } from '../coding-agent/launch-run.fixture.ts';
+import type { AgentRunner, TurnRequest } from '#engine/io';
+import type { ActorOutcome } from '#processes/spec-flow/values';
+import { actorServerContext, type CodingAgentRun, CodingAgentRunner, launchLimit } from '#adapters/coding-agent';
+import { launchActor as codingLaunchActor, type LaunchStep, type TurnLaunch as CodingTurnLaunch } from '#adapters/coding-agent/launch-run.fixture.ts';
 import { mastraTurnRunner, type ModelAgentRun, type ModelLaunchParts } from './index.ts';
 
 export type ModelLaunchRun = CodingAgentRun & ModelAgentRun;

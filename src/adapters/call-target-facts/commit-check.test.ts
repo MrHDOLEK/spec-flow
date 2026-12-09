@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { decideCall } from '../../processes/spec-flow/rules/index.ts';
+import { decideCall } from '#processes/spec-flow/rules';
 import { COMMIT_CHECK, callPolicy, policyPlace } from './call-policy.fixture.ts';
 import { startCommitRules } from './index.ts';
 

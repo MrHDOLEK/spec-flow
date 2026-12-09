@@ -1,7 +1,7 @@
 import { lstatSync, readdirSync, readFileSync, realpathSync, type Stats } from 'node:fs';
 import { join, relative } from 'node:path';
-import type { StepContextSource } from '../../core/process-engine/io/index.ts';
-import type { ContextPart, PartOptions, PlaceFacts } from '../../core/process-engine/values/index.ts';
+import type { StepContextSource } from '#engine/io';
+import type { ContextPart, PartOptions, PlaceFacts } from '#engine/values';
 import { isMarkdownFile, withinDepth } from './spec-kit-layout.ts';
 
 const LARGEST_FILE_BYTES = 256 * 1024;

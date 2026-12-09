@@ -1,5 +1,5 @@
-import type { GitCommands } from '../../lib/git-commands/index.ts';
-import type { SpecClosing } from '../../processes/spec-flow/io/index.ts';
+import type { GitCommands } from '#lib/git-commands';
+import type { SpecClosing } from '#processes/spec-flow/io';
 import { openPullRequest } from './pull-request.ts';
 import { commitClosedSpec, mainCheckoutOf, worktreeClose } from './worktree-place.ts';
 

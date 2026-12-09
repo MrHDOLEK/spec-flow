@@ -1,4 +1,4 @@
-import type { OpeningRefusal } from '../../../core/process-engine/values/index.ts';
+import type { OpeningRefusal } from '#engine/values';
 
 export function runExists(specId: string): string {
   return `a run for ${specId} exists`;

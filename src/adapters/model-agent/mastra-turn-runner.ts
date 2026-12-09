@@ -1,4 +1,4 @@
-import type { AgentRunner, RunnerAbilities } from '../../core/process-engine/io/index.ts';
+import type { AgentRunner, RunnerAbilities } from '#engine/io';
 import { launchedModelTurn, type ModelLaunchParts, type ModelTurnLaunch } from './model-agent-launch.ts';
 
 const MODEL_RUNNER_ABILITIES: RunnerAbilities = {

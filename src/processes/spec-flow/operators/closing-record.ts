@@ -1,4 +1,4 @@
-import type { ActionPlace } from '../../../core/process-engine/io/index.ts';
+import type { ActionPlace } from '#engine/io';
 import type { FlowRecord, SpecFlowPorts } from '../io/index.ts';
 import { DEDICATED_LINE, type Spec, dedicatedBranchOf, fieldOf, linesOf, pullRequestBody, pullRequestTitle, repositoryRelative } from '../values/index.ts';
 

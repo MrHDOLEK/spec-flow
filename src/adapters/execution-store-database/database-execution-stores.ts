@@ -1,7 +1,7 @@
 import { type Client, createClient } from '@libsql/client';
-import type { ExecutionStore, ExecutionStoreFactory, StateCodec } from '../../core/process-engine/storage/index.ts';
-import type { Clock } from '../../lib/clock/index.ts';
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
+import type { ExecutionStore, ExecutionStoreFactory, StateCodec } from '#engine/storage';
+import type { Clock } from '#lib/clock';
+import type { Redactor } from '#lib/secret-redaction';
 import { redactedData } from './encoded-data-redaction.ts';
 
 const BUSY_TIMEOUT_MS = 5000;

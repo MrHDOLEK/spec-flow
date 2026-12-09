@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { answerPolicyNamed, ProcessComposer } from '../../../core/process-engine/api/index.ts';
-import { type AnswerPolicy, wrapWithFloor } from '../../../core/process-engine/rules/index.ts';
-import type { HumanRequest, PolicyFacts } from '../../../core/process-engine/values/index.ts';
+import { answerPolicyNamed, ProcessComposer } from '#engine/api';
+import { type AnswerPolicy, wrapWithFloor } from '#engine/rules';
+import type { HumanRequest, PolicyFacts } from '#engine/values';
 import { ACTORS, AUTONOMY, LISTED_STOP, OWNER_ONLY_KINDS, REQUEST_KIND, type SpecPlace, type SpecTraits } from '../values/index.ts';
 import { untilArchitectPolicy } from './auto-until-architect.policy.ts';
 import { autoPolicy } from './auto.policy.ts';

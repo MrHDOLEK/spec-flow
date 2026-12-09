@@ -7,12 +7,12 @@ import { createStep, createWorkflow } from '@mastra/core/workflows';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { type HostedWorkflowSet, hostMastra, type MastraPlace, planWorkflow, pruneStore, studioServer, useHost } from './index.ts';
-import { FIXED_SECRET_NAMES } from '../../adapters/secret-store/index.ts';
-import { physicalPlan } from '../../core/process-engine/api/index.ts';
-import { SPEC_RUN_STEPS } from '../../processes/spec-flow/api/index.ts';
-import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
+import { FIXED_SECRET_NAMES } from '#adapters/secret-store';
+import { physicalPlan } from '#engine/api';
+import { SPEC_RUN_STEPS } from '#processes/spec-flow/api';
+import { specFlow } from '#processes/spec-flow/dsl';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
-import { observabilityFileBeside } from '../../core/process-engine/values/index.ts';
+import { observabilityFileBeside } from '#engine/values';
 
 const LONG_AGO = new Date(Date.now() - 60 * 60_000);
 const RECOVERY_WAIT_MS = 1500;

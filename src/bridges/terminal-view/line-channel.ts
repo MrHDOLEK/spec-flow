@@ -1,8 +1,8 @@
 import { createInterface } from 'node:readline/promises';
 import type { Readable, Writable } from 'node:stream';
-import type { HumanChannel, IdleLine } from '../../core/process-engine/io/index.ts';
-import { answerLine, type ChosenAnswer, checkWords, type PermissionAnswer, type ShownPermission, type ShownQuestion, shownDescription, shownLabel, shownQuestionText } from '../../core/process-engine/values/index.ts';
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
+import type { HumanChannel, IdleLine } from '#engine/io';
+import { answerLine, type ChosenAnswer, checkWords, type PermissionAnswer, type ShownPermission, type ShownQuestion, shownDescription, shownLabel, shownQuestionText } from '#engine/values';
+import type { Redactor } from '#lib/secret-redaction';
 
 const OTHER = 'other';
 const LINE_BREAKS = /\s*[\r\n]+\s*/g;

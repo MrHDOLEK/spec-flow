@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { decideCall } from '../../processes/spec-flow/rules/index.ts';
+import { decideCall } from '#processes/spec-flow/rules';
 import { callPolicy, policyPlace } from './call-policy.fixture.ts';
-import { bashReadOnly } from '../../processes/spec-flow/rules/index.ts';
+import { bashReadOnly } from '#processes/spec-flow/rules';
 
 describe('callback: read-only list', () => {
   it('callback: read-only list: git config from the command line, the environment, an output file or an external diff is not a read', () => {

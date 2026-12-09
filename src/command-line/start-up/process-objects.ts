@@ -1,8 +1,8 @@
-import { type Clock, SystemClock } from '../../lib/clock/index.ts';
-import { FolderLocks, type Locks } from '../../lib/folder-lock/index.ts';
-import { ResourceScope } from '../../lib/resource-scope/index.ts';
-import { alive } from '../../lib/spawned-programs/index.ts';
-import { ExecutionRegistry } from '../../core/process-engine/api/index.ts';
+import { type Clock, SystemClock } from '#lib/clock';
+import { FolderLocks, type Locks } from '#lib/folder-lock';
+import { ResourceScope } from '#lib/resource-scope';
+import { alive } from '#lib/spawned-programs';
+import { ExecutionRegistry } from '#engine/api';
 import type { LocalOpenedRun as OpenedRun } from './local-run-wiring.ts';
 
 export type ProcessParts = { readonly registry: ExecutionRegistry<undefined, OpenedRun>; readonly clock: Clock; readonly locks: Locks };

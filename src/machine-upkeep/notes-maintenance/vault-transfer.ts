@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { type DocumentCommands, notFound, withoutTrailingNewlines } from '../../core/process-engine/io/index.ts';
-import { Pipeline } from '../../lib/pipeline/index.ts';
+import { type DocumentCommands, notFound, withoutTrailingNewlines } from '#engine/io';
+import { Pipeline } from '#lib/pipeline';
 import type { TransferFiles } from './transfer-files.port.ts';
 
 export const TRANSFER_FOLDERS = ['Tickets', 'Knowledge', 'Boards'] as const;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TurnRole, ContextLimitEnd } from '../../../core/process-engine/values/index.ts';
+import type { TurnRole, ContextLimitEnd } from '#engine/values';
 import { CRITIC_RESTARTED } from './hand-off-lines.ts';
 import { contextLimitLine, handOffName, handOffQuestion } from './hand-off-texts.ts';
 

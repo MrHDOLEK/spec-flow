@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
-import { lockPathOf } from '../../core/process-engine/values/index.ts';
+import { lockPathOf } from '#engine/values';
 import { processObjects, runClaims } from './index.ts';
 import { servedRuns } from './serve.root.ts';
 

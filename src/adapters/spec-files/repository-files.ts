@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync } from 'node:fs';
-import { NodeTextFiles } from '../../lib/text-files/index.ts';
-import type { RepositoryFiles } from '../../processes/spec-flow/io/index.ts';
+import { NodeTextFiles } from '#lib/text-files';
+import type { RepositoryFiles } from '#processes/spec-flow/io';
 import { specCards } from './spec-resolution.ts';
 
 export class DiskRepositoryFiles implements RepositoryFiles {

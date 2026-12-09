@@ -2,10 +2,10 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
-import { contextSourceContract } from '../../core/process-engine/io/context-source.contract.ts';
-import { guardedVault } from '../note-write-lock/index.ts';
-import { FOLDER_VAULT_SWITCHES, folderVault, setEmptyReads } from '../notes-folder/folder-vault.fixture.ts';
-import { folderBackend } from '../notes-folder/index.ts';
+import { contextSourceContract } from '#engine/io/context-source.contract.ts';
+import { guardedVault } from '#adapters/note-write-lock';
+import { FOLDER_VAULT_SWITCHES, folderVault, setEmptyReads } from '#adapters/notes-folder/folder-vault.fixture.ts';
+import { folderBackend } from '#adapters/notes-folder';
 import { KNOWLEDGE_PAGES, KNOWLEDGE_TOPICS } from './knowledge-names.ts';
 import { KnowledgeSource } from './index.ts';
 

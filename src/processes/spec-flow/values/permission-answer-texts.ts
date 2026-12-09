@@ -1,4 +1,4 @@
-import type { PermissionOutcome } from '../../../core/process-engine/values/index.ts';
+import type { PermissionOutcome } from '#engine/values';
 
 export const OWNER_DENIED = 'The owner denied the call. Go on without it, or stop and say why.';
 export const OWNER_AWAY_AT_PERMISSION = 'The owner is away. The run suspends; end your step.';

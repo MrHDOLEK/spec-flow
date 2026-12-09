@@ -1,4 +1,4 @@
-import { escapeRegex } from '../../../lib/regex-literal/index.ts';
+import { escapeRegex } from '#lib/regex-literal';
 
 export const WHERE_IT_STANDS = 'Where it stands';
 export const SUMMARY_MARKER = /^## Where it stands$/m;

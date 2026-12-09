@@ -1,7 +1,7 @@
-import type { TurnRole, ContextLimitEnd, MeterEvent, MeterReading, SessionStart } from '../../core/process-engine/values/index.ts';
-import type { ModelWindows } from '../../core/process-engine/io/index.ts';
-import { ContextMeter, HandOffGuard } from '../../core/process-engine/operators/index.ts';
-import { HAND_OFF_TOOLS, handOffName } from '../../processes/spec-flow/values/index.ts';
+import type { TurnRole, ContextLimitEnd, MeterEvent, MeterReading, SessionStart } from '#engine/values';
+import type { ModelWindows } from '#engine/io';
+import { ContextMeter, HandOffGuard } from '#engine/operators';
+import { HAND_OFF_TOOLS, handOffName } from '#processes/spec-flow/values';
 
 export type ContextLimitPlace = {
   limitTokens: number;

@@ -1,4 +1,4 @@
-import type { TurnRole } from '../../../core/process-engine/values/index.ts';
+import type { TurnRole } from '#engine/values';
 
 export type ProfileChoice = { actor: string; slice?: string };
 

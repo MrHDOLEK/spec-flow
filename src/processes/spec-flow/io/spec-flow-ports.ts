@@ -1,5 +1,5 @@
-import type { ContextSource, Documents, VersionHistory } from '../../../core/process-engine/io/index.ts';
-import type { TextClock } from '../../../lib/clock/index.ts';
+import type { ContextSource, Documents, VersionHistory } from '#engine/io';
+import type { TextClock } from '#lib/clock';
 import type { RepoPlace, Spec, WorktreeWord } from '../values/index.ts';
 
 export interface RepositoryFiles {

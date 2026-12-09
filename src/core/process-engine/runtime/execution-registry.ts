@@ -1,4 +1,4 @@
-import { ScopeRegistry } from '../../../lib/scope-registry/index.ts';
+import { ScopeRegistry } from '#lib/scope-registry';
 
 export class ExecutionRegistry<Seed = undefined, Scope = unknown> {
   readonly #claims = new Map<string, string>();

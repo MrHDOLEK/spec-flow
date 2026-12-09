@@ -1,11 +1,11 @@
-import type { Clock } from '../../../lib/clock/index.ts';
-import type { Redactor } from '../../../lib/secret-redaction/index.ts';
-import type { HumanChannel, KeyedParts, MeterSink, ProgressSink, VersionHistory } from '../../../core/process-engine/io/index.ts';
-import { answerPolicyNamed, checkedDefinition, claimExecution, type ExecutionClaims, type ExecutionHost, type HostedBranchEnd, type HostedExecution, partKeysOf, type ProcessDefinition } from '../../../core/process-engine/api/index.ts';
-import { sequencesAfter } from '../../../core/process-engine/reducers/index.ts';
-import type { DocumentsBackendKind, EngineResult, RowStatus } from '../../../core/process-engine/values/index.ts';
-import type { AnswerPolicy } from '../../../core/process-engine/rules/index.ts';
-import { type ClaimedOpening, ExecutionScope, hangupHandler, type HostedScopes, type StoredRow } from '../../../core/process-engine/runtime/index.ts';
+import type { Clock } from '#lib/clock';
+import type { Redactor } from '#lib/secret-redaction';
+import type { HumanChannel, KeyedParts, MeterSink, ProgressSink, VersionHistory } from '#engine/io';
+import { answerPolicyNamed, checkedDefinition, claimExecution, type ExecutionClaims, type ExecutionHost, type HostedBranchEnd, type HostedExecution, partKeysOf, type ProcessDefinition } from '#engine/api';
+import { sequencesAfter } from '#engine/reducers';
+import type { DocumentsBackendKind, EngineResult, RowStatus } from '#engine/values';
+import type { AnswerPolicy } from '#engine/rules';
+import { type ClaimedOpening, ExecutionScope, hangupHandler, type HostedScopes, type StoredRow } from '#engine/runtime';
 import {
   type ActorOutcome,
   AUTONOMY,

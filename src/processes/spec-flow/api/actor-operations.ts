@@ -1,10 +1,10 @@
 import type { z } from 'zod';
-import { type AgentOperation, knowledgeOperations } from '../../../core/process-engine/api/index.ts';
-import type { HandOffDocuments } from '../../../core/process-engine/io/index.ts';
-import type { RecordedWrite } from '../../../core/process-engine/storage/index.ts';
-import type { TurnRole } from '../../../core/process-engine/values/index.ts';
-import type { Redactor } from '../../../lib/secret-redaction/index.ts';
-import { NodeTextFiles } from '../../../lib/text-files/index.ts';
+import { type AgentOperation, knowledgeOperations } from '#engine/api';
+import type { HandOffDocuments } from '#engine/io';
+import type { RecordedWrite } from '#engine/storage';
+import type { TurnRole } from '#engine/values';
+import type { Redactor } from '#lib/secret-redaction';
+import { NodeTextFiles } from '#lib/text-files';
 import type { SpecFlowPorts } from '../io/index.ts';
 import { alignFileTables, lockedNote, writeFinalReview } from '../io/index.ts';
 import {

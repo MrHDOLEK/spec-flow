@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { detectIsolation, IsolationUnavailableError, LocalSandbox } from '@mastra/core/workspace';
-import type { Environment } from '../../lib/child-environment/index.ts';
+import type { Environment } from '#lib/child-environment';
 import { runSeatbeltProfile } from './seatbelt-profile.ts';
 
 export const ACCEPTED_RISK_LINE = 'accepted risk: Mastra agent reads host files';

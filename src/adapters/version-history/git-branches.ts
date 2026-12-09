@@ -1,6 +1,6 @@
-import type { GitCommands } from '../../lib/git-commands/index.ts';
-import type { Branches } from '../../processes/spec-flow/io/index.ts';
-import { FlowFailure, type RepoPlace } from '../../processes/spec-flow/values/index.ts';
+import type { GitCommands } from '#lib/git-commands';
+import type { Branches } from '#processes/spec-flow/io';
+import { FlowFailure, type RepoPlace } from '#processes/spec-flow/values';
 import { branchTagOf, gitAnswer, repoPlace } from './repo-place.ts';
 import { inLinkedWorktree, worktreeOpen } from './worktree-place.ts';
 

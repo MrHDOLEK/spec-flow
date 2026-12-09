@@ -92,6 +92,16 @@ export const ROOTS = {
 
 export type PackageKind = keyof typeof ROOTS;
 
+export const SUBPATH_NAMES: Readonly<Record<PackageKind, string>> = {
+  library: '#lib',
+  engine: '#engine',
+  process: '#processes',
+  upkeep: '#machine-upkeep',
+  adapter: '#adapters',
+  bridge: '#bridges',
+  commandLine: '#command-line',
+};
+
 export type PackageRow = { readonly kind: PackageKind; readonly rank: number; readonly layered: boolean; readonly reason: string };
 
 export const PACKAGES: readonly PackageRow[] = [

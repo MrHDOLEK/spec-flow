@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { FolderLocks, type LockPolicy } from '../../lib/folder-lock/index.ts';
-import { SystemClock } from '../../lib/clock/index.ts';
-import { alive } from '../../lib/spawned-programs/index.ts';
-import { type BoardLockSettings, FlowFailure } from '../../processes/spec-flow/values/index.ts';
+import { FolderLocks, type LockPolicy } from '#lib/folder-lock';
+import { SystemClock } from '#lib/clock';
+import { alive } from '#lib/spawned-programs';
+import { type BoardLockSettings, FlowFailure } from '#processes/spec-flow/values';
 
 const boardLocks = new FolderLocks({ clock: new SystemClock(), alive, ownPid: process.pid });
 

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { installPath } from '../../../lib/install-root/index.ts';
+import { installPath } from '#lib/install-root';
 import { type LogLine, logLineCodec } from './index.ts';
 
 const SOURCE_FOLDER = installPath('src');

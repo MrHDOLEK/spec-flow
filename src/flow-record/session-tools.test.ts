@@ -2,8 +2,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { scratchFlow } from './scratch-flow.fixture.ts';
-import { FOLDER_VAULT_SWITCHES } from '../adapters/notes-folder/folder-vault.fixture.ts';
-import { sessionTools } from '../processes/spec-flow/api/index.ts';
+import { FOLDER_VAULT_SWITCHES } from '#adapters/notes-folder/folder-vault.fixture.ts';
+import { sessionTools } from '#processes/spec-flow/api';
 
 describe('session tools', () => {
   it('the engine knowledge tools answer with the texts of the old session tools', async () => {

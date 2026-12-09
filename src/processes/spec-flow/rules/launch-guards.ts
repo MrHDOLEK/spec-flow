@@ -1,4 +1,4 @@
-import type { AgentProfile } from '../../../core/process-engine/values/index.ts';
+import type { AgentProfile } from '#engine/values';
 import {
   type ClaudeHomeFacts,
   type ConfiguredServer,

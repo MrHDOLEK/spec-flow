@@ -1,5 +1,5 @@
-import { setSection as textWithSection } from '../../../lib/markdown-sections/index.ts';
-import { Pipeline } from '../../../lib/pipeline/index.ts';
+import { setSection as textWithSection } from '#lib/markdown-sections';
+import { Pipeline } from '#lib/pipeline';
 import type { SpecFlowPorts } from './spec-flow-ports.ts';
 import { FlowFailure, blankBodyRefusal, headingMarker } from '../values/index.ts';
 

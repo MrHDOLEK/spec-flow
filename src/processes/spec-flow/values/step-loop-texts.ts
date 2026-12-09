@@ -1,4 +1,4 @@
-import type { ChosenAnswer, ShownQuestion } from '../../../core/process-engine/values/index.ts';
+import type { ChosenAnswer, ShownQuestion } from '#engine/values';
 import type { Actor } from './actor-names.ts';
 import type { BoardColumn } from './board-columns.ts';
 import type { ClosingActor } from './closing-actor.ts';

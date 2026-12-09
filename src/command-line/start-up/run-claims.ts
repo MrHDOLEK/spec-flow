@@ -1,6 +1,6 @@
-import { type ExecutionClaims, executionClaims } from '../../core/process-engine/api/index.ts';
-import { alive } from '../../lib/spawned-programs/index.ts';
-import { RUN_LOCK_POLICY, type RunSnapshot, runFields, runIdOf } from '../../processes/spec-flow/api/index.ts';
+import { type ExecutionClaims, executionClaims } from '#engine/api';
+import { alive } from '#lib/spawned-programs';
+import { RUN_LOCK_POLICY, type RunSnapshot, runFields, runIdOf } from '#processes/spec-flow/api';
 import type { ProcessObjects } from './process-objects.ts';
 
 export type RunClaims = ExecutionClaims<RunSnapshot>;

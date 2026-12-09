@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { type AgentOperation, knowledgeOperations } from '../../../core/process-engine/api/index.ts';
+import { type AgentOperation, knowledgeOperations } from '#engine/api';
 import type { SpecFlowPorts } from '../io/index.ts';
 import { boardInit, boardShow, boardSync, noteExists, noteLog } from '../io/index.ts';
 import {

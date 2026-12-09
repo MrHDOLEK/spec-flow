@@ -1,4 +1,4 @@
-import type { ShownPermission, TurnRole } from '../../../core/process-engine/values/index.ts';
+import type { ShownPermission, TurnRole } from '#engine/values';
 
 export const TURN_ROLE = {
   actor: 'actor',

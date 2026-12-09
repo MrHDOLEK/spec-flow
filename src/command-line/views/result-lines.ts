@@ -1,5 +1,5 @@
-import type { EngineResult } from '../../core/process-engine/api/index.ts';
-import { INTERRUPTED } from '../../processes/spec-flow/api/index.ts';
+import type { EngineResult } from '#engine/api';
+import { INTERRUPTED } from '#processes/spec-flow/api';
 import { EXIT } from './exit-codes.ts';
 
 export function resultLines(specId: string, result: EngineResult): { lines: string[]; code: number } {

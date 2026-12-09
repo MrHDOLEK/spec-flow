@@ -1,5 +1,5 @@
-import type { ExecutionStore, ExecutionStoreFactory, StateCodec } from '../../../core/process-engine/storage/index.ts';
-import type { AskedQuestion } from '../../../core/process-engine/values/index.ts';
+import type { ExecutionStore, ExecutionStoreFactory, StateCodec } from '#engine/storage';
+import type { AskedQuestion } from '#engine/values';
 import { type RunSnapshot, SPEC_RUN_TABLE, withEngineKeys, withStoredKeys } from '../values/index.ts';
 
 export type RunStore = ExecutionStore<RunSnapshot>;

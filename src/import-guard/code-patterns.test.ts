@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { INSTALL_ROOT, installPath } from '../lib/install-root/index.ts';
+import { INSTALL_ROOT, installPath } from '#lib/install-root';
 import { COMPUTED_IMPORT_SCOPE, HERITAGE_SCOPE, PLUGIN_CHECKS, PORT_ONLY_SCOPE, PROCESS_LITERAL_WORDS, RUNNER_CALL_SCOPE, STATE_WRITE_SCOPE } from './boundary-map.ts';
 import { computedImports, foreignHeritage, globalProcessUses, missingToolPaths, runnerStarts, type SourceFile, sourceFiles, stateWrites } from './code-checks.ts';
 import { placeExclusions } from './place-exclusions.ts';
@@ -135,6 +135,8 @@ const STATE_SAMPLES: readonly (SourceFile & { refused: boolean })[] = [
 
 const HERITAGE_SAMPLES: readonly (SourceFile & { refused: boolean })[] = [
   { path: 'src/adapters/model-agent/turn.ts', text: "import { AgentTurn } from '../../core/process-engine/operators/index.ts';\nexport class ModelTurn extends AgentTurn {}", refused: true },
+  { path: 'src/adapters/coding-agent/turn.ts', text: "import { AgentTurn } from '#engine/operators';\nexport class CodingTurn extends AgentTurn {}", refused: true },
+  { path: `${E}/values/turn.ts`, text: "import { AgentTurn } from '#engine/values/../operators';\nexport class ValueTurn extends AgentTurn {}", refused: true },
   { path: `${E}/runtime/turn.ts`, text: "import { AgentTurn } from '../operators/index.ts';\nexport class HostTurn extends AgentTurn {}", refused: true },
   { path: `${E}/operators/second-opinion.ts`, text: "import { AgentTurn } from './agent-turn.ts';\nexport class SecondOpinion extends AgentTurn {}", refused: false },
   { path: 'src/adapters/model-agent/failure.ts', text: 'export class TurnFailure extends Error {}', refused: false },

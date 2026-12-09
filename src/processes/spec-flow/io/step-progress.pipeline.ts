@@ -1,7 +1,7 @@
-import { notFound } from '../../../core/process-engine/io/index.ts';
-import type { LineRecorder } from '../../../core/process-engine/storage/index.ts';
-import { setSection as textWithSection } from '../../../lib/markdown-sections/index.ts';
-import { Pipeline } from '../../../lib/pipeline/index.ts';
+import { notFound } from '#engine/io';
+import type { LineRecorder } from '#engine/storage';
+import { setSection as textWithSection } from '#lib/markdown-sections';
+import { Pipeline } from '#lib/pipeline';
 import type { SpecFlowPorts } from './spec-flow-ports.ts';
 import {
   FlowFailure,

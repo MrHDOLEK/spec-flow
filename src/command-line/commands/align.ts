@@ -1,5 +1,5 @@
-import { alignFileTables } from '../../processes/spec-flow/api/index.ts';
-import { NodeTextFiles } from '../../lib/text-files/index.ts';
+import { alignFileTables } from '#processes/spec-flow/api';
+import { NodeTextFiles } from '#lib/text-files';
 import { type CliCommand, type CliCommandSpec, EXIT, UsageError } from './cli-command.ts';
 
 const spec: CliCommandSpec = {

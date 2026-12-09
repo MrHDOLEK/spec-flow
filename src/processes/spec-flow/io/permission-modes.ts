@@ -1,4 +1,4 @@
-import type { PermissionMode } from '../../../core/process-engine/rules/index.ts';
+import type { PermissionMode } from '#engine/rules';
 import { askMode } from '../rules/ask.mode.ts';
 import { autoMode } from '../rules/auto.mode.ts';
 import { boundaryMode } from '../rules/boundary.mode.ts';

@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { type CliDeps, EXIT, main } from '../../cli.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
-import { memoryRunStore } from '../../processes/spec-flow/storage/run-store.fixture.ts';
+import { SecretRedactor } from '#lib/secret-redaction';
+import { memoryRunStore } from '#processes/spec-flow/storage/run-store.fixture.ts';
 import { standInClaims } from '../../run-continuity/run-claims.fixture.ts';
 
 const PUBLIC_KEY = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEWB15694a/gkyT5mK9unPSSMfCfDqA0OjJIpqz8F2FI zz-access-test';

@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { FLOW_SERVER_NAME } from '../../processes/spec-flow/values/index.ts';
+import { FLOW_SERVER_NAME } from '#processes/spec-flow/values';
 import { sdkExpectedCliVersion } from './cli-version.ts';
 
 const STAND_IN_NAME = 'claude';

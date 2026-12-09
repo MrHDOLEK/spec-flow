@@ -1,4 +1,4 @@
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
+import type { Redactor } from '#lib/secret-redaction';
 
 type Decoded = { readonly json: unknown } | undefined;
 

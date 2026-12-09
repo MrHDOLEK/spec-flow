@@ -2,7 +2,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ManualClock } from '../clock/index.ts';
+import { ManualClock } from '#lib/clock';
 import { FolderLocks, HALF_MADE_GRACE_MS, type LockPolicy } from './index.ts';
 import { locksContract } from './locks.contract.ts';
 

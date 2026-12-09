@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { folderBackend } from './folder-vault.ts';
-import { type DocumentCommand, type DocumentCommands, type DocumentParams, withoutTrailingNewlines } from '../../core/process-engine/io/index.ts';
+import { type DocumentCommand, type DocumentCommands, type DocumentParams, withoutTrailingNewlines } from '#engine/io';
 
 export const FOLDER_VAULT_SWITCHES = {
   emptyReads: '.empty',

@@ -1,5 +1,5 @@
-import type { AnswerPolicy } from '../../../core/process-engine/rules/index.ts';
-import type { PolicyFacts } from '../../../core/process-engine/values/index.ts';
+import type { AnswerPolicy } from '#engine/rules';
+import type { PolicyFacts } from '#engine/values';
 import { ACTORS, AGENTS_ANSWER_UNTIL, AUTONOMY, type SpecPlace, type SpecTraits } from '../values/index.ts';
 import { agentAnswerer, HUMAN } from './agent-answers.ts';
 

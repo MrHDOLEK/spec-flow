@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { specRunWorkflows } from '../command-line/start-up/index.ts';
-import { type HostStep, physicalPlan } from '../core/process-engine/api/index.ts';
-import { specFlow } from '../processes/spec-flow/dsl/index.ts';
+import { specRunWorkflows } from '#command-line/start-up';
+import { type HostStep, physicalPlan } from '#engine/api';
+import { specFlow } from '#processes/spec-flow/dsl';
 
 const { specRun } = await specRunWorkflows();
 

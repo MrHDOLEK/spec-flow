@@ -1,6 +1,6 @@
-import type { CallFacts } from '../../core/process-engine/values/index.ts';
-import type { RuleVerdict, ToolCallRule } from '../../core/process-engine/rules/index.ts';
-import type { CallDecision } from '../../processes/spec-flow/values/index.ts';
+import type { CallFacts } from '#engine/values';
+import type { RuleVerdict, ToolCallRule } from '#engine/rules';
+import type { CallDecision } from '#processes/spec-flow/values';
 
 export type ProfileRules = { floor: ToolCallRule<CallFacts>; lists: ToolCallRule<CallFacts> };
 

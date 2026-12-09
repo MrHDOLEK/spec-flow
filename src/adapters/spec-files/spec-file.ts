@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { fileText, linesOf } from '../../processes/spec-flow/values/index.ts';
+import { fileText, linesOf } from '#processes/spec-flow/values';
 
 export function readSpecLines(path: string): string[] {
   return linesOf(readFileSync(path, 'utf8'));

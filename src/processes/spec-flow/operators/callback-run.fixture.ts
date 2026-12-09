@@ -1,6 +1,6 @@
-import type { HumanChannel } from '../../../core/process-engine/io/index.ts';
-import { SystemClock } from '../../../lib/clock/index.ts';
-import { SecretRedactor } from '../../../lib/secret-redaction/index.ts';
+import type { HumanChannel } from '#engine/io';
+import { SystemClock } from '#lib/clock';
+import { SecretRedactor } from '#lib/secret-redaction';
 import type { PermissionGateRun } from '../io/index.ts';
 import { suspendLine, type Suspension } from '../values/index.ts';
 import { PromptQueue } from './prompt-queue.ts';

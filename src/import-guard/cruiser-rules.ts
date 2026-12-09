@@ -193,6 +193,7 @@ function indexRules(book: RuleBook): void {
     pathNot: ['^$1/', ...UNIT_INDEXES, TEST_SUPPORT, UPKEEP_PORT],
   }, false);
   book.add(4, 'check-4-outside-import-through-index', 'a package is imported only at its index.ts', { path: SCANNED, pathNot: NEW_ROOT_PATTERN }, { path: UNIT_INTERNAL, pathNot: [...UNIT_INDEXES, TEST_SUPPORT] }, false);
+  book.add(4, 'check-4-unresolved-import', 'every import resolves to a file, so no # name with .. hides its target', { path: SCANNED }, { couldNotResolve: true }, false);
 }
 
 function npmRowRules(book: RuleBook): void {
@@ -268,6 +269,6 @@ export function cruiserOptions(): ICruiseOptions {
     tsPreCompilationDeps: true,
     parser: 'swc',
     moduleSystems: ['es6'],
-    enhancedResolveOptions: { extensions: ['.ts', '.mjs', '.js', '.json'] },
+    enhancedResolveOptions: { extensions: ['.ts', '.mjs', '.js', '.json'], exportsFields: ['exports'], conditionNames: ['import', 'node', 'default'] },
   };
 }

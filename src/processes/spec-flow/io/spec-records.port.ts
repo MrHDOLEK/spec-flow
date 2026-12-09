@@ -1,6 +1,6 @@
 import type { BoardColumn, ActionOutcome, RowResult, BumpStatus, SpecFacts } from '../values/index.ts';
-import type { LineRecorder } from '../../../core/process-engine/storage/index.ts';
-import type { BranchFacts } from '../../../core/process-engine/values/index.ts';
+import type { LineRecorder } from '#engine/storage';
+import type { BranchFacts } from '#engine/values';
 
 export interface LimitRecord {
   noteText(actor: string): Promise<string | undefined>;

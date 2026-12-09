@@ -2,9 +2,9 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { folderVault } from '../../adapters/notes-folder/folder-vault.fixture.ts';
-import type { DocumentCommands } from '../../core/process-engine/io/index.ts';
-import { filesUnder, folderBackend, replaceFile } from '../../adapters/notes-folder/index.ts';
+import { folderVault } from '#adapters/notes-folder/folder-vault.fixture.ts';
+import type { DocumentCommands } from '#engine/io';
+import { filesUnder, folderBackend, replaceFile } from '#adapters/notes-folder';
 import type { TransferFiles } from './transfer-files.port.ts';
 import { exportNotes, importNotes } from './vault-transfer.ts';
 

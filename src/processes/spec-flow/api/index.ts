@@ -4,8 +4,8 @@ export { SESSION_SERVER_INSTRUCTIONS, SESSION_SERVER_NAME, SPEC_TRACE_KEY } from
 export type { SpecFlowPorts } from '../io/index.ts';
 export { alignFileTables, boardInit, boardShow, boardSync, vaultSpecRecord } from '../io/index.ts';
 export { boardLockPath } from '../values/index.ts';
-export type { ToolServerFactory, DocumentsBackend } from '../../../core/process-engine/io/index.ts';
-export type { DocumentsBackendKind } from '../../../core/process-engine/values/index.ts';
+export type { ToolServerFactory, DocumentsBackend } from '#engine/io';
+export type { DocumentsBackendKind } from '#engine/values';
 export { ACTOR_MARKER_NAME, ACTOR_NAMES } from '../values/index.ts';
 export type { ActorName } from '../values/index.ts';
 export type { ActorContext } from './actor-operations.ts';

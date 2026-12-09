@@ -2,9 +2,9 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished } from 'vitest';
-import { documentsContract } from '../../core/process-engine/io/documents.contract.ts';
-import type { DocumentCommands } from '../../core/process-engine/io/index.ts';
-import { guardedVault } from '../note-write-lock/index.ts';
+import { documentsContract } from '#engine/io/documents.contract.ts';
+import type { DocumentCommands } from '#engine/io';
+import { guardedVault } from '#adapters/note-write-lock';
 import { pluginConnection } from './plugin-connection.ts';
 import { STAND_IN_KEY, startPluginStandIn } from './plugin-stand-in.fixture.ts';
 

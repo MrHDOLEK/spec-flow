@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { expect, it } from 'vitest';
-import { installPath } from '../src/lib/install-root/index.ts';
+import { installPath } from '#lib/install-root';
 
 const SCRIPT = installPath('scripts', 'native-packages.ts');
 

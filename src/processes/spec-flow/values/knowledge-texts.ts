@@ -1,4 +1,4 @@
-import type { KnowledgeTexts } from '../../../core/process-engine/values/index.ts';
+import type { KnowledgeTexts } from '#engine/values';
 
 export const KNOWLEDGE_PAGES = 'Knowledge/Tickets';
 

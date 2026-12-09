@@ -1,10 +1,10 @@
-import { type ParsedArguments, parsedArguments, type OptionShape } from '../../lib/command-help/index.ts';
-import type { RunRequest } from '../../processes/spec-flow/api/index.ts';
-import { ARCHIVE_FACT, archivePlaceRefusal, isSpecId, SPEC_KIT } from '../../processes/spec-flow/api/index.ts';
+import { type ParsedArguments, parsedArguments, type OptionShape } from '#lib/command-help';
+import type { RunRequest } from '#processes/spec-flow/api';
+import { ARCHIVE_FACT, archivePlaceRefusal, isSpecId, SPEC_KIT } from '#processes/spec-flow/api';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
 import { resultLines } from '../views/index.ts';
-import { specFlow } from '../../processes/spec-flow/dsl/index.ts';
+import { specFlow } from '#processes/spec-flow/dsl';
 
 const POLICY_NAMES = specFlow.answers.map((policy) => policy.name);
 const POLICY_LIST = `${POLICY_NAMES.slice(0, -1).join(', ')} or ${POLICY_NAMES.at(-1) ?? ''}`;

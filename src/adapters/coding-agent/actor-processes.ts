@@ -2,9 +2,9 @@ import type { ChildProcess } from 'node:child_process';
 import { PassThrough } from 'node:stream';
 import type { SpawnedProcess, SpawnOptions } from '@anthropic-ai/claude-agent-sdk';
 import { type StreamEvent, streamEvent } from './actor-stream.ts';
-import { VAULT_KEY_NAME } from '../../processes/spec-flow/values/index.ts';
-import { childEnvironment } from '../../lib/child-environment/index.ts';
-import { programGroups, type SpawnedPrograms, type StartedProgram } from '../../lib/spawned-programs/index.ts';
+import { VAULT_KEY_NAME } from '#processes/spec-flow/values';
+import { childEnvironment } from '#lib/child-environment';
+import { programGroups, type SpawnedPrograms, type StartedProgram } from '#lib/spawned-programs';
 
 export type StreamReader = (event: StreamEvent) => void;
 

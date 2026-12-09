@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INSTALL_ROOT } from '../lib/install-root/index.ts';
+import { INSTALL_ROOT } from '#lib/install-root';
 import { NAME_RULES } from './boundary-map.ts';
 import { refusedNames, type SourceFile, sourceFiles } from './code-checks.ts';
 import { placeExclusions } from './place-exclusions.ts';

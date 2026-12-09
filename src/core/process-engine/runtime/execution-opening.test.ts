@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LockPolicy, Locks } from '../../../lib/folder-lock/index.ts';
+import type { LockPolicy, Locks } from '#lib/folder-lock';
 import { agentAnswersOffDefaultBranch } from '../rules/index.ts';
 import type { OpeningFacts, RowStatus } from '../values/index.ts';
 import { ExecutionOpening, type OpeningAnswer } from './execution-opening.ts';

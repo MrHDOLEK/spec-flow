@@ -1,5 +1,5 @@
-import { agentAnswersOffDefaultBranch } from '../../../core/process-engine/rules/index.ts';
-import { beforeItem, contextFrom, processNamed, routedSteps, when } from '../../../core/process-engine/dsl/index.ts';
+import { agentAnswersOffDefaultBranch } from '#engine/rules';
+import { beforeItem, contextFrom, processNamed, routedSteps, when } from '#engine/dsl';
 import { ACTORS, ARCHIVE_FACT, CLOSE_ITEM, CLOSE_SEQUENCE, PROCESS_NAME, SPEC_FLOW_SETTINGS, SPEC_ID_FORM, SPEC_KIT, SPEC_STEPS, type SpecPlace, type SpecTraits } from '../values/index.ts';
 import { PERMISSION_MODES } from '../io/permission-modes.ts';
 import { autoPolicy } from '../rules/auto.policy.ts';

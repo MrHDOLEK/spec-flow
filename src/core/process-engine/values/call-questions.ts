@@ -1,4 +1,4 @@
-import type { Redactor } from '../../../lib/secret-redaction/index.ts';
+import type { Redactor } from '#lib/secret-redaction';
 import type { AskedQuestion, AskHumanResult } from './human-questions.ts';
 import type { ToolCall } from './tool-calls.ts';
 

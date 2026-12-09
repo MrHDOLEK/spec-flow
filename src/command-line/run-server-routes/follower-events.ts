@@ -1,5 +1,5 @@
-import type { ViewEvent } from '../../core/process-engine/api/index.ts';
-import { type Redactor, redacted } from '../../lib/secret-redaction/index.ts';
+import type { ViewEvent } from '#engine/api';
+import { type Redactor, redacted } from '#lib/secret-redaction';
 
 export type SecretCheck = (markdown: string, redactor: Redactor) => boolean;
 

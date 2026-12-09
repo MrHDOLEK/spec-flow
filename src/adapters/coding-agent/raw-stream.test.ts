@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { RecordingTurnHost } from '../../core/process-engine/io/agent-runner.fixture.ts';
-import { installPath } from '../../lib/install-root/index.ts';
+import { RecordingTurnHost } from '#engine/io/agent-runner.fixture.ts';
+import { installPath } from '#lib/install-root';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { stubbedRunner, workFolder } from './coding-agent-runner.fixture.ts';
 

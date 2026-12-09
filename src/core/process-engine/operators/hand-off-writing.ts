@@ -1,6 +1,6 @@
 import type { HandOffDocuments } from '../io/index.ts';
-import type { Redactor } from '../../../lib/secret-redaction/index.ts';
-import { headingBlocks, sectionOf } from '../../../lib/markdown-sections/index.ts';
+import type { Redactor } from '#lib/secret-redaction';
+import { headingBlocks, sectionOf } from '#lib/markdown-sections';
 
 const BLOCK_HEADING = /^#{2,3} /;
 const HIGH_HEADING = /^#{1,3} /m;

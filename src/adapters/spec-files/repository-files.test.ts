@@ -2,7 +2,7 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished } from 'vitest';
-import { repositoryFilesContract } from '../../processes/spec-flow/io/repository-files.contract.ts';
+import { repositoryFilesContract } from '#processes/spec-flow/io/repository-files.contract.ts';
 import { DiskRepositoryFiles } from './repository-files.ts';
 
 repositoryFilesContract('DiskRepositoryFiles', () => {

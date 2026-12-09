@@ -1,10 +1,10 @@
 import { appendFileSync, chmodSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { oneLine, type ProgressEvent } from '../../core/process-engine/values/index.ts';
-import type { ProgressSink } from '../../core/process-engine/io/index.ts';
-import type { Redactor } from '../../lib/secret-redaction/index.ts';
+import { oneLine, type ProgressEvent } from '#engine/values';
+import type { ProgressSink } from '#engine/io';
+import type { Redactor } from '#lib/secret-redaction';
 import { progressLine, progressLineFields, shortWhat } from './progress-line.ts';
-import { errorText } from '../../lib/error-text/index.ts';
+import { errorText } from '#lib/error-text';
 
 const OWNER_ONLY_FOLDER = 0o700;
 const OWNER_ONLY_FILE = 0o600;

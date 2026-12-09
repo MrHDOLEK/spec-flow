@@ -1,6 +1,6 @@
-import { ACTOR_MARKER_NAME, VAULT_KEY_NAME } from '../../processes/spec-flow/values/index.ts';
+import { ACTOR_MARKER_NAME, VAULT_KEY_NAME } from '#processes/spec-flow/values';
 import { join } from 'node:path';
-import { childEnvironment, type Environment } from '../../lib/child-environment/index.ts';
+import { childEnvironment, type Environment } from '#lib/child-environment';
 
 export const CLAUDE_HOME_NAME = 'SPEC_RUN_CLAUDE_HOME';
 export const SSH_SOCKET_NAME = 'SSH_AUTH_SOCK';

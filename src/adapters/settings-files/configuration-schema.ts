@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { DOCUMENTS_BACKENDS } from '../../core/process-engine/values/index.ts';
-import { permissionSettings } from '../../core/process-engine/rules/index.ts';
-import { ENGINE_SETTINGS, positiveWhole } from '../../core/process-engine/values/index.ts';
-import { PERMISSION_MODES } from '../../processes/spec-flow/io/index.ts';
-import { SPEC_FLOW_SETTINGS } from '../../processes/spec-flow/values/index.ts';
+import { DOCUMENTS_BACKENDS } from '#engine/values';
+import { permissionSettings } from '#engine/rules';
+import { ENGINE_SETTINGS, positiveWhole } from '#engine/values';
+import { PERMISSION_MODES } from '#processes/spec-flow/io';
+import { SPEC_FLOW_SETTINGS } from '#processes/spec-flow/values';
 
-export { ACTOR_NAMES, actorSettingsSchema } from '../../processes/spec-flow/values/index.ts';
-export type { ActorName, ActorProfile, ActorSettings } from '../../processes/spec-flow/values/index.ts';
+export { ACTOR_NAMES, actorSettingsSchema } from '#processes/spec-flow/values';
+export type { ActorName, ActorProfile, ActorSettings } from '#processes/spec-flow/values';
 
 const accountSettings = z
   .object({

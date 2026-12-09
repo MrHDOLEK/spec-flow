@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SecretRedactor } from '../../lib/secret-redaction/index.ts';
+import { SecretRedactor } from '#lib/secret-redaction';
 import { type CliDeps, EXIT } from './cli-command.ts';
 import { command as explainCommand } from './explain.ts';
 

@@ -1,7 +1,7 @@
 import type { Readable } from 'node:stream';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import type { AgentOperations } from '../../core/process-engine/api/index.ts';
+import type { AgentOperations } from '#engine/api';
 
 export function agentToolServer(operations: AgentOperations): McpServer {
   const server = new McpServer({ name: operations.name, version: operations.version }, { instructions: operations.instructions });

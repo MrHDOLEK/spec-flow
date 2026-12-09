@@ -1,7 +1,7 @@
-import type { Clock } from '../../../lib/clock/index.ts';
-import type { Redactor } from '../../../lib/secret-redaction/index.ts';
-import { errorText } from '../../../lib/error-text/index.ts';
-import type { HumanChannel, KeyedParts, LivenessRow, MeterSink, ProgressSink } from '../../../core/process-engine/io/index.ts';
+import type { Clock } from '#lib/clock';
+import type { Redactor } from '#lib/secret-redaction';
+import { errorText } from '#lib/error-text';
+import type { HumanChannel, KeyedParts, LivenessRow, MeterSink, ProgressSink } from '#engine/io';
 import {
   type Answerer,
   type AskedQuestion,
@@ -24,11 +24,11 @@ import {
   type ToldWords,
   type WaitingQuestion,
   type WordsOutcome,
-} from '../../../core/process-engine/values/index.ts';
-import { HumanGate } from '../../../core/process-engine/operators/index.ts';
-import { type AnswerPolicy, nextMode, type PermissionMode } from '../../../core/process-engine/rules/index.ts';
-import type { RecordedWrite } from '../../../core/process-engine/storage/index.ts';
-import { shownStatusOf } from '../../../core/process-engine/reducers/index.ts';
+} from '#engine/values';
+import { HumanGate } from '#engine/operators';
+import { type AnswerPolicy, nextMode, type PermissionMode } from '#engine/rules';
+import type { RecordedWrite } from '#engine/storage';
+import { shownStatusOf } from '#engine/reducers';
 import {
   type ActionOutcome,
   ACTORS,

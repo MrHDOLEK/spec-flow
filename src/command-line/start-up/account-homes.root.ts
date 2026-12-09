@@ -2,8 +2,8 @@ import { join } from 'node:path';
 import type { SettingsPlace } from './user-settings.root.ts';
 
 export async function accountHomes(place: SettingsPlace) {
-  const { CLAUDE_HOME_NAME } = await import('../../adapters/coding-agent/index.ts');
-  const { accountHome, accountNames, addAccountHome, CLAUDE_FOLDER, claudeAccounts, removeAccountHome } = await import('../../adapters/agent-accounts/index.ts');
+  const { CLAUDE_HOME_NAME } = await import('#adapters/coding-agent');
+  const { accountHome, accountNames, addAccountHome, CLAUDE_FOLDER, claudeAccounts, removeAccountHome } = await import('#adapters/agent-accounts');
   type AccountSettings = Parameters<typeof accountNames>[0];
   const places = { home: place.home, defaultHome: place.env[CLAUDE_HOME_NAME] || join(place.home, CLAUDE_FOLDER) };
   return {

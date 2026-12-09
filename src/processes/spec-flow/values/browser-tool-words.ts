@@ -1,4 +1,4 @@
-import { BROWSER_SERVER_NAME, type UrlRefusalTexts } from '../../../core/process-engine/values/index.ts';
+import { BROWSER_SERVER_NAME, type UrlRefusalTexts } from '#engine/values';
 
 export const BROWSER_TOOL_PREFIX = `mcp__${BROWSER_SERVER_NAME}__`;
 

@@ -1,4 +1,4 @@
-import { costText, ENDED, oneLine, toolCallText } from '../../core/process-engine/values/index.ts';
+import { costText, ENDED, oneLine, toolCallText } from '#engine/values';
 import { type StreamEvent, toolCalls } from './actor-stream.ts';
 
 export function streamCost(event: StreamEvent): number | undefined {

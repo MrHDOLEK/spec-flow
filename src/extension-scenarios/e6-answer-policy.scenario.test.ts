@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AnswerPolicy, PermissionMode } from '../core/process-engine/rules/index.ts';
+import type { AnswerPolicy, PermissionMode } from '#engine/rules';
 import { ScriptedTerminal } from '../run-continuity/actor-script.fixture.ts';
 import { fakeFlowRecord } from '../run-continuity/flow-record.fixture.ts';
-import { specFlow } from '../processes/spec-flow/dsl/index.ts';
-import type { SpecPlace, SpecTraits } from '../processes/spec-flow/values/index.ts';
+import { specFlow } from '#processes/spec-flow/dsl';
+import type { SpecPlace, SpecTraits } from '#processes/spec-flow/values';
 import { finishedNotes, type LegacyEngine, legacyEngine, type SpecFlowCopy } from '../run-continuity/legacy-engine.fixture.ts';
 import { freshSnapshot } from '../run-continuity/run-snapshots.fixture.ts';
 

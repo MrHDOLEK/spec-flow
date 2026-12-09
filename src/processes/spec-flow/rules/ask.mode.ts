@@ -1,4 +1,4 @@
-import type { PermissionMode } from '../../../core/process-engine/rules/index.ts';
+import type { PermissionMode } from '#engine/rules';
 
 export const askMode: PermissionMode = {
   name: 'ask',

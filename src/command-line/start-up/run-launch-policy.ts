@@ -1,20 +1,20 @@
-import type { Environment } from '../../lib/child-environment/index.ts';
-import type { PathPlaces } from '../../core/process-engine/api/index.ts';
-import { type ProfileChoice, type ProfileStep, stepPlacesOf } from '../../processes/spec-flow/api/index.ts';
+import type { Environment } from '#lib/child-environment';
+import type { PathPlaces } from '#engine/api';
+import { type ProfileChoice, type ProfileStep, stepPlacesOf } from '#processes/spec-flow/api';
 import { launchPlanner, type RunLaunchPolicy } from './launch-planner.ts';
 import type { WiringAdapters } from './wiring-adapters.ts';
 
 type SettingsFiles = WiringAdapters['settingsFiles'];
 
 export type PolicyInput = {
-  configuration: import('../../adapters/settings-files/index.ts').RunConfiguration;
+  configuration: import('#adapters/settings-files').RunConfiguration;
   env: Environment;
   home: string;
   repository: string;
   tmpRoot?: string;
 };
 
-type ActorName = import('../../adapters/settings-files/index.ts').ActorName;
+type ActorName = import('#adapters/settings-files').ActorName;
 
 function knownActor(settingsFiles: SettingsFiles, name: string): ActorName {
   const known: readonly string[] = settingsFiles.ACTOR_NAMES;

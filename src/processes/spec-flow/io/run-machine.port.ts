@@ -1,4 +1,4 @@
-import type { LivenessRow } from '../../../core/process-engine/io/index.ts';
+import type { LivenessRow } from '#engine/io';
 import type { AgentShown, ShownSession, StepShown } from '../values/index.ts';
 import type { LaunchPolicy } from './launch-planner.port.ts';
 

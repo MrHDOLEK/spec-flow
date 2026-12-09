@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 import { argumentsOf, type CommandShape, HELP_OPTION, type OptionShape, parsedOptionsOf, subcommandsOf } from './command-shape.ts';
-import { nearestName } from '../similar-names/index.ts';
+import { nearestName } from '#lib/similar-names';
 import { UsageError } from './usage-error.ts';
 
 type ParserOption = { type: 'boolean' | 'string'; short?: string; default?: string | boolean };

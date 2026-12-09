@@ -1,6 +1,6 @@
-import type { AgentProfile, ModeName } from '../../../core/process-engine/values/index.ts';
+import type { AgentProfile, ModeName } from '#engine/values';
 import type { LanguageSettings } from '../values/index.ts';
-import type { PermissionMode } from '../../../core/process-engine/rules/index.ts';
+import type { PermissionMode } from '#engine/rules';
 import type { ModeLists, PlannedLaunch, PlanPolicy, ProfilePolicy, ProfileStep } from '../values/index.ts';
 
 export type BrowserHandle<Config = unknown> = { readonly config: Config; readonly profileFolder: string; close(): Promise<void> };

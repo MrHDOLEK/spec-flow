@@ -2,14 +2,14 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { REFERENCES_FOLDER } from '../adapters/prompt-files/index.ts';
-import { loadConfiguration } from '../adapters/settings-files/index.ts';
+import { REFERENCES_FOLDER } from '#adapters/prompt-files';
+import { loadConfiguration } from '#adapters/settings-files';
 import { CODEX_SKILL_FOLDER, CODEX_COPY_MARKER } from './codex-skill.ts';
-import { sdkExpectedCliVersion, TOOL_APM_FOLDER } from '../adapters/coding-agent/index.ts';
+import { sdkExpectedCliVersion, TOOL_APM_FOLDER } from '#adapters/coding-agent';
 import { type MachineContext, processMachineContext } from './machine-context.ts';
 import { installMachine } from './machine-setup.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
-import { INSTALL_ROOT } from '../lib/install-root/index.ts';
+import { INSTALL_ROOT } from '#lib/install-root';
 
 const REPOSITORY = INSTALL_ROOT;
 const NVMRC = readFileSync(join(REPOSITORY, '.nvmrc'), 'utf8').trim();

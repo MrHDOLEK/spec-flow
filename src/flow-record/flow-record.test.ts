@@ -2,18 +2,18 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { emptyReadsLeft, folderVault, setEmptyReads } from '../adapters/notes-folder/folder-vault.fixture.ts';
-import { systemTextClock } from '../lib/clock/index.ts';
-import { markdownTable } from '../lib/markdown-sections/index.ts';
-import type { SpecFlowPorts } from '../processes/spec-flow/io/index.ts';
-import { guardedVault } from '../adapters/note-write-lock/index.ts';
-import { type GhStandIn, ghStandIn, repoViewJson } from '../adapters/version-history/gh-stand-in.fixture.ts';
-import { autoAnswers, finished, noteLog, openNote, sectionLine, setSection } from '../processes/spec-flow/io/index.ts';
-import { autoPrCheck, openPullRequest, repoPlace } from '../adapters/version-history/index.ts';
-import { gitIn, guardedTestGit } from '../adapters/version-history/git-repository.fixture.ts';
-import { notePath, pausedRows, type RepoPlace, type Spec, withRowResults } from '../processes/spec-flow/values/index.ts';
+import { emptyReadsLeft, folderVault, setEmptyReads } from '#adapters/notes-folder/folder-vault.fixture.ts';
+import { systemTextClock } from '#lib/clock';
+import { markdownTable } from '#lib/markdown-sections';
+import type { SpecFlowPorts } from '#processes/spec-flow/io';
+import { guardedVault } from '#adapters/note-write-lock';
+import { type GhStandIn, ghStandIn, repoViewJson } from '#adapters/version-history/gh-stand-in.fixture.ts';
+import { autoAnswers, finished, noteLog, openNote, sectionLine, setSection } from '#processes/spec-flow/io';
+import { autoPrCheck, openPullRequest, repoPlace } from '#adapters/version-history';
+import { gitIn, guardedTestGit } from '#adapters/version-history/git-repository.fixture.ts';
+import { notePath, pausedRows, type RepoPlace, type Spec, withRowResults } from '#processes/spec-flow/values';
 import { type ScratchFlow, scratchFlow } from './scratch-flow.fixture.ts';
-import { resolveSpec } from '../adapters/spec-files/index.ts';
+import { resolveSpec } from '#adapters/spec-files';
 import {
   appendPostmortem,
   bump,
@@ -21,7 +21,7 @@ import {
   finalReview,
   setAuto,
   tickPostmortemAction,
-} from '../processes/spec-flow/io/index.ts';
+} from '#processes/spec-flow/io';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 
 const SPEC_TEXT =

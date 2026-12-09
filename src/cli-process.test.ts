@@ -3,14 +3,14 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { sdkExpectedCliVersion } from './adapters/coding-agent/index.ts';
-import { hostMastra, planWorkflow } from './bridges/workflow-host/index.ts';
-import { FIXED_SECRET_NAMES } from './adapters/secret-store/index.ts';
-import { physicalPlan } from './core/process-engine/api/index.ts';
-import { SPEC_RUN_STEPS } from './processes/spec-flow/api/index.ts';
-import { specFlow } from './processes/spec-flow/dsl/index.ts';
-import { observabilityFileBeside } from './core/process-engine/values/index.ts';
-import { runStatePlaces } from './processes/spec-flow/values/index.ts';
+import { sdkExpectedCliVersion } from '#adapters/coding-agent';
+import { hostMastra, planWorkflow } from '#bridges/workflow-host';
+import { FIXED_SECRET_NAMES } from '#adapters/secret-store';
+import { physicalPlan } from '#engine/api';
+import { SPEC_RUN_STEPS } from '#processes/spec-flow/api';
+import { specFlow } from '#processes/spec-flow/dsl';
+import { observabilityFileBeside } from '#engine/values';
+import { runStatePlaces } from '#processes/spec-flow/values';
 
 const CLI = join(import.meta.dirname, 'cli.ts');
 const folders: string[] = [];

@@ -1,5 +1,5 @@
 import { isAbsolute, join, resolve } from 'node:path';
-import { expandHome, WILDCARD_CHARS, pathInside, placePattern } from '../../../core/process-engine/rules/index.ts';
+import { expandHome, WILDCARD_CHARS, pathInside, placePattern } from '#engine/rules';
 import type { CallFactsReader } from '../values/index.ts';
 
 export type RulePlaces = { cwd: string; home: string; facts: CallFactsReader };

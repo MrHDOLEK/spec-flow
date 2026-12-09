@@ -1,4 +1,4 @@
-import { headingBlocks, sectionOf } from '../../../lib/markdown-sections/index.ts';
+import { headingBlocks, sectionOf } from '#lib/markdown-sections';
 import {
   answeredQuestionsPart,
   CLARIFY_SECTION,

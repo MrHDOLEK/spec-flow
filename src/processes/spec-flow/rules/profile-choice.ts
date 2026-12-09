@@ -1,4 +1,4 @@
-import type { TurnRole } from '../../../core/process-engine/values/index.ts';
+import type { TurnRole } from '#engine/values';
 import { NAMED_REMOTES_ONLY, type ProfileChoice, ROLE_PROFILES, SLICE_PROFILE_ROLE, type UrlTargets } from '../values/index.ts';
 
 export type { ProfileChoice };

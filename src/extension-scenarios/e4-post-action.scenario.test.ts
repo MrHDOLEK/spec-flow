@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { checkedDefinition, type PartKeys } from '../core/process-engine/api/index.ts';
-import { beforeItem, when } from '../core/process-engine/dsl/index.ts';
-import type { PostAction } from '../core/process-engine/io/index.ts';
-import { type ActionItemParts, actionReportLine, type SequenceRecord, withActionItems } from '../core/process-engine/operators/index.ts';
-import { sequencesAfter } from '../core/process-engine/reducers/index.ts';
-import { NO_PROGRESS, type Sequences } from '../core/process-engine/values/index.ts';
-import { specFlow } from '../processes/spec-flow/dsl/index.ts';
-import { CLOSE_STEP_ITEMS, type CloseWork, closeSaga } from '../processes/spec-flow/operators/index.ts';
-import { CLOSE_ITEM, CLOSE_SEQUENCE, SPEC_KIT } from '../processes/spec-flow/values/index.ts';
+import { checkedDefinition, type PartKeys } from '#engine/api';
+import { beforeItem, when } from '#engine/dsl';
+import type { PostAction } from '#engine/io';
+import { type ActionItemParts, actionReportLine, type SequenceRecord, withActionItems } from '#engine/operators';
+import { sequencesAfter } from '#engine/reducers';
+import { NO_PROGRESS, type Sequences } from '#engine/values';
+import { specFlow } from '#processes/spec-flow/dsl';
+import { CLOSE_STEP_ITEMS, type CloseWork, closeSaga } from '#processes/spec-flow/operators';
+import { CLOSE_ITEM, CLOSE_SEQUENCE, SPEC_KIT } from '#processes/spec-flow/values';
 import type { SpecFlowCopy } from '../run-continuity/legacy-engine.fixture.ts';
 
 const RELEASE_NOTES = 'release-notes';

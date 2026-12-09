@@ -1,7 +1,7 @@
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { decideCall } from '../../processes/spec-flow/rules/index.ts';
+import { decideCall } from '#processes/spec-flow/rules';
 import { callPolicy, policyPlace } from './call-policy.fixture.ts';
 
 const ANY = '*';

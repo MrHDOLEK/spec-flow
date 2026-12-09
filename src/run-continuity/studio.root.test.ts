@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
-import { SpanMeter } from '../bridges/trace-export/index.ts';
+import { SpanMeter } from '#bridges/trace-export';
 import { standInObjects } from './run-claims.fixture.ts';
-import { studioMastra } from '../command-line/start-up/index.ts';
-import { studioWiring } from '../command-line/start-up/index.ts';
+import { studioMastra } from '#command-line/start-up';
+import { studioWiring } from '#command-line/start-up';
 
 const NAMES = ['HOME', 'PATH', 'SPEC_FLOW_ROOT', 'SPEC_VAULT_KEY'] as const;
 const saved = Object.fromEntries(NAMES.map((name) => [name, process.env[name]]));

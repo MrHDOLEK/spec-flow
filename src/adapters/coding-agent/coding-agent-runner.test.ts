@@ -1,10 +1,10 @@
 import { chmodSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { agentRunnerContract, type CheckSituation } from '../../core/process-engine/io/agent-runner.contract.ts';
-import { RecordingTurnHost, type TurnScript } from '../../core/process-engine/io/agent-runner.fixture.ts';
-import type { TurnRequest } from '../../core/process-engine/io/index.ts';
-import type { CallVerdict, SessionStart, ToolCallKind } from '../../core/process-engine/values/index.ts';
+import { agentRunnerContract, type CheckSituation } from '#engine/io/agent-runner.contract.ts';
+import { RecordingTurnHost, type TurnScript } from '#engine/io/agent-runner.fixture.ts';
+import type { TurnRequest } from '#engine/io';
+import type { CallVerdict, SessionStart, ToolCallKind } from '#engine/values';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import type { ActorProcesses } from './actor-processes.ts';
 import { type StubbedRunner, stubbedRunner, workFolder } from './coding-agent-runner.fixture.ts';

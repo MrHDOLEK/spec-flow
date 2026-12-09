@@ -2,8 +2,8 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
-import type { CallFactsReader, CallJudge } from '../../processes/spec-flow/values/index.ts';
-import type { Environment } from '../../lib/child-environment/index.ts';
+import type { CallFactsReader, CallJudge } from '#processes/spec-flow/values';
+import type { Environment } from '#lib/child-environment';
 import { RUN_SIDE_COMMANDS } from './agent-tool-rules.ts';
 
 export const NO_HOOKS = '/dev/null';

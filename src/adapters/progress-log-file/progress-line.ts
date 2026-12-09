@@ -1,5 +1,5 @@
-import { localTime } from '../../lib/clock/index.ts';
-import { oneLine, type ProgressEvent, shortText } from '../../core/process-engine/values/index.ts';
+import { localTime } from '#lib/clock';
+import { oneLine, type ProgressEvent, shortText } from '#engine/values';
 
 const SHORT_KINDS = ['tool: ', 'text: ', 'result: '];
 

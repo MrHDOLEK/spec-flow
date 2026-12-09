@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { type DocumentCommands, type Documents, withoutTrailingNewlines } from '../../core/process-engine/io/index.ts';
+import { type DocumentCommands, type Documents, withoutTrailingNewlines } from '#engine/io';
 
 export class VaultFailure extends Error {}
 

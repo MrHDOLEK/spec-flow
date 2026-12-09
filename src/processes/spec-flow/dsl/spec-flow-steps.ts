@@ -1,5 +1,5 @@
-import { agentStep, checkedSequence, decidedLoop, humanGate, parallel, secondOpinion, task } from '../../../core/process-engine/dsl/index.ts';
-import type { PlanNode } from '../../../core/process-engine/planning/index.ts';
+import { agentStep, checkedSequence, decidedLoop, humanGate, parallel, secondOpinion, task } from '#engine/dsl';
+import type { PlanNode } from '#engine/planning';
 import { CLOSE_STEP_ITEMS } from '../operators/index.ts';
 import {
   type Actor,

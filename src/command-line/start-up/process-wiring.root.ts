@@ -5,24 +5,24 @@ import { type FlowParts, processVaultCommands, vaultFlowParts } from './spec-flo
 import { installHangup } from './process-signals.ts';
 import { specFlowKeyedParts } from './keyed-parts.ts';
 import type { HostedMastra } from './spec-run-workflow.ts';
-import { HistorySliceWorktrees, runHangup, type RunStore, runStatePlaces, runStoreOf } from '../../processes/spec-flow/api/index.ts';
-import type { HumanChannel, MeterSink, ProgressSink } from '../../core/process-engine/api/index.ts';
-import type { HangupDecided, HangupExit } from '../../core/process-engine/runtime/index.ts';
-import type { SecretRedactor } from '../../lib/secret-redaction/index.ts';
-import { systemTextClock } from '../../lib/clock/index.ts';
-import { INSTALL_ROOT } from '../../lib/install-root/index.ts';
+import { HistorySliceWorktrees, runHangup, type RunStore, runStatePlaces, runStoreOf } from '#processes/spec-flow/api';
+import type { HumanChannel, MeterSink, ProgressSink } from '#engine/api';
+import type { HangupDecided, HangupExit } from '#engine/runtime';
+import type { SecretRedactor } from '#lib/secret-redaction';
+import { systemTextClock } from '#lib/clock';
+import { INSTALL_ROOT } from '#lib/install-root';
 import { notesPlace, runLaunchPolicy } from './run-launch-policy.ts';
 import { turnRunners } from './turn-runners.ts';
 import type { LocalOpenedRun, LocalWiring } from './local-run-wiring.ts';
 import { type WiringAdapters, wiringAdapters } from './wiring-adapters.ts';
 import { homeOf } from './home-folder.ts';
 
-type RunConfiguration = import('../../adapters/settings-files/index.ts').RunConfiguration;
-type SecretSource = import('../../adapters/secret-store/index.ts').SecretSource;
-type ContextLimitPlace = import('../../adapters/coding-agent/index.ts').ContextLimitPlace;
-type ProgressRows = import('../../adapters/progress-log-file/index.ts').ProgressRows;
-type DatabaseExecutionStores = import('../../adapters/execution-store-database/index.ts').DatabaseExecutionStores;
-type CollectorExporter = import('../../bridges/trace-export/index.ts').CollectorExporter;
+type RunConfiguration = import('#adapters/settings-files').RunConfiguration;
+type SecretSource = import('#adapters/secret-store').SecretSource;
+type ContextLimitPlace = import('#adapters/coding-agent').ContextLimitPlace;
+type ProgressRows = import('#adapters/progress-log-file').ProgressRows;
+type DatabaseExecutionStores = import('#adapters/execution-store-database').DatabaseExecutionStores;
+type CollectorExporter = import('#bridges/trace-export').CollectorExporter;
 
 export class StaleLines {
   readonly #fallback: (line: string) => void;
@@ -115,8 +115,8 @@ function contextLimitPlace(configuration: RunConfiguration, stateFolder: string,
 }
 
 export async function runTerminal(redactor: SecretRedactor): Promise<HumanChannel> {
-  const { terminalLineChannel, terminalView, ViewChannel } = await import('../../bridges/terminal-view/index.ts');
-  const { lineOrigin } = await import('../../adapters/progress-log-file/index.ts');
+  const { terminalLineChannel, terminalView, ViewChannel } = await import('#bridges/terminal-view');
+  const { lineOrigin } = await import('#adapters/progress-log-file');
   return process.stdin.isTTY && process.stdout.isTTY ? new ViewChannel({ view: terminalView({ promptLine: true, redactor, lineOrigin }) }) : terminalLineChannel(redactor);
 }
 
@@ -239,7 +239,7 @@ export async function processHangupWiring(options: Omit<WiringOptions, 'hangupEx
   };
   const hangupExit: HangupExit = (code) => {
     wired?.terminal.close();
-    exitAfterTelemetry ??= import('../../bridges/workflow-host/index.ts').then(({ exitAfterShutdown }) => exitAfterShutdown(() => place.mastra(), (exitCode) => place.exit(exitCode)));
+    exitAfterTelemetry ??= import('#bridges/workflow-host').then(({ exitAfterShutdown }) => exitAfterShutdown(() => place.mastra(), (exitCode) => place.exit(exitCode)));
     exitAfterTelemetry.then((exit) => exit(code)).catch(() => place.exit(code));
   };
   return {

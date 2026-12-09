@@ -3,20 +3,20 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { main, type CliDeps } from '../cli.ts';
-import { notePath } from '../processes/spec-flow/values/index.ts';
-import { type FlowParts, processWiring, StaleLines } from '../command-line/start-up/index.ts';
+import { notePath } from '#processes/spec-flow/values';
+import { type FlowParts, processWiring, StaleLines } from '#command-line/start-up';
 import { ScriptedTerminal } from './actor-script.fixture.ts';
 import { Mastra } from '@mastra/core';
-import { useHost, workflowResult } from '../bridges/workflow-host/index.ts';
-import { localRunHost } from '../command-line/start-up/index.ts';
-import { specRunWorkflows } from '../command-line/start-up/index.ts';
-import { folderVault } from '../adapters/notes-folder/folder-vault.fixture.ts';
-import type { DocumentCommands } from '../core/process-engine/io/index.ts';
+import { useHost, workflowResult } from '#bridges/workflow-host';
+import { localRunHost } from '#command-line/start-up';
+import { specRunWorkflows } from '#command-line/start-up';
+import { folderVault } from '#adapters/notes-folder/folder-vault.fixture.ts';
+import type { DocumentCommands } from '#engine/io';
 import { type ToolScript, toolLaunch } from './tool-launch.fixture.ts';
-import { processObjects, vaultFlowParts } from '../command-line/start-up/index.ts';
-import { SecretRedactor } from '../lib/secret-redaction/index.ts';
+import { processObjects, vaultFlowParts } from '#command-line/start-up';
+import { SecretRedactor } from '#lib/secret-redaction';
 import { launchedRunners } from './launched-runners.fixture.ts';
-import type { LaunchStep } from '../command-line/start-up/index.ts';
+import type { LaunchStep } from '#command-line/start-up';
 
 const { specRun } = await specRunWorkflows();
 

@@ -1,4 +1,4 @@
-import { type ContextMeter, meterTokens, nestedAgentCall } from '../../core/process-engine/operators/index.ts';
+import { type ContextMeter, meterTokens, nestedAgentCall } from '#engine/operators';
 import type { StreamEvent } from './actor-stream.ts';
 
 const COMPACT_BOUNDARY = 'compact_boundary';

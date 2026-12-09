@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
-import type { Environment } from '../../lib/child-environment/index.ts';
-import { installPath } from '../../lib/install-root/index.ts';
+import type { Environment } from '#lib/child-environment';
+import { installPath } from '#lib/install-root';
 
 export type StepPlace = { specId: string; actor: string; slice?: string; step: string };
 

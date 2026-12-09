@@ -2,13 +2,13 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { filesUnder } from '../../adapters/notes-folder/index.ts';
+import { filesUnder } from '#adapters/notes-folder';
 import { main } from '../../cli.ts';
 import type { CliDeps } from './cli-command.ts';
 import { command as vaultCommand, notesChangeRefusal } from './vault.ts';
-import { memoryRunStore } from '../../processes/spec-flow/storage/run-store.fixture.ts';
+import { memoryRunStore } from '#processes/spec-flow/storage/run-store.fixture.ts';
 import { freshSnapshot } from '../../run-continuity/run-snapshots.fixture.ts';
-import type { RunStore } from '../../processes/spec-flow/storage/index.ts';
+import type { RunStore } from '#processes/spec-flow/storage';
 import { standInClaims } from '../../run-continuity/run-claims.fixture.ts';
 
 const roots: string[] = [];

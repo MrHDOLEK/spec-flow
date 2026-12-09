@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { Environment } from '../../lib/child-environment/index.ts';
+import type { Environment } from '#lib/child-environment';
 
 const OBSIDIAN_DOCUMENTS = ['Library', 'Mobile Documents', 'iCloud~md~obsidian', 'Documents'];
 const VAULT_FOLDER_NAME = 'SPEC_VAULT_DIR';

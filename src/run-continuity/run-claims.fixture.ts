@@ -1,4 +1,4 @@
-import { type ClaimObjects, processObjects, type RunClaims, runClaims } from '../command-line/start-up/index.ts';
+import { type ClaimObjects, processObjects, type RunClaims, runClaims } from '#command-line/start-up';
 
 export function standInObjects(): ClaimObjects {
   return processObjects();

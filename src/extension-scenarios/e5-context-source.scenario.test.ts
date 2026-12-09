@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { checkedDefinition, type KeyedParts, partKeysOf } from '../core/process-engine/api/index.ts';
-import { contextFrom } from '../core/process-engine/dsl/index.ts';
-import type { StepContextSource } from '../core/process-engine/io/index.ts';
+import { checkedDefinition, type KeyedParts, partKeysOf } from '#engine/api';
+import { contextFrom } from '#engine/dsl';
+import type { StepContextSource } from '#engine/io';
 import { fakeFlowRecord } from '../run-continuity/flow-record.fixture.ts';
-import { specFlow } from '../processes/spec-flow/dsl/index.ts';
-import { ACTORS, LOOP_BRANCH, loopBranchName, SPEC_KIT } from '../processes/spec-flow/values/index.ts';
+import { specFlow } from '#processes/spec-flow/dsl';
+import { ACTORS, LOOP_BRANCH, loopBranchName, SPEC_KIT } from '#processes/spec-flow/values';
 import { type LegacyEngine, legacyEngine, type SpecFlowCopy } from '../run-continuity/legacy-engine.fixture.ts';
 import { freshSnapshot } from '../run-continuity/run-snapshots.fixture.ts';
 

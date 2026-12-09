@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { DuckDBStore } from '@mastra/duckdb';
 import { LibSQLStore } from '@mastra/libsql';
 import { describe, expect, it, onTestFinished } from 'vitest';
-import { statePlaces } from '../../core/process-engine/values/index.ts';
+import { statePlaces } from '#engine/values';
 import { preparedStateFolder } from './index.ts';
 
 const NAMES = { folder: 'tool-state', store: 'tool.db' };

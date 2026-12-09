@@ -3,11 +3,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { DocumentsBackend } from '../../core/process-engine/io/index.ts';
+import type { DocumentsBackend } from '#engine/io';
 import { specFlowPorts, flowOnBackend } from './index.ts';
-import { folderBackend, TRASH_FOLDER } from '../../adapters/notes-folder/index.ts';
-import { noteLockPath, type NoteLockPlace } from '../../adapters/note-write-lock/index.ts';
-import { installPath } from '../../lib/install-root/index.ts';
+import { folderBackend, TRASH_FOLDER } from '#adapters/notes-folder';
+import { noteLockPath, type NoteLockPlace } from '#adapters/note-write-lock';
+import { installPath } from '#lib/install-root';
 
 const NOTE = 'Tickets/ZZ-1-a/04-developer.md';
 const FOLDER_VAULT = installPath('src', 'adapters', 'notes-folder', 'folder-vault.ts');

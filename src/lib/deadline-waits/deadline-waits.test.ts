@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Clock, ManualClock } from '../clock/index.ts';
+import { type Clock, ManualClock } from '#lib/clock';
 import { DeadlineWaits, type WaitEnd } from './index.ts';
 
 type Item = { readonly label: string };

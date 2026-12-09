@@ -1,10 +1,10 @@
-import { type Redactor, SecretRedactor } from '../../lib/secret-redaction/index.ts';
+import { type Redactor, SecretRedactor } from '#lib/secret-redaction';
 import { EXIT } from '../views/index.ts';
 import { homeOf } from './home-folder.ts';
 import { SERVER_PATHS } from './run-server.root.ts';
 
 function runServerClient() {
-  return import('../../adapters/run-server-client/index.ts');
+  return import('#adapters/run-server-client');
 }
 
 type RunServerClient = Awaited<ReturnType<typeof runServerClient>>;
@@ -21,8 +21,8 @@ export type ViewChoice = (redactor: Redactor) => Promise<ViewFactory>;
 
 export async function attachToServer(place: AttachPlace, parts: AttachParts, view: ViewChoice): Promise<number> {
   const home = homeOf(parts.env);
-  const { loadConfiguration } = await import('../../adapters/settings-files/index.ts');
-  const { configuredSecretSource } = await import('../../adapters/secret-store/index.ts');
+  const { loadConfiguration } = await import('#adapters/settings-files');
+  const { configuredSecretSource } = await import('#adapters/secret-store');
   const { attachRun, RunClient, SERVE_TOKEN_NAME, ServerRefused, serverUrl } = await runServerClient();
   const { configuration } = loadConfiguration({ home, cwd: parts.cwd, env: parts.env });
   const url = place.url ?? serverUrl(configuration.serve.host, configuration.serve.port);

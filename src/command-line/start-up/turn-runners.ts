@@ -1,10 +1,10 @@
-import type { AgentRunner, Runner } from '../../core/process-engine/api/index.ts';
-import type { ActorStep, TurnLaunch as RunTurnLaunch, TurnRunners as SpecTurnRunners } from '../../processes/spec-flow/api/index.ts';
+import type { AgentRunner, Runner } from '#engine/api';
+import type { ActorStep, TurnLaunch as RunTurnLaunch, TurnRunners as SpecTurnRunners } from '#processes/spec-flow/api';
 import type { WiringAdapters } from './wiring-adapters.ts';
 
-type LaunchTracing = import('../../adapters/coding-agent/index.ts').RunObservation['tracingContext'];
+type LaunchTracing = import('#adapters/coding-agent').RunObservation['tracingContext'];
 
-export type LaunchRun = import('../../adapters/coding-agent/index.ts').CodingAgentRun & import('../../adapters/model-agent/index.ts').ModelAgentRun;
+export type LaunchRun = import('#adapters/coding-agent').CodingAgentRun & import('#adapters/model-agent').ModelAgentRun;
 
 export type LaunchStep = ActorStep<LaunchTracing>;
 

@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import type { GitCommands } from '../../lib/git-commands/index.ts';
-import { NodeTextFiles } from '../../lib/text-files/index.ts';
-import { alignFileTables } from '../../processes/spec-flow/io/index.ts';
-import { FlowFailure, type RepoPlace } from '../../processes/spec-flow/values/index.ts';
+import type { GitCommands } from '#lib/git-commands';
+import { NodeTextFiles } from '#lib/text-files';
+import { alignFileTables } from '#processes/spec-flow/io';
+import { FlowFailure, type RepoPlace } from '#processes/spec-flow/values';
 import { branchTagOf, gitAnswer } from './repo-place.ts';
 
 export async function inLinkedWorktree(git: GitCommands, repo: string): Promise<boolean> {

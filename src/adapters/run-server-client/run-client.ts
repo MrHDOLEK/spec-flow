@@ -1,6 +1,6 @@
-import { type AnswerResult, LINE_TAKEN, type StartRequestBody, type PromptAnswer, type ViewEvent } from '../../core/process-engine/values/index.ts';
-import type { ExecutionView, ExecutionViewFactory } from '../../core/process-engine/io/index.ts';
-import { isModeSwitchLine, withEngineKeys } from '../../processes/spec-flow/values/index.ts';
+import { type AnswerResult, LINE_TAKEN, type StartRequestBody, type PromptAnswer, type ViewEvent } from '#engine/values';
+import type { ExecutionView, ExecutionViewFactory } from '#engine/io';
+import { isModeSwitchLine, withEngineKeys } from '#processes/spec-flow/values';
 import { isLocalHost, notLocal, urlHost } from './local-hosts.ts';
 
 const EVENT_END = '\n\n';

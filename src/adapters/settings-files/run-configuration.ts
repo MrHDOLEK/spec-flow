@@ -1,14 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
-import type { Environment } from '../../lib/child-environment/index.ts';
-import { modeNamed } from '../../core/process-engine/rules/index.ts';
-import { PERMISSION_MODES } from '../../processes/spec-flow/io/index.ts';
-import type { AgentProfile } from '../../core/process-engine/values/index.ts';
-import { type ActorProfile, agentProfileOf } from '../../processes/spec-flow/values/index.ts';
+import type { Environment } from '#lib/child-environment';
+import { modeNamed } from '#engine/rules';
+import { PERMISSION_MODES } from '#processes/spec-flow/io';
+import type { AgentProfile } from '#engine/values';
+import { type ActorProfile, agentProfileOf } from '#processes/spec-flow/values';
 import type { ActorName, RunConfiguration } from './configuration-schema.ts';
 import { type EnvironmentValue, type MergedConfiguration, mergeLayers } from './layer-merge.ts';
 import { ConfigurationError, readLayer, type YamlLayer } from './yaml-layer.ts';
-import { INSTALL_ROOT, installPath } from '../../lib/install-root/index.ts';
+import { INSTALL_ROOT, installPath } from '#lib/install-root';
 
 export const DEFAULTS_FILE = installPath('config', 'defaults.yaml');
 export const TOOL_REPOSITORY = INSTALL_ROOT;

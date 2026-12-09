@@ -1,4 +1,4 @@
-import type { Clock } from '../../../lib/clock/index.ts';
+import type { Clock } from '#lib/clock';
 import type { AnswerResult, OpenPrompt, ProgressEvent, PromptAnswer, RemoteHumanChannel, AgentMeter, HostedRow, ViewEvent } from '../values/index.ts';
 import type { HumanChannel, ProgressSink } from '../io/index.ts';
 import type { EngineConfig } from './engine-config.ts';

@@ -1,6 +1,6 @@
-import { VAULT_KEY_NAME } from '../../processes/spec-flow/values/index.ts';
+import { VAULT_KEY_NAME } from '#processes/spec-flow/values';
 import type { SecretSource } from './secret-source.ts';
-import { installPath } from '../../lib/install-root/index.ts';
+import { installPath } from '#lib/install-root';
 
 export function keyFilePath(): string {
   return installPath('vault-key.env');

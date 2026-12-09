@@ -1,5 +1,5 @@
-import { parsedArguments } from '../../lib/command-help/index.ts';
-import { ACTOR_NAMES, type ActorName } from '../../processes/spec-flow/api/index.ts';
+import { parsedArguments } from '#lib/command-help';
+import { ACTOR_NAMES, type ActorName } from '#processes/spec-flow/api';
 import { type AccessList, accessList } from '../start-up/index.ts';
 import { type CliCommand, type CliCommandSpec, EXIT, UsageError } from './cli-command.ts';
 
