@@ -1,8 +1,8 @@
 ---
 id: SF-1
 title: Restructure spec-run into one process engine in Flow's boundaries
-step: qa
-status: blocked
+step: done
+status: doing
 mode: subagents
 auto: true
 branch: SF-1
@@ -10,7 +10,7 @@ repo: spec-flow
 vault: Tickets/SF-1-restructure-spec-run-into-one-process-engine-in-flow-s-boundaries
 created: 2026-12-07
 updated: 2026-12-09
-tags: [spec/SF-1, step/qa, branch/SF-1, status/blocked]
+tags: [spec/SF-1, step/done, branch/SF-1, status/doing]
 ---
 <!-- spec-card -->
 <!-- markdownlint-disable-file MD013 MD025 -->
@@ -315,3 +315,4 @@ commits change only the spec file.
 - 2026-12-09 15:09 — loop limit: developer reentries (final review: styl odpowiedzi agentow w base.md)
 - 2026-12-09 15:10 — owner: +1 powrót (Recommended)
 - 2026-12-09 15:45 — final review: waiting on the owner
+- 2026-12-09 15:57 — final review accepted: akceptuje
