@@ -7,9 +7,9 @@ A Mastra workflow drives the steps. Each actor runs in its own Claude Code proce
 its profile. The diagrams are [spec-flow-2-containers](docs/architecture/spec-flow-2-containers.drawio.svg) and
 [spec-run-3-components](docs/architecture/spec-run-3-components.drawio.svg).
 
-This page has three parts: [Set it up](#set-it-up), [Work with it](#work-with-it) and
-[Configure it](#configure-it). To change the code, read [AGENTS.md](AGENTS.md) first. It lists every rule of the code
-and the check that holds it. The decision records in [docs/ADR/](docs/ADR/) give the reasons, from
+This page has four parts: [Set it up](#set-it-up), [Work with it](#work-with-it), [Configure it](#configure-it)
+and [Checks on GitHub](#checks-on-github). To change the code, read [AGENTS.md](AGENTS.md) first. It lists every rule
+of the code and the check that holds it. The decision records in [docs/ADR/](docs/ADR/) give the reasons, from
 [ADR_0001](docs/ADR/ADR_0001.md) on.
 
 Terms:
@@ -38,6 +38,7 @@ The repository is one Node project:
 | `commit-guard/`    | the hook that refuses a change to a frozen check file without `AGENTS.md` or an ADR                 |
 | `actor-skills/`    | the skills every actor loads, which `apm.yml` installs                                              |
 | `docs/`            | the decision records, the C4 diagrams and the specs of this repository                              |
+| `.github/`         | the checks on GitHub and the Dependabot configuration                                               |
 
 ## Set it up
 
@@ -632,3 +633,29 @@ The two research profiles hold fewer keys, as [Run a research](#run-a-research) 
 | `SPEC_RUN_CLAUDE_PATH`                                                           | the Claude Code CLI the run starts                                               |
 | `SPEC_RUN_REPOSITORY`                                                            | the checkout that holds the tool. The launcher sets it                           |
 | `SPEC_RUN_ACTOR`                                                                 | set by the run in each actor process                                             |
+
+## Checks on GitHub
+
+The workflow `.github/workflows/verification.yml` runs on each pull request and on each push to `main`. Each job runs
+on Ubuntu in the Nix shell of `shell.nix`, after `npm ci`. A pull request shows each job as its own check:
+
+| Job            | Runs                                                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests`        | `npm test` without `src/import-guard/` and the isolation tests, then the isolation tests, `bin/launcher.test.sh` and `npm run studio:smoke` |
+| `architecture` | the tests of `src/import-guard/`, then `npm run lint` and `npm run typecheck`                                                               |
+| `linters`      | `npm run knip`, `markdownlint-cli2` and `vale`                                                                                              |
+
+The isolation tests in `src/adapters/model-agent/local-agent-isolation.test.ts` prove the local sandbox of the Mastra
+agent. On macOS they use seatbelt, which is part of the system. On Linux they use bubblewrap, and only bubblewrap comes
+from `shell.nix`.
+
+On Ubuntu 23.10 and later, bubblewrap also needs unprivileged user namespaces. The workflow switches them on with the
+setting `kernel.apparmor_restrict_unprivileged_userns=0`. Without them, the isolation tests fail on a Linux machine, and
+every shell call of the Mastra agent fails there. The other agent tests pass a stand-in sandbox.
+
+Dependabot reads `.github/dependabot.yml`. Each week it proposes new versions of the npm packages and of the actions.
+One pull request holds all minor and patch versions of one ecosystem. When GitHub reports a vulnerable package,
+Dependabot proposes a security update at once.
+
+The owner switches on the Dependabot alerts and the security updates once, on the GitHub page *Advanced Security* of
+the repository.

@@ -15,6 +15,7 @@ import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { answering, fakeRun, meteredObservation, step } from '#adapters/coding-agent/launch-run.fixture.ts';
 import { launchActor } from './model-launch.fixture.ts';
 import { BUILDERS_REFUSED } from './model-agent-launch.ts';
+import { unisolatedSandbox } from './unisolated-sandbox.fixture.ts';
 
 function linkedRoot(): string {
   const link = join(mkdtempSync(join(tmpdir(), 'spec-run-link-')), 'linked');
@@ -35,7 +36,7 @@ describe('launch', { timeout: PROCESS_TEST_MS }, () => {
     const profile: AgentProfile = { ...developerProfile(), name: 'researcher', runner: 'mastra-agent', toolServers: [], credentials: {} };
     const quiet = tool('quiet', 'Do nothing.', {}, async () => ({ content: [] }));
     const run = fakeRun('/Users/someone/.local/bin/claude', answering('deny'));
-    Object.assign(run, { policy: launchPolicy(place, () => profile), mastraAgent: { model: () => standIn.model, stateFolder: state }, actorServer: () => createSdkMcpServer({ name: FLOW_SERVER_NAME, tools: [quiet] }) });
+    Object.assign(run, { policy: launchPolicy(place, () => profile), mastraAgent: { model: () => standIn.model, stateFolder: state, localSandbox: unisolatedSandbox }, actorServer: () => createSdkMcpServer({ name: FLOW_SERVER_NAME, tools: [quiet] }) });
     const outcome = await launchActor(run, { owner: 'researcher', noteActor: 'researcher', role: 'actor', step: 'work', cwd: place.worktree, prompt: 'Note it.' });
     expect(outcome).toMatchObject({ kind: 'ended' });
     expect(run.lines.filter((line) => line.includes('permission asked') || line.includes('denied'))).toEqual([]);
@@ -57,7 +58,7 @@ describe('launch', { timeout: PROCESS_TEST_MS }, () => {
     Object.assign(run, {
       observation: metered.observation,
       policy: launchPolicy(place, () => profile),
-      mastraAgent: { model: () => standIn.model, stateFolder: join(place.home, 'state') },
+      mastraAgent: { model: () => standIn.model, stateFolder: join(place.home, 'state'), localSandbox: unisolatedSandbox },
       actorServer: () => createSdkMcpServer({ name: FLOW_SERVER_NAME, tools: [quiet] }),
     });
     try {

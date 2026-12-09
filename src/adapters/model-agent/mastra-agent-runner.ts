@@ -19,7 +19,7 @@ import { handOffApproval, handOffProcessor } from './mastra-hand-off.ts';
 import { ModelInputCheck, OutputRedaction, ToldWordsProcessor } from './agent-processors.ts';
 import { containerProbe, dockerAgentSandbox, dockerConnection, dockerProbeRefusal, type WorktreeProbe } from './docker-agent-sandbox.ts';
 import { type ListedServer, listedServerTools } from './listed-servers.ts';
-import { ACCEPTED_RISK_LINE, type AgentPlaces, localAgentSandbox, localWriteDenies } from './local-agent-sandbox.ts';
+import { ACCEPTED_RISK_LINE, type AgentPlaces, type LocalSandboxChoice, localAgentSandbox, localWriteDenies } from './local-agent-sandbox.ts';
 import { configuredRemotes, globalHooksPath, type RunSideGit, recordedGitDir, runSideRefusal, runSideTools } from './run-side-git.ts';
 
 export const STATE_FOLDER = ['.local', 'state', 'spec-run'];
@@ -38,6 +38,7 @@ export type MastraAgentHost = {
   dockerHost?: string | undefined;
   probe?: WorktreeProbe | undefined;
   browserProfile?: string | undefined;
+  localSandbox?: ((places: AgentPlaces, env: Environment) => LocalSandboxChoice) | undefined;
 };
 
 export interface AgentRun extends PermissionGateRun {
@@ -102,7 +103,7 @@ function agentPlaces(launch: MastraAgentLaunch, step: TurnStep): AgentPlaces {
 
 async function sandboxed(launch: MastraAgentLaunch, step: TurnStep, places: AgentPlaces): Promise<Sandboxed | { refused: string }> {
   if (step.profile.sandbox.kind === 'local') {
-    const local = localAgentSandbox(places, launch.env);
+    const local = (launch.host.localSandbox ?? localAgentSandbox)(places, launch.env);
     if (local.readsHostFiles) await launch.run.noteLog(step.stage, ACCEPTED_RISK_LINE);
     return { sandbox: local.sandbox, writeDenies: local.writeDenies, allowedPaths: [places.tmp], close: async () => {} };
   }

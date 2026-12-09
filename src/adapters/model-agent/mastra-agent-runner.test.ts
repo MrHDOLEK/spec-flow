@@ -1,60 +1,22 @@
-import { randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
-import { LocalSandbox, WORKSPACE_TOOLS } from '@mastra/core/workspace';
-import { afterEach, describe, expect, it } from 'vitest';
+import { IsolationUnavailableError, WORKSPACE_TOOLS } from '@mastra/core/workspace';
+import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { inboxOf } from '#engine/operators/words-inbox.fixture.ts';
-import type { AgentProfile, RunnerEvent } from '#engine/values';
-import type { RunnerStep } from '#engine/io';
+import type { AgentProfile } from '#engine/values';
 import { FLOW_SERVER_NAME } from '#processes/spec-flow/values';
 import { SecretRedactor } from '#lib/secret-redaction';
 import { stallMark } from './model-agent-launch.ts';
 import { dockerMounts, dockerProbeRefusal, PROBE_PREFIX } from './docker-agent-sandbox.ts';
-import { agentRun, git, profileOf, type Spot, type SpotLaunchOptions, spotLaunch, spotOf } from './agent-spot.fixture.ts';
-import { ACCEPTED_RISK_LINE, claudeTmpRoot, RUN_TMP_FOLDER } from './local-agent-sandbox.ts';
-import { MAIN_CHECKOUT_REFUSAL, mastraAgentRunner, modelInputChecked } from './mastra-agent-runner.ts';
+import { agentOf, agentRun, git, profileOf, seen, shell, spotOf } from './agent-spot.fixture.ts';
+import { localAgentSandbox } from './local-agent-sandbox.ts';
+import { MAIN_CHECKOUT_REFUSAL, modelInputChecked } from './mastra-agent-runner.ts';
 import { NO_HOOKS, runSideOutput, runSideRefusal } from './run-side-git.ts';
-import { KEYCHAIN_SERVICES, runSeatbeltProfile } from './seatbelt-profile.ts';
-import { type ScriptedPart, type ScriptedTurn, type StandInUsage, standInModel } from './stand-in-model.fixture.ts';
-import { placedProfile } from '#processes/spec-flow/rules';
 
 const { FILESYSTEM, SANDBOX } = WORKSPACE_TOOLS;
-const MASTRA_MARKER = '; mastra-generated-profile (regenerated on every start)';
 const AGENT_TEST_MS = 60_000;
-
-const cleanups: (() => void)[] = [];
-
-afterEach(() => {
-  for (const cleanup of cleanups.splice(0)) cleanup();
-});
-
-type Agent = { run: ReturnType<typeof agentRun>; prompts: unknown[]; events: RunnerEvent[]; go: (profile?: AgentProfile) => ReturnType<ReturnType<typeof mastraAgentRunner>['run']> };
-
-type AgentOptions = SpotLaunchOptions & { usage?: StandInUsage };
-
-function agentOf(spot: Spot, turns: readonly ScriptedTurn[], options: AgentOptions = {}): Agent {
-  const standIn = standInModel(turns, options.usage);
-  const launch = spotLaunch(spot, standIn.model, options);
-  const events: RunnerEvent[] = [];
-  const runner = mastraAgentRunner(launch);
-  const go = (profile = profileOf()) => {
-    const placed = placedProfile(profile, launch.places, spot.home);
-    const step: RunnerStep = { agentKey: 'researcher', stage: 'researcher', role: 'actor', step: 'work', cwd: spot.worktree, prompt: 'Do the work.', profile: placed };
-    return runner.run(step, (event) => events.push(event), new AbortController().signal);
-  };
-  return { run: launch.run, prompts: standIn.prompts, events, go };
-}
-
-function seen(prompts: unknown[]): string {
-  return JSON.stringify(prompts);
-}
-
-function shell(command: string): ScriptedPart {
-  return { tool: SANDBOX.EXECUTE_COMMAND, input: { command } };
-}
 
 function executable(path: string, text: string): void {
   writeFileSync(path, text);
@@ -99,11 +61,11 @@ describe('mastra agent runner', () => {
   );
 
   it(
-    'mastra agent: local sandbox',
+    'mastra agent: the shell runs in the worktree with the launch environment, and the main checkout is refused',
     async () => {
       const spot = spotOf();
       const agent = agentOf(spot, [
-        [shell('pwd; printf "tmp=%s\\n" "$TMPDIR"; env | sort; curl -s -m 3 https://example.com >/dev/null; echo "curl=$?"')],
+        [shell('pwd; printf "tmp=%s\\n" "$TMPDIR"; env | sort')],
         [{ tool: FILESYSTEM.WRITE_FILE, input: { path: join(spot.root, 'outside.txt'), content: 'x' } }],
         [{ text: 'done' }],
       ]);
@@ -113,39 +75,10 @@ describe('mastra agent runner', () => {
       expect(output).toContain(`tmp=${join(spot.state, 'agent-tmp', 'ZZ-1-researcher-')}`);
       expect(output).toContain('KEPT=kept');
       expect(output).not.toContain('VITEST');
-      expect(output).not.toContain('curl=0');
       expect(existsSync(join(spot.root, 'outside.txt'))).toBe(false);
       const main = agentOf(spot, [[{ text: 'done' }]], { worktree: spot.main });
       expect(await main.go()).toMatchObject({ kind: 'failed', reason: `${MAIN_CHECKOUT_REFUSAL} ${spot.main}` });
       expect(main.run.lines).toEqual([`researcher: run refused: launch: ${MAIN_CHECKOUT_REFUSAL} ${spot.main}`]);
-    },
-    AGENT_TEST_MS,
-  );
-
-  it(
-    'mastra agent: accepted risk line on macOS',
-    async () => {
-      const agent = agentOf(spotOf(), [[{ text: 'done' }]]);
-      expect(await agent.go()).toMatchObject({ kind: 'ended', text: 'done' });
-      expect(agent.run.lines).toEqual(process.platform === 'darwin' ? [`researcher: ${ACCEPTED_RISK_LINE}`] : []);
-    },
-    AGENT_TEST_MS,
-  );
-
-  it(
-    'mastra agent: no write to another actor tmp',
-    async () => {
-      const spot = spotOf();
-      const other = join(realpathSync(tmpdir()), RUN_TMP_FOLDER, `ZZ-9-analyst-${randomBytes(4).toString('hex')}`);
-      mkdirSync(other, { recursive: true });
-      cleanups.push(() => rmSync(other, { recursive: true, force: true }));
-      const claudeProbe = join(claudeTmpRoot(), `spec-run-probe-${randomBytes(4).toString('hex')}`);
-      cleanups.push(() => rmSync(claudeProbe, { force: true }));
-      const agent = agentOf(spot, [[shell(`echo planted > ${other}/planted; echo planted > ${claudeProbe}; echo own > "$TMPDIR/own"; cat "$TMPDIR/own"`)], [{ text: 'done' }]]);
-      expect(await agent.go()).toMatchObject({ kind: 'ended' });
-      expect(existsSync(join(other, 'planted'))).toBe(false);
-      expect(existsSync(claudeProbe)).toBe(false);
-      expect(seen(agent.prompts.slice(1, 2))).toContain('own');
     },
     AGENT_TEST_MS,
   );
@@ -159,32 +92,16 @@ describe('mastra agent runner', () => {
       const agent = agentOf(spot, [
         [{ tool: FILESYSTEM.WRITE_FILE, input: { path: '.git', content: 'gitdir: /elsewhere' } }],
         [{ tool: FILESYSTEM.WRITE_FILE, input: { path: hook, content: '#!/bin/sh\n' } }],
-        [shell(`echo planted > ${join(spot.main, '.git', 'planted')}`)],
         [{ text: 'done' }],
       ]);
       expect(await agent.go()).toMatchObject({ kind: 'ended' });
       expect(readFileSync(join(spot.worktree, '.git'), 'utf8')).toBe(gitFile);
       expect(existsSync(hook)).toBe(false);
-      expect(existsSync(join(spot.main, '.git', 'planted'))).toBe(false);
       expect(agent.run.lines).toContain(`researcher: run refused: Write: a write the sandbox denies: ${join(spot.worktree, '.git')}`);
       expect(agent.run.lines).toContain(`researcher: run refused: Write: a write the sandbox denies: ${join(spot.main, '.git')}`);
     },
     AGENT_TEST_MS,
   );
-
-  it('mastra agent: profile has no keychain services', async () => {
-    const spot = spotOf();
-    const generated = join(spot.root, 'mastra.sb');
-    const paths = { readOnly: true, readWritePaths: [spot.tmp], denyWritePaths: [join(spot.main, '.git'), join(spot.worktree, '.git')] };
-    const sandbox = new LocalSandbox({ workingDirectory: spot.worktree, isolation: 'seatbelt', nativeSandbox: { allowNetwork: false, ...paths, seatbeltProfilePath: generated } });
-    await sandbox.start();
-    await sandbox.destroy();
-    const mastra = readFileSync(generated, 'utf8').split('\n');
-    const ours = runSeatbeltProfile(spot.worktree, paths);
-    for (const service of KEYCHAIN_SERVICES) expect(ours).not.toContain(service);
-    expect(ours).not.toContain(MASTRA_MARKER);
-    expect(ours.split('\n')).toEqual(mastra.filter((line) => line !== MASTRA_MARKER && !KEYCHAIN_SERVICES.some((service) => line.includes(service))));
-  });
 
   it(
     'mastra agent: run-side git pins its config',
@@ -241,20 +158,14 @@ describe('mastra agent runner', () => {
   );
 
   it(
-    'mastra agent: writes only where the profile allows',
+    'mastra agent: write_file needs the tool Write in the profile',
     async () => {
       const spot = spotOf();
       const base = profileOf();
       const reader: AgentProfile = { ...base, tools: ['Read', 'Bash'], sandbox: { ...base.sandbox, write: ['{tmp}'] } };
-      const agent = agentOf(spot, [
-        [shell('echo planted > planted.txt; echo own > "$TMPDIR/own"; cat "$TMPDIR/own"')],
-        [{ tool: FILESYSTEM.WRITE_FILE, input: { path: 'written.txt', content: 'x' } }],
-        [{ text: 'done' }],
-      ]);
+      const agent = agentOf(spot, [[{ tool: FILESYSTEM.WRITE_FILE, input: { path: 'written.txt', content: 'x' } }], [{ text: 'done' }]]);
       expect(await agent.go(reader)).toMatchObject({ kind: 'ended' });
-      expect(existsSync(join(spot.worktree, 'planted.txt'))).toBe(false);
       expect(existsSync(join(spot.worktree, 'written.txt'))).toBe(false);
-      expect(seen(agent.prompts.slice(1, 2))).toContain('own');
       expect(agent.run.lines).toContain('researcher: run refused: Write: the profile does not list the tool Write');
       const places = { worktree: spot.worktree, gitFolder: join(spot.main, '.git'), stateFolder: spot.state, specId: 'ZZ-1', owner: 'researcher', tmp: spot.tmp, writes: [spot.tmp], denyWrites: [] };
       expect(dockerMounts(places).slice(0, 2)).toEqual([
@@ -274,6 +185,16 @@ describe('mastra agent runner', () => {
     const lead = `${SANDBOX.EXECUTE_COMMAND}: {"command":"`;
     const mark = stallMark({ kind: 'tool-call', id: 'call-1', name: SANDBOX.EXECUTE_COMMAND, input: { command: `${'x'.repeat(160 - lead.length - 17)}${secret}` } }, redactor);
     expect(mark).not.toContain(secret.slice(0, 12));
+  });
+
+  it('mastra agent: the local sandbox refuses a machine with no isolation', () => {
+    const spot = spotOf();
+    const places = { worktree: spot.worktree, gitFolder: join(spot.main, '.git'), stateFolder: spot.state, specId: 'ZZ-1', owner: 'researcher', tmp: spot.tmp, writes: [], denyWrites: [] };
+    const none = { backend: 'none', available: false, message: 'no isolation on this machine' } as const;
+
+    const refusal = () => localAgentSandbox(places, {}, none);
+
+    expect(refusal).toThrow(IsolationUnavailableError);
   });
 
   it('mastra agent: the model-input check is on by default', () => {

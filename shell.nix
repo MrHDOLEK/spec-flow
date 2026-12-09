@@ -15,5 +15,5 @@ pkgs.mkShell {
     pkgs.perl
     pkgs.markdownlint-cli2
     pkgs.vale
-  ];
+  ] ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.bubblewrap ];
 }

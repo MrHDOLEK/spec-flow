@@ -23,6 +23,7 @@ import {
   tickPostmortemAction,
 } from '#processes/spec-flow/io';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
+import { COMMIT_IDENTITY } from '#lib/git-commands/commit-identity.fixture.ts';
 
 const SPEC_TEXT =
   '---\nid: ZZ-1\ntitle: A test\nstep: developer\nstatus: doing\nbranch: main\nrepo: x\nupdated: 2000-01-01\ntags: []\n---\n<!-- spec-card -->\n\n## Log\n';
@@ -470,7 +471,7 @@ describe('record: the pull request', { timeout: PROCESS_TEST_MS }, () => {
   });
 
   function quietCommit(repo: string, message: string): void {
-    const answer = spawnSync('git', ['-C', repo, '-c', 'core.hooksPath=/dev/null', 'commit', '-q', '--allow-empty', '-m', message]);
+    const answer = spawnSync('git', ['-C', repo, '-c', 'core.hooksPath=/dev/null', 'commit', '-q', '--allow-empty', '-m', message], { env: { ...process.env, ...COMMIT_IDENTITY } });
     expect(answer.status).toBe(0);
   }
 

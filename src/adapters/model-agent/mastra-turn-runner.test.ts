@@ -18,6 +18,7 @@ import { ModelRunnerCheck, mastraTurnRunner } from './index.ts';
 import { type ScriptedPart, type ScriptedTurn, standInModel } from './stand-in-model.fixture.ts';
 import type { LaunchStep } from '#adapters/coding-agent/launch-run.fixture.ts';
 import { modelLaunchParts, type TurnLaunch } from './model-launch.fixture.ts';
+import { unisolatedSandbox } from './unisolated-sandbox.fixture.ts';
 import { stepProfile } from '#processes/spec-flow/rules';
 
 const AGENT_TEST_MS = 60_000;
@@ -68,7 +69,7 @@ function builtTurn(turns: readonly ScriptedTurn[]): BuiltTurn {
   const quiet = tool('quiet', 'Do nothing.', {}, async () => ({ content: [] }));
   Object.assign(run, {
     policy: launchPolicy(place, modelProfile),
-    mastraAgent: { model: () => standIn.model, stateFolder: join(place.home, 'state') },
+    mastraAgent: { model: () => standIn.model, stateFolder: join(place.home, 'state'), localSandbox: unisolatedSandbox },
     actorServer: () => createSdkMcpServer({ name: FLOW_SERVER_NAME, tools: [quiet] }),
   });
   const step: LaunchStep = { owner: OWNER, noteActor: OWNER, role: 'actor', step: 'work', cwd: place.worktree, prompt: 'Say done.' };

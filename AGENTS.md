@@ -320,6 +320,12 @@ stand-in model, each with the one launch body that production uses. For these tw
 over a host that defers each call, as the host of `SpecRunEngine` does. The runner's own rules then judge the call
 and ask the owner once. `CodingAgentRunner` takes the skills and the launch level of its options from the request. A fresh
 request starts a new session.
+
+`MastraAgentHost.localSandbox` and `ResearchChoices.localSandbox` take a stand-in sandbox, such as `unisolatedSandbox` of
+the adapter `model-agent`. Only tests pass them. So production always builds the real sandbox with `localAgentSandbox`,
+which refuses a machine with no seatbelt and no bubblewrap. No check refuses a production import of a fixture, so the
+reviewer holds this rule.
+
 The engine's `values` layer holds the one hand-off mark `handOffMarkOf` and the one refusal text `callRefusalText`.
 Check 11 refuses a runner word such as `claude`, `mastra` or `mcp` in an engine name, and no place exclusion skips the
 engine. So `AgentProfile` names its members `name`, `lane` and `toolServers`.
@@ -649,5 +655,6 @@ nix-shell --run "npm test -- -t '<name>'"
 nix-shell --run 'vale AGENTS.md README.md'
 ```
 
-`docs/specs/README.md` holds the full verification command. dependency-cruiser prints the warning
+`docs/specs/README.md` holds the full verification command. GitHub runs the same commands on each pull request, as
+*Checks on GitHub* in [README.md](README.md) lists. dependency-cruiser prints the warning
 `missing-tsc-transpiler` on each run until TypeScript 7.1. It still exits 0 on a clean tree.

@@ -13,6 +13,7 @@ import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { processObjects } from './process-objects.ts';
 import { runProcess } from './process-run.root.ts';
 import { processTable } from './process-table.ts';
+import { unisolatedSandbox } from '#adapters/model-agent/unisolated-sandbox.fixture.ts';
 
 type Note = { readonly key: string };
 
@@ -152,7 +153,7 @@ describe('runProcess', () => {
     const home = scratchHome();
     const missing = join(home, '.local', 'bin', 'claude');
 
-    const result = await runProcess('research', TOPIC, runPlace({ HOME: home }), processTable({ tmpRoot: join(home, 'tmp') }));
+    const result = await runProcess('research', TOPIC, runPlace({ HOME: home }), processTable({ tmpRoot: join(home, 'tmp'), localSandbox: unisolatedSandbox }));
 
     expect({ result, tables: await storedTables(home) }).toEqual({ result: { status: 'refused', message: expect.stringContaining(`claude at ${missing} did not start`) }, tables: [] });
   });
@@ -162,7 +163,7 @@ describe('runProcess', () => {
     mkdirSync(join(home, '.config', 'spec-run'), { recursive: true });
     writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), 'environment: [');
 
-    const result = await runProcess('research', '../outside', runPlace({ HOME: home }), processTable({ tmpRoot: join(home, 'tmp') }));
+    const result = await runProcess('research', '../outside', runPlace({ HOME: home }), processTable({ tmpRoot: join(home, 'tmp'), localSandbox: unisolatedSandbox }));
 
     expect({ result, tables: await storedTables(home) }).toEqual({ result: { status: 'refused', message: expect.stringContaining('not a research topic: ../outside') }, tables: [] });
   });
@@ -171,7 +172,7 @@ describe('runProcess', () => {
     const home = scratchHome();
     const env = standInComputer(home);
 
-    const result = await runProcess('research', TOPIC, runPlace(env), processTable({ tmpRoot: join(home, 'tmp') }));
+    const result = await runProcess('research', TOPIC, runPlace(env), processTable({ tmpRoot: join(home, 'tmp'), localSandbox: unisolatedSandbox }));
 
     expect({ result, tables: await storedTables(home) }).toEqual({
       result: { status: 'refused', message: 'refused: the model anthropic/claude-sonnet-5-5 of research.secondModel needs the key ANTHROPIC_API_KEY in the environment. Set ANTHROPIC_API_KEY and start the research again.' },
@@ -183,7 +184,7 @@ describe('runProcess', () => {
     const home = scratchHome();
     const env = { ...standInComputer(home, () => [], 'research:\n  secondModel:\n    model: openai/gpt-5\n'), ANTHROPIC_API_KEY: 'stand-in-key' };
 
-    const result = await runProcess('research', TOPIC, runPlace(env), processTable({ tmpRoot: join(home, 'tmp') }));
+    const result = await runProcess('research', TOPIC, runPlace(env), processTable({ tmpRoot: join(home, 'tmp'), localSandbox: unisolatedSandbox }));
 
     expect({ result, tables: await storedTables(home) }).toEqual({
       result: { status: 'refused', message: 'refused: the model openai/gpt-5 of research.secondModel needs the key OPENAI_API_KEY in the environment. Set OPENAI_API_KEY and start the research again.' },
@@ -194,7 +195,7 @@ describe('runProcess', () => {
   it('runProcess: the research row refuses before any turn and any row when a research profile names an account that accounts does not list', async () => {
     const home = scratchHome();
     const env = standInComputer(home, () => [], 'research:\n  researcher:\n    account: work\n');
-    const table = processTable({ tmpRoot: join(home, 'tmp'), model: () => standInModel([[{ text: 'accepted' }]]).model });
+    const table = processTable({ tmpRoot: join(home, 'tmp'), localSandbox: unisolatedSandbox, model: () => standInModel([[{ text: 'accepted' }]]).model });
 
     const result = await runProcess('research', TOPIC, runPlace(env), table);
 
@@ -208,7 +209,7 @@ describe('runProcess', () => {
     const home = scratchHome();
     const env = standInComputer(home, () => [], 'research:\n  researcher:\n    runner: mastra-agent\n');
 
-    const result = await runProcess('research', TOPIC, runPlace(env), processTable({ tmpRoot: join(home, 'tmp') }));
+    const result = await runProcess('research', TOPIC, runPlace(env), processTable({ tmpRoot: join(home, 'tmp'), localSandbox: unisolatedSandbox }));
 
     expect({ result, tables: await storedTables(home) }).toEqual({
       result: { status: 'refused', message: 'refused: research.researcher runs on mastra-agent and names no model. Set research.researcher.model and start the research again.' },
@@ -220,7 +221,7 @@ describe('runProcess', () => {
     const home = scratchHome();
     const layer = 'research:\n  researcher:\n    runner: mastra-agent\n    model: anthropic/claude-sonnet-5-5\n';
     const env = { ...standInComputer(home, () => [], layer), ANTHROPIC_API_KEY: 'stand-in-key' };
-    const table = processTable({ tmpRoot: join(home, 'tmp'), browser: async () => 'Chrome executable not found' });
+    const table = processTable({ tmpRoot: join(home, 'tmp'), localSandbox: unisolatedSandbox, browser: async () => 'Chrome executable not found' });
 
     const result = await runProcess('research', TOPIC, runPlace(env), table);
 
@@ -237,7 +238,7 @@ describe('runProcess', () => {
     const home = scratchHome();
     const env = standInComputer(home, () => [], 'research:\n  secondModel:\n    model: claude-sonnet\n');
 
-    const result = await runProcess('research', TOPIC, runPlace(env), processTable({ tmpRoot: join(home, 'tmp') }));
+    const result = await runProcess('research', TOPIC, runPlace(env), processTable({ tmpRoot: join(home, 'tmp'), localSandbox: unisolatedSandbox }));
 
     expect({ result, tables: await storedTables(home) }).toEqual({
       result: { status: 'refused', message: 'refused: the model claude-sonnet of research.secondModel names no provider that the model agent knows. Name the model as provider/model.' },
@@ -249,7 +250,7 @@ describe('runProcess', () => {
     const home = scratchHome();
     const env = standInComputer(home, () => [], 'research:\n  secondModel:\n    runner: claude-code\n');
 
-    const result = await runProcess('research', TOPIC, runPlace(env), processTable({ tmpRoot: join(home, 'tmp') }));
+    const result = await runProcess('research', TOPIC, runPlace(env), processTable({ tmpRoot: join(home, 'tmp'), localSandbox: unisolatedSandbox }));
 
     expect({ result, tables: await storedTables(home) }).toEqual({
       result: {
@@ -270,6 +271,7 @@ describe('runProcess', () => {
       const launched: unknown[] = [];
       const table = processTable({
         tmpRoot: join(home, 'tmp'),
+        localSandbox: unisolatedSandbox,
         model: (profile) => {
           launched.push({ name: profile.name, account: profile.account, model: profile.model });
           return secondModel.model;
@@ -289,7 +291,7 @@ describe('runProcess', () => {
       const home = scratchHome();
       const workHome = join(home, 'work-home');
       const env = standInComputer(home, () => [], `accounts:\n  work:\n    home: ${workHome}\nresearch:\n  researcher:\n    account: work\n`);
-      const table = processTable({ tmpRoot: join(home, 'tmp'), model: () => standInModel([[{ text: 'accepted' }]]).model });
+      const table = processTable({ tmpRoot: join(home, 'tmp'), localSandbox: unisolatedSandbox, model: () => standInModel([[{ text: 'accepted' }]]).model });
 
       const result = await runProcess('research', TOPIC, runPlace(env), table);
 
@@ -316,6 +318,7 @@ describe('runProcess', () => {
       let browserChecks = 0;
       const table = processTable({
         tmpRoot: join(home, 'tmp'),
+        localSandbox: unisolatedSandbox,
         model: (profile) => {
           launched.push(profile.name);
           return toolsOffered(researcher, offered);
@@ -348,7 +351,7 @@ describe('runProcess', () => {
       const home = scratchHome();
       const env = standInComputer(home, (folder) => [hookedRead(folder, '/etc/hosts')]);
       const printed: string[] = [];
-      const table = processTable({ tmpRoot: join(home, 'tmp'), model: () => standInModel([[{ text: 'accepted' }]]).model });
+      const table = processTable({ tmpRoot: join(home, 'tmp'), localSandbox: unisolatedSandbox, model: () => standInModel([[{ text: 'accepted' }]]).model });
 
       const result = await runProcess('research', TOPIC, runPlace(env, (line) => printed.push(line)), table);
 
@@ -371,7 +374,7 @@ describe('runProcess', () => {
       const home = scratchHome();
       const foreign = join(home, 'foreign.git');
       const env = { ...standInComputer(home), GIT_DIR: foreign, GIT_WORK_TREE: home };
-      const table = processTable({ tmpRoot: join(home, 'tmp'), model: () => standInModel([[{ text: 'accepted' }]]).model });
+      const table = processTable({ tmpRoot: join(home, 'tmp'), localSandbox: unisolatedSandbox, model: () => standInModel([[{ text: 'accepted' }]]).model });
 
       const result = await runProcess('research', TOPIC, runPlace(env), table);
 
@@ -389,6 +392,7 @@ describe('runProcess', () => {
       let browserChecks = 0;
       const table = processTable({
         tmpRoot: join(home, 'tmp'),
+        localSandbox: unisolatedSandbox,
         model: () => secondModel.model,
         browser: async () => {
           browserChecks += 1;

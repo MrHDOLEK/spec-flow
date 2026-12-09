@@ -28,6 +28,7 @@ type BrowserStart = () => Promise<string | undefined>;
 export type ResearchChoices = {
   readonly tmpRoot?: string | undefined;
   readonly model?: NonNullable<MastraAgentHost['model']> | undefined;
+  readonly localSandbox?: NonNullable<MastraAgentHost['localSandbox']> | undefined;
   readonly browser?: BrowserStart | undefined;
 };
 
@@ -213,7 +214,12 @@ export function researchLaunch(place: ResearchLaunchPlace): ResearchLaunch {
     limits: configuration.limits,
     checkModelInput: configuration.secrets.checkModelInput,
     accounts,
-    mastraAgent: { stateFolder: entry.stateFolder, dockerHost: configuration.docker.host, ...(place.choices.model === undefined ? {} : { model: place.choices.model }) },
+    mastraAgent: {
+      stateFolder: entry.stateFolder,
+      dockerHost: configuration.docker.host,
+      ...(place.choices.model === undefined ? {} : { model: place.choices.model }),
+      ...(place.choices.localSandbox === undefined ? {} : { localSandbox: place.choices.localSandbox }),
+    },
     redactor: place.redactor,
     adapters,
   });

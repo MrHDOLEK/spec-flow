@@ -17,6 +17,7 @@ import { processObjects, vaultFlowParts } from '#command-line/start-up';
 import { SecretRedactor } from '#lib/secret-redaction';
 import { launchedRunners } from './launched-runners.fixture.ts';
 import type { LaunchStep } from '#command-line/start-up';
+import { COMMIT_IDENTITY } from '#lib/git-commands/commit-identity.fixture.ts';
 
 const { specRun } = await specRunWorkflows();
 
@@ -73,7 +74,7 @@ export function vaultScene(script?: ToolScript): VaultScene {
   quietGit(root, ['init', '-q', '-b', 'main', repo]);
   quietGit(repo, ['add', '-A']);
   quietGit(repo, ['commit', '-q', '-m', 'hook']);
-  const env: NodeJS.ProcessEnv = { HOME: home, SPEC_LOCK_DIR: join(root, 'locks'), SPEC_VAULT: 'Manager', PATH: process.env.PATH };
+  const env: NodeJS.ProcessEnv = { HOME: home, SPEC_LOCK_DIR: join(root, 'locks'), SPEC_VAULT: 'Manager', PATH: process.env.PATH, ...COMMIT_IDENTITY };
   const vaultWrites: string[] = [];
   const folder = folderVault(vault);
   const commands: DocumentCommands = {

@@ -52,8 +52,7 @@ export function agentTmpFolder(stateFolder: string, specId: string, owner: strin
   return mkdtempSync(join(privateFolder(join(stateFolder, AGENT_TMP_FOLDER)), `${specId}-${owner}-`));
 }
 
-export function localAgentSandbox(places: AgentPlaces, env: Environment): LocalSandboxChoice {
-  const detected = detectIsolation();
+export function localAgentSandbox(places: AgentPlaces, env: Environment, detected: ReturnType<typeof detectIsolation> = detectIsolation()): LocalSandboxChoice {
   if (detected.backend === 'none') throw new IsolationUnavailableError(detected.backend, detected.message);
   const writeDenies = localWriteDenies(places);
   const readWritePaths = [...new Set([places.tmp, ...places.writes])];

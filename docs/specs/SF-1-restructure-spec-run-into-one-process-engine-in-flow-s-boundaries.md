@@ -1,8 +1,8 @@
 ---
 id: SF-1
 title: Restructure spec-run into one process engine in Flow's boundaries
-step: qa
-status: blocked
+step: developer
+status: doing
 mode: subagents
 auto: true
 branch: SF-1
@@ -10,7 +10,7 @@ repo: spec-flow
 vault: Tickets/SF-1-restructure-spec-run-into-one-process-engine-in-flow-s-boundaries
 created: 2026-12-07
 updated: 2026-12-09
-tags: [spec/SF-1, step/qa, branch/SF-1, status/blocked]
+tags: [spec/SF-1, step/developer, branch/SF-1, status/doing]
 ---
 <!-- spec-card -->
 <!-- markdownlint-disable-file MD013 MD025 -->
@@ -171,6 +171,8 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
   on `mastra-agent` reads web sources (owner, 2026-12-09)
 - [x] final review: `package.json` declares `playwright-core` at the version that `@mastra/agent-browser` resolves,
   and a test holds the two equal (owner, 2026-12-09)
+- [x] final review: GitHub Actions runs the tests, the architecture checks and the linters on each pull request and
+  each push to `main`, and Dependabot scans the npm and Actions dependencies (owner, 2026-12-09)
 - [ ] later spec, made at close: a network guard for the agent browser that judges each connection (owner,
   2026-12-09: "zostaw * z lukami ale napisz zalazek specu do tego aby to w przyslosci zrobic")
   - Why: the route guard of the adapter `agent-browser` sees only routed requests. The accepted gaps in ADR_0005's
@@ -301,3 +303,4 @@ After the final review, it passed at bef5cd7 with 2079 tests and at 2b45bbc with
 - 2026-12-09 13:10 — final review: waiting on the owner
 - 2026-12-09 13:14 — final review: dodaj zaleznosc teraz
 - 2026-12-09 13:23 — final review: waiting on the owner
+- 2026-12-09 13:29 — final review: dodaj w github actions pipeline z testami i skan zaleznosci

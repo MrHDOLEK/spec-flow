@@ -9,6 +9,7 @@ import { ACTORS, notePath } from '#processes/spec-flow/values';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { ACTOR_NAMES, actorProfile, loadConfiguration } from '#adapters/settings-files';
 import { scriptedClaude } from './scripted-claude.fixture.ts';
+import { COMMIT_IDENTITY } from '#lib/git-commands/commit-identity.fixture.ts';
 
 const CLI = installPath('src', 'cli.ts');
 const TICKET = 'Tickets/ZZ-1-print-the-date';
@@ -46,7 +47,7 @@ function standInPlace(): StandInPlace {
   git(repo, ['commit', '-q', '-m', 'docs: hook']);
   const plugins = claudeHome(profilePlugins(home, repo).map((name) => ({ name, enabled: true })));
   folders.push(plugins);
-  const env = { HOME: home, PATH: process.env.PATH, SPEC_LOCK_DIR: join(root, 'locks'), SPEC_RUN_CLAUDE_HOME: plugins, SPEC_RUN_CLAUDE_PATH: scriptedClaude(join(root, 'bin')) };
+  const env = { HOME: home, PATH: process.env.PATH, SPEC_LOCK_DIR: join(root, 'locks'), SPEC_RUN_CLAUDE_HOME: plugins, SPEC_RUN_CLAUDE_PATH: scriptedClaude(join(root, 'bin')), ...COMMIT_IDENTITY };
   return { repo, notes, env };
 }
 

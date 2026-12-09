@@ -1,5 +1,5 @@
-import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { type SpawnSyncReturns, spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readlinkSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import type { GitCommands } from '#lib/git-commands';
 import { NodeTextFiles } from '#lib/text-files';
@@ -63,20 +63,55 @@ function parentOf(pid: number): number | undefined {
   return Number.isInteger(parent) && parent > 0 ? parent : undefined;
 }
 
-export function worktreeBusy(path: string): number[] {
+const LISTER = 'lsof';
+const PROCESS_FOLDERS = '/proc';
+const PROCESS_ID = /^\d+$/;
+
+type ProcessPlace = { readonly pid: number; readonly cwd: string };
+
+export type WorktreeUse = { readonly busy: readonly number[] } | { readonly refused: string };
+
+function listedPlaces(listed: string): ProcessPlace[] {
+  const places: ProcessPlace[] = [];
+  let pid = 0;
+  for (const line of listed.split('\n')) {
+    if (line.startsWith('p')) pid = Number(line.slice(1));
+    if (line.startsWith('n')) places.push({ pid, cwd: line.slice(1) });
+  }
+  return places;
+}
+
+function processNames(processFolders: string): string[] | undefined {
+  try {
+    return readdirSync(processFolders);
+  } catch {
+    return undefined;
+  }
+}
+
+function folderPlaces(processFolders: string): ProcessPlace[] | undefined {
+  return processNames(processFolders)
+    ?.filter((name) => PROCESS_ID.test(name))
+    .flatMap((name) => {
+      try {
+        return [{ pid: Number(name), cwd: readlinkSync(join(processFolders, name, 'cwd')) }];
+      } catch {
+        return [];
+      }
+    });
+}
+
+function listerWorked(listed: SpawnSyncReturns<string>): boolean {
+  return listed.error === undefined && listed.signal === null && (listed.status === 0 || (listed.stdout ?? '') !== '');
+}
+
+export function worktreeBusy(path: string, lister = LISTER, processFolders = PROCESS_FOLDERS): WorktreeUse {
+  const listed = spawnSync(lister, ['-d', 'cwd', '-Fpn'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const places = listerWorked(listed) ? listedPlaces(listed.stdout ?? '') : folderPlaces(processFolders);
+  if (places === undefined) return { refused: `worktree left: ${path}, because ${lister} does not work and ${processFolders} cannot be read, so no check shows whether a process uses it` };
   const keep = new Set<number>();
   for (let pid: number | undefined = process.pid; pid !== undefined && pid > 1; pid = parentOf(pid)) keep.add(pid);
-  const listed = spawnSync('lsof', ['-d', 'cwd', '-Fpn'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  const busy: number[] = [];
-  let pid = 0;
-  for (const line of (listed.stdout ?? '').split('\n')) {
-    if (line.startsWith('p')) pid = Number(line.slice(1));
-    if (line.startsWith('n')) {
-      const cwd = line.slice(1);
-      if ((cwd === path || cwd.startsWith(`${path}/`)) && !keep.has(pid)) busy.push(pid);
-    }
-  }
-  return busy;
+  return { busy: places.filter(({ pid, cwd }) => (cwd === path || cwd.startsWith(`${path}/`)) && !keep.has(pid)).map(({ pid }) => pid) };
 }
 
 export type WorktreeCloseAnswer = { closed: boolean; text: string; main?: string };
@@ -108,8 +143,9 @@ export async function worktreeClose(git: GitCommands, repo: string, branch: stri
   if ((await gitAnswer(git, path, ['status', '--porcelain'])).stdout) {
     return { closed: false, text: `worktree left: ${path} has uncommitted files` };
   }
-  const busy = worktreeBusy(path);
-  if (busy.length > 0) return { closed: false, text: `worktree left: ${path} is in use by ${busy.join(' ')}` };
+  const use = worktreeBusy(path);
+  if ('refused' in use) return { closed: false, text: use.refused };
+  if (use.busy.length > 0) return { closed: false, text: `worktree left: ${path} is in use by ${use.busy.join(' ')}` };
   const kept = await gitAnswer(git, path, ['ls-files', '--others', '--ignored', '--exclude-standard', '--', 'docs/specs', 'docs/ADR']);
   for (const file of kept.stdout.split('\n').filter(Boolean)) {
     mkdirSync(dirname(join(main, file)), { recursive: true });
