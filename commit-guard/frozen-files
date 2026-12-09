@@ -1,0 +1,21 @@
+biome.json
+.dependency-cruiser.mjs
+code-patterns/*.grit
+src/import-guard/**
+tsconfig.json
+knip.json
+.markdownlint-cli2.yaml
+vitest.config.ts
+package.json scripts
+.vale.ini
+vale-styles/**
+config/notes.markdownlint.yaml
+commit-check/commit-msg
+src/adapters/prompt-files/skill-paths.test.ts
+src/command-line/commands/command-metadata.test.ts
+src/command-line/commands/completion.test.ts
+src/mastra/studio-script.test.ts
+src/adapters/settings-files/configuration-schema.test.ts
+src/adapters/settings-files/profile-briefs.test.ts
+commit-guard/pre-commit
+commit-guard/frozen-files

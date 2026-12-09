@@ -1,13 +1,22 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { type CliDeps, EXIT, main, type Screens } from './cli.ts';
-import { screenOf } from './cli-help/terminal-screen.ts';
 import { PROCESS_TEST_MS } from './process-test-timeout.fixture.ts';
+import { installPath } from '#lib/install-root';
 
 const PLAIN: Screens = { out: { width: 80, colour: false }, err: { width: 80, colour: false } };
 const COLOURED: Screens = { out: { width: 80, colour: true }, err: { width: 80, colour: true } };
 const ESCAPE = '\u001b[';
+const COMMAND_FOLDER = installPath('src/command-line/commands');
+const COMMAND_FILE = /^([a-z][a-z-]*)\.ts$/;
+const COMMAND_EXPORT = /^export const command\b/m;
+
+function commandFiles(): string[] {
+  return readdirSync(COMMAND_FOLDER)
+    .map((file) => COMMAND_FILE.exec(file)?.[1])
+    .filter((name): name is string => name !== undefined && COMMAND_EXPORT.test(readFileSync(join(COMMAND_FOLDER, `${name}.ts`), 'utf8')));
+}
 
 async function ran(argv: string[], screens: Screens = PLAIN) {
   const out: string[] = [];
@@ -24,14 +33,19 @@ const TOP_HELP = `\
  Usage: spec-run <command> [options]
 
 ╭─ Run a spec ─────────────────────────────────────────────────────────────────╮
-│ new     Open a spec with its ticket folder and its card in Backlog.          │
-│ resume  Ask the open questions and permissions again, then go on.            │
-│ start   Run a spec from its next actor until a suspend or the end.           │
+│ abandon  End the open run of a spec, so that a new run can start.            │
+│ new      Open a spec with its ticket folder and its card in Backlog.         │
+│ resume   Ask the open questions and permissions again, then go on.           │
+│ start    Run a spec from its next actor until a suspend or the end.          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ Run a process ──────────────────────────────────────────────────────────────╮
+│ run  Run one execution of a process on a subject until its end.              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Inspect ────────────────────────────────────────────────────────────────────╮
-│ access  Show what one actor may read, write, reach and load.                 │
-│ status  Show the latest run of each spec, or of one.                         │
-│ watch   Follow the progress log of a spec.                                   │
+│ access   Show what one actor may read, write, reach and load.                │
+│ explain  Print the plan of a spec in three views.                            │
+│ status   Show the latest run of each spec, or of one.                        │
+│ watch    Follow the progress log of a spec.                                  │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Board and notes ────────────────────────────────────────────────────────────╮
 │ align  Pad the tables of Markdown files.                                     │
@@ -69,13 +83,23 @@ const START_HELP = `\
 │ *  <ID>  The spec ID, such as AG-9. [required]                               │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────╮
-│ --auto               Let the agents settle the questions in this run. Some   │
-│                      kinds of question still wait for you.                   │
-│ --noauto             Ask you every question in this run. Without --auto or   │
-│                      --noauto, the run keeps the auto of the spec.           │
-│ --server      <url>  Start the spec on a running serve at this URL, then     │
-│                      follow it as attach does.                               │
-│ --help    -h         Show this help and exit.                                │
+│ --auto                     Let the agents settle the questions in this run.  │
+│                            Some kinds of question still wait for you.        │
+│ --noauto                   Ask you every question in this run. Without       │
+│                            --auto or --noauto, the run keeps the auto of the │
+│                            spec.                                             │
+│ --autonomy        <name>   Choose the answer policy by name: auto, noauto or │
+│                            auto-until-architect. It excludes --auto and      │
+│                            --noauto.                                         │
+│ --archive                  At the close, copy the Spec Kit files into the    │
+│                            knowledge place, without asking.                  │
+│ --archive-to      <place>  As --archive, into another folder, named from the │
+│                            top of the notes.                                 │
+│ --noarchive                At the close, skip the Spec Kit archive, without  │
+│                            asking.                                           │
+│ --server          <url>    Start the spec on a running serve at this URL,    │
+│                            then follow it as attach does.                    │
+│ --help        -h           Show this help and exit.                          │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Examples ───────────────────────────────────────────────────────────────────╮
 │ spec-run start AG-9                                                          │
@@ -121,6 +145,14 @@ describe('cli help', { timeout: PROCESS_TEST_MS }, () => {
     }
   });
 
+  it('help lists every command', async () => {
+    const names = commandFiles();
+
+    const { out } = await ran(['--help']);
+
+    expect(names.filter((name) => !out.includes(`│ ${name} `))).toEqual([]);
+  });
+
   it('help: start --help, start -h and help start print the help of start', async () => {
     for (const argv of [['start', '--help'], ['start', 'ZZ-1', '-h'], ['help', 'start']]) {
       expect(await ran(argv)).toEqual({ code: EXIT.done, out: START_HELP, err: '' });
@@ -157,7 +189,7 @@ describe('cli help', { timeout: PROCESS_TEST_MS }, () => {
   });
 
   it('help: --version prints spec-run and Node with their versions', async () => {
-    const { version } = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'package.json'), 'utf8')) as { version: string };
+    const { version } = JSON.parse(readFileSync(installPath('package.json'), 'utf8')) as { version: string };
     expect(await ran(['--version'])).toEqual({ code: EXIT.done, out: `spec-run ${version}\nnode ${process.version}`, err: '' });
   });
 
@@ -167,13 +199,5 @@ describe('cli help', { timeout: PROCESS_TEST_MS }, () => {
     expect((await ran(['strat'], COLOURED)).err).toContain(`${ESCAPE}31m╭─ ${ESCAPE}39m`);
     expect((await ran([])).out).not.toContain(ESCAPE);
     expect((await ran(['strat'])).err).not.toContain(ESCAPE);
-  });
-
-  it('help: colour needs a TTY and no NO_COLOR, and FORCE_COLOR decides over both', () => {
-    expect(screenOf({ isTTY: true, columns: 120 }, {})).toEqual({ width: 120, colour: true });
-    expect(screenOf({ isTTY: false }, {})).toEqual({ width: 100, colour: false });
-    expect(screenOf({ isTTY: true }, { NO_COLOR: '1' }).colour).toBe(false);
-    expect(screenOf({ isTTY: false }, { FORCE_COLOR: '1' }).colour).toBe(true);
-    expect(screenOf({ isTTY: true }, { FORCE_COLOR: '0' }).colour).toBe(false);
   });
 });

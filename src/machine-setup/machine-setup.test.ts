@@ -1,23 +1,22 @@
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { findPackageJSON } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { REFERENCES_FOLDER } from '../actor-operations/brief-files.ts';
-import type { CliDeps } from '../cli/cli-command.ts';
-import { command as installCommand } from '../cli/install.ts';
-import { loadConfiguration } from '../run-configuration/run-configuration.ts';
-import { TOOL_APM_FOLDER } from './apm-install.ts';
+import { REFERENCES_FOLDER } from '#adapters/prompt-files';
+import { loadConfiguration } from '#adapters/settings-files';
 import { CODEX_SKILL_FOLDER, CODEX_COPY_MARKER } from './codex-skill.ts';
-import { sdkExpectedCliVersion } from '../actor-launch/cli-version.ts';
+import { sdkExpectedCliVersion, TOOL_APM_FOLDER } from '#adapters/coding-agent';
 import { type MachineContext, processMachineContext } from './machine-context.ts';
 import { installMachine } from './machine-setup.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
+import { INSTALL_ROOT } from '#lib/install-root';
 
-const REPOSITORY = join(import.meta.dirname, '..', '..');
+const REPOSITORY = INSTALL_ROOT;
 const NVMRC = readFileSync(join(REPOSITORY, '.nvmrc'), 'utf8').trim();
 const HERDR_SOURCE = join(REPOSITORY, 'config', 'herdr-template.md');
 
-type Stub = 'apm' | 'claude' | 'op' | 'rex' | 'hc' | 'curl';
+type Stub = 'apm' | 'claude' | 'op' | 'rex' | 'hc' | 'curl' | 'playwright-core';
 
 const VAULT_FILES = join(REPOSITORY, 'config', 'obsidian-vault');
 const VAULT_PLUGINS = JSON.parse(readFileSync(join(VAULT_FILES, 'plugins.json'), 'utf8')) as { id: string; release: string; version: string }[];
@@ -46,6 +45,12 @@ function stubScripts(folder: string, log: string): Record<Stub, string> {
     op: `#!/bin/sh\nprintf 'op %s\\n' "$*" >> ${log}\n`,
     rex: '#!/bin/sh\n',
     hc: '#!/bin/sh\n',
+    'playwright-core': [
+      '#!/bin/sh',
+      `printf 'playwright-core %s\\n' "$*" >> ${log}`,
+      `if [ "$2" = --dry-run ]; then printf '  Install location:    %s\\n' ${folder}/browsers/chromium ${folder}/browsers/headless-shell; exit 0; fi`,
+      `mkdir -p ${folder}/browsers/chromium ${folder}/browsers/headless-shell`,
+    ].join('\n'),
     curl: [
       '#!/bin/sh',
       `printf 'curl %s\\n' "$*" >> ${log}`,
@@ -73,6 +78,7 @@ function machine(stubs: Stub[], extra: Partial<MachineContext> = {}): Machine {
     repository: REPOSITORY,
     env: { HOME: home, PATH: `${bin}:/usr/bin:/bin` },
     nodeVersion: `v${NVMRC}`,
+    browserInstaller: join(bin, 'playwright-core'),
     managedSettingsPaths: [join(root, 'no-admin', 'managed-settings.json')],
     print: (line) => lines.push(line),
     ...extra,
@@ -99,6 +105,17 @@ function lineOf(lines: string[], part: string): string {
   return lines.find((line) => line.startsWith(`${part}: `)) ?? `${part}: no line`;
 }
 
+type Manifest = { version: string; dependencies?: Record<string, string> };
+
+function foundPath(path: string | undefined): string {
+  if (path === undefined) throw new Error('the package does not resolve; run npm ci');
+  return path;
+}
+
+function manifestAt(path: string | undefined): Manifest {
+  return JSON.parse(readFileSync(foundPath(path), 'utf8')) as Manifest;
+}
+
 describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
   it("machine setup: apm installs the tool's manifest into the run's own folder", () => {
     const box = machine(['apm']);
@@ -123,6 +140,50 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     expect(lineOf(box.lines, 'launcher')).toMatch(/^launcher: /);
   });
 
+  it('machine setup: browser installs Chromium with playwright-core of the repository and names where it lies', () => {
+    const box = machine(['playwright-core']);
+    const stubs = join(box.home, '..', 'stubs');
+
+    installMachine(box.context, { check: false });
+
+    expect({ calls: calls(box.log), line: lineOf(box.lines, 'browser') }).toEqual({
+      calls: ['playwright-core install --dry-run chromium', 'playwright-core install chromium', 'playwright-core install --dry-run chromium'],
+      line: `browser: installed in ${join(stubs, 'browsers', 'chromium')}`,
+    });
+  });
+
+  it('machine setup: browser under --check names the missing Chromium and installs nothing', () => {
+    const box = machine(['playwright-core']);
+
+    installMachine(box.context, { check: true });
+
+    expect({ calls: calls(box.log), line: lineOf(box.lines, 'browser') }).toEqual({
+      calls: ['playwright-core install --dry-run chromium'],
+      line: `browser: missing: ${join(box.home, '..', 'stubs', 'browsers', 'chromium')}`,
+    });
+  });
+
+  it('machine setup: browser with no playwright-core in the repository asks for npm ci', () => {
+    const box = machine([]);
+
+    installMachine(box.context, { check: false });
+
+    expect(lineOf(box.lines, 'browser')).toBe(`browser: no playwright-core at ${box.context.browserInstaller}; run npm ci, then spec-run install again`);
+  });
+
+  it('machine setup: browser installs with the playwright-core version that @mastra/agent-browser resolves', () => {
+    const repositoryManifest = join(REPOSITORY, 'package.json');
+    const agentBrowserManifest = foundPath(findPackageJSON('@mastra/agent-browser', repositoryManifest));
+    const declared = manifestAt(repositoryManifest).dependencies?.['playwright-core'];
+
+    const resolved = {
+      repository: manifestAt(findPackageJSON('playwright-core', repositoryManifest)).version,
+      agentBrowser: manifestAt(findPackageJSON('playwright-core', agentBrowserManifest)).version,
+    };
+
+    expect(resolved).toEqual({ repository: declared, agentBrowser: declared });
+  });
+
   it("machine setup: the manifest lists the repository's skills by path, and no plugin", () => {
     const manifest = readFileSync(join(REPOSITORY, 'apm.yml'), 'utf8');
     expect(manifest).toContain('path: ./actor-skills/writing-commits-and-prs');
@@ -138,7 +199,7 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     expect(tree(box.home)).toEqual(before);
     expect(calls(box.log).filter((line) => !line.includes(' mcp get '))).toEqual([]);
     const parts = box.lines.map((line) => line.split(':')[0]);
-    expect(parts).toEqual(['node', 'claude', 'configuration', 'secrets', 'notes', 'apm', 'launcher', 'mcp', 'herdr template', 'codex skill', 'managed settings', 'terminal hosts']);
+    expect(parts).toEqual(['node', 'claude', 'configuration', 'secrets', 'notes', 'apm', 'browser', 'launcher', 'mcp', 'herdr template', 'codex skill', 'managed settings', 'terminal hosts']);
     expect(lineOf(box.lines, 'configuration')).toBe(`configuration: missing: ${join(box.home, '.config', 'spec-run', 'config.yaml')}`);
   });
 
@@ -279,32 +340,13 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     expect(tree(join(box.home, '.claude'))).toEqual(before);
   });
 
-  it('machine setup: spec-run install --check prints each part, and exits 1 while a part is missing', async () => {
-    const box = machine([]);
-    const out: string[] = [];
-    const err: string[] = [];
-    const deps = { env: { ...box.context.env, SPEC_RUN_MANAGED_SETTINGS: join(box.home, 'none') }, cwd: box.home, print: (line: string) => out.push(line), warn: (line: string) => err.push(line) };
-    expect(await installCommand.run(['--check'], deps as unknown as CliDeps)).toBe(1);
-    expect(out.map((line) => line.split(':')[0])).toContain('configuration');
-    expect(existsSync(join(box.home, '.config'))).toBe(false);
-  });
-
-  it('machine setup: spec-run install is refused inside an actor', async () => {
-    const box = machine([]);
-    const err: string[] = [];
-    const deps = { env: { ...box.context.env, SPEC_RUN_ACTOR: 'developer' }, cwd: box.home, print: () => {}, warn: (line: string) => err.push(line) };
-    expect(await installCommand.run([], deps as unknown as CliDeps)).toBe(1);
-    expect(err).toEqual(['install: refused inside an actor (SPEC_RUN_ACTOR=developer)']);
-    expect(readdirSync(box.home)).toEqual([]);
-  });
-
   it('machine setup: a broken config.yaml fails its line, and --check still prints every part', () => {
     const box = machine([]);
     const file = join(box.home, '.config', 'spec-run', 'config.yaml');
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, 'secrets:\n  source: carrier-pigeon\n');
     expect(installMachine(box.context, { check: true })).toBe(false);
-    expect(box.lines).toHaveLength(12);
+    expect(box.lines).toHaveLength(13);
     expect(lineOf(box.lines, 'configuration')).toMatch(/^configuration: failed: .*source/);
     expect(lineOf(box.lines, 'terminal hosts')).toMatch(/^terminal hosts: /);
   });
@@ -325,7 +367,7 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
   });
 
   it('machine setup: the managed-settings seam adds paths and keeps the default ones, the per-user plist among them', () => {
-    const context = processMachineContext({ HOME: '/nowhere', USER: 'someone', SPEC_RUN_MANAGED_SETTINGS: '/stand-in/managed-settings.json' }, () => {});
+    const context = processMachineContext({ HOME: '/nowhere', USER: 'someone', SPEC_RUN_MANAGED_SETTINGS: '/stand-in/managed-settings.json' }, () => {}, '/nowhere');
     expect(context.managedSettingsPaths).toEqual(
       expect.arrayContaining([
         '/Library/Application Support/ClaudeCode/managed-settings.json',
@@ -334,14 +376,6 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
         '/stand-in/managed-settings.json',
       ]),
     );
-  });
-
-  it('machine setup: the TypeScript install names the launcher for --uninstall-nvm', async () => {
-    const box = machine([]);
-    const err: string[] = [];
-    const deps = { env: box.context.env, cwd: box.home, print: () => {}, warn: (line: string) => err.push(line) };
-    expect(await installCommand.run(['--uninstall-nvm'], deps as unknown as CliDeps)).toBe(2);
-    expect(err.join('\n')).toContain('spec-run install --uninstall-nvm');
   });
 
   it('machine setup: the starter user file names the schema relative to the user file', () => {

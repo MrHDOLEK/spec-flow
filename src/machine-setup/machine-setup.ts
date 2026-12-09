@@ -1,4 +1,5 @@
 import { apmPart } from './apm-install.ts';
+import { browserPart } from './browser-install.ts';
 import { codexSkillPart } from './codex-skill.ts';
 import type { MachineContext } from './machine-context.ts';
 import { claudePart, managedSettingsPart, nodePart, secretsPart, terminalHostsPart } from './machine-reports.ts';
@@ -6,7 +7,7 @@ import { notesPart } from './obsidian-vault.ts';
 import { launcherPart, mcpPart } from './session-registration.ts';
 import { type PartState, type SetupPart, wanting } from './setup-part.ts';
 import { configurationPart, herdrTemplatePart } from './user-files.ts';
-import { errorText } from '../error-text/error-text.ts';
+import { errorText } from '#lib/error-text';
 
 export type InstallOptions = { check: boolean };
 
@@ -18,6 +19,7 @@ export function setupParts(): SetupPart[] {
     secretsPart,
     notesPart,
     apmPart,
+    browserPart,
     launcherPart,
     mcpPart,
     herdrTemplatePart,

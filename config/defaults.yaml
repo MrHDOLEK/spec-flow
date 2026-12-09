@@ -629,3 +629,11 @@ actors:
       - "writing-commits-and-prs"
     environment: []
     credentials: {}
+research:
+  researcher:
+    runner: claude-code
+    account: default
+  secondModel:
+    runner: mastra-agent
+    account: default
+    model: anthropic/claude-sonnet-5-5

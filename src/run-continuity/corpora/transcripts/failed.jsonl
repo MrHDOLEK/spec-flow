@@ -1,0 +1,2 @@
+{"type":"control_response","response":{"subtype":"success","request_id":"a6nf0z4x24c","response":{"hook_on_failure_supported":true,"managed_settings_applied":true,"settings_applied":true,"disallowed_tools_applied":true}}}
+{"type":"system","subtype":"init","session_id":"stub-session-1","cwd":"/work","tools":[],"mcp_servers":[{"name":"spec-run","status":"connected"},{"name":"stranger","status":"connected"}],"model":"stub","permissionMode":"default","apiKeySource":"none","slash_commands":[],"output_style":"default","uuid":"u-init"}

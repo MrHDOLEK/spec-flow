@@ -1,14 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { Environment } from '../flow-contracts/actor-environment.ts';
+import { obsidianVaultFolder } from '#adapters/notes-vault-plugin';
 import { lastLine, type MachineContext, onPath, runTool, toolProject } from './machine-context.ts';
 import { userConfiguration } from './machine-reports.ts';
 import { done, type PartState, type SetupPart, wanting } from './setup-part.ts';
 
-export const OBSIDIAN_DOCUMENTS = ['Library', 'Mobile Documents', 'iCloud~md~obsidian', 'Documents'];
 export const OBSIDIAN_REGISTRY = ['Library', 'Application Support', 'obsidian', 'obsidian.json'];
-export const VAULT_FOLDER_NAME = 'SPEC_VAULT_DIR';
 export const VAULT_PLUGIN = 'cli-rest-mcp';
 export const BLOCKED_COMMANDS = ['rename', 'move'];
 
@@ -24,10 +22,6 @@ const BASE_FILES: BaseFile[] = [
   { source: 'Knowledge.base', target: ['Knowledge', 'Knowledge.base'], ownerKeeps: false },
   { source: 'graph.json', target: ['.obsidian', 'graph.json'], ownerKeeps: true },
 ];
-
-export function obsidianVaultFolder(env: Environment, home: string, vault: string): string {
-  return env[VAULT_FOLDER_NAME] || join(home, ...OBSIDIAN_DOCUMENTS, env.SPEC_VAULT || vault);
-}
 
 function jsonOf<T>(path: string, fallback: T): T {
   return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as T) : fallback;

@@ -1,0 +1,58 @@
+{
+  "run_id": "AG-9-mxcdj2n8-41584",
+  "spec_id": "AG-9",
+  "status": "running",
+  "pid": 41584,
+  "updated_at": 1796594130106,
+  "data": {
+    "runId": "AG-9-mxcdj2n8-41584",
+    "specId": "AG-9",
+    "status": "running",
+    "pid": 41584,
+    "actor": "analyst",
+    "step": "settle",
+    "openQuestions": [
+      "Q1"
+    ],
+    "queue": [],
+    "sessions": {
+      "analyst": {
+        "role": "actor",
+        "noteActor": "analyst",
+        "sessionId": "00000000-0000-4000-8000-000000000001"
+      },
+      "analyst-critic": {
+        "role": "critic",
+        "noteActor": "analyst",
+        "sessionId": "00000000-0000-4000-8000-000000000002"
+      }
+    },
+    "writtenLines": [
+      {
+        "note": "analyst",
+        "line": "<redacted text>"
+      },
+      {
+        "note": "analyst",
+        "line": "<redacted text>"
+      }
+    ],
+    "checkedAt": "2026-12-06T21:53:40.772Z",
+    "checkedCounts": {
+      "analyst": 13,
+      "researcher": 0,
+      "architect": 0,
+      "developer": 0,
+      "qa": 0,
+      "spec": 2
+    },
+    "auto": false,
+    "findings": {
+      "analyst": "<redacted text>"
+    },
+    "postmortem": "none",
+    "notesBackend": "obsidian",
+    "notesFolder": "<notes folder>",
+    "vaultName": "<vault name>"
+  }
+}

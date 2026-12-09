@@ -1,0 +1,7 @@
+extends: existence
+message: "'%s' is passive voice. Name who acts."
+level: warning
+ignorecase: true
+raw:
+  - \b(?:am|are|were|being|is|been|was|be|get|gets|got)\b\s+
+  - (?:\w+ed|arisen|awoken|been|borne|beaten|become|begun|bent|bound|bitten|bled|blown|broken|bred|brought|built|burnt|bought|caught|chosen|come|cut|dealt|done|drawn|driven|eaten|fallen|fed|felt|fought|found|forbidden|forgotten|forgiven|frozen|given|gone|ground|grown|hung|heard|hidden|hit|held|hurt|kept|known|laid|led|left|lent|let|lost|made|meant|met|paid|put|read|ridden|rung|risen|run|said|seen|sought|sold|sent|set|shaken|shed|shot|shown|shut|sung|sunk|sat|slept|slid|spoken|spent|split|spread|stolen|stuck|stung|struck|sworn|swept|taken|taught|torn|told|thought|thrown|understood|woken|worn|won|withdrawn|written)\b

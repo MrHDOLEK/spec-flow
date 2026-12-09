@@ -1,0 +1,34 @@
+import { type Component, truncateToWidth } from '@earendil-works/pi-tui';
+import { ageText, costText, type ModeName, rowWho, tokensText, type ViewRow } from '#engine/values';
+import { dim } from './view-styles.ts';
+
+const SEPARATOR = ' · ';
+
+export type StatusPlace = { subjectId: string | undefined; rows: readonly ViewRow[]; elapsedMs: number; now: number; mode?: ModeName };
+
+function rowStatus(row: ViewRow, now: number): string {
+  const parts = [rowWho(row), row.step];
+  if (row.usedTokens !== undefined && row.limitTokens !== undefined) parts.push(`${tokensText(row.usedTokens)}/${tokensText(row.limitTokens)}`);
+  if (row.costUsd !== undefined) parts.push(costText(row.costUsd));
+  if (row.lastEventAt) parts.push(`idle ${ageText(now - row.lastEventAt.getTime())}`);
+  return parts.join(' ');
+}
+
+export function statusText(place: StatusPlace): string {
+  const parts = [...(place.subjectId ? [place.subjectId] : []), ...(place.mode ? [`mode ${place.mode}`] : []), ...place.rows.map((row) => rowStatus(row, place.now)), ageText(place.elapsedMs)];
+  return parts.join(SEPARATOR);
+}
+
+export class StatusLine implements Component {
+  readonly #text: () => string;
+
+  constructor(text: () => string) {
+    this.#text = text;
+  }
+
+  render(width: number): string[] {
+    return [truncateToWidth(dim(this.#text()), width)];
+  }
+
+  invalidate(): void {}
+}

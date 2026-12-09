@@ -1,0 +1,6 @@
+language js
+
+or { JsStringLiteralExpression() as $literal, JsTemplateExpression() as $literal } where {
+  $literal <: r"(?i)^[`'\"](?:.*\W)?(?:spec|actor|analyst|researcher|architect|developer|qa|post-mortem|critic|owner|builder|note|phase|slice|board|card|vault|summary|adr|run|close|work|clarify|critique|feedback)(?:\W.*)?[`'\"]$",
+  register_diagnostic(span = $literal, message = "Check 12: a process word as a literal belongs in the values of its process. See AGENTS.md.")
+}

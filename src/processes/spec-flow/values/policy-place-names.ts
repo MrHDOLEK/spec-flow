@@ -1,0 +1,10 @@
+export const POLICY_FILES_IN_A_REPOSITORY: readonly string[] = ['.claude', '.mcp.json', '.spec-run.yaml'];
+export const USER_POLICY_FOLDER: readonly string[] = ['.config', 'spec-run'];
+export const GIT_PARTS_THAT_RUN_CODE: readonly (readonly string[])[] = [['config'], ['hooks'], ['local-only'], ['modules'], ['worktrees', '*', 'config.worktree'], ['worktrees', '*', 'commondir']];
+export const NESTED_GIT_FOLDERS: readonly string[] = ['**', '.git'];
+export const CLAUDE_SETTINGS_FILES: readonly string[] = ['settings.json', 'settings.local.json'];
+export const CLAUDE_STATE_FILE = '.claude.json';
+export const GIT_LINK = '.git';
+export const CLAUDE_HOME_READS: readonly (readonly string[])[] = [['shell-snapshots']];
+export const SETTINGS_WIDENING_KEYS: readonly string[] = ['env', 'apiKeyHelper', 'additionalDirectories', 'awsAuthRefresh', 'awsCredentialExport', 'gcpAuthRefresh', 'otelHeadersHelper', 'statusLine'];
+export const FETCH_DOMAIN = 'domain:';

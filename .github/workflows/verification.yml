@@ -1,0 +1,64 @@
+name: verification
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/nix-shell-packages
+      - name: npm test without the architecture and isolation tests
+        run: nix-shell --run "npm test -- --exclude 'src/import-guard/**' --exclude 'src/adapters/model-agent/local-agent-isolation.test.ts'"
+      - name: user namespaces for the bubblewrap sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: local sandbox isolation
+        run: nix-shell --run 'npm test -- src/adapters/model-agent/local-agent-isolation.test.ts'
+      - name: launcher test
+        run: nix-shell --run 'bash bin/launcher.test.sh'
+      - name: studio smoke
+        run: nix-shell --run 'npm run studio:smoke'
+
+  architecture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/nix-shell-packages
+      - name: architecture tests
+        run: nix-shell --run 'npm test -- src/import-guard'
+      - name: biome and dependency-cruiser
+        run: nix-shell --run 'npm run lint'
+      - name: type check
+        run: nix-shell --run 'npm run typecheck'
+
+  linters:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/nix-shell-packages
+      - name: knip
+        run: nix-shell --run 'npm run knip'
+      - name: markdownlint
+        run: nix-shell --run 'markdownlint-cli2'
+      - name: vale
+        run: nix-shell --run 'vale AGENTS.md README.md'

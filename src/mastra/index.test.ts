@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Mastra } from '@mastra/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
-import { otlpReceiver } from '../run-telemetry/otlp-receiver.fixture.ts';
+import { otlpReceiver } from '#bridges/trace-export/otlp-receiver.fixture.ts';
 
 const NAMES = ['HOME', 'PATH', 'SPEC_FLOW_ROOT', 'SPEC_VAULT_KEY'] as const;
 const saved = Object.fromEntries(NAMES.map((name) => [name, process.env[name]]));
@@ -20,7 +20,7 @@ afterEach(async () => {
   }
 });
 
-async function studioEntry(config?: string): Promise<{ mastra: Mastra; calls: () => string }> {
+function studioHome(config?: string): () => string {
   const home = mkdtempSync(join(tmpdir(), 'spec-run-studio-entry-'));
   cleanups.push(() => rmSync(home, { recursive: true, force: true }));
   if (config !== undefined) {
@@ -37,10 +37,15 @@ async function studioEntry(config?: string): Promise<{ mastra: Mastra; calls: ()
   process.env.PATH = `${bin}:/usr/bin:/bin`;
   process.env.SPEC_FLOW_ROOT = join(home, 'specs');
   delete process.env.SPEC_VAULT_KEY;
+  return () => (existsSync(calls) ? readFileSync(calls, 'utf8') : '');
+}
+
+async function studioEntry(config?: string): Promise<{ mastra: Mastra; calls: () => string }> {
+  const calls = studioHome(config);
   vi.resetModules();
   const { mastra } = await import('./index.ts');
   cleanups.push(() => mastra.shutdown());
-  return { mastra, calls: () => (existsSync(calls) ? readFileSync(calls, 'utf8') : '') };
+  return { mastra, calls };
 }
 
 describe('studio entry', { timeout: PROCESS_TEST_MS }, () => {
@@ -63,38 +68,6 @@ describe('studio entry', { timeout: PROCESS_TEST_MS }, () => {
     const traces = await Promise.all(roots.map(async (root) => JSON.stringify(await store?.getTrace({ traceId: root.traceId }))));
     expect(traces.join('\n')).toContain('[secret: SPEC_RUN_STUDIO_TOKEN]');
     expect(traces.join('\n')).not.toContain(STAND_IN_STUDIO_TOKEN);
-  });
-
-  it("telemetry: Studio's run wiring gets the record of Studio's span meter", async () => {
-    const meters: unknown[] = [];
-    const built: Array<{ record: unknown }> = [];
-    vi.doMock('../run-telemetry/span-meter.ts', async (importOriginal) => {
-      const real = await importOriginal<typeof import('../run-telemetry/span-meter.ts')>();
-      class BuiltMeter extends real.SpanMeter {
-        constructor() {
-          super();
-          built.push(this);
-        }
-      }
-      return { ...real, SpanMeter: BuiltMeter };
-    });
-    vi.doMock('./studio-wiring.ts', async (importOriginal) => {
-      const real = await importOriginal<typeof import('./studio-wiring.ts')>();
-      return {
-        studioWiring: (...args: Parameters<typeof real.studioWiring>) => {
-          meters.push(args[2]);
-          return real.studioWiring(...args);
-        },
-      };
-    });
-    cleanups.push(() => {
-      vi.doUnmock('./studio-wiring.ts');
-      vi.doUnmock('../run-telemetry/span-meter.ts');
-    });
-    await studioEntry();
-    expect(built).toHaveLength(1);
-    expect(meters).toHaveLength(1);
-    expect(meters[0]).toBe(built[0]?.record);
   });
 
   it("telemetry: Studio's collector gets the heartbeat", async () => {

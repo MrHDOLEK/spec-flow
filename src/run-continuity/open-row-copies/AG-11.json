@@ -1,0 +1,50 @@
+{
+  "run_id": "AG-11-mxchy33u-73191",
+  "spec_id": "AG-11",
+  "status": "running",
+  "pid": 73191,
+  "updated_at": 1796601390923,
+  "data": {
+    "runId": "AG-11-mxchy33u-73191",
+    "specId": "AG-11",
+    "status": "running",
+    "pid": 73191,
+    "actor": "analyst",
+    "step": "settle",
+    "openQuestions": [
+      "Q1",
+      "Q2"
+    ],
+    "queue": [],
+    "sessions": {
+      "analyst": {
+        "role": "actor",
+        "noteActor": "analyst",
+        "sessionId": "00000000-0000-4000-8000-000000000001"
+      },
+      "analyst-critic": {
+        "role": "critic",
+        "noteActor": "analyst",
+        "sessionId": "00000000-0000-4000-8000-000000000002"
+      }
+    },
+    "writtenLines": [],
+    "checkedAt": "2026-12-06T23:55:19.396Z",
+    "checkedCounts": {
+      "analyst": 5,
+      "researcher": 0,
+      "architect": 0,
+      "developer": 0,
+      "qa": 0,
+      "spec": 2
+    },
+    "auto": false,
+    "findings": {
+      "analyst": "<redacted text>"
+    },
+    "postmortem": "none",
+    "notesBackend": "obsidian",
+    "notesFolder": "<notes folder>",
+    "vaultName": "<vault name>"
+  }
+}

@@ -1,0 +1,82 @@
+2026-12-03 10:00:00 spec -: log: analyst started
+2026-12-03 10:01:00 analyst work: started: session session-analyst-1
+2026-12-03 10:02:00 analyst work: log: work started
+2026-12-03 10:03:00 analyst work: log: work written
+2026-12-03 10:04:00 analyst work: ended: cost unknown
+2026-12-03 10:05:00 analyst work: log: critic started
+2026-12-03 10:06:00 analyst critique: started: session session-analyst-1
+2026-12-03 10:07:00 analyst critique: ended: cost unknown
+2026-12-03 10:08:00 analyst settle: started: session session-analyst-1
+2026-12-03 10:09:00 analyst settle: log: critique settled
+2026-12-03 10:10:00 analyst settle: log: feedback written
+2026-12-03 10:11:00 analyst settle: ended: cost unknown
+2026-12-03 10:12:00 spec settle: log: analyst done: analyst feedback
+2026-12-03 10:13:00 researcher work: started: session session-researcher-1
+2026-12-03 10:14:00 researcher work: log: work started
+2026-12-03 10:15:00 researcher work: log: work written
+2026-12-03 10:16:00 researcher work: ended: cost unknown
+2026-12-03 10:17:00 researcher work: log: critic started
+2026-12-03 10:18:00 researcher critique: started: session session-researcher-1
+2026-12-03 10:19:00 researcher critique: ended: cost unknown
+2026-12-03 10:20:00 researcher settle: started: session session-researcher-1
+2026-12-03 10:21:00 researcher settle: log: critique settled
+2026-12-03 10:22:00 researcher settle: log: feedback written
+2026-12-03 10:23:00 researcher settle: ended: cost unknown
+2026-12-03 10:24:00 spec settle: log: researcher done: researcher feedback
+2026-12-03 10:25:00 architect work: started: session session-architect-1
+2026-12-03 10:26:00 architect work: log: work started
+2026-12-03 10:27:00 architect work: log: work written
+2026-12-03 10:28:00 architect work: ended: cost unknown
+2026-12-03 10:29:00 architect work: log: critic started
+2026-12-03 10:30:00 architect critique: started: session session-architect-1
+2026-12-03 10:31:00 architect critique: ended: cost unknown
+2026-12-03 10:32:00 architect settle: started: session session-architect-1
+2026-12-03 10:33:00 architect settle: log: critique settled
+2026-12-03 10:34:00 architect settle: log: feedback written
+2026-12-03 10:35:00 architect settle: ended: cost unknown
+2026-12-03 10:36:00 spec settle: log: architect done: architect feedback
+2026-12-03 10:37:00 developer work: started: session session-developer-1
+2026-12-03 10:38:00 developer work: log: work started
+2026-12-03 10:39:00 developer work: log: work written
+2026-12-03 10:40:00 developer work: ended: cost unknown
+2026-12-03 10:41:00 developer critique: started: session session-developer-1
+2026-12-03 10:42:00 developer critique: ended: cost unknown
+2026-12-03 10:43:00 developer settle: started: session session-developer-1
+2026-12-03 10:44:00 developer settle: log: critique settled
+2026-12-03 10:45:00 developer settle: log: feedback written
+2026-12-03 10:46:00 developer settle: ended: cost unknown
+2026-12-03 10:47:00 spec settle: log: developer done: developer feedback
+2026-12-03 10:48:00 qa work: started: session session-qa-1
+2026-12-03 10:49:00 qa work: log: work started
+2026-12-03 10:50:00 qa work: log: work written
+2026-12-03 10:51:00 qa work: ended: cost unknown
+2026-12-03 10:52:00 qa feedback: started: session session-qa-1
+2026-12-03 10:53:00 qa feedback: log: feedback written
+2026-12-03 10:54:00 qa feedback: ended: cost unknown
+2026-12-03 10:55:00 spec feedback: log: qa done: qa feedback
+2026-12-03 10:56:00 qa close: started: session session-qa-1
+2026-12-03 10:57:00 qa close: ended: cost unknown
+2026-12-03 10:58:00 spec close: log: closed: closed
+2026-12-03 10:59:00 qa postmortem: started: session session-qa-1
+2026-12-03 11:00:00 qa postmortem: ended: cost unknown
+2026-12-03 11:01:00 architect work: log: run suspended: blocks: the plan needs a decision
+2026-12-03 11:02:00 spec work: log: blocks: the plan needs a decision
+2026-12-03 11:03:00 spec work: log: resumed after blocks
+2026-12-03 11:04:00 developer slice: log: slice started: S1: worktree /work/S1, session session-S1-1
+2026-12-03 11:05:00 developer slice: started: session session-S1-1
+2026-12-03 11:06:00 developer slice: log: slice started: S2: worktree /work/S2, session session-S2-1
+2026-12-03 11:07:00 developer slice: ended: cost unknown
+2026-12-03 11:08:00 developer control: started: session session-developer-1
+2026-12-03 11:09:00 developer control: ended: cost unknown
+2026-12-03 11:10:00 developer/S1 work: started: session session-S1-1
+2026-12-03 11:11:00 developer/S1 work: context: 120000 of 500000 tokens
+2026-12-03 11:12:00 analyst work: text: Reading the spec.
+2026-12-03 11:13:00 analyst work: tool: mcp__spec-run__spec_context {}
+2026-12-03 11:14:00 analyst work: tool: Task {"description":"look around","prompt":"List the files."}
+2026-12-03 11:15:00 analyst work: tool: Glob {"pattern":"src/**/*.ts"}
+2026-12-03 11:16:00 analyst work: tool: Bash {"command":"npm test","run_in_background":true}
+2026-12-03 11:17:00 analyst work: tool: mcp__spec-run__note_log {"line":"work written"}
+2026-12-03 11:18:00 analyst work: text: The work is written.
+2026-12-03 11:19:00 analyst work: text: done
+2026-12-03 11:20:00 analyst work: result: done
+2026-12-03 11:21:00 analyst work: ended: cost $0.01

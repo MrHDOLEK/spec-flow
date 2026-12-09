@@ -13,7 +13,24 @@
     "verbatimModuleSyntax": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "isolatedModules": true
+    "isolatedModules": true,
+    "paths": {
+      "#lib/*.fixture.ts": ["./src/lib/*.fixture.ts"],
+      "#lib/*": ["./src/lib/*/index.ts"],
+      "#engine/*.fixture.ts": ["./src/core/process-engine/*.fixture.ts"],
+      "#engine/*.contract.ts": ["./src/core/process-engine/*.contract.ts"],
+      "#engine/*": ["./src/core/process-engine/*/index.ts"],
+      "#processes/*.fixture.ts": ["./src/processes/*.fixture.ts"],
+      "#processes/*.contract.ts": ["./src/processes/*.contract.ts"],
+      "#processes/*": ["./src/processes/*/index.ts"],
+      "#machine-upkeep/*.port.ts": ["./src/machine-upkeep/*.port.ts"],
+      "#machine-upkeep/*": ["./src/machine-upkeep/*/index.ts"],
+      "#adapters/*.fixture.ts": ["./src/adapters/*.fixture.ts"],
+      "#adapters/*": ["./src/adapters/*/index.ts"],
+      "#bridges/*.fixture.ts": ["./src/bridges/*.fixture.ts"],
+      "#bridges/*": ["./src/bridges/*/index.ts"],
+      "#command-line/*": ["./src/command-line/*/index.ts"]
+    }
   },
-  "include": ["src", "bin/**/*.ts", "vitest.config.ts"]
+  "include": ["src", "bin/**/*.ts", "scripts/**/*.ts", "vitest.config.ts"]
 }

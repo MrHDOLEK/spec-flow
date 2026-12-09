@@ -1,0 +1,57 @@
+#!/bin/sh
+set -u
+
+frozen_list="$(dirname "$0")/frozen-files"
+if [ ! -r "$frozen_list" ]; then
+  printf 'commit-guard: cannot read the frozen list %s\n' "$frozen_list" >&2
+  exit 1
+fi
+
+staged_file=$(mktemp) || exit 1
+trap 'rm -f "$staged_file"' EXIT
+git -c core.quotePath=false diff --cached --name-only --no-renames -z > "$staged_file" || exit 1
+staged_names=$(tr '\0' '\n' < "$staged_file")
+
+if printf '%s\n' "$staged_names" | grep -Eq '^(AGENTS\.md|docs/ADR/.+)$'; then
+  exit 0
+fi
+
+json_block() {
+  git show "$1" 2>/dev/null | awk -v key="\"$2\":" '
+    !inside && index($0, key) { inside = 1 }
+    inside { print; depth += gsub(/\{/, "{") - gsub(/\}/, "}"); if (depth <= 0) exit }
+  '
+}
+
+block_changed() {
+  [ "$(json_block "HEAD:$1" "$2")" != "$(json_block ":$1" "$2")" ]
+}
+
+frozen_name() {
+  while read -r pattern block; do
+    [ -n "$pattern" ] || continue
+    case "$1" in
+      $pattern)
+        if [ -z "$block" ] || block_changed "$1" "$block"; then
+          printf '%s\n' "$1"
+          return 0
+        fi
+        ;;
+    esac
+  done < "$frozen_list"
+  return 1
+}
+
+refused=$(printf '%s\n' "$staged_names" | while IFS= read -r name; do
+  [ -n "$name" ] && frozen_name "$name"
+done)
+
+if [ -z "$refused" ]; then
+  exit 0
+fi
+
+printf '%s\n' "$refused" | while IFS= read -r name; do
+  printf 'commit-guard: %s is a frozen file.\n' "$name" >&2
+done
+printf 'commit-guard: stage AGENTS.md or a decision record under docs/ADR/ in the same commit (AGENTS.md, Change a check).\n' >&2
+exit 1

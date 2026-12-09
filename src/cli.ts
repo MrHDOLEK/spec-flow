@@ -1,32 +1,44 @@
 import { readFileSync, realpathSync } from 'node:fs';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isParseError, scannedArguments, unknownOptionError } from './cli-help/argument-parser.ts';
-import { type CommandSpec, HELP_OPTION, subcommandNamed, subcommandsOf, VERSION_OPTION } from './cli-help/command-spec.ts';
-import { commandHelp, errorPage, helpCommand, type ToolSpec, toolHelp } from './cli-help/help-pages.ts';
-import { nearestName } from './cli-help/nearest-name.ts';
-import { type Screen, screenOf } from './cli-help/terminal-screen.ts';
-import { type CliCommand, type CliDeps, COMMAND_GROUPS, EXIT, TOOL_NAME, UsageError } from './cli/cli-command.ts';
-import { allCommands, commandNamed } from './cli/command-catalog.ts';
+import {
+  commandHelp,
+  type CommandShape,
+  errorPage,
+  HELP_OPTION,
+  helpCommand,
+  isParseError,
+  scannedArguments,
+  type Screen,
+  screenOf,
+  subcommandNamed,
+  subcommandsOf,
+  toolHelp,
+  type ToolShape,
+  unknownOptionError,
+  VERSION_OPTION,
+} from '#lib/command-help';
+import { nearestName } from '#lib/similar-names';
+import { allCommands, type CliCommand, type CliDeps, COMMAND_GROUPS, commandNamed, TOOL_NAME, UsageError } from '#command-line/commands';
+import { EXIT } from '#command-line/views';
 import type { Mastra } from '@mastra/core';
-import type { ProcessWiring } from './mastra/run-wiring.ts';
-import type { CollectorExporter } from './run-telemetry/collector-export.ts';
-import type { SpanMeter } from './run-telemetry/span-meter.ts';
-import { errorText } from './error-text/error-text.ts';
+import type { ProcessWiring } from '#command-line/start-up';
+import type { CollectorExporter, SpanMeter } from '#bridges/trace-export';
+import { errorText } from '#lib/error-text';
+import { installPath } from '#lib/install-root';
 
-export { EXIT } from './cli/cli-command.ts';
-export type { CliCommand, CliDeps } from './cli/cli-command.ts';
+export { EXIT } from '#command-line/views';
+export type { CliCommand, CliDeps } from '#command-line/commands';
 
-const TOOL: ToolSpec = {
+const TOOL: ToolShape = {
   name: TOOL_NAME,
-  summary: "runs the spec flow's actors on a spec, each actor in its own Claude Agent SDK session.",
+  headline: "runs the spec flow's actors on a spec, each actor in its own Claude Agent SDK session.",
   groups: COMMAND_GROUPS,
 };
 const HELP_WORD = 'help';
 const HELP_FLAGS: ReadonlySet<string> = new Set([`--${HELP_OPTION.name}`, `-${HELP_OPTION.short}`]);
 const VERSION_FLAG = `--${VERSION_OPTION.name}`;
 const TOP_WORDS = [HELP_WORD, ...HELP_FLAGS, VERSION_FLAG];
-const PACKAGE_FILE = join(import.meta.dirname, '..', 'package.json');
+const PACKAGE_FILE = installPath('package.json');
 
 export type Screens = { out: Screen; err: Screen };
 
@@ -93,7 +105,7 @@ class CommandLine {
     return command;
   }
 
-  #subcommand(spec: CommandSpec, name: string | undefined): CommandSpec | undefined {
+  #subcommand(spec: CommandShape, name: string | undefined): CommandShape | undefined {
     if (name === undefined) return undefined;
     const sub = subcommandNamed(spec, name);
     if (!sub) throw new UsageError(`unknown command ${name} for ${spec.name}`, nearestName(name, subcommandsOf(spec).map((known) => known.name)));
@@ -115,7 +127,7 @@ class CommandLine {
     return EXIT.done;
   }
 
-  #commandHelp(spec: CommandSpec, sub: CommandSpec | undefined): number {
+  #commandHelp(spec: CommandShape, sub: CommandShape | undefined): number {
     this.#deps.print(commandHelp(TOOL_NAME, sub ? [spec, sub] : [spec], this.#screens.out));
     return EXIT.done;
   }
@@ -135,42 +147,55 @@ type ProcessDeps = { deps: CliDeps; shutdown(): Promise<void>; hangingUp(): bool
 const RUN_VIEW_COMMANDS: ReadonlySet<string | undefined> = new Set(['start', 'resume']);
 
 async function processDeps(command: string | undefined): Promise<ProcessDeps> {
-  const { processFlowParts, processHangupWiring, repositoryPath, runTerminal, StaleLines } = await import('./mastra/run-wiring.ts');
-  const { SecretRedactor } = await import('./secret-redaction/secret-redaction.ts');
-  const { SpanMeter } = await import('./run-telemetry/span-meter.ts');
+  const { processFlowParts, processHangupWiring, repositoryPath, runTerminal, StaleLines, wiringAdapters } = await import('#command-line/start-up');
+  const { SecretRedactor } = await import('#lib/secret-redaction');
+  const { SpanMeter } = await import('#bridges/trace-export');
+  const { SPEC_TRACE_KEY } = await import('#processes/spec-flow/values');
+  const { processObjects } = await import('#command-line/start-up');
+  const objects = processObjects();
   const stale = new StaleLines();
   const redactor = new SecretRedactor();
-  const meter = new SpanMeter();
-  const flow = processFlowParts(process.env, { stale, redactor });
+  const meter = new SpanMeter(SPEC_TRACE_KEY);
+  const adapters = await wiringAdapters();
+  const flow = await processFlowParts(process.env, { stale, redactor }, adapters);
   const viewed = RUN_VIEW_COMMANDS.has(command);
   let mastra: Mastra | undefined;
   let collector: CollectorExporter | undefined;
-  const hangup = processHangupWiring(
-    { parts: flow, stale, redactor, meter: meter.record, ...(viewed ? { terminal: runTerminal(redactor) } : {}) },
+  const hangup = await processHangupWiring(
+    { objects, parts: flow, stale, redactor, meter: meter.record, adapters, ...(viewed ? { terminal: await runTerminal(redactor) } : {}) },
     { mastra: () => mastra, collector: () => collector, exit: (code) => process.exit(code) },
   );
   const { wiring } = hangup;
+  const print = (line: string) => process.stdout.write(`${line}\n`);
   const deps: CliDeps = {
     store: () => wiring().store,
+    claims: () => wiring().claims,
     flow,
     env: process.env,
     cwd: process.cwd(),
-    print: (line) => process.stdout.write(`${line}\n`),
+    print,
     warn: (line) => process.stderr.write(`${line}\n`),
+    redactor,
     serveSession: async () => {
-      const { serveSessionOverStdio } = await import('./session-server/session-process.ts');
-      return serveSessionOverStdio({ warn: (line) => process.stderr.write(`${line}\n`) });
+      const { serveAgentTools } = await import('#command-line/start-up');
+      return serveAgentTools({ objects, warn: (line) => process.stderr.write(`${line}\n`) });
+    },
+    installMachine: (options) => installedMachine(options, print),
+    runProcess: async (name, subject) => {
+      const { runProcess } = await import('#command-line/start-up');
+      return runProcess(name, subject, { objects, redactor, env: process.env, print });
     },
     runSpec: async (request) => {
-      const { checkInstalledCli } = await import('./actor-launch/cli-version.ts');
+      const { checkInstalledCli } = await import('#adapters/coding-agent');
       const verdict = await checkInstalledCli(wiring().claudePath);
       if (verdict.kind === 'refused') return { status: 'refused', message: verdict.message };
       if (verdict.kind === 'warning') process.stderr.write(`${verdict.message}\n`);
-      const { runSpecWorkflow, useRunWiring } = await import('./mastra/workflows/spec-run.ts');
-      useRunWiring(async () => wiring());
+      const { workflowResult, useHost } = await import('#bridges/workflow-host');
+      const { localRunHost } = await import('#command-line/start-up');
+      useHost(async () => localRunHost(wiring()));
       if (!mastra) ({ mastra, collector } = await runMastra(wiring(), meter));
       try {
-        return await runSpecWorkflow(mastra, request, repositoryPath(process.env));
+        return await workflowResult(mastra, request, repositoryPath(process.env));
       } finally {
         wiring().terminal.close();
       }
@@ -179,20 +204,30 @@ async function processDeps(command: string | undefined): Promise<ProcessDeps> {
   const shutdown = async () => {
     hangup.closeTerminal();
     if (!mastra) return;
-    const { pruneStore, shutdownWithin } = await import('./mastra/spec-run-mastra.ts');
+    const { pruneStore, shutdownWithin } = await import('#bridges/workflow-host');
     await pruneStore(mastra);
     await shutdownWithin(mastra);
   };
   return { deps, shutdown, hangingUp: hangup.hangingUp };
 }
 
+async function installedMachine(options: { check: boolean }, print: (line: string) => void): Promise<boolean> {
+  const { homeOf } = await import('#command-line/start-up');
+  const { processMachineContext } = await import('./machine-setup/machine-context.ts');
+  const { installMachine } = await import('./machine-setup/machine-setup.ts');
+  return installMachine(processMachineContext(process.env, print, homeOf(process.env)), options);
+}
+
 async function runMastra(wiring: ProcessWiring, meter: SpanMeter): Promise<{ mastra: Mastra; collector: CollectorExporter | undefined }> {
-  const { observabilityFileBeside, specRunMastra } = await import('./mastra/spec-run-mastra.ts');
-  const { runCollector } = await import('./mastra/run-collector.ts');
-  const { configuredSecretSource } = await import('./secret-source/configured-secrets.ts');
-  const secrets = configuredSecretSource({ env: process.env, cwd: process.cwd() });
-  const collector = await runCollector(wiring.configuration.telemetry, wiring.redactor, secrets);
-  const mastra = specRunMastra(wiring.storeUrl, undefined, {
+  const { hostMastra } = await import('#bridges/workflow-host');
+  const { homeOf, specRunWorkflows } = await import('#command-line/start-up');
+  const { observabilityFileBeside } = await import('#engine/api');
+  const { workflowCollector } = await import('#bridges/trace-export');
+  const { collectedWorkflow } = await import('#bridges/workflow-host');
+  const { configuredSecretSource } = await import('#adapters/secret-store');
+  const secrets = configuredSecretSource({ env: process.env, home: homeOf(process.env), kind: wiring.configuration.secrets.source });
+  const collector = await workflowCollector(wiring.configuration.telemetry, wiring.redactor, secrets, collectedWorkflow);
+  const mastra = hostMastra(wiring.storeUrl, await specRunWorkflows(), {
     secretNames: wiring.secretNames,
     redactor: wiring.redactor,
     meter,

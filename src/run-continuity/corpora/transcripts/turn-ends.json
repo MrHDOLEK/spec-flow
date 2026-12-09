@@ -1,0 +1,164 @@
+[
+  {
+    "transcript": "ended.jsonl",
+    "step": {
+      "owner": "developer",
+      "noteActor": "developer",
+      "role": "actor",
+      "step": "work",
+      "prompt": "Build it."
+    },
+    "outcome": {
+      "kind": "ended",
+      "sessionId": "stub-session-1",
+      "text": "done"
+    },
+    "noteLines": []
+  },
+  {
+    "transcript": "hold.jsonl",
+    "step": {
+      "owner": "developer",
+      "noteActor": "developer",
+      "role": "actor",
+      "step": "work",
+      "prompt": "Build it."
+    },
+    "outcome": {
+      "kind": "ended",
+      "sessionId": "stub-session-1",
+      "text": "done"
+    },
+    "noteLines": [
+      "developer: permission asked: Bash: git tag zz-built (input c74c44acb037, session stub-session-1)",
+      "developer: owner allowed c74c44acb037"
+    ]
+  },
+  {
+    "transcript": "stalled.jsonl",
+    "step": {
+      "owner": "developer",
+      "noteActor": "developer",
+      "role": "actor",
+      "step": "work",
+      "prompt": "Build it."
+    },
+    "stallMinutes": 0.002,
+    "outcome": {
+      "kind": "suspended",
+      "sessionId": "stub-session-1",
+      "suspension": {
+        "stop": "stalled"
+      },
+      "text": ""
+    },
+    "noteLines": [
+      "developer: run suspended: stalled: none"
+    ]
+  },
+  {
+    "transcript": "interrupted.jsonl",
+    "step": {
+      "owner": "developer",
+      "noteActor": "developer",
+      "role": "actor",
+      "step": "work",
+      "prompt": "Build it."
+    },
+    "interrupt": "the owner interrupts after the first event",
+    "outcome": {
+      "kind": "interrupted",
+      "sessionId": "stub-session-1",
+      "text": ""
+    },
+    "noteLines": []
+  },
+  {
+    "transcript": "words-resume.jsonl",
+    "step": {
+      "owner": "developer",
+      "noteActor": "developer",
+      "role": "actor",
+      "step": "work",
+      "prompt": "The owner says: keep the old names.",
+      "resumeSession": "stub-session-1"
+    },
+    "outcome": {
+      "kind": "ended",
+      "sessionId": "stub-session-1",
+      "text": "done"
+    },
+    "noteLines": []
+  },
+  {
+    "transcript": "usage-limit.jsonl",
+    "step": {
+      "owner": "developer",
+      "noteActor": "developer",
+      "role": "actor",
+      "step": "work",
+      "prompt": "Build it."
+    },
+    "outcome": {
+      "kind": "suspended",
+      "sessionId": "stub-session-1",
+      "suspension": {
+        "stop": "usage-limit"
+      },
+      "text": ""
+    },
+    "noteLines": [
+      "developer: run suspended: usage limit, resets 2026-12-04 17:00"
+    ]
+  },
+  {
+    "transcript": "failed.jsonl",
+    "step": {
+      "owner": "developer",
+      "noteActor": "developer",
+      "role": "actor",
+      "step": "work",
+      "prompt": "Build it."
+    },
+    "outcome": {
+      "kind": "failed",
+      "sessionId": "stub-session-1",
+      "reason": "server not in the profile: stranger"
+    },
+    "noteLines": [
+      "developer: server not in the profile: stranger"
+    ]
+  },
+  {
+    "transcript": "context-limit.jsonl",
+    "step": {
+      "owner": "developer",
+      "noteActor": "developer",
+      "role": "actor",
+      "step": "work",
+      "prompt": "Build it."
+    },
+    "contextLimit": {
+      "limitTokens": 500,
+      "windowTokens": 1000,
+      "graceCalls": 1
+    },
+    "outcome": {
+      "kind": "ended",
+      "sessionId": "stub-session-1",
+      "text": "done",
+      "contextLimit": {
+        "kind": "hand-off",
+        "name": "developer",
+        "written": false,
+        "next": "ask"
+      }
+    },
+    "noteLines": [
+      "developer: permission asked: Read: /work/README.md (input ad1558745671, session stub-session-1)",
+      "developer: owner allowed ad1558745671",
+      "developer: permission asked: Read: /work/package.json (input aa2e3fbbb6e2, session stub-session-1)",
+      "developer: owner allowed aa2e3fbbb6e2"
+    ]
+  }
+]

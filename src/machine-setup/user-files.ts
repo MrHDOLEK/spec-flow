@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { loadConfiguration, userFile } from '../run-configuration/run-configuration.ts';
+import { loadConfiguration, userFile } from '#adapters/settings-files';
 import { type MachineContext, onPath, toolProject } from './machine-context.ts';
 import { done, type PartState, type SetupPart, wanting } from './setup-part.ts';
 

@@ -1,10 +1,11 @@
 import { spawnSync } from 'node:child_process';
 import { accessSync, constants } from 'node:fs';
-import { homedir, userInfo } from 'node:os';
+import { userInfo } from 'node:os';
 import { delimiter, join } from 'node:path';
-import type { Environment } from '../flow-contracts/actor-environment.ts';
+import type { Environment } from '#lib/child-environment';
+import { INSTALL_ROOT } from '#lib/install-root';
 
-export const TOOL_REPOSITORY = join(import.meta.dirname, '..', '..');
+export const TOOL_REPOSITORY = INSTALL_ROOT;
 
 const MANAGED_PREFERENCES = '/Library/Managed Preferences';
 const MANAGED_PLIST = 'com.anthropic.claudecode.plist';
@@ -23,6 +24,7 @@ export type MachineContext = {
   repository: string;
   env: Environment;
   nodeVersion: string;
+  browserInstaller: string;
   managedSettingsPaths: string[];
   print(line: string): void;
 };
@@ -53,12 +55,14 @@ export function lastLine(output: string): string {
   return output.trim().split('\n').at(-1) ?? '';
 }
 
-export function processMachineContext(env: Environment, print: (line: string) => void): MachineContext {
+export function processMachineContext(env: Environment, print: (line: string) => void, home: string): MachineContext {
+  const repository = env.SPEC_RUN_REPOSITORY ?? TOOL_REPOSITORY;
   return {
-    home: env.HOME ?? homedir(),
-    repository: env.SPEC_RUN_REPOSITORY ?? TOOL_REPOSITORY,
+    home,
+    repository,
     env,
     nodeVersion: process.version,
+    browserInstaller: join(repository, 'node_modules', '.bin', 'playwright-core'),
     managedSettingsPaths: [...adminSettingsPaths(env.USER ?? userInfo().username), ...(env.SPEC_RUN_MANAGED_SETTINGS ?? '').split(delimiter).filter(Boolean)],
     print,
   };

@@ -1,0 +1,63 @@
+import { spawnSync } from 'node:child_process';
+import { gitWords } from '#engine/values';
+import { VAULT_KEY_NAME } from '#processes/spec-flow/values';
+import { childEnvironment } from '#lib/child-environment';
+import type { GitCommands, GitPlace, GitReply } from '#lib/git-commands';
+
+export const PLANTED_CONFIG_OFF = ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '--no-optional-locks'];
+const FSMONITOR_OFF = ['-c', 'core.fsmonitor=false', '--no-optional-locks'];
+const GIT_VARIABLE = /^GIT_/;
+const STEERING_VARIABLE =
+  /^GIT_(DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|NAMESPACE|CEILING_DIRECTORIES|DISCOVERY_ACROSS_FILESYSTEM|CONFIG|CONFIG_GLOBAL|CONFIG_SYSTEM|CONFIG_NOSYSTEM|CONFIG_PARAMETERS|CONFIG_COUNT|CONFIG_KEY_\d+|CONFIG_VALUE_\d+)$/;
+const HOOKED_OR_NETWORK = new Set(['commit', 'push', 'fetch', 'pull', 'merge', 'switch', 'checkout', 'worktree', 'rebase', 'am', 'cherry-pick', 'revert']);
+
+export function readEnvironment(overrides: Readonly<Record<string, string>> = {}, parent: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const inherited = Object.entries(childEnvironment(parent, undefined, [VAULT_KEY_NAME])).filter(([name]) => !GIT_VARIABLE.test(name));
+  return { ...Object.fromEntries(inherited), ...overrides, GIT_CONFIG_NOSYSTEM: '1', GIT_OPTIONAL_LOCKS: '0' } as NodeJS.ProcessEnv;
+}
+
+function hookedEnvironment(parent: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const inherited = Object.entries(childEnvironment(parent, undefined, [VAULT_KEY_NAME])).filter(([name]) => !STEERING_VARIABLE.test(name));
+  return { ...Object.fromEntries(inherited), GIT_OPTIONAL_LOCKS: '0' } as NodeJS.ProcessEnv;
+}
+
+export type GuardedGitAnswer = { code: number; stdout: string; stderr: string };
+
+export function subcommandOf(args: readonly string[]): string {
+  return args[gitWords(args).at] ?? '';
+}
+
+export function runsHooksOrNetwork(args: readonly string[]): boolean {
+  return HOOKED_OR_NETWORK.has(subcommandOf(args));
+}
+
+function guardedArguments(cwd: string | undefined, args: readonly string[]): string[] {
+  return [...(runsHooksOrNetwork(args) ? FSMONITOR_OFF : PLANTED_CONFIG_OFF), ...(cwd === undefined ? [] : ['-C', cwd]), ...args];
+}
+
+function guardedEnvironment(args: readonly string[], overrides: Readonly<Record<string, string>>, parent: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return runsHooksOrNetwork(args) ? hookedEnvironment(parent) : readEnvironment(overrides, parent);
+}
+
+export function guardedGit(cwd: string, args: readonly string[], overrides: Readonly<Record<string, string>> = {}): GuardedGitAnswer {
+  const answer = spawnSync('git', guardedArguments(cwd, args), {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: guardedEnvironment(args, overrides, process.env),
+  });
+  return { code: answer.status ?? 1, stdout: answer.stdout ?? '', stderr: answer.stderr ?? '' };
+}
+
+export class GuardedGit implements GitCommands {
+  readonly #git: GitCommands;
+  readonly #environment: NodeJS.ProcessEnv;
+
+  constructor(git: GitCommands, environment: NodeJS.ProcessEnv) {
+    this.#git = git;
+    this.#environment = environment;
+  }
+
+  run(args: readonly string[], place: GitPlace = {}): Promise<GitReply> {
+    return this.#git.run(guardedArguments(place.cwd, args), { env: guardedEnvironment(args, {}, place.env ?? this.#environment) });
+  }
+}

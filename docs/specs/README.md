@@ -11,18 +11,21 @@ lives in the Obsidian vault `Manager`, not here. The process is the skill `skill
 - **Plans:** none. The spec file is the plan.
 - **Decision record:** `docs/ADR/`, one file per decision, the template is in
   `prompts/references/formats.md`.
-- **Guardrails:** `README.md`, `skill/SKILL.md`.
+- **Guardrails:** `AGENTS.md`, `README.md`, `skill/SKILL.md`.
 - **Verification:** one command from the repository root, in the Nix shell of `shell.nix`:
 
   ```bash
-  nix-shell --run 'npm test && bash bin/launcher.test.sh && npm run lint && npm run knip && markdownlint-cli2'
+  nix-shell --run 'npm test && npm run typecheck && bash bin/launcher.test.sh && npm run lint && npm run knip && npm run studio:smoke && markdownlint-cli2 && vale AGENTS.md README.md'
   ```
 
 - **Single test:** `nix-shell --run "npm test -- -t '<name>'"`.
 - **Gate places:** this Mac, with Obsidian open on the vault `Manager` and the vault plugin `cli-rest-mcp` on
   `127.0.0.1:27124`. The owner starts every row that needs Touch ID, a subscription run or a machine change.
 - **Commit:** the global git hooks of the machine. The message rule is the skill `writing-commits-and-prs`.
-- **CI:** none. A push to `main` deploys nothing by itself.
+- **CI:** `.github/workflows/verification.yml` runs the tests, the architecture checks and the linters on each pull
+  request and on each push to `main`. Dependabot scans the npm and GitHub Actions dependencies. A push to `main`
+  deploys nothing by itself.
 - **Contract regeneration:** `npm run config-schema` after a change of
-  `src/run-configuration/configuration-schema.ts`.
+  `src/adapters/settings-files/configuration-schema.ts`, of a settings part in `E/values` or `P/values`, or of
+  `E/rules/permission-settings.ts`.
 - **Diagrams:** `docs/architecture/`, as `.drawio.svg`.

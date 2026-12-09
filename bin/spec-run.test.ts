@@ -1,12 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { INSTALL_ROOT } from '#lib/install-root';
 import { PROCESS_TEST_MS } from '../src/process-test-timeout.fixture.ts';
 
-const project = dirname(dirname(realpathSync(fileURLToPath(import.meta.url))));
+const project = realpathSync(INSTALL_ROOT);
 const launcher = join(project, 'bin', 'spec-run');
 
 function executable(path: string, text: string): void {

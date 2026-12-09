@@ -2,10 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { INSTALL_ROOT } from '#lib/install-root';
 
-const project = dirname(dirname(dirname(realpathSync(fileURLToPath(import.meta.url)))));
+const project = realpathSync(INSTALL_ROOT);
 
 function studioScript(): string {
   const manifest: { scripts: Record<string, string> } = JSON.parse(readFileSync(join(project, 'package.json'), 'utf8'));
