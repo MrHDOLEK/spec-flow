@@ -189,6 +189,7 @@ The developer writes one line per slice here, `- slice <n> ends at <hash>`, afte
 - slice 13c ends at fd3ba47
 - slice 13d ends at 28bcdd2
 - slice 13 ends at 2ad7731
+- slice 14 ends at c6c69f4
 
 ### Gate
 
