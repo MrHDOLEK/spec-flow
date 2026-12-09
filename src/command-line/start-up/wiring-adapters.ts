@@ -8,6 +8,7 @@ export async function wiringAdapters() {
     actorServerContext,
     claudeHomeFacts,
     claudeHomeOf,
+    CodingAgentCheck,
     CodingAgentRunner,
     compactedLine,
     installedCliPath,
@@ -15,6 +16,7 @@ export async function wiringAdapters() {
     launchLimit,
     repositorySettingsFacts,
     RunActivity,
+    sdkToolServer,
     skillsFolderOf,
     StallTimer,
     stalledSuspension,
@@ -23,7 +25,7 @@ export async function wiringAdapters() {
   const { accountWindows, contextWindowsPath, FileModelWindows } = await import('#adapters/context-windows-file');
   const { DatabaseExecutionStores, preparedStateFolder } = await import('#adapters/execution-store-database');
   const { ActorSshAgents } = await import('#adapters/key-agent');
-  const { mastraTurnRunner } = await import('#adapters/model-agent');
+  const { mastraTurnRunner, ModelRunnerCheck } = await import('#adapters/model-agent');
   const { obsidianVaultFolder } = await import('#adapters/notes-vault-plugin');
   const { ProgressPrinter, ProgressRows, progressLogPath, rowText, showProgress } = await import('#adapters/progress-log-file');
   const { actorSystemPrompt } = await import('#adapters/prompt-files');
@@ -45,6 +47,7 @@ export async function wiringAdapters() {
       actorServerContext,
       claudeHomeFacts,
       claudeHomeOf,
+      CodingAgentCheck,
       CodingAgentRunner,
       compactedLine,
       installedCliPath,
@@ -52,6 +55,7 @@ export async function wiringAdapters() {
       launchLimit,
       repositorySettingsFacts,
       RunActivity,
+      sdkToolServer,
       skillsFolderOf,
       StallTimer,
       stalledSuspension,
@@ -60,7 +64,7 @@ export async function wiringAdapters() {
     contextWindowsFile: { accountWindows, contextWindowsPath, FileModelWindows },
     executionStoreDatabase: { DatabaseExecutionStores, preparedStateFolder },
     keyAgent: { ActorSshAgents },
-    modelAgent: { mastraTurnRunner },
+    modelAgent: { mastraTurnRunner, ModelRunnerCheck },
     notesVaultPlugin: { obsidianVaultFolder },
     progressLogFile: { ProgressPrinter, ProgressRows, progressLogPath, rowText, showProgress },
     promptFiles: { actorSystemPrompt },

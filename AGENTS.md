@@ -90,7 +90,7 @@ Places outside the seven packages:
 - `src/import-guard/`, `src/extension-scenarios/` and `src/run-continuity/`
 - the entry files `src/cli.ts` and `src/mastra/index.ts`, and the test files at the top of `src/`
 - `scripts/` and `bin/`
-- the folders of today `src/machine-setup/`, `src/flow-record/` and `src/worktrees/`, until a slice moves each
+- the folders of today `src/machine-setup/`, `src/flow-record/` and `src/worktrees/`
 - `src/mastra/`, which holds only the entry file `index.ts` and its tests
 
 `src/run-continuity/` holds the test `stored names`, the owner's open rows and the recorded traces. It also holds
@@ -202,11 +202,53 @@ The command `spec-run run <process> <subject>` runs one execution of a process o
 
 - `src/command-line/commands/run.ts` reads the two words and calls `CliDeps.runProcess`.
 - The process table in `src/command-line/start-up/process-table.ts` lists one loader per process. Each loader
-  brings in the `api` of its process through `import()`. It calls the entry function of the process with the parts
-  that only this process needs.
-- The table lists `research`. Its definition is not built yet, so its entry refuses each run.
+  takes the environment and the redactor of the run. It brings in the `api` of its process through `import()`. It
+  calls the entry function of the process with the parts that only this process needs.
+- The table lists `research` only, so the coding process has no command row.
 - `runProcess` in `src/command-line/start-up/process-run.root.ts` builds the `ProcessEntryParts` of the engine's
   `api` and calls the `ProcessEntry` of the process. An interrupt or a hang-up aborts the signal of the parts.
+
+Two more processes and one adapter sit beside the spec flow:
+
+- `src/processes/research` runs one researcher and a second model on a topic. `spec-run run research <topic>` runs
+  it through `researchEntry` of its `api`.
+- Research uses `research_snapshots` through `RESEARCH_STORAGE` of its `storage`.
+- `src/processes/coding` runs a coder, the test command and a reviewer on a task, through `codingEntry` of its `dsl`.
+  It has no command row. It uses `coding_snapshots` through `CODING_STORAGE` of its `storage`.
+- The adapter `src/adapters/test-command` answers the port `TestCommand` of the coding process's `io` with
+  `ProgramTestCommand`. It runs the test command in a folder and returns passed, or failed with the last lines of the
+  output. The command gets only the environment names of its allow list, never the vault key. At its deadline, 30
+  minutes by default, or on an abort, the adapter stops the command and returns failed.
+
+`researchRow` in `src/command-line/start-up/research.root.ts` launches the real agent runners of a research:
+
+- `researchLaunch` in `research-launch.ts` builds the launch policy, the two profiles, the runner check and the
+  research place of one research.
+- `ResearchLaunchRun` in `research-launch-run.ts` answers `CodingAgentRun` and `ModelAgentRun`, the run ports of the
+  adapters `coding-agent` and `model-agent`, as `LocalRunMachine` does for the spec flow.
+- `turnRunners` runs the researcher on `CodingAgentRunner` and the second model on `mastraTurnRunner`, by the
+  `runner` key of each profile.
+- `launchPlanner` in `launch-planner.ts` takes the definition and the system prompt of a process. The spec flow keeps
+  its default, and research passes its definition and `researchSystemPrompt` of its `values`.
+- The tool server of each turn serves the research tools `write_report` and `append_mark` under the server name
+  `spec-run`.
+- The research place is a scratch git worktree under the scratch root, because the model agent works only in a
+  worktree apart from its main checkout. The runner check makes it after both runners pass their checks.
+
+Research holds these rules:
+
+- The research host answers `defer` for a read, so the launch's own rules judge it: the read places `{worktree}` and
+  `{tmp}` and the `ask` rules of the configuration. The research rule refuses a write and a shell call, passes an
+  agent tool, and lists no read.
+- When `ANTHROPIC_API_KEY`, the provider key of the second model, is empty or missing, the research runner check
+  refuses before any row or turn. If the start-up passes a stand-in model, the check does not refuse.
+- A failed check turn suspends the research with the stop `check-failed`. The row keeps its report, and the next
+  `spec-run run research <topic>` resumes at the check step.
+- Research reads its launch's hold the way `SpecRunEngine` does. The `held` check of `RoutedSteps` and the end of each
+  turn ask `ResearchRunners.held()`. A hold, such as a permission question nobody answers, ends the research
+  `suspended` with the hold's stop and detail.
+- The research start-up drops every `GIT_*` variable before it makes the place with git, and checks the topic before
+  it loads the configuration.
 
 The bridge `trace-export` sends `LivenessRow` of the engine's `io`, the heartbeat row. Each caller of `workflowCollector`
 passes `collectedWorkflow` of the bridge `workflow-host` as the source of the rows.
@@ -315,6 +357,10 @@ launch asks `TurnHost.decideCall` about each call first. The host of `SpecRunEng
 own call rules judge the call. An interrupt on the signal ends the turn `interrupted`. Any other abort ends
 it `aborted`, unless a suspension holds the run.
 The test `replay 13b` compares each replay with its recorded trace, as `replay 13a` does.
+
+`ResearchSteps` in `src/processes/research/operators/research-steps.ts` runs a research on the same operators. Its
+route runs on `RoutedSteps`, the researcher's turn on `AgentTurn` and the check on `SecondOpinion`. Its host judges
+each call with the research rules and never answers `defer`.
 
 The engine's `operators` layer also holds `ParallelSteps`. It asks its lead for the branches and runs them at once, at
 most as many as the lead's concurrency. It joins their results in item order after the last branch ends. A lead that
@@ -517,20 +563,19 @@ More rules and the check that holds each:
 
 ## Place exclusions
 
-A place with a violation today stays out of the checks its exclusion file names, whole. One JSON file per place under
-`src/import-guard/place-exclusions/` names the place, the checks, the slice that ends it and the reason. The test
-`place exclusions` refuses a file that names no mapped place or no slice, so an exclusion never names a single import.
-The slice that ends a place deletes its file, and the reviewer holds this rule. A slice that ends one check of a place
-removes that check and its reason sentence from the file. An excluded place sits in the `includes` of
-`process-word-literals.grit` in `biome.json` as a line `!<place>/**`. When a slice ends check 12 of a place, it removes
-that line. The test `plugin scopes match the map` holds this. This change only narrows an exclusion, so it needs no ADR.
+Every check covers every place. No place stays out of a check, and the test `no place exclusions` holds this.
 
-A place whose exclusion file names check 8 also stays out of the folder cycle rule `check-8-folder-cycle`
-([ADR_0004](docs/ADR/ADR_0004.md)).
+The checks still read the folder `src/import-guard/place-exclusions/` through `placeExclusions()` in
+`src/import-guard/place-exclusions.ts`. The folder does not exist, so the function returns an empty list. A new
+exclusion file fails the test `no place exclusions`, so it needs a new ADR (*Change a check*).
 
 ## Frozen files
 
-These are the frozen files of *Change a check*:
+The frozen files are the files that *Change a check* protects. `commit-guard/frozen-files` lists them for the commit
+guard, one path or pattern per line. Its line `package.json scripts` names only the `scripts` block of `package.json`.
+The test `frozen list matches AGENTS.md` holds that this file and the list below name the same entries.
+
+These are the frozen files:
 
 - the lint and import checks: `biome.json`, `.dependency-cruiser.mjs`, `code-patterns/*.grit`, `src/import-guard/**`
 - the tool files: `tsconfig.json`, `knip.json`, `.markdownlint-cli2.yaml`, `vitest.config.ts`, the `scripts` block of
@@ -541,7 +586,7 @@ These are the frozen files of *Change a check*:
   `src/command-line/commands/command-metadata.test.ts`, `src/command-line/commands/completion.test.ts`,
   `src/mastra/studio-script.test.ts`, `src/adapters/settings-files/configuration-schema.test.ts`,
   `src/adapters/settings-files/profile-briefs.test.ts`
-- `commit-guard/pre-commit`, which arrives in slice 14
+- the commit guard: `commit-guard/pre-commit` and `commit-guard/frozen-files`
 
 ## Change a check
 
@@ -557,8 +602,23 @@ Two cases allow a change to a check:
 [ADR_0005](docs/ADR/ADR_0005.md) is such an ADR. It decides how the legacy engine and the folders of today leave the
 map and the frozen tests.
 
-The same commit changes `AGENTS.md` or a file in `docs/ADR/`. The reviewer holds this rule until slice 14. From then
-on, `commit-guard/pre-commit` refuses a commit that changes a frozen file without one of them.
+The same commit changes `AGENTS.md` or a file in `docs/ADR/`. `commit-guard/pre-commit` holds this rule:
+
+1. It reads the staged file names with `git -c core.quotePath=false diff --cached --name-only --no-renames -z`. It
+   splits them at each NUL byte, so a name with a newline is out of its scope.
+2. If one of them is `AGENTS.md` or a file under `docs/ADR/`, it lets the commit pass.
+3. When a staged name matches a line of `commit-guard/frozen-files`, it refuses the commit. For `package.json`, it
+   compares the `scripts` block with the block in `HEAD`, and refuses only a different block.
+
+The test `commit guard refuses a frozen file` holds the hook. The machine's git hook dispatcher runs it. Switch it on
+once in each clone:
+
+```bash
+git config agents.repoHooks commit-guard
+```
+
+A clone without this setting runs no guard. Any change to `AGENTS.md` lets a frozen file pass. The reviewer checks
+that this change or the ADR states the new rule.
 
 ## Commands
 

@@ -6,11 +6,18 @@ type BrowserConfig = import('#adapters/agent-browser').BrowserServer['config'];
 
 export type RunLaunchPolicy = LaunchPolicy<BrowserConfig>;
 
+export type PlannedProcess = Pick<Parameters<typeof launchPlannerOf<BrowserConfig>>[0], 'definition' | 'systemPrompt'>;
+
 type PlannerAdapters = Pick<WiringAdapters, 'agentBrowser' | 'codingAgent' | 'versionHistory' | 'promptFiles'>;
 
-export function launchPlanner({ agentBrowser, codingAgent, versionHistory, promptFiles }: PlannerAdapters): RunLaunchPolicy['planner'] {
+function specFlowPlanning({ promptFiles }: Pick<WiringAdapters, 'promptFiles'>): PlannedProcess {
+  return { definition: specFlow, systemPrompt: (profile, languages) => promptFiles.actorSystemPrompt(profile, languages).prompt };
+}
+
+export function launchPlanner(adapters: PlannerAdapters, planning: PlannedProcess = specFlowPlanning(adapters)): RunLaunchPolicy['planner'] {
+  const { agentBrowser, codingAgent, versionHistory } = adapters;
   return launchPlannerOf<BrowserConfig>({
-    definition: specFlow,
+    definition: planning.definition,
     uid: () => process.getuid?.(),
     facts: (policy, step, places, plugins) => {
       const git = versionHistory.launchGitFacts(step.cwd, policy.home);
@@ -20,7 +27,7 @@ export function launchPlanner({ agentBrowser, codingAgent, versionHistory, promp
         claudeHome: codingAgent.claudeHomeFacts(policy.claudeHome, plugins),
       };
     },
-    systemPrompt: (profile, languages) => promptFiles.actorSystemPrompt(profile, languages).prompt,
+    systemPrompt: (profile, languages) => planning.systemPrompt(profile, languages),
     browser: (policy, step, planned) =>
       planned.servesBrowser
         ? agentBrowser.browserServer({

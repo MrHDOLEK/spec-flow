@@ -1,18 +1,24 @@
 import type { ProcessEntry } from '#engine/api';
+import type { ResearchChoices } from './research-launch.ts';
+import { researchRow, type RowPlace } from './research.root.ts';
 
-type EntryLoader = () => Promise<ProcessEntry>;
+type EntryLoader = (place: RowPlace) => Promise<ProcessEntry>;
 
 export type ProcessTable = Readonly<Record<string, EntryLoader>>;
 
-const PROCESS_TABLE: ProcessTable = {
-  research: async () => (await import('#processes/research/api')).researchEntry({}),
-};
+export function processTable(research: ResearchChoices = {}): ProcessTable {
+  return {
+    research: (place) => researchRow(place, research),
+  };
+}
+
+const PROCESS_TABLE: ProcessTable = processTable();
 
 export const PROCESS_NAMES: readonly string[] = Object.keys(PROCESS_TABLE);
 
-export function processEntry(name: string, table: ProcessTable = PROCESS_TABLE): Promise<ProcessEntry> {
+export function processEntry(name: string, place: RowPlace, table: ProcessTable = PROCESS_TABLE): Promise<ProcessEntry> {
   const names = Object.keys(table);
   const load = Object.hasOwn(table, name) ? table[name] : undefined;
   if (load === undefined) throw new Error(`no process named ${name}, only ${names.join(', ')}`);
-  return load();
+  return load(place);
 }

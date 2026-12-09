@@ -15,7 +15,7 @@ export type ProcessRunPlace = {
 };
 
 export async function runProcess(name: string, subject: string, place: ProcessRunPlace, table?: ProcessTable): Promise<EngineResult> {
-  const entry = await processEntry(name, table);
+  const entry = await processEntry(name, { env: place.env, redactor: place.redactor }, table);
   const { DatabaseExecutionStores, preparedStateFolder } = await import('#adapters/execution-store-database');
   const { objects, redactor } = place;
   const places = runStatePlaces(homeOf(place.env));

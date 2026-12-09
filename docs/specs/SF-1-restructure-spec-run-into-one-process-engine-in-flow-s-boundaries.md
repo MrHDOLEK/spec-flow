@@ -162,9 +162,9 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 ### Slice 14, a frame step and three lanes
 
 - [x] 50. Frame: subpath imports, the move tool and ts-morph out, `spec-run run`, a table per process, the seven place exclusions of Q232 ended — D7, D26 · proved by the verification command whole, `two processes keep their tables`, `stored names`, `place exclusions` with no file of Q232 left
-- [ ] 51. Lane: `processes/research` — D7 · proved by `research definition on DirectHost`
-- [ ] 52. Lane: `processes/coding`, `adapters/test-command`, E7 — D7 · proved by `coding definition on DirectHost`, `E7 scenario`
-- [ ] 53. Lane: `README.md`, `AGENTS.md`, the commit guard, the drawing checked against the code — D12, D13, D19, D25 · proved by `commit guard refuses a frozen file`, `no place exclusions` at the join
+- [x] 51. Lane: `processes/research` — D7 · proved by `research definition on DirectHost`
+- [x] 52. Lane: `processes/coding`, `adapters/test-command`, E7 — D7 · proved by `coding definition on DirectHost`, `E7 scenario`
+- [x] 53. Lane: `README.md`, `AGENTS.md`, the commit guard, the drawing checked against the code — D12, D13, D19, D25 · proved by `commit guard refuses a frozen file`, `no place exclusions` at the join
   - From the slice 1 review: check 7 walks the sequence prefixes after `typeof` too, and samples 83 and 87 assert their kind of use. Row 7 of the architecture file and ADR_0002 name the plugin's five call forms, as `AGENTS.md` does · proved by `code patterns`
 
 ### Slice ends

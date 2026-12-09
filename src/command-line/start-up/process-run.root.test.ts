@@ -1,13 +1,18 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createClient } from '@libsql/client';
 import { afterEach, describe, expect, it } from 'vitest';
+import { stubBox } from '#adapters/coding-agent/stub-claude.fixture.ts';
+import { standInModel } from '#adapters/model-agent/stand-in-model.fixture.ts';
 import type { ProcessEntry } from '#engine/api';
 import { type ExecutionStorage, type ExecutionStore, storeIn } from '#engine/storage';
 import { SecretRedactor } from '#lib/secret-redaction';
-import { runStatePlaces } from '#processes/spec-flow/api';
+import { FLOW_SERVER_NAME, runStatePlaces } from '#processes/spec-flow/api';
+import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { processObjects } from './process-objects.ts';
 import { runProcess } from './process-run.root.ts';
+import { processTable } from './process-table.ts';
 
 type Note = { readonly key: string };
 
@@ -16,6 +21,10 @@ const NOTE_STORAGE: ExecutionStorage<Note> = {
   codec: { encode: (note) => ({ id: note.key, key: note.key, status: 'success', pid: 1, data: JSON.stringify(note) }), decode: (data) => JSON.parse(data) as Note },
 };
 
+const TOPIC = 'lock-free queues';
+const REPORT = '# Lock-free queues\n\nMichael and Scott, 1996, describe the first one.';
+const STUB_NAMES = ['PATH', 'HOME', 'STUB_MODE', 'STUB_REPLAY'];
+
 const cleanups: Array<() => void> = [];
 
 afterEach(() => {
@@ -23,23 +32,63 @@ afterEach(() => {
 });
 
 function scratchHome(): string {
-  const folder = mkdtempSync(`${tmpdir()}/process-run-`);
+  const folder = realpathSync(mkdtempSync(`${tmpdir()}/process-run-`));
   cleanups.push(() => rmSync(folder, { recursive: true, force: true }));
   return folder;
 }
 
-function runPlace(home: string) {
-  return { objects: processObjects(), redactor: new SecretRedactor(), env: { HOME: home }, print: () => undefined };
+function runPlace(env: NodeJS.ProcessEnv, print: (line: string) => void = () => undefined) {
+  return { objects: processObjects(), redactor: new SecretRedactor(), env, print };
 }
 
-async function storedTables(home: string): Promise<readonly unknown[]> {
+async function storedRows(home: string, query: string): Promise<readonly unknown[][]> {
   const client = createClient({ url: runStatePlaces(home).storeUrl });
   try {
-    const { rows } = await client.execute("SELECT name FROM sqlite_master WHERE type = 'table'");
-    return rows.map((row) => row.name);
+    const { rows } = await client.execute(query);
+    return rows.map((row) => Object.values(row));
   } finally {
     client.close();
   }
+}
+
+function storedTables(home: string): Promise<readonly unknown[]> {
+  return storedRows(home, "SELECT name FROM sqlite_master WHERE type = 'table'");
+}
+
+function served(id: number, name: string, args: Record<string, string>) {
+  return { type: 'control_request', request: { subtype: 'mcp_message', server_name: FLOW_SERVER_NAME, message: { jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } } } };
+}
+
+const REPLAY_SESSION = 'stub-research-session';
+
+function hookedRead(folder: string, path: string) {
+  const input = { hook_event_name: 'PreToolUse', session_id: REPLAY_SESSION, transcript_path: '', cwd: folder, permission_mode: 'default', tool_name: 'Read', tool_input: { file_path: path }, tool_use_id: 't-read' };
+  return { type: 'control_request', request: { subtype: 'hook_callback', callback_id: 'hook_0', tool_use_id: 't-read', input } };
+}
+
+function researcherReplay(folder: string, calls: readonly unknown[] = []): string {
+  const session = REPLAY_SESSION;
+  const lines = [
+    { type: 'system', subtype: 'init', session_id: session, cwd: folder, tools: [], mcp_servers: [], model: 'stub', permissionMode: 'default', apiKeySource: 'none', slash_commands: [], output_style: 'default', uuid: 'u-init' },
+    ...calls,
+    served(1, 'write_report', { text: REPORT }),
+    served(2, 'append_mark', { line: 'report written' }),
+    { type: 'assistant', message: { id: 'm1', role: 'assistant', model: 'stub', content: [{ type: 'text', text: 'report written' }], usage: { input_tokens: 1, output_tokens: 1 } }, parent_tool_use_id: null, session_id: session, uuid: 'u-text' },
+    { type: 'result', subtype: 'success', is_error: false, result: 'report written', num_turns: 1, duration_ms: 1, duration_api_ms: 1, total_cost_usd: 0, usage: { input_tokens: 1, output_tokens: 1 }, modelUsage: {}, permission_denials: [], session_id: session, uuid: 'u-result' },
+  ];
+  const file = join(folder, 'researcher.replay');
+  writeFileSync(file, lines.map((line) => JSON.stringify(line)).join('\n'));
+  return file;
+}
+
+function standInComputer(home: string, calls: (folder: string) => readonly unknown[] = () => []): NodeJS.ProcessEnv {
+  const box = stubBox('protocol');
+  cleanups.push(() => rmSync(box.folder, { recursive: true, force: true }));
+  const claudeHome = join(home, 'claude-home');
+  mkdirSync(claudeHome);
+  mkdirSync(join(home, '.config', 'spec-run'), { recursive: true });
+  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `environment:\n${STUB_NAMES.map((name) => `  - ${name}\n`).join('')}`);
+  return { HOME: home, PATH: process.env.PATH, SPEC_RUN_CLAUDE_PATH: box.claude, SPEC_RUN_CLAUDE_HOME: claudeHome, STUB_MODE: 'replay', STUB_REPLAY: researcherReplay(box.folder, calls(box.folder)) };
 }
 
 describe('runProcess', () => {
@@ -52,18 +101,96 @@ describe('runProcess', () => {
       return { status: 'success' };
     };
 
-    const result = await runProcess('notes', 'lock-free queues', runPlace(home), { notes: async () => entry });
-    const closed = kept?.latest('lock-free queues');
+    const result = await runProcess('notes', TOPIC, runPlace({ HOME: home }), { notes: async () => entry });
+    const closed = kept?.latest(TOPIC);
 
     expect(result).toEqual({ status: 'success' });
     await expect(closed).rejects.toThrow();
   });
 
-  it('runProcess: the research row refuses with its message and writes no row', async () => {
+  it('runProcess: the research row on a computer with no coding agent refuses with the runner check and writes no row', async () => {
     const home = scratchHome();
+    const missing = join(home, '.local', 'bin', 'claude');
 
-    const result = await runProcess('research', 'lock-free queues', runPlace(home));
+    const result = await runProcess('research', TOPIC, runPlace({ HOME: home }), processTable({ tmpRoot: join(home, 'tmp') }));
 
-    expect({ result, tables: await storedTables(home) }).toEqual({ result: { status: 'refused', message: 'the research definition is not built yet' }, tables: [] });
+    expect({ result, tables: await storedTables(home) }).toEqual({ result: { status: 'refused', message: expect.stringContaining(`claude at ${missing} did not start`) }, tables: [] });
   });
+
+  it('runProcess: the research row refuses a topic that its subject form does not hold before it loads the configuration', async () => {
+    const home = scratchHome();
+    mkdirSync(join(home, '.config', 'spec-run'), { recursive: true });
+    writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), 'environment: [');
+
+    const result = await runProcess('research', '../outside', runPlace({ HOME: home }), processTable({ tmpRoot: join(home, 'tmp') }));
+
+    expect({ result, tables: await storedTables(home) }).toEqual({ result: { status: 'refused', message: expect.stringContaining('not a research topic: ../outside') }, tables: [] });
+  });
+
+  it('runProcess: the research row refuses before any turn and any row when the environment holds no key for the second model', async () => {
+    const home = scratchHome();
+    const env = standInComputer(home);
+
+    const result = await runProcess('research', TOPIC, runPlace(env), processTable({ tmpRoot: join(home, 'tmp') }));
+
+    expect({ result, tables: await storedTables(home) }).toEqual({
+      result: { status: 'refused', message: 'refused: the second model anthropic/claude-sonnet-5-5 needs the key ANTHROPIC_API_KEY in the environment. Set ANTHROPIC_API_KEY and start the research again.' },
+      tables: [],
+    });
+  });
+
+  it(
+    'runProcess: the research row leaves a Read outside its place to the rules of the launch, which ask the human and hold the row suspended when nobody answers',
+    async () => {
+      const home = scratchHome();
+      const env = standInComputer(home, (folder) => [hookedRead(folder, '/etc/hosts')]);
+      const printed: string[] = [];
+      const table = processTable({ tmpRoot: join(home, 'tmp'), model: () => standInModel([[{ text: 'accepted' }]]).model });
+
+      const result = await runProcess('research', TOPIC, runPlace(env, (line) => printed.push(line)), table);
+
+      const stored = await storedRows(home, 'SELECT spec_id, status FROM research_snapshots');
+      expect({ result, stored, asked: printed.filter((line) => line.startsWith('researcher: ')) }).toEqual({
+        result: { status: 'suspended', stop: 'permission-prompt', detail: 'Read: /etc/hosts (input 617090dbd72b, session stub-research-session)' },
+        stored: [['research-lock-free-queues', 'suspended']],
+        asked: [
+          'researcher: permission asked: Read: /etc/hosts (input 617090dbd72b, session stub-research-session)',
+          'researcher: permission-prompt: Read: /etc/hosts (input 617090dbd72b, session stub-research-session)',
+        ],
+      });
+    },
+    PROCESS_TEST_MS,
+  );
+
+  it(
+    'runProcess: the research row makes its place with git while the run names another repository in GIT_DIR',
+    async () => {
+      const home = scratchHome();
+      const foreign = join(home, 'foreign.git');
+      const env = { ...standInComputer(home), GIT_DIR: foreign, GIT_WORK_TREE: home };
+      const table = processTable({ tmpRoot: join(home, 'tmp'), model: () => standInModel([[{ text: 'accepted' }]]).model });
+
+      const result = await runProcess('research', TOPIC, runPlace(env), table);
+
+      expect({ result, foreign: existsSync(foreign) }).toEqual({ result: { status: 'success' }, foreign: false });
+    },
+    PROCESS_TEST_MS,
+  );
+
+  it(
+    'runProcess: the research row runs the coding agent and the model agent over their stand-ins to the end and stores the served report in research_snapshots',
+    async () => {
+      const home = scratchHome();
+      const env = standInComputer(home);
+      const secondModel = standInModel([[{ text: 'accepted' }]]);
+      const table = processTable({ tmpRoot: join(home, 'tmp'), model: () => secondModel.model });
+
+      const result = await runProcess('research', TOPIC, runPlace(env), table);
+
+      const rows = await storedRows(home, 'SELECT spec_id, status, data FROM research_snapshots');
+      const stored = rows.map(([key, status, data]) => [key, status, (JSON.parse(String(data)) as { report: string }).report]);
+      expect({ result, stored }).toEqual({ result: { status: 'success' }, stored: [['research-lock-free-queues', 'success', REPORT]] });
+    },
+    PROCESS_TEST_MS,
+  );
 });

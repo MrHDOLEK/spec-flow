@@ -1,10 +1,15 @@
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { sdkExpectedCliVersion } from './cli-version.ts';
 
 const STUB = String.raw`#!/usr/bin/env node
 import { appendFileSync, readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
+if (process.argv.includes('--version')) {
+  process.stdout.write(${JSON.stringify(sdkExpectedCliVersion())} + ' (Claude Code)\n');
+  process.exit(0);
+}
 const log = process.env.STUB_LOG;
 const mode = process.env.STUB_MODE ?? 'plain';
 const text = process.env.STUB_TEXT ?? 'done';

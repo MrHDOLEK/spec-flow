@@ -41,3 +41,11 @@ describe('place exclusions', () => {
     expect(exclusions).toEqual([]);
   });
 });
+
+describe('no place exclusions', () => {
+  it('the repository keeps no exclusion file', () => {
+    const exclusions = placeExclusions();
+
+    expect(exclusions).toEqual([]);
+  });
+});
