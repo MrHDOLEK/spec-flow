@@ -115,10 +115,12 @@ function contextLimitPlace(configuration: RunConfiguration, stateFolder: string,
   };
 }
 
+const STATE_SIGN_APP = 'spec-run';
+
 export async function runTerminal(redactor: SecretRedactor): Promise<HumanChannel> {
   const { terminalLineChannel, terminalView, ViewChannel } = await import('#bridges/terminal-view');
   const { lineOrigin } = await import('#adapters/progress-log-file');
-  return process.stdin.isTTY && process.stdout.isTTY ? new ViewChannel({ view: terminalView({ promptLine: true, redactor, lineOrigin }) }) : terminalLineChannel(redactor);
+  return process.stdin.isTTY && process.stdout.isTTY ? new ViewChannel({ view: terminalView({ promptLine: true, redactor, lineOrigin, app: STATE_SIGN_APP }) }) : terminalLineChannel(redactor);
 }
 
 function shownProgress(terminal: HumanChannel, rows: ProgressRows, print: ((line: string) => void) | undefined, adapters: Pick<WiringAdapters, 'terminalView' | 'progressLogFile'>): (line: string, specId: string) => void {

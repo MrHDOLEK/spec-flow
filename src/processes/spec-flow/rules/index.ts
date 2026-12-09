@@ -11,3 +11,4 @@ export { plannedOptions } from './planned-options.ts';
 export { claudeSecretFiles, placedProfile, policyPaths } from './profile-places.ts';
 export { fileSourceRefusal, repositorySettingsRefusal } from './launch-guards.ts';
 export { decideStop } from './stop-decision.ts';
+export { programStateOf } from './program-state.ts';

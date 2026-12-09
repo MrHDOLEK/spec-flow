@@ -1,4 +1,4 @@
-import type { PromptAnswer, ViewEvent } from '../values/index.ts';
+import type { ProgramState, PromptAnswer, ViewEvent } from '../values/index.ts';
 
 export interface ViewPrompts {
   answer(promptId: string, answer: PromptAnswer): void;
@@ -9,6 +9,7 @@ export interface ViewPrompts {
 
 export interface ExecutionView {
   show(event: ViewEvent): void;
+  showState?(state: ProgramState): void;
   close(): void;
 }
 

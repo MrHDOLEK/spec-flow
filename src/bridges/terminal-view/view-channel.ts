@@ -1,5 +1,5 @@
 import type { ExecutionView, ExecutionViewFactory, HumanChannel, HumanControls, IdleLine } from '#engine/io';
-import type { ChosenAnswer, ModeName, OpenPrompt, PermissionAnswer, PromptAnswer, ShownPermission, ShownQuestion, TranscriptEvent, ViewEvent } from '#engine/values';
+import type { ChosenAnswer, ModeName, OpenPrompt, PermissionAnswer, ProgramState, PromptAnswer, ShownPermission, ShownQuestion, TranscriptEvent, ViewEvent } from '#engine/values';
 
 export type ViewChannelOptions = { subject?: string; view: ExecutionViewFactory };
 
@@ -44,6 +44,10 @@ export class ViewChannel implements HumanChannel {
 
   showMode(mode: ModeName): void {
     this.show({ kind: 'mode', mode });
+  }
+
+  showState(state: ProgramState): void {
+    if (!this.#closed) this.#opened().showState?.(state);
   }
 
   async words(asker: string, signal: AbortSignal): Promise<string> {

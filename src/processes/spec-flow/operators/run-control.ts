@@ -12,6 +12,7 @@ import {
   type DeepReadonly,
   DEFAULT_WAIT_FOR,
   ENDED,
+  type EngineResult,
   type HumanRequest,
   type MeterEvent,
   type ModeName,
@@ -32,6 +33,7 @@ import { shownStatusOf } from '#engine/reducers';
 import {
   type ActionOutcome,
   ACTORS,
+  END_STATE_HOLD_MS,
   AUTONOMY,
   hungUpLine,
   interruptingText,
@@ -68,6 +70,7 @@ import { askOwner, type AskOwnerInput } from './ask-owner.ts';
 import { NoteInbox } from './note-inbox.ts';
 import { ownerCommand, type RunPlace } from './owner-commands.ts';
 import { PromptQueue, type QueueSuspension } from './prompt-queue.ts';
+import { StatusSigns } from './status-signs.ts';
 import type { SpecRunRecord } from './closing-record.ts';
 
 function plainOutcome(outcome: ActionOutcome, line: (text: string) => string): ActionOutcome {
@@ -138,6 +141,7 @@ export class RunControl<Machine extends RunMachine = RunMachine> implements RunP
   readonly inbox: NoteInbox;
   readonly writing: RecordedWrite;
   readonly machine: Machine;
+  readonly signs: StatusSigns;
   readonly #deps: RunControlDeps<Machine>;
   readonly #scope: ControlScope;
   readonly #grants = new Set<string>();
@@ -173,8 +177,14 @@ export class RunControl<Machine extends RunMachine = RunMachine> implements RunP
       clock: deps.clock,
       terminal: deps.terminal,
       permissionMinutes: deps.permissionMinutes,
-      onWait: (prompt) => this.machine.stallPaused(prompt.owner),
-      onAnswer: (prompt) => this.machine.stallResumed(prompt.owner),
+      onWait: (prompt) => {
+        this.machine.stallPaused(prompt.owner);
+        this.signs.waiting(prompt);
+      },
+      onAnswer: (prompt) => {
+        this.machine.stallResumed(prompt.owner);
+        this.signs.answered(prompt);
+      },
       onShow: () => deps.progress.hold(),
       onHide: () => deps.progress.release(),
     });
@@ -192,6 +202,7 @@ export class RunControl<Machine extends RunMachine = RunMachine> implements RunP
     deps.terminal.control?.({ interrupt: (owner) => this.interrupt(owner), switchMode: () => this.switchMode() });
     deps.terminal.showMode?.(this.#mode);
     this.machine = deps.machine(this);
+    this.signs = new StatusSigns({ specId: this.specId, show: (state) => deps.terminal.showState?.(state), ownerOf: (owner) => this.viewOwner(owner) });
   }
 
   get policy(): LaunchPolicy {
@@ -611,8 +622,15 @@ export class RunControl<Machine extends RunMachine = RunMachine> implements RunP
     return outcome;
   }
 
+  async showEnd(result: EngineResult): Promise<void> {
+    if (!this.#deps.terminal.showState) return;
+    if (!this.signs.ended(result)) return;
+    await this.clock.after(END_STATE_HOLD_MS);
+  }
+
   async hangUpChildren(): Promise<void> {
     this.#hangingUp = true;
+    this.signs.hungUp();
     this.machine.refuseSpawns();
     this.stopAgents();
     await this.machine.endChildren();

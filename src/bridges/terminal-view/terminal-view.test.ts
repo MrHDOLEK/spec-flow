@@ -1,5 +1,5 @@
 import { PassThrough } from 'node:stream';
-import { stripTerminalSequences, type Terminal } from '@earendil-works/pi-tui';
+import { type ProgramStatus, stripTerminalSequences, type Terminal } from '@earendil-works/pi-tui';
 import { describe, expect, it } from 'vitest';
 import { LineChannel, lineView, ViewChannel } from './index.ts';
 import { contextWhat } from '#engine/values';
@@ -18,6 +18,7 @@ const ALTERNATE_SCREEN = '\u001b[?1049h';
 
 class ScreenStandIn implements Terminal {
   written = '';
+  readonly statuses: ProgramStatus[] = [];
   #input: (data: string) => void = () => {};
   readonly columns = 120;
   readonly rows = 30;
@@ -41,7 +42,9 @@ class ScreenStandIn implements Terminal {
   clearScreen(): void {}
   setTitle(): void {}
   setProgress(): void {}
-  setProgramStatus(): void {}
+  setProgramStatus(status: ProgramStatus): void {
+    this.statuses.push(status);
+  }
 
   type(data: string): void {
     for (const key of data.length > 1 && !data.startsWith('\u001b') ? [...data] : [data]) this.#input(key);
@@ -354,5 +357,63 @@ describe('view', () => {
       expect(shown).not.toContain('\u009b');
     }
     expect(printed).not.toMatch(CONTROL);
+  });
+});
+
+describe('state signs', () => {
+  it('state signs: the view passes a redacted state to the terminal', () => {
+    const screen = new ScreenStandIn();
+    const redactor = new SecretRedactor();
+    redactor.remember('DUMMY', 'dummyvalue0123456789abcdef');
+    const terminal = new ViewChannel({ view: terminalView({ lineOrigin, terminal: screen, promptLine: false, redactor, app: 'spec-run' }) });
+
+    terminal.showState({ state: 'blocked', kind: 'question', text: 'ZZ-4 analyst: dummyvalue0123456789abcdef' });
+    terminal.close();
+
+    expect(screen.statuses).toEqual([{ state: 'blocked', kind: 'question', app: 'spec-run', message: 'ZZ-4 analyst: [secret: DUMMY]' }]);
+  });
+
+  it('state signs: msg shows no secret value and keeps its fields', () => {
+    const secret = 'dummyvalue0123456789abcdef';
+    const token = `ghp_${'a1'.repeat(18)}`;
+    const screen = new ScreenStandIn();
+    const redactor = new SecretRedactor();
+    redactor.remember('DUMMY', secret);
+    const view = terminalView({ lineOrigin, terminal: screen, promptLine: false, redactor, app: 'spec-run' })({ answer: () => {}, idleLine: () => {} });
+
+    view.showState?.({ state: 'blocked', kind: 'permission', text: `ZZ-4 developer: Bash curl -H key=${secret};b:c ${token}` });
+    view.close();
+
+    const message = screen.statuses[0]?.message ?? '';
+    expect(message).not.toContain(secret);
+    expect(message).not.toContain(token);
+    expect(message).toBe('ZZ-4 developer: Bash curl -H key=[secret: DUMMY];b:c [secret: ghp_]');
+  });
+
+  it('state signs: no state after the view closes', () => {
+    const screen = new ScreenStandIn();
+    let built = 0;
+    const factory = terminalView({ lineOrigin, terminal: screen, promptLine: false, redactor: new SecretRedactor(), app: 'spec-run' });
+    const opened = new ViewChannel({
+      view: (prompts) => {
+        built += 1;
+        return factory(prompts);
+      },
+    });
+    const neverOpened = new ViewChannel({
+      view: (prompts) => {
+        built += 1;
+        return factory(prompts);
+      },
+    });
+    opened.print('started');
+    opened.close();
+    neverOpened.close();
+
+    opened.showState({ state: 'done', text: 'ZZ-4 done' });
+    neverOpened.showState({ state: 'done', text: 'ZZ-4 done' });
+
+    expect(built).toBe(1);
+    expect(screen.statuses).toEqual([]);
   });
 });

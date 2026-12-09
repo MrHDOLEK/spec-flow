@@ -253,6 +253,7 @@ export async function endRun<Machine extends RunMachine, Tracing>(run: OpenedRun
     run.ended(result);
     await run.release();
   }
+  await run.control.showEnd(result);
   return result;
 }
 
