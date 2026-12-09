@@ -72,6 +72,15 @@
   "overrides": {
     "@docker/sandboxes": {
       "undici": "6.29.2"
+    },
+    "dockerode": {
+      "uuid": "11.1.1"
+    },
+    "readdir-glob": {
+      "minimatch": "11.0.12"
+    },
+    "micromark-extension-math": {
+      "katex": "0.18.2"
     }
   }
 }
