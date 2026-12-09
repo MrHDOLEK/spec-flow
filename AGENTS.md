@@ -224,24 +224,43 @@ Two more processes and one adapter sit beside the spec flow:
 
 - `researchLaunch` in `research-launch.ts` builds the launch policy, the two profiles, the runner check and the
   research place of one research.
+- `RESEARCH_SETTINGS` in research's `values` holds the configuration block `research`, with the profiles
+  `researcher` and `secondModel`. Each holds `runner`, `account`, and optional `model` and `effort`, as an actor's
+  profile does. The research definition lists the block with `settings`, and `config/defaults.yaml` holds its defaults.
+- `researchProfile` in `research-launch.ts` builds each profile from its block. Research fixes the tools, the rules and
+  the sandbox of each profile.
 - `ResearchLaunchRun` in `research-launch-run.ts` answers `CodingAgentRun` and `ModelAgentRun`, the run ports of the
   adapters `coding-agent` and `model-agent`, as `LocalRunMachine` does for the spec flow.
-- `turnRunners` runs the researcher on `CodingAgentRunner` and the second model on `mastraTurnRunner`, by the
-  `runner` key of each profile.
-- `launchPlanner` in `launch-planner.ts` takes the definition and the system prompt of a process. The spec flow keeps
-  its default, and research passes its definition and `researchSystemPrompt` of its `values`.
+- `turnRunners` runs each research profile on `CodingAgentRunner` or `mastraTurnRunner`, by its `runner` key. By
+  default, the researcher runs on `CodingAgentRunner` and the second model on `mastraTurnRunner`.
+- `RESEARCH_ROLES` and `MODEL_RUNNER` in research's `values` name the roles and the runner that needs a model.
+  `BROWSING_ROLE` names the role that browses on that runner. The research start-up takes them through research's `api`.
+- `launchPlanner` in `launch-planner.ts` takes the definition, the system prompt and the browser profile folder of a
+  process. The spec flow keeps its default. Research passes its definition, `researchSystemPrompt` of its `values` and
+  no profile folder.
 - The tool server of each turn serves the research tools `write_report` and `append_mark` under the server name
   `spec-run`.
 - The research place is a scratch git worktree under the scratch root, because the model agent works only in a
-  worktree apart from its main checkout. The runner check makes it after both runners pass their checks.
+  worktree apart from its main checkout. The runner check makes it after the checks of the runners pass.
 
 Research holds these rules:
 
 - The research host answers `defer` for a read, so the launch's own rules judge it: the read places `{worktree}` and
   `{tmp}` and the `ask` rules of the configuration. The research rule refuses a write and a shell call, passes an
   agent tool, and lists no read.
-- When `ANTHROPIC_API_KEY`, the provider key of the second model, is empty or missing, the research runner check
-  refuses before any row or turn. If the start-up passes a stand-in model, the check does not refuse.
+- The researcher on `mastra-agent` browses the whole public web in Chromium, through the server `browser` of the
+  adapter `agent-browser` and the host entry `*`. Only research uses `*`, and an actor's `browser.hosts` refuses it.
+  ADR_0005, *The researcher's browser*, holds the rules of this browser.
+- The research runner check asks the coding agent's CLI check and the model agent's package check only for a runner
+  that a profile uses.
+- The research runner check refuses before any row or turn in these cases. The texts live in research's `values`.
+  - A profile names an account that `accounts` does not list.
+  - A profile on `mastra-agent` names no model, or a model whose provider the model agent does not know.
+  - A profile on `claude-code` names a model in the form `provider/model`, which the CLI does not take.
+  - The environment holds no provider key of that model. `providerKeyNames` of the adapter `model-agent` names the
+    keys, such as `ANTHROPIC_API_KEY`. If the start-up passes a stand-in model, the check skips the model and the key.
+  - The researcher browses, and its browser does not start. `browserStarts` of the adapter `agent-browser` starts it
+    once. A stand-in from the start-up replaces that start.
 - A failed check turn suspends the research with the stop `check-failed`. The row keeps its report, and the next
   `spec-run run research <topic>` resumes at the check step.
 - Research reads its launch's hold the way `SpecRunEngine` does. The `held` check of `RoutedSteps` and the end of each

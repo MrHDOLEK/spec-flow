@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EFFORTS, placedPaths, positiveWhole, RUNNERS, SANDBOX_KINDS, type SettingsShape, settingNames } from '#engine/values';
+import { ANY_PUBLIC_HOST, EFFORTS, placedPaths, positiveWhole, RUNNERS, SANDBOX_KINDS, type SettingsShape, settingNames } from '#engine/values';
 
 export const ACTOR_NAMES = ['analyst', 'researcher', 'architect', 'developer', 'qa', 'critic', 'close', 'postmortem'] as const;
 export type ActorName = (typeof ACTOR_NAMES)[number];
@@ -29,9 +29,18 @@ const actorCredentials = z
   })
   .strict();
 
+const ACTOR_PUBLIC_HOST_REFUSAL = `an actor's browser.hosts may not hold ${ANY_PUBLIC_HOST}: only research opens the public web`;
+
+const actorBrowserHosts = z.array(
+  z
+    .string()
+    .min(1)
+    .refine((host) => host.trim() !== ANY_PUBLIC_HOST, ACTOR_PUBLIC_HOST_REFUSAL),
+);
+
 const actorBrowser = z
   .object({
-    hosts: settingNames,
+    hosts: actorBrowserHosts,
   })
   .strict();
 

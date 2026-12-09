@@ -32,7 +32,7 @@ type StandIn = {
   entries: () => Record<string, unknown>[];
 };
 
-function seenBrowserCloses(policy: RunLaunchPolicy, closed: string[]): RunLaunchPolicy {
+function seenBrowserCloses(policy: RunLaunchPolicy, closed: (string | undefined)[]): RunLaunchPolicy {
   const planner: RunLaunchPolicy['planner'] = {
     ...policy.planner,
     plan: (...input) => {

@@ -3,7 +3,7 @@ import type { LanguageSettings } from '../values/index.ts';
 import type { PermissionMode } from '#engine/rules';
 import type { ModeLists, PlannedLaunch, PlanPolicy, ProfilePolicy, ProfileStep } from '../values/index.ts';
 
-export type BrowserHandle<Config = unknown> = { readonly config: Config; readonly profileFolder: string; close(): Promise<void> };
+export type BrowserHandle<Config = unknown> = { readonly config: Config; readonly profileFolder?: string | undefined; close(): Promise<void> };
 
 export type LaunchPlan<Browser = unknown> = PlannedLaunch & { readonly systemPrompt: string; readonly browser?: BrowserHandle<Browser> | undefined };
 

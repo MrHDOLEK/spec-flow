@@ -24,6 +24,7 @@ export type MachineContext = {
   repository: string;
   env: Environment;
   nodeVersion: string;
+  browserInstaller: string;
   managedSettingsPaths: string[];
   print(line: string): void;
 };
@@ -55,11 +56,13 @@ export function lastLine(output: string): string {
 }
 
 export function processMachineContext(env: Environment, print: (line: string) => void, home: string): MachineContext {
+  const repository = env.SPEC_RUN_REPOSITORY ?? TOOL_REPOSITORY;
   return {
     home,
-    repository: env.SPEC_RUN_REPOSITORY ?? TOOL_REPOSITORY,
+    repository,
     env,
     nodeVersion: process.version,
+    browserInstaller: join(repository, 'node_modules', '.bin', 'playwright-core'),
     managedSettingsPaths: [...adminSettingsPaths(env.USER ?? userInfo().username), ...(env.SPEC_RUN_MANAGED_SETTINGS ?? '').split(delimiter).filter(Boolean)],
     print,
   };

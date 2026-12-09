@@ -1,10 +1,10 @@
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createClient } from '@libsql/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { stubBox } from '#adapters/coding-agent/stub-claude.fixture.ts';
-import { standInModel } from '#adapters/model-agent/stand-in-model.fixture.ts';
+import { type StandInModel, standInModel } from '#adapters/model-agent/stand-in-model.fixture.ts';
 import type { ProcessEntry } from '#engine/api';
 import { type ExecutionStorage, type ExecutionStore, storeIn } from '#engine/storage';
 import { SecretRedactor } from '#lib/secret-redaction';
@@ -23,7 +23,7 @@ const NOTE_STORAGE: ExecutionStorage<Note> = {
 
 const TOPIC = 'lock-free queues';
 const REPORT = '# Lock-free queues\n\nMichael and Scott, 1996, describe the first one.';
-const STUB_NAMES = ['PATH', 'HOME', 'STUB_MODE', 'STUB_REPLAY'];
+const STUB_NAMES = ['PATH', 'HOME', 'STUB_MODE', 'STUB_REPLAY', 'STUB_TEXT', 'STUB_LOG'];
 
 const cleanups: Array<() => void> = [];
 
@@ -81,15 +81,55 @@ function researcherReplay(folder: string, calls: readonly unknown[] = []): strin
   return file;
 }
 
-function standInComputer(home: string, calls: (folder: string) => readonly unknown[] = () => []): NodeJS.ProcessEnv {
+function standInComputer(home: string, calls: (folder: string) => readonly unknown[] = () => [], userLayer = ''): NodeJS.ProcessEnv {
   const box = stubBox('protocol');
   cleanups.push(() => rmSync(box.folder, { recursive: true, force: true }));
   const claudeHome = join(home, 'claude-home');
   mkdirSync(claudeHome);
   mkdirSync(join(home, '.config', 'spec-run'), { recursive: true });
-  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `environment:\n${STUB_NAMES.map((name) => `  - ${name}\n`).join('')}`);
-  return { HOME: home, PATH: process.env.PATH, SPEC_RUN_CLAUDE_PATH: box.claude, SPEC_RUN_CLAUDE_HOME: claudeHome, STUB_MODE: 'replay', STUB_REPLAY: researcherReplay(box.folder, calls(box.folder)) };
+  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `environment:\n${STUB_NAMES.map((name) => `  - ${name}\n`).join('')}${userLayer}`);
+  return { HOME: home, PATH: process.env.PATH, SPEC_RUN_CLAUDE_PATH: box.claude, SPEC_RUN_CLAUDE_HOME: claudeHome, STUB_MODE: 'replay', STUB_REPLAY: researcherReplay(box.folder, calls(box.folder)), STUB_LOG: box.log };
 }
+
+function codingAgentHomes(env: NodeJS.ProcessEnv): readonly unknown[] {
+  const entries = readFileSync(String(env.STUB_LOG), 'utf8')
+    .split('\n')
+    .filter((line) => line.startsWith('{'))
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+  return entries.filter((entry) => 'argv' in entry).map((entry) => entry.home);
+}
+
+function codingAgentOffers(env: NodeJS.ProcessEnv) {
+  const entries = readFileSync(String(env.STUB_LOG), 'utf8')
+    .split('\n')
+    .filter((line) => line.startsWith('{'))
+    .map((line) => JSON.parse(line) as { argv?: string[]; sdkMcpServers?: string[] | null });
+  return {
+    servers: entries.filter((entry) => 'sdkMcpServers' in entry).map((entry) => entry.sdkMcpServers),
+    browserWords: entries.flatMap((entry) => entry.argv ?? []).filter((word) => word.includes(BROWSER_TOOL_PREFIX)),
+  };
+}
+
+function modelTool(tool: string): string {
+  return `mcp__${FLOW_SERVER_NAME}__${tool}`;
+}
+
+type StreamedModel = { doStream(options: { tools?: readonly { name: string }[] }): Promise<unknown> };
+
+function toolsOffered(standIn: StandInModel, offered: Set<string>): StandInModel['model'] {
+  const model = standIn.model as unknown as StreamedModel;
+  const watched: StreamedModel = {
+    ...model,
+    doStream: (options) => {
+      for (const tool of options.tools ?? []) offered.add(tool.name);
+      return model.doStream(options);
+    },
+  };
+  return watched as unknown as StandInModel['model'];
+}
+
+const BROWSER_TOOL_PREFIX = 'mcp__browser__';
+const BROWSER_GOTO = `${BROWSER_TOOL_PREFIX}browser_goto`;
 
 describe('runProcess', () => {
   it('runProcess: returns the result of the entry of its table row and closes the stores it opened', async () => {
@@ -134,10 +174,173 @@ describe('runProcess', () => {
     const result = await runProcess('research', TOPIC, runPlace(env), processTable({ tmpRoot: join(home, 'tmp') }));
 
     expect({ result, tables: await storedTables(home) }).toEqual({
-      result: { status: 'refused', message: 'refused: the second model anthropic/claude-sonnet-5-5 needs the key ANTHROPIC_API_KEY in the environment. Set ANTHROPIC_API_KEY and start the research again.' },
+      result: { status: 'refused', message: 'refused: the model anthropic/claude-sonnet-5-5 of research.secondModel needs the key ANTHROPIC_API_KEY in the environment. Set ANTHROPIC_API_KEY and start the research again.' },
       tables: [],
     });
   });
+
+  it('runProcess: the research row refuses before any turn and any row when a user layer names a second model whose key the environment lacks', async () => {
+    const home = scratchHome();
+    const env = { ...standInComputer(home, () => [], 'research:\n  secondModel:\n    model: openai/gpt-5\n'), ANTHROPIC_API_KEY: 'stand-in-key' };
+
+    const result = await runProcess('research', TOPIC, runPlace(env), processTable({ tmpRoot: join(home, 'tmp') }));
+
+    expect({ result, tables: await storedTables(home) }).toEqual({
+      result: { status: 'refused', message: 'refused: the model openai/gpt-5 of research.secondModel needs the key OPENAI_API_KEY in the environment. Set OPENAI_API_KEY and start the research again.' },
+      tables: [],
+    });
+  });
+
+  it('runProcess: the research row refuses before any turn and any row when a research profile names an account that accounts does not list', async () => {
+    const home = scratchHome();
+    const env = standInComputer(home, () => [], 'research:\n  researcher:\n    account: work\n');
+    const table = processTable({ tmpRoot: join(home, 'tmp'), model: () => standInModel([[{ text: 'accepted' }]]).model });
+
+    const result = await runProcess('research', TOPIC, runPlace(env), table);
+
+    expect({ result, tables: await storedTables(home) }).toEqual({
+      result: { status: 'refused', message: 'refused: research.researcher: the profile names the account work, which accounts does not list. Add the account to accounts or name another one.' },
+      tables: [],
+    });
+  });
+
+  it('runProcess: the research row refuses before any turn and any row when a user layer puts the researcher on mastra-agent with no model', async () => {
+    const home = scratchHome();
+    const env = standInComputer(home, () => [], 'research:\n  researcher:\n    runner: mastra-agent\n');
+
+    const result = await runProcess('research', TOPIC, runPlace(env), processTable({ tmpRoot: join(home, 'tmp') }));
+
+    expect({ result, tables: await storedTables(home) }).toEqual({
+      result: { status: 'refused', message: 'refused: research.researcher runs on mastra-agent and names no model. Set research.researcher.model and start the research again.' },
+      tables: [],
+    });
+  });
+
+  it('runProcess: the research row refuses before any turn and any row when the researcher on mastra-agent has no browser that starts', async () => {
+    const home = scratchHome();
+    const layer = 'research:\n  researcher:\n    runner: mastra-agent\n    model: anthropic/claude-sonnet-5-5\n';
+    const env = { ...standInComputer(home, () => [], layer), ANTHROPIC_API_KEY: 'stand-in-key' };
+    const table = processTable({ tmpRoot: join(home, 'tmp'), browser: async () => 'Chrome executable not found' });
+
+    const result = await runProcess('research', TOPIC, runPlace(env), table);
+
+    expect({ result, tables: await storedTables(home) }).toEqual({
+      result: {
+        status: 'refused',
+        message: 'refused: research.researcher runs on mastra-agent and browses the web in Chromium, which did not start: Chrome executable not found. Run spec-run install and start the research again.',
+      },
+      tables: [],
+    });
+  });
+
+  it('runProcess: the research row refuses before any turn and any row when a user layer names a second model with no provider part', async () => {
+    const home = scratchHome();
+    const env = standInComputer(home, () => [], 'research:\n  secondModel:\n    model: claude-sonnet\n');
+
+    const result = await runProcess('research', TOPIC, runPlace(env), processTable({ tmpRoot: join(home, 'tmp') }));
+
+    expect({ result, tables: await storedTables(home) }).toEqual({
+      result: { status: 'refused', message: 'refused: the model claude-sonnet of research.secondModel names no provider that the model agent knows. Name the model as provider/model.' },
+      tables: [],
+    });
+  });
+
+  it('runProcess: the research row refuses before any turn and any row when a user layer puts the second model on claude-code and keeps its provider/model name', async () => {
+    const home = scratchHome();
+    const env = standInComputer(home, () => [], 'research:\n  secondModel:\n    runner: claude-code\n');
+
+    const result = await runProcess('research', TOPIC, runPlace(env), processTable({ tmpRoot: join(home, 'tmp') }));
+
+    expect({ result, tables: await storedTables(home) }).toEqual({
+      result: {
+        status: 'refused',
+        message:
+          'refused: research.secondModel runs on claude-code, which takes no provider/model name, and names the model anthropic/claude-sonnet-5-5. Set research.secondModel.model to a Claude model name and start the research again.',
+      },
+      tables: [],
+    });
+  });
+
+  it(
+    'runProcess: the research row launches the second model with the account and the model that a user layer sets',
+    async () => {
+      const home = scratchHome();
+      const env = standInComputer(home, () => [], `accounts:\n  work:\n    home: ${join(home, 'work-home')}\nresearch:\n  secondModel:\n    account: work\n    model: openai/gpt-5\n`);
+      const secondModel = standInModel([[{ text: 'accepted' }]]);
+      const launched: unknown[] = [];
+      const table = processTable({
+        tmpRoot: join(home, 'tmp'),
+        model: (profile) => {
+          launched.push({ name: profile.name, account: profile.account, model: profile.model });
+          return secondModel.model;
+        },
+      });
+
+      const result = await runProcess('research', TOPIC, runPlace(env), table);
+
+      expect({ result, launched }).toEqual({ result: { status: 'success' }, launched: [{ name: 'second-model', account: 'work', model: 'openai/gpt-5' }] });
+    },
+    PROCESS_TEST_MS,
+  );
+
+  it(
+    'runProcess: the research row launches the researcher on the coding agent in the home of the account that a user layer sets',
+    async () => {
+      const home = scratchHome();
+      const workHome = join(home, 'work-home');
+      const env = standInComputer(home, () => [], `accounts:\n  work:\n    home: ${workHome}\nresearch:\n  researcher:\n    account: work\n`);
+      const table = processTable({ tmpRoot: join(home, 'tmp'), model: () => standInModel([[{ text: 'accepted' }]]).model });
+
+      const result = await runProcess('research', TOPIC, runPlace(env), table);
+
+      expect({ result, homes: codingAgentHomes(env) }).toEqual({ result: { status: 'success' }, homes: [workHome] });
+    },
+    PROCESS_TEST_MS,
+  );
+
+  it(
+    'runProcess: the research row runs the researcher on the model agent with the browser and the second model on the coding agent when a user layer swaps their runners',
+    async () => {
+      const home = scratchHome();
+      const layer = 'research:\n  researcher:\n    runner: mastra-agent\n    model: anthropic/claude-sonnet-5-5\n  secondModel:\n    runner: claude-code\n    model: claude-sonnet-5-5\n';
+      const env = { ...standInComputer(home, () => [], layer), STUB_MODE: 'plain', STUB_TEXT: 'accepted' };
+      const researcher = standInModel([
+        [
+          { tool: modelTool('write_report'), input: { text: REPORT } },
+          { tool: modelTool('append_mark'), input: { line: 'report written' } },
+        ],
+        [{ text: 'report written' }],
+      ]);
+      const launched: unknown[] = [];
+      const offered = new Set<string>();
+      let browserChecks = 0;
+      const table = processTable({
+        tmpRoot: join(home, 'tmp'),
+        model: (profile) => {
+          launched.push(profile.name);
+          return toolsOffered(researcher, offered);
+        },
+        browser: async () => {
+          browserChecks += 1;
+          return undefined;
+        },
+      });
+
+      const result = await runProcess('research', TOPIC, runPlace(env), table);
+
+      const rows = await storedRows(home, 'SELECT data FROM research_snapshots');
+      const reports = rows.map(([data]) => (JSON.parse(String(data)) as { report: string }).report);
+      expect({ result, launched, browserChecks, browses: offered.has(BROWSER_GOTO), codingAgentLaunches: codingAgentHomes(env).length, reports }).toEqual({
+        result: { status: 'success' },
+        launched: ['researcher'],
+        browserChecks: 1,
+        browses: true,
+        codingAgentLaunches: 1,
+        reports: [REPORT],
+      });
+    },
+    PROCESS_TEST_MS,
+  );
 
   it(
     'runProcess: the research row leaves a Read outside its place to the rules of the launch, which ask the human and hold the row suspended when nobody answers',
@@ -183,13 +386,26 @@ describe('runProcess', () => {
       const home = scratchHome();
       const env = standInComputer(home);
       const secondModel = standInModel([[{ text: 'accepted' }]]);
-      const table = processTable({ tmpRoot: join(home, 'tmp'), model: () => secondModel.model });
+      let browserChecks = 0;
+      const table = processTable({
+        tmpRoot: join(home, 'tmp'),
+        model: () => secondModel.model,
+        browser: async () => {
+          browserChecks += 1;
+          return undefined;
+        },
+      });
 
       const result = await runProcess('research', TOPIC, runPlace(env), table);
 
       const rows = await storedRows(home, 'SELECT spec_id, status, data FROM research_snapshots');
       const stored = rows.map(([key, status, data]) => [key, status, (JSON.parse(String(data)) as { report: string }).report]);
-      expect({ result, stored }).toEqual({ result: { status: 'success' }, stored: [['research-lock-free-queues', 'success', REPORT]] });
+      expect({ result, stored, browserChecks, codingAgentOffers: codingAgentOffers(env) }).toEqual({
+        result: { status: 'success' },
+        stored: [['research-lock-free-queues', 'success', REPORT]],
+        browserChecks: 0,
+        codingAgentOffers: { servers: [[FLOW_SERVER_NAME]], browserWords: [] },
+      });
     },
     PROCESS_TEST_MS,
   );

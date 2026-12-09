@@ -17,9 +17,9 @@ const PROFILES_FOLDER = ['.local', 'state', 'spec-run', 'browser-profiles'];
 const PRIVATE_FOLDER = 0o700;
 const SERVER_VERSION = '1.0.0';
 
-export type BrowserServerInput = { hosts: readonly string[]; profileFolder: string; evaluate: boolean };
+export type BrowserServerInput = { hosts: readonly string[]; profileFolder?: string | undefined; evaluate: boolean };
 
-export type BrowserServer = { config: AgentToolServer<McpServer>; profileFolder: string; close(): Promise<void> };
+export type BrowserServer = { config: AgentToolServer<McpServer>; profileFolder?: string | undefined; close(): Promise<void> };
 
 type BrowserTool = ReturnType<AgentBrowser['getTools']>[string];
 type PageContext = NonNullable<ReturnType<Awaited<ReturnType<AgentBrowser['getManagerForThread']>>['getContext']>>;
@@ -54,6 +54,18 @@ export async function browserToolNames(evaluate: boolean): Promise<string[]> {
   return Object.keys((await agentBrowser(undefined, evaluate)).getTools());
 }
 
+export async function browserStarts(): Promise<string | undefined> {
+  const browser = await agentBrowser(undefined, false);
+  try {
+    await browser.ensureReady();
+    return undefined;
+  } catch (error) {
+    return errorText(error);
+  } finally {
+    await browser.close().catch(() => undefined);
+  }
+}
+
 async function loadedBrowser(input: BrowserServerInput): Promise<LoadedBrowser> {
   const guards = new WeakMap<PageContext, Promise<void>>();
   let launched: AgentBrowser | undefined;
@@ -67,8 +79,9 @@ async function loadedBrowser(input: BrowserServerInput): Promise<LoadedBrowser> 
   const browser = await agentBrowser(input.profileFolder, input.evaluate, guardContext);
   launched = browser;
   const tools = new Map<string, BrowserTool>(Object.values(browser.getTools()).map((tool) => [tool.id, tool]));
+  const { profileFolder } = input;
   const guarded = async () => {
-    mkdirSync(input.profileFolder, { recursive: true, mode: PRIVATE_FOLDER });
+    if (profileFolder !== undefined) mkdirSync(profileFolder, { recursive: true, mode: PRIVATE_FOLDER });
     await browser.ensureReady();
     await guardContext();
   };
@@ -113,7 +126,7 @@ export function browserServer(input: BrowserServerInput): BrowserServer {
       try {
         await (await loading?.catch(() => undefined))?.close();
       } finally {
-        rmSync(input.profileFolder, { recursive: true, force: true });
+        if (input.profileFolder !== undefined) rmSync(input.profileFolder, { recursive: true, force: true });
       }
     },
   };

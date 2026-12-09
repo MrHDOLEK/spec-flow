@@ -1,6 +1,6 @@
 export async function wiringAdapters() {
   const { claudeAccounts, launchAccounts } = await import('#adapters/agent-accounts');
-  const { browserProfileFolder, browserProfilesRoot, browserServer, listsEvaluate } = await import('#adapters/agent-browser');
+  const { browserProfileFolder, browserProfilesRoot, browserServer, browserStarts, listsEvaluate } = await import('#adapters/agent-browser');
   const { startCommitRules, systemCallFacts } = await import('#adapters/call-target-facts');
   const {
     ActorProcesses,
@@ -25,7 +25,7 @@ export async function wiringAdapters() {
   const { accountWindows, contextWindowsPath, FileModelWindows } = await import('#adapters/context-windows-file');
   const { DatabaseExecutionStores, preparedStateFolder } = await import('#adapters/execution-store-database');
   const { ActorSshAgents } = await import('#adapters/key-agent');
-  const { mastraTurnRunner, ModelRunnerCheck } = await import('#adapters/model-agent');
+  const { mastraTurnRunner, ModelRunnerCheck, providerKeyNames } = await import('#adapters/model-agent');
   const { obsidianVaultFolder } = await import('#adapters/notes-vault-plugin');
   const { ProgressPrinter, ProgressRows, progressLogPath, rowText, showProgress } = await import('#adapters/progress-log-file');
   const { actorSystemPrompt } = await import('#adapters/prompt-files');
@@ -39,7 +39,7 @@ export async function wiringAdapters() {
   const { genericChildSpan } = await import('#bridges/trace-export');
   return {
     agentAccounts: { claudeAccounts, launchAccounts },
-    agentBrowser: { browserProfileFolder, browserProfilesRoot, browserServer, listsEvaluate },
+    agentBrowser: { browserProfileFolder, browserProfilesRoot, browserServer, browserStarts, listsEvaluate },
     callTargetFacts: { startCommitRules, systemCallFacts },
     codingAgent: {
       ActorProcesses,
@@ -64,7 +64,7 @@ export async function wiringAdapters() {
     contextWindowsFile: { accountWindows, contextWindowsPath, FileModelWindows },
     executionStoreDatabase: { DatabaseExecutionStores, preparedStateFolder },
     keyAgent: { ActorSshAgents },
-    modelAgent: { mastraTurnRunner, ModelRunnerCheck },
+    modelAgent: { mastraTurnRunner, ModelRunnerCheck, providerKeyNames },
     notesVaultPlugin: { obsidianVaultFolder },
     progressLogFile: { ProgressPrinter, ProgressRows, progressLogPath, rowText, showProgress },
     promptFiles: { actorSystemPrompt },

@@ -1,5 +1,6 @@
 import type { OpeningRefusal } from '#engine/values';
 import { ACCEPTED_VERDICT, REPORT_WRITTEN, RESEARCH_RUNNERS, RESEARCH_TOOLS, SEND_BACK_LIMIT } from './research-names.ts';
+import { MODEL_RUNNER, type ResearchRole } from './research-settings.ts';
 
 export function researcherPrompt(topic: string, findings: readonly string[]): string {
   const asked = [
@@ -59,8 +60,33 @@ export const APPEND_MARK_DESCRIPTION = `Write one line into the record of this r
 
 export const RESEARCH_CALLS_LINES = ['refuses a call that writes a file or runs a shell command', 'lets an agent tool pass', 'leaves a read to the rules of the launch: its read places and the ask rules of the configuration'];
 
-export function missingModelKeyText(model: string, variable: string): string {
-  return `refused: the second model ${model} needs the key ${variable} in the environment. Set ${variable} and start the research again.`;
+function settingOf(role: ResearchRole): string {
+  return `research.${role}`;
+}
+
+export function missingModelKeyText(role: ResearchRole, model: string, variables: readonly string[]): string {
+  const named = variables.join(' or ');
+  return `refused: the model ${model} of ${settingOf(role)} needs the key ${named} in the environment. Set ${named} and start the research again.`;
+}
+
+export function missingModelText(role: ResearchRole): string {
+  return `refused: ${settingOf(role)} runs on ${MODEL_RUNNER} and names no model. Set ${settingOf(role)}.model and start the research again.`;
+}
+
+export function unknownProviderText(role: ResearchRole, model: string): string {
+  return `refused: the model ${model} of ${settingOf(role)} names no provider that the model agent knows. Name the model as provider/model.`;
+}
+
+export function providerModelText(role: ResearchRole, model: string, runner: string): string {
+  return `refused: ${settingOf(role)} runs on ${runner}, which takes no provider/model name, and names the model ${model}. Set ${settingOf(role)}.model to a Claude model name and start the research again.`;
+}
+
+export function browserRefusalText(role: ResearchRole, reason: string): string {
+  return `refused: ${settingOf(role)} runs on ${MODEL_RUNNER} and browses the web in Chromium, which did not start: ${reason}. Run spec-run install and start the research again.`;
+}
+
+export function accountRefusalText(role: ResearchRole, reason: string): string {
+  return `refused: ${settingOf(role)}: ${reason}. Add the account to accounts or name another one.`;
 }
 
 export const RESEARCH_ASK_LINES = ['a human answers every call that no rule decides'];

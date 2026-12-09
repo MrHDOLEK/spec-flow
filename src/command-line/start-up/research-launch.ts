@@ -1,13 +1,13 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AgentProfile } from '#engine/api';
+import { type AgentProfile, ANY_PUBLIC_HOST, BROWSER_SERVER_NAME, type Runner } from '#engine/api';
 import { SpawnedGit } from '#lib/git-commands';
 import { INSTALL_ROOT } from '#lib/install-root';
 import type { Redactor } from '#lib/secret-redaction';
 import { programGroups } from '#lib/spawned-programs';
 import { NodeTextFiles } from '#lib/text-files';
 import { FLOW_SERVER_NAME } from '#processes/spec-flow/api';
-import type { ResearchRunners, ResearchTurnLaunch } from '#processes/research/api';
+import type { ResearchRole, ResearchRunners, ResearchTurnLaunch } from '#processes/research/api';
 import { launchPlanner, type PlannedProcess, type RunLaunchPolicy } from './launch-planner.ts';
 import { ResearchLaunchRun, type ResearchRunParts } from './research-launch-run.ts';
 import { runLaunchPolicy } from './run-launch-policy.ts';
@@ -18,15 +18,36 @@ import { repositoryPath } from './process-wiring.root.ts';
 
 type RunConfiguration = import('#adapters/settings-files').RunConfiguration;
 type MastraAgentHost = import('#adapters/model-agent').MastraAgentHost;
+type ClaudeAccounts = import('#adapters/agent-accounts').ClaudeAccounts;
 type RunnerVerdict = Awaited<ReturnType<ResearchRunners['check']>>;
+type VerdictSource = { check(): Promise<RunnerVerdict> };
+type RunnerChecks = { readonly codingAgent: () => VerdictSource; readonly modelAgent: () => VerdictSource };
 
-export type ResearchChoices = { readonly tmpRoot?: string | undefined; readonly model?: NonNullable<MastraAgentHost['model']> | undefined };
+type BrowserStart = () => Promise<string | undefined>;
+
+export type ResearchChoices = {
+  readonly tmpRoot?: string | undefined;
+  readonly model?: NonNullable<MastraAgentHost['model']> | undefined;
+  readonly browser?: BrowserStart | undefined;
+};
+
+type ResearchTexts = {
+  missingKey(role: ResearchRole, model: string, variables: readonly string[]): string;
+  missingModel(role: ResearchRole): string;
+  unknownProvider(role: ResearchRole, model: string): string;
+  accountRefusal(role: ResearchRole, reason: string): string;
+  browserRefusal(role: ResearchRole, reason: string): string;
+  providerModel(role: ResearchRole, model: string, runner: Runner): string;
+};
 
 type ResearchProcess = {
   readonly definition: PlannedProcess['definition'] & ResearchRunParts['definition'];
-  readonly runners: { readonly researcher: string; readonly secondModel: string };
+  readonly runners: Readonly<Record<ResearchRole, string>>;
+  readonly roles: readonly ResearchRole[];
+  readonly modelRunner: Runner;
+  readonly browsingRole: ResearchRole;
+  readonly texts: ResearchTexts;
   systemPrompt(runner: string): string;
-  missingKey(model: string, variable: string): string;
 };
 
 type ResearchLaunchPlace = {
@@ -41,10 +62,6 @@ type ResearchLaunchPlace = {
 
 type ResearchLaunch = { readonly cwd: string; readonly runners: ResearchRunners; release(): Promise<void> };
 
-const SECOND_MODEL = 'anthropic/claude-sonnet-5-5';
-
-const SECOND_MODEL_KEY = 'ANTHROPIC_API_KEY';
-
 const GIT_VARIABLE_PREFIX = 'GIT_';
 
 const PLACE_FOLDER = 'place';
@@ -54,12 +71,27 @@ const QUIET_GIT = ['-c', 'core.hooksPath=/dev/null'];
 const PRIVATE_FOLDER = 0o700;
 const READ_TOOLS = ['Read', 'Grep', 'Glob'];
 const WEB_TOOLS = ['WebFetch', 'WebSearch'];
+const OK: RunnerVerdict = { kind: 'ok' };
+const PROVIDER_SEPARATOR = '/';
 
-function researchProfile(configuration: RunConfiguration, name: string, choice: Pick<AgentProfile, 'runner' | 'tools' | 'allow' | 'toolServers'> & { model?: string }): AgentProfile {
+const ROLE_SHAPES: Readonly<Record<ResearchRole, Pick<AgentProfile, 'tools' | 'allow' | 'toolServers'>>> = {
+  researcher: { tools: [...READ_TOOLS, ...WEB_TOOLS], allow: [...WEB_TOOLS], toolServers: [FLOW_SERVER_NAME] },
+  secondModel: { tools: [], allow: [], toolServers: [] },
+};
+
+const BROWSING_SHAPE: Pick<AgentProfile, 'toolServers' | 'browser'> = { toolServers: [FLOW_SERVER_NAME, BROWSER_SERVER_NAME], browser: { hosts: [ANY_PUBLIC_HOST] } };
+
+function researchProfile(configuration: RunConfiguration, role: ResearchRole, research: ResearchProcess): AgentProfile {
+  const { runner, account, model, effort } = configuration.research[role];
+  const name = research.runners[role];
+  const browses = role === research.browsingRole && runner === research.modelRunner;
   return {
     name,
-    ...choice,
-    account: 'default',
+    runner,
+    account,
+    ...(model === undefined ? {} : { model }),
+    ...(effort === undefined ? {} : { effort }),
+    ...ROLE_SHAPES[role],
     prompt: { brief: name, references: [] },
     deny: [...configuration.rules.deny],
     ask: [...configuration.rules.ask],
@@ -69,19 +101,19 @@ function researchProfile(configuration: RunConfiguration, name: string, choice: 
     skills: [],
     environment: [...configuration.environment],
     credentials: {},
+    ...(browses ? BROWSING_SHAPE : {}),
   };
 }
 
-function researchProfiles(configuration: RunConfiguration, runners: ResearchProcess['runners']): ReadonlyMap<string, AgentProfile> {
-  return new Map([
-    [runners.researcher, researchProfile(configuration, runners.researcher, { runner: 'claude-code', tools: [...READ_TOOLS, ...WEB_TOOLS], allow: [...WEB_TOOLS], toolServers: [FLOW_SERVER_NAME] })],
-    [runners.secondModel, researchProfile(configuration, runners.secondModel, { runner: 'mastra-agent', model: SECOND_MODEL, tools: [], allow: [], toolServers: [] })],
-  ]);
+type RoleProfile = { readonly role: ResearchRole; readonly profile: AgentProfile };
+
+function researchProfiles(configuration: RunConfiguration, research: ResearchProcess): readonly RoleProfile[] {
+  return research.roles.map((role) => ({ role, profile: researchProfile(configuration, role, research) }));
 }
 
-function researchPolicy(place: ResearchLaunchPlace, configuration: RunConfiguration, tmpRoot: string): RunLaunchPolicy {
+function researchPolicy(place: ResearchLaunchPlace, configuration: RunConfiguration, tmpRoot: string, roles: readonly RoleProfile[]): RunLaunchPolicy {
   const { env, adapters, research } = place;
-  const profiles = researchProfiles(configuration, research.runners);
+  const profiles = new Map(roles.map(({ profile }) => [profile.name, profile]));
   const policy = runLaunchPolicy({ configuration, env, home: homeOf(env), repository: repositoryPath(env), tmpRoot }, adapters);
   return {
     ...policy,
@@ -90,7 +122,7 @@ function researchPolicy(place: ResearchLaunchPlace, configuration: RunConfigurat
       if (profile === undefined) throw new Error(`research has no profile for ${choice.actor}`);
       return profile;
     },
-    planner: launchPlanner(adapters, { definition: research.definition, systemPrompt: (profile) => research.systemPrompt(profile.name) }),
+    planner: launchPlanner(adapters, { definition: research.definition, systemPrompt: (profile) => research.systemPrompt(profile.name), browserFolder: () => undefined }),
   };
 }
 
@@ -114,9 +146,46 @@ function joinedVerdict(verdicts: readonly RunnerVerdict[]): RunnerVerdict {
   return verdicts.find((verdict) => verdict.kind === 'refused') ?? verdicts.find((verdict) => verdict.kind === 'warning') ?? { kind: 'ok' };
 }
 
-function modelKeyVerdict(place: ResearchLaunchPlace): RunnerVerdict {
-  const given = place.choices.model !== undefined || (place.env[SECOND_MODEL_KEY] ?? '') !== '';
-  return given ? { kind: 'ok' } : { kind: 'refused', message: place.research.missingKey(SECOND_MODEL, SECOND_MODEL_KEY) };
+function modelKeyVerdict(place: ResearchLaunchPlace, role: ResearchRole, model: string | undefined): RunnerVerdict {
+  const { texts } = place.research;
+  if (model === undefined) return { kind: 'refused', message: texts.missingModel(role) };
+  const variables = place.adapters.modelAgent.providerKeyNames(model);
+  if (variables === undefined) return { kind: 'refused', message: texts.unknownProvider(role, model) };
+  const given = variables.some((variable) => (place.env[variable] ?? '') !== '');
+  return given ? OK : { kind: 'refused', message: texts.missingKey(role, model, variables) };
+}
+
+function roleVerdict(place: ResearchLaunchPlace, accounts: ClaudeAccounts, { role, profile }: RoleProfile): RunnerVerdict {
+  const chosen = accounts(profile.account);
+  const { texts, modelRunner } = place.research;
+  if ('refused' in chosen) return { kind: 'refused', message: texts.accountRefusal(role, chosen.refused) };
+  if (profile.runner !== modelRunner) return profile.model?.includes(PROVIDER_SEPARATOR) ? { kind: 'refused', message: texts.providerModel(role, profile.model, profile.runner) } : OK;
+  if (place.choices.model !== undefined) return OK;
+  return modelKeyVerdict(place, role, profile.model);
+}
+
+export function askedChecks(runners: readonly Runner[], modelRunner: Runner, checks: RunnerChecks): readonly VerdictSource[] {
+  const codingAgent = runners.some((runner) => runner !== modelRunner) ? [checks.codingAgent()] : [];
+  const modelAgent = runners.includes(modelRunner) ? [checks.modelAgent()] : [];
+  return [...codingAgent, ...modelAgent];
+}
+
+async function runnerVerdicts(place: ResearchLaunchPlace, claudePath: string, roles: readonly RoleProfile[]): Promise<RunnerVerdict[]> {
+  const { CodingAgentCheck } = place.adapters.codingAgent;
+  const { ModelRunnerCheck } = place.adapters.modelAgent;
+  const runners = roles.map(({ profile }) => profile.runner);
+  const checks = askedChecks(runners, place.research.modelRunner, {
+    codingAgent: () => new CodingAgentCheck(claudePath),
+    modelAgent: () => new ModelRunnerCheck(new NodeTextFiles(), INSTALL_ROOT),
+  });
+  return Promise.all(checks.map((check) => check.check()));
+}
+
+async function browserVerdict(place: ResearchLaunchPlace, roles: readonly RoleProfile[]): Promise<RunnerVerdict> {
+  const browsing = roles.find(({ profile }) => profile.toolServers.includes(BROWSER_SERVER_NAME));
+  if (browsing === undefined) return OK;
+  const reason = await (place.choices.browser ?? place.adapters.agentBrowser.browserStarts)();
+  return reason === undefined ? OK : { kind: 'refused', message: place.research.texts.browserRefusal(browsing.role, reason) };
 }
 
 function placeRefusal(folder: string, reason: string): RunnerVerdict {
@@ -130,7 +199,9 @@ export function researchLaunch(place: ResearchLaunchPlace): ResearchLaunch {
   const tmpRoot = place.choices.tmpRoot ?? adapters.scratchFolders.systemTmpRoot();
   const folder = join(tmpRoot, key);
   const cwd = join(folder, PLACE_FOLDER);
-  const policy = researchPolicy(place, configuration, tmpRoot);
+  const roles = researchProfiles(configuration, research);
+  const policy = researchPolicy(place, configuration, tmpRoot, roles);
+  const accounts = adapters.agentAccounts.claudeAccounts(configuration.accounts, { home, defaultHome: policy.claudeHome });
   const run = new ResearchLaunchRun({
     key,
     entry,
@@ -141,7 +212,7 @@ export function researchLaunch(place: ResearchLaunchPlace): ResearchLaunch {
     claudePath: env.SPEC_RUN_CLAUDE_PATH ?? adapters.codingAgent.installedCliPath(home),
     limits: configuration.limits,
     checkModelInput: configuration.secrets.checkModelInput,
-    accounts: adapters.agentAccounts.claudeAccounts(configuration.accounts, { home, defaultHome: policy.claudeHome }),
+    accounts,
     mastraAgent: { stateFolder: entry.stateFolder, dockerHost: configuration.docker.host, ...(place.choices.model === undefined ? {} : { model: place.choices.model }) },
     redactor: place.redactor,
     adapters,
@@ -157,10 +228,10 @@ export function researchLaunch(place: ResearchLaunchPlace): ResearchLaunch {
     cwd,
     runners: {
       check: async () => {
-        const { CodingAgentCheck } = adapters.codingAgent;
-        const { ModelRunnerCheck } = adapters.modelAgent;
-        const verdict = joinedVerdict([...(await Promise.all([new CodingAgentCheck(run.claudePath).check(), new ModelRunnerCheck(new NodeTextFiles(), INSTALL_ROOT).check()])), modelKeyVerdict(place)]);
+        const verdict = joinedVerdict([...(await runnerVerdicts(place, run.claudePath, roles)), ...roles.map((role) => roleVerdict(place, accounts, role))]);
         if (verdict.kind === 'refused') return verdict;
+        const browser = await browserVerdict(place, roles);
+        if (browser.kind === 'refused') return browser;
         const unmade = await madePlace(folder, env);
         return unmade === undefined ? verdict : placeRefusal(folder, unmade);
       },

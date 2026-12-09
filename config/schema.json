@@ -2052,6 +2052,86 @@
         "postmortem"
       ],
       "additionalProperties": false
+    },
+    "research": {
+      "type": "object",
+      "properties": {
+        "researcher": {
+          "type": "object",
+          "properties": {
+            "runner": {
+              "type": "string",
+              "enum": [
+                "claude-code",
+                "mastra-agent"
+              ]
+            },
+            "account": {
+              "type": "string",
+              "minLength": 1
+            },
+            "model": {
+              "type": "string",
+              "minLength": 1
+            },
+            "effort": {
+              "type": "string",
+              "enum": [
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            }
+          },
+          "required": [
+            "runner",
+            "account"
+          ],
+          "additionalProperties": false
+        },
+        "secondModel": {
+          "type": "object",
+          "properties": {
+            "runner": {
+              "type": "string",
+              "enum": [
+                "claude-code",
+                "mastra-agent"
+              ]
+            },
+            "account": {
+              "type": "string",
+              "minLength": 1
+            },
+            "model": {
+              "type": "string",
+              "minLength": 1
+            },
+            "effort": {
+              "type": "string",
+              "enum": [
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            }
+          },
+          "required": [
+            "runner",
+            "account"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "researcher",
+        "secondModel"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -2069,7 +2149,8 @@
     "permissions",
     "environment",
     "rules",
-    "actors"
+    "actors",
+    "research"
   ],
   "additionalProperties": false
 }

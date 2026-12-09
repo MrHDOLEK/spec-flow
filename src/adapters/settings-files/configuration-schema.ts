@@ -4,6 +4,7 @@ import { permissionSettings } from '#engine/rules';
 import { ENGINE_SETTINGS, positiveWhole } from '#engine/values';
 import { PERMISSION_MODES } from '#processes/spec-flow/io';
 import { SPEC_FLOW_SETTINGS } from '#processes/spec-flow/values';
+import { RESEARCH_SETTINGS } from '#processes/research/values';
 
 export { ACTOR_NAMES, actorSettingsSchema } from '#processes/spec-flow/values';
 export type { ActorName, ActorProfile, ActorSettings } from '#processes/spec-flow/values';
@@ -58,7 +59,7 @@ const ADAPTER_SETTINGS = {
 } as const;
 
 const { notes, secrets, accounts, docker, telemetry, serve } = ADAPTER_SETTINGS;
-const PROCESS_SETTINGS = { ...ENGINE_SETTINGS, ...SPEC_FLOW_SETTINGS, permissions: permissionSettings(PERMISSION_MODES) };
+const PROCESS_SETTINGS = { ...ENGINE_SETTINGS, ...SPEC_FLOW_SETTINGS, ...RESEARCH_SETTINGS, permissions: permissionSettings(PERMISSION_MODES) };
 const { auto, context, limits, commits, language, permissions, environment, rules, actors, ...addedSettings } = PROCESS_SETTINGS;
 
 export const configurationSchema = z

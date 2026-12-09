@@ -41,6 +41,7 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 - [x] 5. The map of every file, the cruiser rules for checks 1 to 6 and 8 to 10, the 43 overrides out of `biome.json`, the place exclusion files — D15, D18 · proved by `boundary samples`, `cruiser wiring`, `place exclusions`, `npm run lint`
 - [x] 6. Biome plugins for checks 7, 12 and 15, the own test for the `process` part of check 7 and checks 11, 13, 14, 16, 17 and 19, the T4 cycle broken — D18 · proved by `process words`, `code patterns`, `plugin scopes match the map`
   - From the slice 0 review: the Done 24 check holds its own session prefix and place marks, not the redactor's. `native-packages` refuses an empty `--os=` or `--cpu=` and gets a test · proved by `stored names`, `native packages refuse a bare or empty flag`
+  - From the slice 1 review: check 7 walks the sequence prefixes after `typeof` too, and samples 83 and 87 assert their kind of use. Row 7 of the architecture file and ADR_0002 name the plugin's five call forms, as `AGENTS.md` does · proved by `code patterns`
 - [x] 7. `AGENTS.md` with every rule and the frozen list, Vale, the pointer line in ADR_0001, the hook's guardrails line — D12, D13, D20, D27 · proved by `nix-shell --run 'vale AGENTS.md README.md'`
 
 ### Slice 2, a frame step and four lanes
@@ -165,8 +166,27 @@ The developer runs `loop_extend developer rounds 115` right after `open_note dev
 - [x] 51. Lane: `processes/research` — D7 · proved by `research definition on DirectHost`
 - [x] 52. Lane: `processes/coding`, `adapters/test-command`, E7 — D7 · proved by `coding definition on DirectHost`, `E7 scenario`
 - [x] 53. Lane: `README.md`, `AGENTS.md`, the commit guard, the drawing checked against the code — D12, D13, D19, D25 · proved by `commit guard refuses a frozen file`, `no place exclusions` at the join
-- [ ] final review: research takes its profiles from the configuration as the actors do, a researcher and a second model, each with its runner, model and account, the same as an actor's or another (owner, 2026-12-09)
-  - From the slice 1 review: check 7 walks the sequence prefixes after `typeof` too, and samples 83 and 87 assert their kind of use. Row 7 of the architecture file and ADR_0002 name the plugin's five call forms, as `AGENTS.md` does · proved by `code patterns`
+- [x] final review: research takes its profiles from the configuration as the actors do, a researcher and a second model, each with its runner, model and account, the same as an actor's or another (owner, 2026-12-09)
+- [x] final review: the model agent browses the web through a Chromium browser driven by Playwright, so a researcher
+  on `mastra-agent` reads web sources (owner, 2026-12-09)
+- [ ] later spec, made at close: a network guard for the agent browser that judges each connection (owner,
+  2026-12-09: "zostaw * z lukami ale napisz zalazek specu do tego aby to w przyslosci zrobic")
+  - Why: the route guard of the adapter `agent-browser` sees only routed requests. The accepted gaps in ADR_0005's
+    browser section show where a page still reaches a local or private address, or reads another host.
+  - What: the adapter starts Chromium itself and hands it to the browser tools by `cdpUrl`. Every connection goes
+    through a local proxy that resolves the name and refuses a local or private address at connect time. WebRTC
+    sends no traffic outside the proxy. Chromium follows redirects itself, so the page keeps its true URL and origin,
+    and streams pass through without buffering.
+  - Done: a real-browser test holds each case below, and the probes in `~/.cache/sf1-browser-probes/` show the cases
+    as found. The accepted gaps leave ADR_0005. qa's browser reads event streams again. The same guard serves the
+    actors' browsers.
+    - A speculation-rules prefetch or prerender from `localhost:5101` never opens `127.0.0.1:5102`
+      (`hops-prefetch-read-probe.mts`, `hops-later-probe.mts`, `hops-prerender-probe.mts`).
+    - WebRTC, preconnect and `window.open` open no connection to `127.0.0.1:5102` or `:5104`
+      (`hops-escape-probe.mts`).
+    - A page on one host reads no other host with its cookies, and a redirected page keeps its true URL
+      (`hops-origin-probe.mts`, `localhost:5101` and `:5103`).
+    - A 150 MB body and a slow stream pass without the guard holding them in memory (`hops-big-probe.mts`).
 
 ### Slice ends
 

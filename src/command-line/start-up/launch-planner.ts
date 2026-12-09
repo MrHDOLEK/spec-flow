@@ -6,12 +6,18 @@ type BrowserConfig = import('#adapters/agent-browser').BrowserServer['config'];
 
 export type RunLaunchPolicy = LaunchPolicy<BrowserConfig>;
 
-export type PlannedProcess = Pick<Parameters<typeof launchPlannerOf<BrowserConfig>>[0], 'definition' | 'systemPrompt'>;
+export type PlannedProcess = Pick<Parameters<typeof launchPlannerOf<BrowserConfig>>[0], 'definition' | 'systemPrompt'> & {
+  browserFolder(home: string, specId: string): string | undefined;
+};
 
 type PlannerAdapters = Pick<WiringAdapters, 'agentBrowser' | 'codingAgent' | 'versionHistory' | 'promptFiles'>;
 
-function specFlowPlanning({ promptFiles }: Pick<WiringAdapters, 'promptFiles'>): PlannedProcess {
-  return { definition: specFlow, systemPrompt: (profile, languages) => promptFiles.actorSystemPrompt(profile, languages).prompt };
+function specFlowPlanning({ promptFiles, agentBrowser }: Pick<WiringAdapters, 'promptFiles' | 'agentBrowser'>): PlannedProcess {
+  return {
+    definition: specFlow,
+    systemPrompt: (profile, languages) => promptFiles.actorSystemPrompt(profile, languages).prompt,
+    browserFolder: agentBrowser.browserProfileFolder,
+  };
 }
 
 export function launchPlanner(adapters: PlannerAdapters, planning: PlannedProcess = specFlowPlanning(adapters)): RunLaunchPolicy['planner'] {
@@ -32,7 +38,7 @@ export function launchPlanner(adapters: PlannerAdapters, planning: PlannedProces
       planned.servesBrowser
         ? agentBrowser.browserServer({
             hosts: planned.profile.browser.hosts,
-            profileFolder: agentBrowser.browserProfileFolder(policy.home, step.specId),
+            profileFolder: planning.browserFolder(policy.home, step.specId),
             evaluate: agentBrowser.listsEvaluate([...planned.profile.tools, ...planned.profile.allow]),
           })
         : undefined,

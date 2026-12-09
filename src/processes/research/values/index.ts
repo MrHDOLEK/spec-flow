@@ -1,6 +1,8 @@
 export type { ResearchExecution } from './research-execution.ts';
 export { newResearch, RESEARCH_LOCK_POLICY, researchIdOf, researchKeyOf, TOPIC_FORM } from './research-execution.ts';
 export type { ResearchPlace, ResearchStep } from './research-names.ts';
+export type { ResearchRole } from './research-settings.ts';
+export { BROWSING_ROLE, MODEL_RUNNER, RESEARCH_ROLES, RESEARCH_SETTINGS } from './research-settings.ts';
 export {
   ACCEPTED_VERDICT,
   CHECK_FAILED_STOP,
@@ -22,15 +24,19 @@ export {
 export {
   ABORTED_STOP,
   ABORTED_TEXT,
+  accountRefusalText,
   APPEND_MARK_DESCRIPTION,
   BEYOND_ROUTE,
+  browserRefusalText,
   checkPrompt,
   HUMAN_AWAY,
   MARK_KEPT,
   missingMarkText,
   missingModelKeyText,
+  missingModelText,
   NO_HAND_OFF,
   openingRefusalText,
+  providerModelText,
   REPORT_KEPT,
   RESEARCH_ASK_LINES,
   RESEARCH_CALLS_LINES,
@@ -40,5 +46,6 @@ export {
   STOP_KEPT,
   turnFailedText,
   turnStoppedText,
+  unknownProviderText,
   WRITE_REPORT_DESCRIPTION,
 } from './research-texts.ts';

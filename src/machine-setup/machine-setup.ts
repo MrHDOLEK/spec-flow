@@ -1,4 +1,5 @@
 import { apmPart } from './apm-install.ts';
+import { browserPart } from './browser-install.ts';
 import { codexSkillPart } from './codex-skill.ts';
 import type { MachineContext } from './machine-context.ts';
 import { claudePart, managedSettingsPart, nodePart, secretsPart, terminalHostsPart } from './machine-reports.ts';
@@ -18,6 +19,7 @@ export function setupParts(): SetupPart[] {
     secretsPart,
     notesPart,
     apmPart,
+    browserPart,
     launcherPart,
     mcpPart,
     herdrTemplatePart,

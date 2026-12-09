@@ -51,7 +51,7 @@ The repository is one Node project:
 | APM (Agent Package Manager) on `PATH`                    | the skills, rules and MCP servers of actors   | the APM install of the machine                                                |
 | Obsidian, the vault `Manager`, the plugin `cli-rest-mcp` | the notes under `notes.backend: obsidian`     | <https://obsidian.md/download>, then `spec-run install`                       |
 | The 1Password app and its CLI `op`                       | the secrets under `secrets.source: 1password` | <https://1password.com/downloads>                                             |
-| Chromium                                                 | the browser of qa and the researcher          | `npx playwright-core install chromium`                                        |
+| Chromium                                                 | the browser of qa and the researcher          | `spec-run install`                                                            |
 | A Docker engine                                          | a profile with `sandbox.kind: docker`         | Docker Desktop, or another engine that `docker.host` names                    |
 | Rex or Herdr                                             | a panel per actor                             | optional                                                                      |
 | A model API key, or a local model                        | a profile with `runner: mastra-agent`         | the model's provider                                                          |
@@ -283,6 +283,25 @@ spec-run run research "retry policies for a fetch"
 ```
 
 A researcher and a second model work on the topic. The run keeps the execution in its own table of the run store.
+
+`research.researcher` and `research.secondModel` are the two research profiles. Each holds `runner`, `account`, and
+optional `model` and `effort`, as an actor's profile does. Each runs on `claude-code` or `mastra-agent` and names any
+account of `accounts`. Research fixes their tools and rules. By default, the second model runs on `mastra-agent` and
+reads its provider key from the environment, such as `ANTHROPIC_API_KEY` for `anthropic/claude-sonnet-5-5`:
+
+```bash
+spec-run config set research.secondModel.account work
+spec-run config set research.secondModel.model openai/gpt-5   # needs OPENAI_API_KEY
+```
+
+A profile on `claude-code` names a Claude model without a provider part, such as `claude-sonnet-5-5`. The research
+refuses to start when such a profile names a `provider/model` name.
+
+The researcher on `claude-code` reads the web with `WebFetch` and `WebSearch`. On `mastra-agent`, it browses the whole
+public web in a headless Chromium. That browser refuses local and private names and addresses written in the URL. It
+judges each hop of a redirect the same way, and it refuses an event stream. The owner accepts seven known gaps, such
+as a public name that resolves to a private address. [ADR_0005](docs/ADR/ADR_0005.md), *The researcher's browser*,
+lists the rules and the gaps. The research refuses to start when the browser does not start.
 
 ### Commands
 
@@ -578,6 +597,8 @@ actors:
 | `context.limitTokens`, `context.windowTokens`, `context.handOffGraceCalls` | 500000, 200000, 3                                                                        |
 | `serve.host`, `serve.port`, `serve.answerWaitMinutes`                      | `127.0.0.1`, 4112, 30                                                                    |
 | `actors.<name>`                                                            | one profile per actor in `defaults.yaml`                                                 |
+| `research.researcher`                                                      | `runner: claude-code`, `account: default`                                                |
+| `research.secondModel`                                                     | `runner: mastra-agent`, `account: default`, `model: anthropic/claude-sonnet-5-5`         |
 
 The context limit of an actor is the lower of `context.limitTokens` and 80 % of its context window. At that limit, the
 actor writes a hand-off and a fresh session goes on from it.
@@ -592,10 +613,13 @@ Each profile holds these keys:
 - `prompt.brief` and `prompt.references`: file names under `prompts/briefs/` and `prompts/references/`.
 - `tools`, `allow`, `deny`, `ask`: the tool rules.
 - `sandbox`: `kind` (`local` or `docker`), `write`, `read`, `denyRead`, `denyWrite`, `domains`.
-- `browser.hosts`, `mcpServers`, `plugins`, `skills`, `environment`.
+- `browser.hosts`, `mcpServers`, `plugins`, `skills`, `environment`. `browser.hosts` cannot hold `*`, the entry that
+  only research uses for the public web.
 - `credentials`: `sshKey` and `ghLogin`, read from the secret source.
 
 Profile paths take the tokens `{tmp}`, `{worktree}`, `{git}`, `{repository}` and `{notes}`.
+
+The two research profiles hold fewer keys, as [Run a research](#run-a-research) says.
 
 | Environment variable                                                             | Sets                                                                             |
 | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |

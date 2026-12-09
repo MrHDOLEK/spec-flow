@@ -42,5 +42,5 @@ export type { ExecutionHost, HostedBranchEnd, HostedExecution, HostedStepTable }
 export type { EngineResult } from '../values/index.ts';
 export type { AgentRunner, LivenessRow, MeterSink, ProgressSink, VersionHistory } from '../io/index.ts';
 export type { AgentProfile, MeterEvent, PathPlaces, PermissionSettings, Runner, TurnRole } from '../values/index.ts';
-export { BROWSER_SERVER_NAME, lockPathOf } from '../values/index.ts';
+export { ANY_PUBLIC_HOST, BROWSER_SERVER_NAME, lockPathOf } from '../values/index.ts';
 export type { RecordedWrite } from '../storage/index.ts';

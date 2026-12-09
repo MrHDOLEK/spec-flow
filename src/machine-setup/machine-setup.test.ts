@@ -15,7 +15,7 @@ const REPOSITORY = INSTALL_ROOT;
 const NVMRC = readFileSync(join(REPOSITORY, '.nvmrc'), 'utf8').trim();
 const HERDR_SOURCE = join(REPOSITORY, 'config', 'herdr-template.md');
 
-type Stub = 'apm' | 'claude' | 'op' | 'rex' | 'hc' | 'curl';
+type Stub = 'apm' | 'claude' | 'op' | 'rex' | 'hc' | 'curl' | 'playwright-core';
 
 const VAULT_FILES = join(REPOSITORY, 'config', 'obsidian-vault');
 const VAULT_PLUGINS = JSON.parse(readFileSync(join(VAULT_FILES, 'plugins.json'), 'utf8')) as { id: string; release: string; version: string }[];
@@ -44,6 +44,12 @@ function stubScripts(folder: string, log: string): Record<Stub, string> {
     op: `#!/bin/sh\nprintf 'op %s\\n' "$*" >> ${log}\n`,
     rex: '#!/bin/sh\n',
     hc: '#!/bin/sh\n',
+    'playwright-core': [
+      '#!/bin/sh',
+      `printf 'playwright-core %s\\n' "$*" >> ${log}`,
+      `if [ "$2" = --dry-run ]; then printf '  Install location:    %s\\n' ${folder}/browsers/chromium ${folder}/browsers/headless-shell; exit 0; fi`,
+      `mkdir -p ${folder}/browsers/chromium ${folder}/browsers/headless-shell`,
+    ].join('\n'),
     curl: [
       '#!/bin/sh',
       `printf 'curl %s\\n' "$*" >> ${log}`,
@@ -71,6 +77,7 @@ function machine(stubs: Stub[], extra: Partial<MachineContext> = {}): Machine {
     repository: REPOSITORY,
     env: { HOME: home, PATH: `${bin}:/usr/bin:/bin` },
     nodeVersion: `v${NVMRC}`,
+    browserInstaller: join(bin, 'playwright-core'),
     managedSettingsPaths: [join(root, 'no-admin', 'managed-settings.json')],
     print: (line) => lines.push(line),
     ...extra,
@@ -121,6 +128,37 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     expect(lineOf(box.lines, 'launcher')).toMatch(/^launcher: /);
   });
 
+  it('machine setup: browser installs Chromium with playwright-core of the repository and names where it lies', () => {
+    const box = machine(['playwright-core']);
+    const stubs = join(box.home, '..', 'stubs');
+
+    installMachine(box.context, { check: false });
+
+    expect({ calls: calls(box.log), line: lineOf(box.lines, 'browser') }).toEqual({
+      calls: ['playwright-core install --dry-run chromium', 'playwright-core install chromium', 'playwright-core install --dry-run chromium'],
+      line: `browser: installed in ${join(stubs, 'browsers', 'chromium')}`,
+    });
+  });
+
+  it('machine setup: browser under --check names the missing Chromium and installs nothing', () => {
+    const box = machine(['playwright-core']);
+
+    installMachine(box.context, { check: true });
+
+    expect({ calls: calls(box.log), line: lineOf(box.lines, 'browser') }).toEqual({
+      calls: ['playwright-core install --dry-run chromium'],
+      line: `browser: missing: ${join(box.home, '..', 'stubs', 'browsers', 'chromium')}`,
+    });
+  });
+
+  it('machine setup: browser with no playwright-core in the repository asks for npm ci', () => {
+    const box = machine([]);
+
+    installMachine(box.context, { check: false });
+
+    expect(lineOf(box.lines, 'browser')).toBe(`browser: no playwright-core at ${box.context.browserInstaller}; run npm ci, then spec-run install again`);
+  });
+
   it("machine setup: the manifest lists the repository's skills by path, and no plugin", () => {
     const manifest = readFileSync(join(REPOSITORY, 'apm.yml'), 'utf8');
     expect(manifest).toContain('path: ./actor-skills/writing-commits-and-prs');
@@ -136,7 +174,7 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     expect(tree(box.home)).toEqual(before);
     expect(calls(box.log).filter((line) => !line.includes(' mcp get '))).toEqual([]);
     const parts = box.lines.map((line) => line.split(':')[0]);
-    expect(parts).toEqual(['node', 'claude', 'configuration', 'secrets', 'notes', 'apm', 'launcher', 'mcp', 'herdr template', 'codex skill', 'managed settings', 'terminal hosts']);
+    expect(parts).toEqual(['node', 'claude', 'configuration', 'secrets', 'notes', 'apm', 'browser', 'launcher', 'mcp', 'herdr template', 'codex skill', 'managed settings', 'terminal hosts']);
     expect(lineOf(box.lines, 'configuration')).toBe(`configuration: missing: ${join(box.home, '.config', 'spec-run', 'config.yaml')}`);
   });
 
@@ -283,7 +321,7 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, 'secrets:\n  source: carrier-pigeon\n');
     expect(installMachine(box.context, { check: true })).toBe(false);
-    expect(box.lines).toHaveLength(12);
+    expect(box.lines).toHaveLength(13);
     expect(lineOf(box.lines, 'configuration')).toMatch(/^configuration: failed: .*source/);
     expect(lineOf(box.lines, 'terminal hosts')).toMatch(/^terminal hosts: /);
   });
