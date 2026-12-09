@@ -7,6 +7,8 @@ export { INSIDE_A_RUN, serveAgentTools, sessionProcessCommands, sessionVaultComm
 export { fullExecutionView, lineExecutionView } from './execution-views.ts';
 export { progressLogFile } from './progress-log-file.ts';
 export { processObjects } from './process-objects.ts';
+export { PROCESS_NAMES } from './process-table.ts';
+export { runProcess } from './process-run.root.ts';
 export type { ClaimObjects, RunClaims } from './run-claims.ts';
 export { runClaims } from './run-claims.ts';
 export { liveExecutions } from './live-executions.ts';

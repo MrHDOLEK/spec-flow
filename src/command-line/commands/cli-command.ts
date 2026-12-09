@@ -13,6 +13,7 @@ export type CliDeps = {
   claims(): RunClaims;
   flow: FlowParts;
   runSpec(request: RunRequest): Promise<EngineResult>;
+  runProcess(name: string, subject: string): Promise<EngineResult>;
   serveSession(): Promise<number>;
   installMachine(options: { check: boolean }): Promise<boolean>;
   env: Record<string, string | undefined>;
@@ -24,7 +25,7 @@ export type CliDeps = {
 
 export const TOOL_NAME = 'spec-run';
 
-export const COMMAND_GROUPS = ['Run a spec', 'Inspect', 'Board and notes', 'Server and sessions', 'Set up'] as const;
+export const COMMAND_GROUPS = ['Run a spec', 'Run a process', 'Inspect', 'Board and notes', 'Server and sessions', 'Set up'] as const;
 export type CommandGroup = (typeof COMMAND_GROUPS)[number];
 
 export type CliCommandSpec = CommandShape & { group: CommandGroup };

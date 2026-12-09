@@ -1,6 +1,7 @@
+import { storeIn } from '#engine/storage';
 import { MemoryExecutionStores } from '#engine/storage/execution-store.fixture.ts';
-import { type RunStore, runStoreOf } from './index.ts';
+import { RUN_STORAGE, type RunStore } from './index.ts';
 
 export function memoryRunStore(): RunStore {
-  return runStoreOf(new MemoryExecutionStores());
+  return storeIn(new MemoryExecutionStores(), RUN_STORAGE);
 }

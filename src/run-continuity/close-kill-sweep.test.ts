@@ -8,7 +8,7 @@ import { installPath } from '#lib/install-root';
 import { DatabaseExecutionStores } from '#adapters/execution-store-database';
 import { SystemClock } from '#lib/clock';
 import { SecretRedactor } from '#lib/secret-redaction';
-import { runStoreOf } from '#processes/spec-flow/storage';
+import { runStoreOf } from '#processes/spec-flow/dsl';
 import { CLOSE_ITEM, CLOSE_SEQUENCE, runStatePlaces } from '#processes/spec-flow/values';
 import { freshSnapshot } from './run-snapshots.fixture.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';

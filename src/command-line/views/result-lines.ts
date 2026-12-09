@@ -22,3 +22,19 @@ export function resultLines(specId: string, result: EngineResult): { lines: stri
       return { lines: [result.message], code: EXIT.failed };
   }
 }
+
+export function executionLines(processName: string, subject: string, result: EngineResult): { lines: string[]; code: number } {
+  const named = `${processName} ${subject}`;
+  switch (result.status) {
+    case 'success':
+      return { lines: [`${named}: the execution ended`], code: EXIT.done };
+    case 'continue':
+      return { lines: [`${named}: the execution stopped between steps`], code: EXIT.failed };
+    case 'suspended':
+      return { lines: [`${named}: suspended at ${result.stop}: ${result.detail}`, ...(result.message ? [result.message] : [])], code: EXIT.suspended };
+    case 'failed':
+      return { lines: [`${named}: the execution failed: ${result.reason}`], code: EXIT.failed };
+    case 'refused':
+      return { lines: [`${named}: ${result.message}`], code: EXIT.failed };
+  }
+}

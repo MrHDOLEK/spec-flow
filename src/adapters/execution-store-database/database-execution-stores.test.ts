@@ -3,8 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createClient } from '@libsql/client';
 import { describe, expect, it, onTestFinished } from 'vitest';
+import { claimExecution, ExecutionRegistry, executionClaims, executionStoreOf, ProcessComposer } from '#engine/api';
+import { ExecutionScope } from '#engine/runtime';
 import type { StateCodec } from '#engine/storage';
 import type { RowStatus } from '#engine/values';
+import type { LockPolicy, Locks } from '#lib/folder-lock';
 import { executionStoreContract } from '#engine/storage/execution-store.contract.ts';
 import { ManualClock } from '#lib/clock';
 import { installPath } from '#lib/install-root';
@@ -34,6 +37,64 @@ const textCodec: StateCodec<Texted> = {
   encode: (texted) => ({ id: texted.id, key: texted.key, status: 'running', pid: 1, data: texted.text }),
   decode: (text) => ({ id: '', key: '', text }),
 };
+
+type Execution = { readonly id: string; readonly key: string; readonly status: RowStatus; readonly pid: number; readonly by: string };
+
+const executionCodec: StateCodec<Execution> = {
+  encode: (execution) => ({ id: execution.id, key: execution.key, status: execution.status, pid: execution.pid, data: JSON.stringify(execution) }),
+  decode: (data) => JSON.parse(data) as Execution,
+};
+
+const FIRST_PROCESS = ProcessComposer.named<undefined, undefined>('first-stand-in').state({ table: 'first_stand_in_executions', codec: executionCodec }).compose();
+const SECOND_PROCESS = ProcessComposer.named<undefined, undefined>('second-stand-in').state({ table: 'second_stand_in_executions', codec: executionCodec }).compose();
+const SUBJECT = 'ZZ-1';
+const OWN_PID = 4242;
+const LOCK_POLICY = { busy: (name: string) => new Error(name) } as unknown as LockPolicy;
+
+class OpenLocks implements Locks {
+  tryTake(): boolean {
+    return true;
+  }
+
+  release(): void {}
+
+  hold<T>(_name: string, _policy: LockPolicy, _token: string, work: () => Promise<T>): Promise<T> {
+    return work();
+  }
+}
+
+type StandInProcess = typeof FIRST_PROCESS;
+
+async function suspendedExecution(definition: StandInProcess, stores: DatabaseExecutionStores, registry: ExecutionRegistry): Promise<void> {
+  const store = executionStoreOf(definition, stores);
+  const claims = executionClaims<Execution>({
+    fields: (execution) => execution,
+    registry,
+    locks: new OpenLocks(),
+    policy: LOCK_POLICY,
+    ownPid: OWN_PID,
+    alive: () => true,
+    lockFolder: '/state',
+    newId: (key) => `${definition.name}-${key}`,
+  });
+  const claim = await claimExecution(claims, store, SUBJECT, 'start');
+  if (claim.kind !== 'claimed') throw new Error(`${definition.name} was refused its claim: ${claim.refusal.kind}`);
+  const suspended: Execution = { id: claim.id, key: SUBJECT, status: 'suspended', pid: OWN_PID, by: definition.name };
+  const scope = await ExecutionScope.claimed(claim, suspended, (execution) => store.save(execution));
+  await scope.save();
+  await scope.close();
+}
+
+async function storedIds(url: string, tables: readonly string[]): Promise<Record<string, unknown[]>> {
+  const client = createClient({ url });
+  try {
+    const stored: Record<string, unknown[]> = {};
+    for (const table of tables) stored[table] = (await client.execute(`SELECT run_id FROM ${table}`)).rows.map((row) => row.run_id);
+    return stored;
+  } finally {
+    client.close();
+  }
+}
 
 type OpenedDatabase = { readonly stores: DatabaseExecutionStores; readonly url: string; readonly redactor: SecretRedactor; readonly clock: ManualClock };
 
@@ -129,6 +190,32 @@ describe('owner copies in the database', () => {
     const expected = { runId: OWNER_RUN, specId: OWNER_SPEC, status: 'suspended', stop: 'permission-prompt' };
     expect(latest).toMatchObject(expected);
     expect(every).toEqual([latest]);
+  });
+});
+
+describe('a table per process', () => {
+  it('two processes keep their tables', async () => {
+    const { stores, url } = openedDatabase();
+    const registry = new ExecutionRegistry();
+
+    await suspendedExecution(FIRST_PROCESS, stores, registry);
+    await suspendedExecution(SECOND_PROCESS, stores, registry);
+
+    const read = { first: await executionStoreOf(FIRST_PROCESS, stores).every(), second: await executionStoreOf(SECOND_PROCESS, stores).every() };
+    expect({ ...read, stored: await storedIds(url, ['first_stand_in_executions', 'second_stand_in_executions']) }).toEqual({
+      first: [{ id: 'first-stand-in-ZZ-1', key: SUBJECT, status: 'suspended', pid: OWN_PID, by: 'first-stand-in' }],
+      second: [{ id: 'second-stand-in-ZZ-1', key: SUBJECT, status: 'suspended', pid: OWN_PID, by: 'second-stand-in' }],
+      stored: { first_stand_in_executions: ['first-stand-in-ZZ-1'], second_stand_in_executions: ['second-stand-in-ZZ-1'] },
+    });
+  });
+
+  it('refuses the store of a process that names no table', () => {
+    const { stores } = openedDatabase();
+    const unstored = ProcessComposer.named<undefined, undefined>('unstored-stand-in').compose();
+
+    const opening = () => executionStoreOf(unstored, stores);
+
+    expect(opening).toThrow('the process unstored-stand-in names no table for its executions');
   });
 });
 

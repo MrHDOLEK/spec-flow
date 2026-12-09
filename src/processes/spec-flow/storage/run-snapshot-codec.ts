@@ -1,4 +1,4 @@
-import type { ExecutionStore, ExecutionStoreFactory, StateCodec } from '#engine/storage';
+import type { ExecutionStorage, ExecutionStore, StateCodec } from '#engine/storage';
 import type { AskedQuestion } from '#engine/values';
 import { type RunSnapshot, SPEC_RUN_TABLE, withEngineKeys, withStoredKeys } from '../values/index.ts';
 
@@ -14,6 +14,4 @@ const runSnapshotCodec: StateCodec<RunSnapshot> = {
   decode: (data) => withQuestionKeys(JSON.parse(data) as RunSnapshot, withEngineKeys),
 };
 
-export function runStoreOf(stores: ExecutionStoreFactory): RunStore {
-  return stores.open(SPEC_RUN_TABLE, runSnapshotCodec);
-}
+export const RUN_STORAGE: ExecutionStorage<RunSnapshot> = { table: SPEC_RUN_TABLE, codec: runSnapshotCodec };

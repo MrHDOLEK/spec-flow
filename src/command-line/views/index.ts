@@ -1,2 +1,2 @@
 export { EXIT } from './exit-codes.ts';
-export { resultLines } from './result-lines.ts';
+export { executionLines, resultLines } from './result-lines.ts';

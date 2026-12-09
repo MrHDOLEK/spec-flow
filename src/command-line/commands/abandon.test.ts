@@ -9,7 +9,8 @@ import { DatabaseExecutionStores } from '#adapters/execution-store-database';
 import { claimExecution } from '#engine/api';
 import { lockPathOf, type RowStatus } from '#engine/values';
 import { SystemClock } from '#lib/clock';
-import { type RunStore, runStoreOf } from '#processes/spec-flow/storage';
+import { runStoreOf } from '#processes/spec-flow/dsl';
+import type { RunStore } from '#processes/spec-flow/storage';
 import { runStatePlaces } from '#processes/spec-flow/values';
 import { freshSnapshot } from '../../run-continuity/run-snapshots.fixture.ts';
 import { processObjects, type RunClaims, runClaims } from '../start-up/index.ts';
@@ -88,6 +89,9 @@ function cliDeps(place: TemporaryHome, out: string[], err: string[]): CliDeps {
       specKnown: async () => false,
     },
     runSpec: async () => {
+      throw new Error('not used');
+    },
+    runProcess: async () => {
       throw new Error('not used');
     },
     serveSession: async () => EXIT.done,

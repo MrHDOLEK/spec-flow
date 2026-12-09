@@ -28,6 +28,7 @@ function scene() {
     claims: () => standInClaims(tmpdir()),
     flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused },
     runSpec: unused,
+    runProcess: unused,
     serveSession: unused,
     installMachine: unused,
     env: { HOME: home },

@@ -53,6 +53,9 @@ function startPlace() {
       requests.push(request);
       return { status: 'success' };
     },
+    runProcess: async () => {
+      throw new Error('not used');
+    },
     serveSession: async () => EXIT.done,
     installMachine: async () => false,
     env: {},
@@ -109,6 +112,7 @@ function servedStartDeps(): CliDeps {
     claims: unused,
     flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused },
     runSpec: unused,
+    runProcess: unused,
     serveSession: unused,
     installMachine: unused,
     env: { HOME: home },

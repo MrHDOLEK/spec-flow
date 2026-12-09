@@ -9,9 +9,11 @@ export type StoredExecution = {
 };
 
 export type StateCodec<State> = {
-  readonly encode: (state: State) => StoredExecution;
-  readonly decode: (data: string) => State;
+  encode(state: State): StoredExecution;
+  decode(data: string): State;
 };
+
+export type ExecutionStorage<State> = { readonly table: string; readonly codec: StateCodec<State> };
 
 export type ExecutionStore<State> = {
   latest(key: string): Promise<State | undefined>;
@@ -22,3 +24,7 @@ export type ExecutionStore<State> = {
 export type ExecutionStoreFactory = {
   open<State>(table: string, codec: StateCodec<State>): ExecutionStore<State>;
 };
+
+export function storeIn<State>(stores: ExecutionStoreFactory, storage: ExecutionStorage<State>): ExecutionStore<State> {
+  return stores.open(storage.table, storage.codec);
+}

@@ -1,11 +1,10 @@
 import { existsSync } from 'node:fs';
 import type { Readable } from 'node:stream';
-import type { AgentOperations } from '#engine/api';
+import { type AgentOperations, executionStoreOf } from '#engine/api';
 import {
   ACTOR_MARKER_NAME,
   type RunStore,
   runStatePlaces,
-  runStoreOf,
   SESSION_SERVER_INSTRUCTIONS,
   SESSION_SERVER_NAME,
   type SessionContext,
@@ -68,7 +67,7 @@ export async function specFlowOperations(place: ToolServerPlace): Promise<AgentO
   let store: RunStore | undefined;
   const latest = async (specId: string) => {
     if (!existsSync(place.places.store)) return undefined;
-    store ??= runStoreOf(new DatabaseExecutionStores({ url: place.places.storeUrl, redactor: new SecretRedactor(), clock: objects.clock }));
+    store ??= executionStoreOf(specFlow, new DatabaseExecutionStores({ url: place.places.storeUrl, redactor: new SecretRedactor(), clock: objects.clock }));
     return store.latest(specId);
   };
   const flow = await flowOnBackend(await specFlowPorts({ commands: place.commands, cwd: place.cwd, env: place.env }), place.commands, undefined);

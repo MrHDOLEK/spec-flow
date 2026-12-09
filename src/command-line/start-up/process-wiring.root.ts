@@ -5,8 +5,9 @@ import { type FlowParts, processVaultCommands, vaultFlowParts } from './spec-flo
 import { installHangup } from './process-signals.ts';
 import { specFlowKeyedParts } from './keyed-parts.ts';
 import type { HostedMastra } from './spec-run-workflow.ts';
-import { HistorySliceWorktrees, runHangup, type RunStore, runStatePlaces, runStoreOf } from '#processes/spec-flow/api';
-import type { HumanChannel, MeterSink, ProgressSink } from '#engine/api';
+import { HistorySliceWorktrees, runHangup, type RunStore, runStatePlaces } from '#processes/spec-flow/api';
+import { specFlow } from '#processes/spec-flow/dsl';
+import { executionStoreOf, type HumanChannel, type MeterSink, type ProgressSink } from '#engine/api';
 import type { HangupDecided, HangupExit } from '#engine/runtime';
 import type { SecretRedactor } from '#lib/secret-redaction';
 import { systemTextClock } from '#lib/clock';
@@ -158,7 +159,7 @@ function wiredProcess(options: WiringOptions, adapters: WiringAdapters): Process
   const files = new specFiles.DiskRepositoryFiles();
   return {
     configuration,
-    store: runStoreOf(stores),
+    store: executionStoreOf(specFlow, stores),
     stores,
     storeUrl: places.storeUrl,
     claims: runClaims(objects, state),

@@ -181,6 +181,10 @@ async function processDeps(command: string | undefined): Promise<ProcessDeps> {
       return serveAgentTools({ objects, warn: (line) => process.stderr.write(`${line}\n`) });
     },
     installMachine: (options) => installedMachine(options, print),
+    runProcess: async (name, subject) => {
+      const { runProcess } = await import('#command-line/start-up');
+      return runProcess(name, subject, { objects, redactor, env: process.env, print });
+    },
     runSpec: async (request) => {
       const { checkInstalledCli } = await import('#adapters/coding-agent');
       const verdict = await checkInstalledCli(wiring().claudePath);

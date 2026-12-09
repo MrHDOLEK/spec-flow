@@ -38,6 +38,9 @@ const TOP_HELP = `\
 │ resume   Ask the open questions and permissions again, then go on.           │
 │ start    Run a spec from its next actor until a suspend or the end.          │
 ╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ Run a process ──────────────────────────────────────────────────────────────╮
+│ run  Run one execution of a process on a subject until its end.              │
+╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Inspect ────────────────────────────────────────────────────────────────────╮
 │ access   Show what one actor may read, write, reach and load.                │
 │ explain  Print the plan of a spec in three views.                            │

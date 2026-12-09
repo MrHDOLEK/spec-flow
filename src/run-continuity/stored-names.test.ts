@@ -36,6 +36,7 @@ import {
 } from '#processes/spec-flow/values';
 import { actorOperations, sessionLine, sessionTools } from '#processes/spec-flow/api';
 import { RUNNERS, type RowStatus, type Sequences, subjectTraceMetadata } from '#engine/values';
+import type { StateCodec } from '#engine/storage';
 import { sequencesAfter } from '#engine/reducers';
 import { specFlowPorts } from '#command-line/start-up';
 import { scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
@@ -58,7 +59,7 @@ import { noteLockPath } from '#adapters/note-write-lock';
 import type { RowCopy } from './open-row-copies/row-redaction.ts';
 import { memoryRunStore } from '#processes/spec-flow/storage/run-store.fixture.ts';
 import { freshSnapshot } from './run-snapshots.fixture.ts';
-import { runStoreOf } from '#processes/spec-flow/storage';
+import { runStoreOf } from '#processes/spec-flow/dsl';
 import { DatabaseExecutionStores } from '#adapters/execution-store-database';
 import { claimExecution } from '#engine/api';
 import { SystemClock } from '#lib/clock';
@@ -95,6 +96,9 @@ const PLAIN_TEXT_KEYS: ReadonlySet<string> = new Set([
 ]);
 const STAND_IN_HOME = '/stand-in-home';
 const MAP_KEYS = new Set(['sessions', 'checkedCounts', 'findings']);
+const ADDED_TABLES = ['research_snapshots', 'coding_snapshots'] as const;
+const RUN_COLUMNS = ['run_id', 'spec_id', 'status', 'pid', 'data', 'updated_at'];
+const KEY_ROW: StateCodec<string> = { encode: (key) => ({ id: `${key}-run`, key, status: 'ended', pid: 1, data: '{}' }), decode: (data) => data };
 const ACTOR_WORD = new RegExp(`^(${ACTORS.join('|')})\\b`);
 
 const folders: string[] = [];
@@ -273,6 +277,22 @@ describe('stored names', () => {
 
     expect(tables.rows.map((row) => row.name)).toEqual(['spec_run_snapshots']);
     expect(columns.rows.map((row) => row.name)).toEqual(['run_id', 'spec_id', 'status', 'pid', 'data', 'updated_at']);
+  });
+
+  it('the tables research_snapshots and coding_snapshots that slice 14 adds, each with the columns of spec_run_snapshots', async () => {
+    const url = `file:${join(scratchFolder(), 'spec-run.db')}`;
+    const stores = databaseStores(url);
+    await runStoreOf(stores).save(freshSnapshot('ZZ-1', false, 'ZZ-1-run'));
+    for (const table of ADDED_TABLES) await stores.open(table, KEY_ROW).save('ZZ-1');
+    stores.close();
+    const client = createClient({ url });
+
+    const tables = await client.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
+    const columns = await Promise.all(ADDED_TABLES.map((table) => client.execute(`PRAGMA table_info(${table})`)));
+    client.close();
+
+    expect(tables.rows.map((row) => row.name)).toEqual(['coding_snapshots', 'research_snapshots', 'spec_run_snapshots']);
+    expect(columns.map((info) => info.rows.map((row) => row.name))).toEqual([RUN_COLUMNS, RUN_COLUMNS]);
   });
 
   it('the JSON keys of a new run row', async () => {

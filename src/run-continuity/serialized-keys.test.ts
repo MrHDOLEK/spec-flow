@@ -5,7 +5,7 @@ import type { LivenessRow } from '#engine/io';
 import { type ProcessExecutions, type RouteRequest, SUBJECT_PARAM } from '#engine/api';
 import type { AskedQuestion, HostedRow, OpenPrompt, ViewEvent } from '#engine/values';
 import { actorShapes, askedQuestions, newSnapshot, type RunSnapshot, withEngineKeys, withStoredKeys } from '#processes/spec-flow/values';
-import { runStoreOf } from '#processes/spec-flow/api';
+import { runStoreOf } from '#processes/spec-flow/dsl';
 import { routeReplies } from '#command-line/run-server-routes';
 import { CollectorExporter, EVENT_METADATA } from '#bridges/trace-export';
 import { otlpReceiver, type OtlpReceiver } from '#bridges/trace-export/otlp-receiver.fixture.ts';

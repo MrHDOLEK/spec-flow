@@ -9,7 +9,8 @@ import { installPath } from '#lib/install-root';
 import { DatabaseExecutionStores } from '#adapters/execution-store-database';
 import { SystemClock } from '#lib/clock';
 import { SecretRedactor } from '#lib/secret-redaction';
-import { type RunStore, runStoreOf } from '#processes/spec-flow/storage';
+import { runStoreOf } from '#processes/spec-flow/dsl';
+import type { RunStore } from '#processes/spec-flow/storage';
 import { CLOSE_ITEM, CLOSE_SEQUENCE, type RunSnapshot, runStatePlaces } from '#processes/spec-flow/values';
 import { sweepRefusal } from '../src/run-continuity/sweep-refusal.ts';
 

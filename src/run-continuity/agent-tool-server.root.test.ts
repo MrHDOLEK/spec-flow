@@ -26,7 +26,7 @@ import { freshSnapshot } from './run-snapshots.fixture.ts';
 import { DatabaseExecutionStores, preparedStateFolder } from '#adapters/execution-store-database';
 import { SystemClock } from '#lib/clock';
 import { SecretRedactor } from '#lib/secret-redaction';
-import { runStoreOf } from '#processes/spec-flow/storage';
+import { runStoreOf } from '#processes/spec-flow/dsl';
 import { runStatePlaces } from '#processes/spec-flow/values';
 
 const CLI = installPath('src', 'cli.ts');

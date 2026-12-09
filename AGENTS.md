@@ -178,15 +178,35 @@ The engine value `StatePlaces` names the state folder, the run store and the tra
 `spec-run.db`. These files call `runStatePlaces` with a home:
 
 - `src/command-line/start-up/process-wiring.root.ts` and `src/command-line/start-up/studio.root.ts`
-- `src/command-line/start-up/agent-tool-server.root.ts`
+- `src/command-line/start-up/agent-tool-server.root.ts` and `src/command-line/start-up/process-run.root.ts`
 - `src/run-continuity/sweep-refusal.ts` and `scripts/close-kill-sweep.ts`
 
 The spec flow keeps its run rows in the engine's `ExecutionStore`:
 
-- `RunSnapshot` and `newSnapshot` live in the spec flow's `values`, and `runStoreOf` in its `storage`.
-- `runStoreOf` opens the table `spec_run_snapshots` with the codec of the row.
+- `RunSnapshot` and `newSnapshot` live in the spec flow's `values`, and `RUN_STORAGE` in its `storage`.
+- `RUN_STORAGE` names the table `spec_run_snapshots` and the codec of the row.
+- `runStoreOf` in the spec flow's `dsl` opens this table through `executionStoreOf(specFlow, stores)`.
 - `DatabaseExecutionStores` of the adapter `execution-store-database` serves the table. It redacts the whole row.
 - `preparedStateFolder` of the same adapter makes the state folder open to its owner only.
+
+Each process keeps its executions in its own table of the one store file:
+
+- A definition names its table and its codec with `.state(storage)`. The spec flow passes `RUN_STORAGE` of its
+  `storage`.
+- `executionStoreOf(definition, stores)` of the engine's `api` opens the table of the definition. It refuses a
+  definition with no table.
+- The spec flow uses `spec_run_snapshots`.
+- The test `two processes keep their tables` holds that each process reads and writes only its own table.
+
+The command `spec-run run <process> <subject>` runs one execution of a process on a subject:
+
+- `src/command-line/commands/run.ts` reads the two words and calls `CliDeps.runProcess`.
+- The process table in `src/command-line/start-up/process-table.ts` lists one loader per process. Each loader
+  brings in the `api` of its process through `import()`. It calls the entry function of the process with the parts
+  that only this process needs.
+- The table lists `research`. Its definition is not built yet, so its entry refuses each run.
+- `runProcess` in `src/command-line/start-up/process-run.root.ts` builds the `ProcessEntryParts` of the engine's
+  `api` and calls the `ProcessEntry` of the process. An interrupt or a hang-up aborts the signal of the parts.
 
 The bridge `trace-export` sends `LivenessRow` of the engine's `io`, the heartbeat row. Each caller of `workflowCollector`
 passes `collectedWorkflow` of the bridge `workflow-host` as the source of the rows.

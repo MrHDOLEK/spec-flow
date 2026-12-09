@@ -122,6 +122,9 @@ export function vaultScene(script?: ToolScript): VaultScene {
           useHost(async () => localRunHost(wiring));
           return workflowResult(new Mastra({ workflows: { specRun }, logger: false }), request, repo);
         },
+        runProcess: async () => {
+          throw new Error('not used');
+        },
         serveSession: async () => 1,
         installMachine: async () => false,
         env,

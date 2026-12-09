@@ -74,6 +74,9 @@ function cli(result: EngineResult = { status: 'success' }) {
       requests.push(request);
       return result;
     },
+    runProcess: async () => {
+      throw new Error('not used');
+    },
     serveSession: async () => {
       sessions.push('served');
       return EXIT.done;

@@ -17,6 +17,7 @@ export const LISTED_COMMANDS: CommandLoaders = {
   mcp: () => import('./mcp.ts'),
   new: () => import('./new.ts'),
   resume: () => import('./resume.ts'),
+  run: () => import('./run.ts'),
   serve: () => import('./serve.ts'),
   start: () => import('./start.ts'),
   status: () => import('./status.ts'),
