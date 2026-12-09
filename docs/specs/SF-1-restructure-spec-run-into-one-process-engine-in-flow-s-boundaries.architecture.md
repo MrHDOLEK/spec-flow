@@ -1629,7 +1629,10 @@ Decisions of slice 13 (part 2):
 
 ### Slice 14 — tasks, files owned, proofs, Must not
 
-Frame commit: not written yet.
+Frame commits: f412f3c (the place exclusions end), b4a31b0 (the subpath names), a45b664 (the run command and a table per process).
+
+- Lane L1 also owns the research row of the start-up: `process-table.ts`, `process-run.root.ts` and an added row in `turn-runners.ts` (Q247). The research api exports `researchEntry(parts: ResearchParts)`, and the row passes research's own parts (Q248).
+- Lanes L1 and L2 each assert that their definition's table equals its stored-names literal and differs from `spec_run_snapshots`.
 
 - **Task 50, frame.** The frame does five things:
   - `package.json` `imports`, and every import site it changes
