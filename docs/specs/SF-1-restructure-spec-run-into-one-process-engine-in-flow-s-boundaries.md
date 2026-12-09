@@ -1,8 +1,8 @@
 ---
 id: SF-1
 title: Restructure spec-run into one process engine in Flow's boundaries
-step: developer
-status: doing
+step: qa
+status: blocked
 mode: subagents
 auto: true
 branch: SF-1
@@ -10,7 +10,7 @@ repo: spec-flow
 vault: Tickets/SF-1-restructure-spec-run-into-one-process-engine-in-flow-s-boundaries
 created: 2026-12-07
 updated: 2026-12-09
-tags: [spec/SF-1, step/developer, branch/SF-1, status/doing]
+tags: [spec/SF-1, step/qa, branch/SF-1, status/blocked]
 ---
 <!-- spec-card -->
 <!-- markdownlint-disable-file MD013 MD025 -->
@@ -222,8 +222,8 @@ The developer writes one line per slice here, `- slice <n> ends at <hash>`, afte
 Places: this Mac, with Obsidian open on the vault `Manager` and the plugin on `127.0.0.1:27124`. "SF-1 checkout" is `~/Development/spec-flow` on the last commit before the close. "QA scratch" is `~/Development/sf1-qa-scratch` with the specs `SF-QA-1` and `SF-QA-2`, which qa prepares and later removes as the architect's note says. Rows marked *owner* are started by the owner. The owner rows and the stand-in rows each have their own `HOME` and store, and no server port, so they can run at once.
 
 Verification: the full command passed at c6c69f4 with 2051 tests (`~/.cache/sf1-verify/c6c69f4.log`, `exit 0`).
-After the final review, it passed at bef5cd7 with 2079 tests and at 2b45bbc with 2080 tests
-(`~/.cache/sf1-verify/<hash>.log`, `exit 0`). Later commits change only the spec file.
+After the final review, it passed at bef5cd7 with 2079 tests, at 2b45bbc with 2080 tests and at d48b607 with 2090
+tests (`~/.cache/sf1-verify/<hash>.log`, `exit 0`). Later commits change only the spec file.
 
 | Behaviour                                                                                                                                                                                               | Where                                                                            | Command                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Result                                                                                                                                                     |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -304,3 +304,4 @@ After the final review, it passed at bef5cd7 with 2079 tests and at 2b45bbc with
 - 2026-12-09 13:14 — final review: dodaj zaleznosc teraz
 - 2026-12-09 13:23 — final review: waiting on the owner
 - 2026-12-09 13:29 — final review: dodaj w github actions pipeline z testami i skan zaleznosci
+- 2026-12-09 14:35 — final review: waiting on the owner
