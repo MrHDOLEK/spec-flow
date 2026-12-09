@@ -2,7 +2,7 @@
 id: SF-1
 title: Restructure spec-run into one process engine in Flow's boundaries
 step: done
-status: doing
+status: done
 mode: subagents
 auto: true
 branch: SF-1
@@ -10,7 +10,7 @@ repo: spec-flow
 vault: Tickets/SF-1-restructure-spec-run-into-one-process-engine-in-flow-s-boundaries
 created: 2026-12-07
 updated: 2026-12-09
-tags: [spec/SF-1, step/done, branch/SF-1, status/doing]
+tags: [spec/SF-1, step/done, branch/SF-1, status/done]
 ---
 <!-- spec-card -->
 <!-- markdownlint-disable-file MD013 MD025 -->
@@ -19,218 +19,22 @@ tags: [spec/SF-1, step/done, branch/SF-1, status/doing]
 
 ## Summary
 
-Restructure spec-run in 15 slices on `SF-1` into one process engine in Flow PHP's two levels of boundaries, with the spec flow as one process definition.
-New guards, model proxies, commands, post-run actions, context sources, permission modes and processes then need no engine change. The owner merges after the close.
+spec-run was one engine built around the spec flow, so each new mode, context source or process meant an engine change.
+SF-1 rebuilt it in 15 slices into one process engine in Flow PHP's boundaries, with the spec flow, research and coding as definitions. dependency-cruiser, Biome plugins and own tests hold every rule of `AGENTS.md`.
+Research reads the public web in Chromium, and GitHub Actions runs every check on each pull request. The owner merges with a merge commit after the close.
 
-## Plan
+## Shipped
 
-**Delivers:** none. The project hook names the spec file as the plan · **Built by:** an orchestrator over agents, at most 4 at once. Lanes run in slices 0, 2, 3, 5, 6 and 14, each after a frame step. One agent builds every other slice · **Extra file:** [architecture](SF-1-restructure-spec-run-into-one-process-engine-in-flow-s-boundaries.architecture.md), with one task file per slice · **ADR:** [ADR_0002](../ADR/ADR_0002.md) proposed. ADR_0003 comes in slice 4
-**Mechanism:** the run's own row in `spec_run_snapshots` is the state that outlives a process. A resume never reads the workflow tool's snapshot. The claim file `locks/<ID>.lock` and the board lock under `~/.cache/spec-flow` are shared with the live tool and `flow.sh`. Nobody retries a turn. A resume asks the queue again, and the close checks each item before it acts. The extra file holds the row's lifecycle table.
-
-The developer runs `loop_extend developer rounds 115` right after `open_note developer`. The build has 24 review points and a round limit of 120. A proof in backticks is a test name for the hook's single-test command, `nix-shell --run "npm test -- -t '<name>'"`. Each slice's task file in the extra file names the files each task owns and its Must not lines.
-
-### Slice 0, four lanes
-
-- [x] 1. Step P: copy and redact ZZ-1, AG-9 and AG-11, the resume test on the copies, `scripts/` in the type check and lint — D2, D5, D23 · proved by `resumes the owner copies`, `copies hold no path or name`
-- [x] 2. Two runs in one process, the served hang-up — D10 · proved by `two runs stay apart`, `served hang-up`
-- [x] 3. The stored names test, the `specRun` shape test, the corpora — D5, D10 · proved by `stored names`, `specRun shape`
-- [x] 4. `spec-run abandon`, `install-root` with every outward anchor, `npm run typecheck` in the hook — Done 15, S2 · proved by `abandon ends an open row`, `install-root holds every outward anchor`
-
-### Slice 1, one agent
-
-- [x] 5. The map of every file, the cruiser rules for checks 1 to 6 and 8 to 10, the 43 overrides out of `biome.json`, the place exclusion files — D15, D18 · proved by `boundary samples`, `cruiser wiring`, `place exclusions`, `npm run lint`
-- [x] 6. Biome plugins for checks 7, 12 and 15, the own test for the `process` part of check 7 and checks 11, 13, 14, 16, 17 and 19, the T4 cycle broken — D18 · proved by `process words`, `code patterns`, `plugin scopes match the map`
-  - From the slice 0 review: the Done 24 check holds its own session prefix and place marks, not the redactor's. `native-packages` refuses an empty `--os=` or `--cpu=` and gets a test · proved by `stored names`, `native packages refuse a bare or empty flag`
-  - From the slice 1 review: check 7 walks the sequence prefixes after `typeof` too, and samples 83 and 87 assert their kind of use. Row 7 of the architecture file and ADR_0002 name the plugin's five call forms, as `AGENTS.md` does · proved by `code patterns`
-- [x] 7. `AGENTS.md` with every rule and the frozen list, Vale, the pointer line in ADR_0001, the hook's guardrails line — D12, D13, D20, D27 · proved by `nix-shell --run 'vale AGENTS.md README.md'`
-
-### Slice 2, a frame step and four lanes
-
-- [x] 8. Frame: the move tool, the 9 libraries with a whole source moved into `src/lib/`, the nine renames, `cli-help/` split, `child-environment` and `version-order` built, the file reads out of `markdown-sections`, the `Clock` port, the 22 libraries in `AGENTS.md` — D17, D31 · proved by the verification command whole, `clock contract`
-- [x] 9. Lane: the isolation tests of `regex-literal`, `shell-words`, `markdown-sections`, `similar-names`, `error-text`, `version-order`, `secret-redaction`, `command-help`, `install-root` and `child-environment`, the library-only cases out of the two moved tests — D10, D31 · proved by `<library> isolation`
-- [x] 10. Lane: `spawned-programs` on `clock`, with `actor-processes.ts` on it, its isolation test and contract suite, and isolation cases for `clock` — D10, D31 · proved by `clock isolation`, `spawned-programs isolation`, `spawned-programs contract`
-- [x] 11. Lane: `deadline-waits`, `resource-scope`, `scope-registry`, `pipeline`, `write-sequence`, `command-contract` — design slice 2 · proved by `<library> isolation`
-- [x] 12. Lane: `Locks`, `boardPolicy` with nothing inside the folder, the claim and both locks on it — D29, L1 · proved by `locks contract`, `two tryTake calls in one tick`, `board lock folder stays empty`, `board lock left by a killed holder`
-  - From the slice 0 review: the claim reads the row again under the lock, so `abandon` and `resume` cannot race. A lock that another live pid holds is refused. An empty or `0` pid file counts as half-made · proved by `claim reads the row under the lock`, `lock of another live pid`, `pid file of 0 is half-made`
-  - From the slice 2 review, built in the slice 3 frame: a release of a folder it cannot read keeps the folder and does not throw. Part 6 limits the release order to a holder file beside the folder, and states the `pidAlive` move once · proved by `a release of a folder it cannot read keeps it`
-
-### Slice 3, a frame step and three lanes
-
-- [x] 13. Frame: `flow-contracts/` dissolved, the layer folders, the eleven permit lists, checks 12 and 14 — D16, D21 · proved by the verification command whole
-- [x] 14. Lane: the log line codec in `E/descriptions` and `E/values` — design slice 3 · proved by `log line codec`
-- [x] 15. Lane: the store stand-in and the reducers — design slice 3 · proved by `execution store contract`, `execution status`
-- [x] 16. Lane: `P/values`, check 3 on the type sketches — design slice 3 · proved by `layer sketches`
-
-### Slice 4, one agent
-
-- [x] 17. `CallDecision`, the call floor, the modes — D3 · proved by `call decision`
-- [x] 18. The answer policies, `PolicyFloor`, the counted limit, the stop policy, the lists-only composer — D3 · proved by `answer policies`
-- [x] 19. `agentAnswersAt`, the leaving round, `StartInput` with `autonomy`, `HumanRequest.tags` — D3, D5 · proved by `auto-until-architect`
-- [x] 20. The fourth-mode probe and ADR_0003, E1 and E6 — D20, Done 1, 2, 16 · proved by `fourth permission mode`, `E1 scenario`, `E6 scenario`
-
-### Slice 5, a frame step and three lanes
-
-- [x] 21. Frame: the `E/io` ports, `FlowContext` out, the adapters' moves, the wiring in `C/start-up`, `studio:smoke`, the libraries `layered-settings`, `git-commands` and `text-files` with their callers on them — design slice 5, D31 · proved by the verification command whole, `<port> contract`, `layered-settings isolation`, `git-commands contract`, `text-files contract`, `studio:smoke`
-  - From the slice 3 review: check 3 covers the ranks inside an adapter, as architecture part 2 says · proved by `an adapter layer imports a higher layer of its own adapter`
-  - From the slice 3 review: check 4 accepts a `.port.ts` file at the top of a machine upkeep service · proved by `an adapter imports an upkeep port`
-  - From the slice 4 review: the composer gains its `settings` list, which the adapter schema parts read (D37) · proved by the two `process composer` tests in `src/core/process-engine/api/process-composer.test.ts:28-42`
-- [x] 22. Lane: `A/spec-files` and `P/io`, `sectionOf` and `setSection` in `markdown-sections` — design slice 5, D31 · proved by `spec records contract`, `sectionOf and setSection isolation`
-- [x] 23. Lane: `A/execution-store-database` — design slice 5 · proved by `execution store contract`
-  - From the slice 3 review: the database store keeps a save sequence, so `latest` and `every` follow save order even within one millisecond · proved by `execution store contract`
-  - From the slice 3 review: the database store redacts the whole encoded data with `secret-redaction`, its JSON-escaped forms included. This is wider than the legacy store on purpose · proved by `stored data holds no secret`, `resumes the owner copies`
-  - From the slice 5 review: `SecretRedactor.remember` also remembers the one- and two-level JSON-escaped forms of a value, so every caller of the redactor catches them (Q54) · proved by `secret-redaction isolation`
-- [x] 24. Lane: the other slice 5 adapters and `A/vault-knowledge` — design slice 5 · proved by `<port> contract`
-  - From the slice 5 review: `KnowledgeSource.topics` throws on an empty listing, so an empty `Knowledge` folder fails where the stand-in gives `[]`. The slice that wires `ContextSource` decides the rule and adds a contract case (final review list)
-
-### Slice 6, a frame step and three lanes
-
-- [x] 25. Frame: the runner folders moved and split, `context-hand-off/` by its row, the runner ports with one contract suite, `pidAlive` to `spawned-programs` as `alive(pid)` — design slice 6, L2 · proved by the verification command whole, `agent runner contract`
-  - From the slice 4 review: the test `launch: a hangup ends every child and leaves none` (`src/actor-launch/actor-launch.test.ts:244`) also waits until `processes.children()` is empty, because `spawned-programs` forgets a child only on its `exit` event · proved by the test passing 20 runs in a row under the full suite
-  - From the slice 5 frame review: `src/adapters/agent-browser/browser-server.ts:4` and `:21` take the server type from the port `AgentToolServer` of `E/io`, not `McpSdkServerConfigWithInstance` of the coding agent package. An import of `A/coding-agent` would need a declared adapter edge (check 9) · proved by `npm run lint` with `src-adapters-agent-browser.json` gone
-- [x] 26. Lane: `A/coding-agent` — design slice 6 · proved by `agent runner contract`, `raw stream`
-- [x] 27. Lane: `A/model-agent` with its hand-off — design slice 6 · proved by `agent runner contract`, `context hand-off`
-- [x] 28. Lane: the engine side, O2, `interrupted`, the skills decision, the hand-off guard — design slice 6, L2 · proved by `skills decision`, `interrupted turn end`, `context hand-off`
-
-### Slice 7, one agent
-
-- [x] 29. `HumanChannel`, `ExecutionView`, the `words` kind — design slice 7 · proved by `human requests`
-- [x] 30. The terminal view bridge, Esc and Shift+Tab, O3 — design slice 7 · proved by `terminal view keys`
-
-### Slice 8, one agent
-
-- [x] 31. The runtime beside the legacy `snapshot`, `RecordedAppend` — design slice 8 · proved by `kill between record and append`
-  - From the slice 4 review: the composer gains its `guard` list, and the guard `agentAnswersOffDefaultBranch` runs at claim step 10 in `ExecutionOpening`. Until then, `#turnAnswering` refuses the default branch in the middle of a run (D37) · proved by `default branch guard`
-- [x] 32. `C/start-up`, the two bridges, root edges 3, 4, 6 and 11 — design slice 8 · proved by `two concurrent start-async calls`
-
-### Slice 9, one agent
-
-- [x] 33. The command chain, knip's entry, checks 10 and 16 — design slice 9 · proved by `help lists every command`
-  - From the slice 5 frame review: `C/start-up` builds the notes backends and passes the configuration to `A/secret-store`, so `notes-backends.ts:5-8`, `configured-secrets.ts:3` and `secret-names.ts:2` import no other adapter. `spec-flow-parts.ts` reaches its adapters through `import()`, and `src/cli` moves into the command line. This also ends the cycles of `spec-flow-parts.ts:2` and `:14` through `src/cli/cli-command.ts` (D43). Task 35 ends checks 2 and 5 of `C/start-up` · proved by `npm run lint` with `src-adapters-notes-vault-plugin.json` and `src-adapters-secret-store.json` gone, and `/usr/bin/grep -rlF "from '../../adapters/" src/command-line/start-up --exclude='*.test.ts' --exclude='*.fixture.ts'` prints nothing
-- [x] 34. The route table and the agent tool server — design slice 9 · proved by `route table`
-  - From the slice 4 review: the composer gains its `subjectForm`, which the root passes with the route table (D37) · proved by `route table`
-- [x] 35. `E/api`, `P/api`, `machine-upkeep`, the knowledge tools, E3 — design slice 9 · proved by `E3 scenario`
-  - From the slice 5 frame review: the board cards, the spec progress, spec opening and `src/actor-operations` move into `P/api`. The text forms of `gate-rows.ts` and `note-format.ts` move into `P/values`, so `P/io` imports no folder of today (D43) · proved by `npm run lint` with `src-adapters-vault-knowledge.json` gone
-  - From the slice 5 frame review: `src/adapters/spec-files/spec-location.ts` reads through `SpecFlowPorts.history`, not `git` and `repoPlace` of `A/version-history` (`:5`). It reads the checkouts of line 21 with `workingCopies` and builds the repository place of line 53 from `placeOf`. Three new `VersionHistory` members read lines 14, 39 and 43: `branches(folder)`, `filesAt(folder, branch, path)` and `fileAt(folder, branch, path)`. `MemoryVersionHistory`, `GitVersionHistory` and `versionHistoryContract` gain them. `src/cli/start.ts:3` stops importing `A/spec-files` · proved by `version history contract`, and `npm run lint` with check 9 out of `src-adapters-spec-files.json`
-  - From the slice 5 frame review: with task 33's `import()` wiring and task 34's agent tool server, `src/command-line/start-up/spec-flow-parts.ts` imports no folder of today. Lines 3 and 14 reach `P/api`, and line 2 reaches `B/agent-tool-server` through `import()`. Lines 6 to 8 take `ActorServerFactory`, `NotesBackend` and `DocumentCommands` through `E/api`, and `FlowRecord`, `SpecFlowPorts`, `vaultSpecRecord` and `boardLockPath` through `P/api`. Line 1 takes the server type of the port `AgentToolServer` of `E/io` (task 25) through `E/api`, not `McpServerConfig` of the coding agent package · proved by `npm run lint` with checks 2 and 5 out of `src-command-line-start-up.json`
-  - From the slice 5 frame review: `C/start-up` passes the definition to `A/settings-files`, so `configuration-schema.ts:4`, `layer-merge.ts:16` and `run-configuration.ts:6` import no `P/dsl`. `brief-files.ts:3` and `operations.test.ts:17` take `ActorName` and `ACTOR_NAMES` from `P/values`, which ends the cycle of `profile-briefs.test.ts:5` · proved by `npm run lint` with `src-adapters-settings-files.json` gone
-  - From the slice 5 frame review: `M/notes-maintenance` takes the folder and lock functions of `vault-transfer.ts:4-6` through its ports, which `C/start-up` fills. The cases of `vault-transfer.test.ts` that run the command line move beside `src/cli/vault.ts`, so lines 5 to 7 go: `src/cli.ts`, `src/cli/vault.ts` and `run-store.ts` of the legacy engine · proved by `npm run lint` with `src-machine-upkeep-notes-maintenance.json` gone
-
-### Slice 10, one agent
-
-- [x] 36. O5 and O6: `CheckedSequence`, `sequences`, the close saga — Done 20 · proved by `close resumes after kill`
-  - From the slice 5 frame review: the close saga takes `pullRequestTitle` and the close members of the record (`spec-record.ts:41-44`, `:113-130`) out of `P/io`, with their calls into `A/version-history`. `P/io` reads and writes the spec file through `SpecRecords` and imports no adapter. The literals of `spec-record.ts:37`, `:56`, `:92` and `:94` move into `P/values`. Without `spec-record.ts:2`, the direct check 8 cycle of `A/spec-files` and `P/io` ends (D43) · proved by `npm run lint` with `src-processes-spec-flow-io.json` and `src-adapters-spec-files.json` gone
-  - From the slice 5 frame review: once `P/io` imports no adapter, `alignFileTables` moves from `P/values/markdown-table-file.ts` into `P/io`, because `P/values` holds plain data. Its caller `src/command-line/commands/align.ts:1` sits in `C/commands`, where List C refuses `P/io`, so it reaches `alignFileTables` through `P/api` · proved by `markdown table file`, and `/usr/bin/grep -rn alignFileTables src/processes/spec-flow/values` prints nothing
-- [x] 37. The pipelines — design slice 10 · proved by `pipeline corpus`
-- [x] 38. The stand-in runner and the close kill sweep with its gap check — D28, L5 · proved by `scripted runner writes the notes`, `sweep fails on a gap`
-
-### Slice 11, one agent
-
-- [x] 39. `evolve` and the events — design slice 11 · proved by `recorded events give the snapshot`
-- [x] 40. The 40 direct writes as `apply` events, check 13 on (O7) — design slice 11 · proved by `interleaving`
-
-### Slice 12, one agent
-
-- [x] 41. `E/planning`, the composer, the plan checks — Done 10 · proved by `plan equals specRun shape`
-- [x] 42. `E/dsl` and `P/dsl` with the full `specFlow` — Done 10 · proved by `plan equals specRun shape`
-- [x] 43. `explain`, the Spec Kit source and the archive question, E4 and E5 — Done 10 to 12 · proved by `explain three views`, `critic turn carries no Spec Kit file`, `archive skipped on no`, `E4 scenario`, `E5 scenario`
-
-### Slices 13a to 13d, one agent each
-
-- [x] 44. 13a: `RoutedSteps` and `DecidedLoop`, its flag at `engine` in its slice-end commit — D6, Done 21 · proved by `replay 13a`
-- [x] 45. 13b: `AgentTurn`, `SecondOpinion`, `TaskStep`, E2 — D6, Done 21 · proved by `replay 13b`, `E2 scenario`
-  - From the slice 6 review: `CodingAgentRunner` applies the profile's limits before `AgentTurn` uses it, as `actorSdkOptions` does today · proved by a test that a denied tool and a denied path are refused. The limits are:
-    - `tools`, `allow`, `deny` and `ask`
-    - `sandbox`
-    - `mcpServers`, with the flow server and `write_hand_off`
-    - `plugins`
-    - the environment, filtered by `profile.environment`
-  - From the slice 6 review: the `TurnHost` of `AgentTurn` treats an `away` answer of `askHuman` as `owner-permission.ts:65-66` does today. It suspends at `permission-prompt` and aborts the turn, and it logs a `withdrawn` answer · proved by a test
-  - From the slice 6 review: `mastraTurnRunner` starts a new session for a `fresh` request, as `CodingAgentRunner` does, and the contract holds it · proved by `agent runner contract`
-  - From the slice 6 review: one `handOffMarkOf(limit)` and one refusal text in `E/values` replace the three copies in `outcome-turn-ends.ts`, `coding-agent-runner.ts` and `mastra-turn-runner.ts`, and in `turn-calls.ts` and `agent-approval.ts` · proved by `agent runner contract`
-- [x] 46. 13c: `ParallelSteps` — D6, Done 21 · proved by `replay 13c`
-- [x] 47. 13d: `HumanGate` with today's forced suspends — D6, D24, Done 21 · proved by `replay 13d`
-
-### Slice 13, one agent
-
-- [x] 48. The step graph from the physical plan — D6, Done 18 · proved by `specRun shape`
-- [x] 49. The legacy files, the flags and `engine.operators` go, checks 11 and 19 on — D10, D22, Done 18 · proved by `specRun shape`, `stored names`
-  - From the slice 5 frame review: `GitVersionHistory` runs on `GitCommands` (Q31). The synchronous git calls of `repoPlace`, `worktree-place.ts`, `pull-request.ts` and `developer-slices.ts:68,77` stay on the `spawnSync` wrappers `git` and `guardedGit` until their callers move: spec opening in slice 9, the close saga in slice 10 and the developer slices here. Each caller then uses `SpecFlowPorts.history`, and the wrapper `git` (`repo-place.ts:7`) goes. The three tests that import it as a setup helper (`developer-slices.test.ts:6`, `flow-record.test.ts:13`, `worktrees.test.ts:12`) take a git fixture · proved by `version history contract`, and `/usr/bin/grep -nE 'export function git\b' src/adapters/version-history/*.ts` prints nothing
-  - From the slice 5 frame review: `guardedGit` stays as the one synchronous reader of guard facts, which the design keeps in `A/version-history` (analyst note `:897`). Its caller `src/actor-callbacks/git-read.ts:4` serves six synchronous callers: `launch-plan.ts:8`, `git-hook-places.ts:4`, `run-side-git.ts:6`, `run-launch-policy.ts:6`, `git-targets.ts:3` and `gh-reach.ts:2`. When the choice per actor of `launch-plan.ts` moves to `P/rules`, its caller collects the guard facts first and passes them in, because check 2 refuses `P/rules` a call into `A/version-history` · proved by `/usr/bin/grep -rlF 'guardedGit(' src` naming only `guarded-git.ts` and `git-read.ts`
-  - From the slice 5 frame review: no unit of `LEGACY_UNITS` sets `importsNoUnit` since `src/spec-id` left the map. The field goes: `src/import-guard/boundary-map.ts:195`, `cruiser-rules.ts:135` and `:138`, and `boundary-samples.test.ts:31`. These are frozen check files, so a new ADR decides the change (*Change a check* in `AGENTS.md`) · proved by `cruiser wiring`, `boundary samples`, and `/usr/bin/grep -rn importsNoUnit src` prints nothing
-  - From the slice 5 frame review: with the legacy engine gone, `notes-backends.test.ts:13` no longer imports `vault-scene.fixture.ts`. This ends the last check 8 cycle of `C/start-up` (D43) · proved by `npm run lint` with `src-command-line-start-up.json` gone
-  - Moved to slice 14 by ADR_0005 (Q232): seven exclusion files, with the check 8 test cycles, the commands' check 2 and the check 10 of `src/run-continuity` · proved by `place exclusions` and `npm run lint`
-
-### Slice 14, a frame step and three lanes
-
-- [x] 50. Frame: subpath imports, the move tool and ts-morph out, `spec-run run`, a table per process, the seven place exclusions of Q232 ended — D7, D26 · proved by the verification command whole, `two processes keep their tables`, `stored names`, `place exclusions` with no file of Q232 left
-- [x] 51. Lane: `processes/research` — D7 · proved by `research definition on DirectHost`
-- [x] 52. Lane: `processes/coding`, `adapters/test-command`, E7 — D7 · proved by `coding definition on DirectHost`, `E7 scenario`
-- [x] 53. Lane: `README.md`, `AGENTS.md`, the commit guard, the drawing checked against the code — D12, D13, D19, D25 · proved by `commit guard refuses a frozen file`, `no place exclusions` at the join
-- [x] final review: research takes its profiles from the configuration as the actors do, a researcher and a second model, each with its runner, model and account, the same as an actor's or another (owner, 2026-12-09)
-- [x] final review: the model agent browses the web through a Chromium browser driven by Playwright, so a researcher
-  on `mastra-agent` reads web sources (owner, 2026-12-09)
-- [x] final review: `package.json` declares `playwright-core` at the version that `@mastra/agent-browser` resolves,
-  and a test holds the two equal (owner, 2026-12-09)
-- [x] final review: GitHub Actions runs the tests, the architecture checks and the linters on each pull request and
-  each push to `main`, and Dependabot scans the npm and Actions dependencies (owner, 2026-12-09)
-- [x] final review: `prompts/base.md` holds *How you talk to the owner*, and the research prompts hold the same
-  style (owner, 2026-12-09)
-- [x] final review: the folder lock checks the inode, the modify time and the judged holder after the rename, because
-  ext4 reuses an inode at once (CI on PR #5) · proved by `folder-lock.test.ts` on the Mac and on ext4 (2026-12-09)
-- [x] final review: `package.json` overrides `uuid`, `minimatch` and `katex` to their patched versions, which closes
-  the four Dependabot alerts (owner, 2026-12-09: "zweryfikuj podatnosc z paczek")
-- [ ] later spec, made at close: a network guard for the agent browser that judges each connection (owner,
-  2026-12-09: "zostaw * z lukami ale napisz zalazek specu do tego aby to w przyslosci zrobic")
-  - Why: the route guard of the adapter `agent-browser` sees only routed requests. The accepted gaps in ADR_0005's
-    browser section show where a page still reaches a local or private address, or reads another host.
-  - What: the adapter starts Chromium itself and hands it to the browser tools by `cdpUrl`. Every connection goes
-    through a local proxy that resolves the name and refuses a local or private address at connect time. WebRTC
-    sends no traffic outside the proxy. Chromium follows redirects itself, so the page keeps its true URL and origin,
-    and streams pass through without buffering.
-  - Done: a real-browser test holds each case below, and the probes in `~/.cache/sf1-browser-probes/` show the cases
-    as found. The accepted gaps leave ADR_0005. qa's browser reads event streams again. The same guard serves the
-    actors' browsers.
-    - A speculation-rules prefetch or prerender from `localhost:5101` never opens `127.0.0.1:5102`
-      (`hops-prefetch-read-probe.mts`, `hops-later-probe.mts`, `hops-prerender-probe.mts`).
-    - WebRTC, preconnect and `window.open` open no connection to `127.0.0.1:5102` or `:5104`
-      (`hops-escape-probe.mts`).
-    - A page on one host reads no other host with its cookies, and a redirected page keeps its true URL
-      (`hops-origin-probe.mts`, `localhost:5101` and `:5103`).
-    - A 150 MB body and a slow stream pass without the guard holding them in memory (`hops-big-probe.mts`).
-
-### Slice ends
-
-The developer writes one line per slice here, `- slice <n> ends at <hash>`, after the verification log of that hash ends with `exit 0`.
-
-- slice 0 ends at df657ee
-- slice 1 ends at 6db8f00
-- slice 2 ends at b2ad05a
-- slice 3 ends at 09f2555
-- slice 4 ends at e75b834
-  - The after probe of ADR_0003 sits on it.
-- slice 5 ends at ae5b06b
-- slice 6 ends at 933ccf6
-- slice 7 ends at eec32c3
-- slice 8 ends at 758242c
-- slice 9 ends at 5d38395
-- slice 10 ends at 1d16a55
-- slice 11 ends at 50f738a
-- slice 12 ends at f6d138f
-- slice 13a ends at b52494e
-- slice 13b ends at 13d86e8
-- slice 13c ends at fd3ba47
-- slice 13d ends at 28bcdd2
-- slice 13 ends at 2ad7731
-- slice 14 ends at c6c69f4
-
-### Gate
-
-Places: this Mac, with Obsidian open on the vault `Manager` and the plugin on `127.0.0.1:27124`. "SF-1 checkout" is `~/Development/spec-flow` on the last commit before the close. "QA scratch" is `~/Development/sf1-qa-scratch` with the specs `SF-QA-1` and `SF-QA-2`, which qa prepares and later removes as the architect's note says. Rows marked *owner* are started by the owner. The owner rows and the stand-in rows each have their own `HOME` and store, and no server port, so they can run at once.
-
-Verification: the full command passed at c6c69f4 with 2051 tests (`~/.cache/sf1-verify/c6c69f4.log`, `exit 0`).
-After the final review, it passed at bef5cd7 with 2079 tests, at 2b45bbc with 2080 tests, at d48b607 and 84756d8
-with 2090 tests, and at b8ea74d and 150c083 with 2092 tests (`~/.cache/sf1-verify/<hash>.log`, `exit 0`). Later
-commits change only the spec file.
+- Slice ends: 0 `df657ee`, 1 `6db8f00`, 2 `b2ad05a`, 3 `09f2555`, 4 `e75b834`, 5 `ae5b06b`, 6 `933ccf6`, 7 `eec32c3`, 8 `758242c`, 9 `5d38395`, 10 `1d16a55`, 11 `50f738a`, 12 `f6d138f`, 13a `b52494e`, 13b `13d86e8`, 13c `fd3ba47`, 13d `28bcdd2`, 13 `2ad7731`, 14 `c6c69f4`
+- `bef5cd7` feat: research profiles from the configuration and the public-web browser
+- `2b45bbc` build: playwright-core declared at the version that `@mastra/agent-browser` resolves
+- `d48b607` ci: the tests, the architecture checks and the linters on GitHub, with Dependabot
+- `84756d8` feat: the agents answer concisely, in bullet points and without flattery
+- `b8ea74d` fix: the folder lock checks the inode, the modify time and the judged holder, because ext4 reuses an inode at once
+- `150c083` build: overrides for `uuid`, `minimatch` and `katex`, which close four Dependabot alerts
+- Live: nothing. The branch `SF-1` waits for the owner's merge into `main`. The launcher `~/.local/bin/spec-run` still names `feat-ak-inline-view-node-26`.
+- Verification: the full command passed at each code commit above, the last at `150c083` with 2092 tests (`~/.cache/sf1-verify/<hash>.log`, `exit 0`).
+- CI: pipeline 48321411969 failure at `84756d8`, on the folder lock test that `b8ea74d` fixes · no pipeline holds the last commit yet · pushed by the owner up to `84756d8`, 2026-12-09
 
 | Behaviour                                                                                                                                                                                               | Where                                                                            | Command                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Result                                                                                                                                                     |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -267,6 +71,59 @@ commits change only the spec file.
 | `AGENTS.md` and `README.md` pass the plain-language check (D13, D27)                                                                                                                                    | SF-1 checkout                                                                    | `nix-shell --run 'vale AGENTS.md README.md'`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | ✅ 0 errors, warnings and suggestions                                                                                                                      |
 | ADR_0002 links the level 3 view                                                                                                                                                                         | SF-1 checkout                                                                    | `/usr/bin/grep -c 'spec-run-3-components.drawio.svg' docs/ADR/ADR_0002.md` prints 1 or more                                                                                                                                                                                                                                                                                                                                                                                                                                                            | ✅ prints 1                                                                                                                                                |
 | `spec-run abandon` ends an open row (summary, *What*)                                                                                                                                                   | SF-1 checkout, a temporary store                                                 | `mkdir -p /private/tmp/sf1-abandon-home/.local/state/spec-run && sqlite3 /private/tmp/sf1-abandon-home/.local/state/spec-run/spec-run.db < src/run-continuity/open-row-copies/ZZ-1.fixture.sql`, then `env HOME=/private/tmp/sf1-abandon-home ~/Development/spec-flow/bin/spec-run abandon ZZ-1` and `env HOME=/private/tmp/sf1-abandon-home ~/Development/spec-flow/bin/spec-run status` shows ZZ-1 ended                                                                                                                                             | ✅ ZZ-1 goes from suspended to ended                                                                                                                       |
+
+## Decisions
+
+- D1 Which slices does SF-1 hold? → all slices 0 to 14 · [ADR_0002](../ADR/ADR_0002.md)
+- D2 Which rows does the slice 0 resume test run on? → the owner's redacted copies in the repository · [ADR_0002](../ADR/ADR_0002.md)
+- D3 Which new answer policy ships in slice 4? → `auto-until-architect` and the `tags` field · [ADR_0003](../ADR/ADR_0003.md)
+- D4 How do the slices reach `main`? → one pull request at the close · [ADR_0002](../ADR/ADR_0002.md)
+- D5 Does a run stored by today's code resume after SF-1? → yes, stored names stay · [ADR_0002](../ADR/ADR_0002.md)
+- D6 What proof comes before the legacy engine goes? → replays on the recorded traces and one real spec in qa · [ADR_0002](../ADR/ADR_0002.md)
+- D7 Research and coding: real or test definitions? → research real, coding a test definition · [ADR_0005](../ADR/ADR_0005.md)
+- D8 When is SF-1 merged? → after the close · [ADR_0002](../ADR/ADR_0002.md)
+- D9 How is the pull request merged? → a merge commit · [ADR_0002](../ADR/ADR_0002.md)
+- D10 When do today's tests go? → in the slice that removes the code they check · [ADR_0002](../ADR/ADR_0002.md)
+- D11 How is the work cut? → so that slices and tasks run in parallel · [ADR_0002](../ADR/ADR_0002.md)
+- D12 Where do the rules live, and who changes a check? → `AGENTS.md`, and a check changes only through a new ADR · [ADR_0002](../ADR/ADR_0002.md)
+- D13 What does `README.md` hold? → setup, how to work and how to configure, in short technical English · [ADR_0002](../ADR/ADR_0002.md)
+- D14 Can an adapter import the engine's `dsl`? → no, as Flow rules · [ADR_0002](../ADR/ADR_0002.md)
+- D15 How are today's violations treated in slices 1 to 13? → whole places excluded, ended in slice 14 · [ADR_0005](../ADR/ADR_0005.md)
+- D16 How many library lists do the engine layers have? → eleven, one per layer · [ADR_0002](../ADR/ADR_0002.md)
+- D17 Where do parallel lanes run? → only where the files separate · [ADR_0002](../ADR/ADR_0002.md)
+- D18 Which tools hold the dependency rules? → dependency-cruiser and Biome plugins first, own code for the rest · [ADR_0002](../ADR/ADR_0002.md)
+- D19 How is a change to a frozen check file caught? → a pre-commit hook run by the machine's hook dispatcher · [ADR_0002](../ADR/ADR_0002.md)
+- D20 How many ADRs? → ADR_0002 and ADR_0003, then ADR_0005 for slices 13 and 14 · [ADR_0005](../ADR/ADR_0005.md)
+- D21 What does slice 3 do with `flow-contracts/`? → it resolves the whole folder · [ADR_0002](../ADR/ADR_0002.md)
+- D22 What happens to the operator flags? → the removal commit deletes them and `engine.operators` · [ADR_0005](../ADR/ADR_0005.md)
+- D23 Where does the safety net live? → `src/run-continuity/` · [ADR_0002](../ADR/ADR_0002.md)
+- D24 Are steps O8 and O9 in SF-1? → no · [ADR_0002](../ADR/ADR_0002.md)
+- D25 What stays in `README.md`? → install, how to work, how to configure · [ADR_0002](../ADR/ADR_0002.md)
+- D26 Which one-off tools stay? → the row copy and redaction script, and the move tool goes · [ADR_0002](../ADR/ADR_0002.md)
+- D27 Does a tool check plain language? → Vale, in `shell.nix` and the verification command · [ADR_0002](../ADR/ADR_0002.md)
+- D28 How does qa get Done 4, 5 and 20? → a scripted stand-in and the owner's real spec · [ADR_0002](../ADR/ADR_0002.md)
+- D29 Which vault and locks do the gate runs use? → the real `Manager` vault with two one-off specs · [ADR_0002](../ADR/ADR_0002.md)
+- D30 Does the plan stand? → yes, a round limit of 120 and at most 4 agents · [ADR_0002](../ADR/ADR_0002.md)
+- D31 Who builds the six libraries a move cannot make? → the slice 2 frame step · [ADR_0002](../ADR/ADR_0002.md)
+- Final review: research profiles come from the configuration, and the researcher browses the whole public web with seven accepted gaps · [ADR_0005](../ADR/ADR_0005.md)
+- Final review: a lock folder is named by its inode, its modify time and its judged holder · [ADR_0002](../ADR/ADR_0002.md)
+
+## Open
+
+- A network guard for the agent browser that judges each connection, with the probes of `~/.cache/sf1-browser-probes/` → later spec, opened after the merge
+- Gate rows 6 to 9 and 16 to 19, the rows that a real run holds → the first work on the new engine after the merge
+- Done 3, 6, 10 and 22 and the two open questions of ADR_0002 → the same first real run
+- No scenario adds a new `guard` to a definition, and the context limit has no test through the real launch → later spec
+- The coding process is reached only by tests, `src/cli.ts` loads two adapters itself and `serve.ts` imports its root statically → later spec
+- No tool refuses a production import of a `*.fixture.ts` file → later spec, with a new ADR for the frozen rule file
+- The machine-setup tool runner has no timeout, and `spec-run install` marks a machine without Chromium as incomplete → later spec
+- `127.net` is refused by mistake, and a Bedrock ARN with `/` is refused on `claude-code` → later spec
+- `terminal-hosts.test.ts` "a host that ignores SIGTERM" failed once with ENOTEMPTY → later spec
+- A put-back after a rename can replace an empty lock folder of a third taker → accepted, ADR_0002
+- The worktrees `spec-flow-SF-1-probe-before` and `spec-flow-SF-1-probe-after` hold the branches of gate row 4, which `SF-1` does not hold → the owner removes them after the merge
+- The developer note's broken bytes → a `flow.sh` fix in `~/Development/agents`
+
+Working notes: `git show 0654ca1:docs/specs/SF-1-restructure-spec-run-into-one-process-engine-in-flow-s-boundaries.md` · vault `Tickets/SF-1-restructure-spec-run-into-one-process-engine-in-flow-s-boundaries/`
 
 ## Log
 
@@ -316,3 +173,4 @@ commits change only the spec file.
 - 2026-12-09 15:10 — owner: +1 powrót (Recommended)
 - 2026-12-09 15:45 — final review: waiting on the owner
 - 2026-12-09 15:57 — final review accepted: akceptuje
+- 2026-12-09 16:11 — closed

@@ -482,8 +482,10 @@ on real I/O, `setImmediate` or `setTimeout` between waits needs a test that adva
 `Clock.after(Infinity)` never settles and holds no timer. `SystemClock` measures with the wall clock, so a step back of
 X ms delays every pending wait by X ms.
 
-Two libraries meet only by one of these declared edges (check 9):
+Two libraries, two adapters or two bridges meet only by one of these declared edges (check 9):
 
+- The bridge `workflow-host` imports the bridge `trace-export`.
+- The adapter `notes-folder` imports the adapter `note-write-lock`.
 - `git-commands` imports `spawned-programs`.
 - `folder-lock`, `spawned-programs` and `deadline-waits` import `clock`.
 - `command-help` imports `similar-names`.
