@@ -4,7 +4,7 @@ export type { StreamEvent } from './actor-stream.ts';
 export { toolCalls } from './actor-stream.ts';
 export { transcriptEvents } from './actor-transcript.ts';
 export { RunActivity } from './run-activity.ts';
-export { streamProgress } from './stream-progress.ts';
+export { endedLine, meterLine, streamProgress } from './stream-progress.ts';
 export { missedLine } from './callback-watch.ts';
 export { checkInstalledCli, compareCliVersion, installedCliPath, parseCliVersion, sdkExpectedCliVersion } from './cli-version.ts';
 export { actorModel, actorSdkOptions } from './coding-agent-launch.ts';

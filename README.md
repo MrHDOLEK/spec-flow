@@ -339,7 +339,7 @@ Exit codes: 0 done, 1 failed, 2 wrong usage, 3 suspended. A wrong command, optio
 | Run a process       | `spec-run run <process> <subject>`                                                                                                  | Runs one execution of a process on a subject                                                                                                                                  |
 | Inspect             | `spec-run status [<ID>] [--history]`                                                                                                | The latest run of each spec, or of one. `--history` adds every log line                                                                                                       |
 | Inspect             | `spec-run watch <ID> [--actor <name>] [--until-end] [--title <role>]`                                                               | Follows the progress log. `--until-end` stops when the run stops. With `--actor`, it also stops at the end of that actor's row. `--title` puts a role first in the pane title |
-| Inspect             | `spec-run access <actor> [--json]`                                                                                                  | The reads, writes, hosts and loads of one actor, with no process started                                                                                                      |
+| Inspect             | `spec-run access <actor> [--json]`                                                                                                  | The reads, writes, hosts and loads of one actor or of `desk`, with no process started                                                                                         |
 | Inspect             | `spec-run explain <ID>`                                                                                                             | The plan of a spec in three views, with no run started                                                                                                                        |
 | Board and notes     | `spec-run board init \| sync \| show`                                                                                               | The board in the vault                                                                                                                                                        |
 | Board and notes     | `spec-run vault reindex \| search <words> \| export <folder> \| import <folder> [--force]`                                          | The notes index of the folder backend, and moving notes between places                                                                                                        |
@@ -574,6 +574,8 @@ and exits within 30 seconds.
 | `commit-guard: <file> is a frozen file.`                 | the commit changes a frozen check file alone                 | Read *Change a check* in [AGENTS.md](AGENTS.md)                      |
 
 The progress log `~/.local/state/spec-run/<ID>.progress.log` and `launch.log` show what the run did.
+While the view is open, a warning of a library or of Node.js does not show on the screen. The progress log holds it as
+a `log:` line of the stage `view`, and `spec-run watch` skips these lines.
 
 ## Configure it
 
@@ -706,7 +708,9 @@ Use `host` only on a virtual machine that is itself the isolation boundary ([ADR
 - The run refuses to start an agent as root or under `sudo`.
 
 The run refuses a `claude-code` profile with `kind: docker` before its first turn. Each launch under `host`, or with a
-profile kind of its own, writes one note line with the kind and its origin. `spec-run access <actor>` shows the same.
+profile kind of its own, writes one note line with the kind and its origin. The desk has no note. It shows its `host`
+line once per run and writes it once to the progress log. `spec-run access <actor>` and `spec-run access desk` show the
+same.
 
 `spec-run serve` and Studio read the kind when they start, so restart them after a change. Before you go back to an
 older `spec-run`, remove the top-level `sandbox` key and every `kind: host`, because the older schema refuses both.

@@ -258,6 +258,10 @@ export class LocalRunMachine implements RunMachine, LaunchRun {
     for (const what of [...this.#activity.streamed(owner, event), ...(compacted === undefined ? [] : [compacted])]) control.streamed(owner, what);
   }
 
+  costed(event: StreamEvent): void {
+    this.#activity.costed(event);
+  }
+
   observe(observation: unknown): void {
     if (isRunObservation(observation)) this.observation = observation;
   }

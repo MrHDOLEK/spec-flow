@@ -20,7 +20,7 @@ export const LONG_AGENT_LINE =
 
 export const HELD_ACTOR = 'researcher';
 
-export type DeskStandIn = { hold: string; log: string; realDesk?: string };
+export type DeskStandIn = { hold: string; log: string; realDesk?: string; holdBeforeStart?: boolean };
 
 export type ScriptedOptions = { signs?: boolean; desk?: DeskStandIn; holdSeconds?: number };
 
@@ -45,6 +45,7 @@ const DESK_SLOW_MS = ${JSON.stringify(DESK_SLOW_MS)};
 const LONG_AGENT_LINE = ${JSON.stringify(LONG_AGENT_LINE)};
 const HELD_ACTOR = ${JSON.stringify(HELD_ACTOR)};
 const FORWARDED = new RegExp('^(' + ${JSON.stringify(ACTORS.join('|'))} + '|S[0-9]+): ', 'm');
+const RUN_STEP = "Run your step from your note's log.";
 const ANSWERED_CALL = [${JSON.stringify(OWNER_ALLOWED)}, ${JSON.stringify(OWNER_DENIED)}];
 if (process.argv.includes('--version') || process.argv.includes('-v')) {
   process.stdout.write(VERSION + ' (Claude Code)\n');
@@ -79,11 +80,15 @@ const deskOf = (systemPrompt) => {
   return DESK !== null && DESK_OPERATIONS.every((name) => text.includes('- ' + name + ': '));
 };
 const said = (text) => write({ type: 'assistant', message: { id: 'scripted-said', role: 'assistant', model: 'scripted', content: [{ type: 'text', text }], usage: { input_tokens: 1, output_tokens: 1 } }, parent_tool_use_id: null, session_id: session, uuid: 'scripted-said' });
-const held = async () => {
-  said(LONG_AGENT_LINE);
+const waitHold = async () => {
   writeFileSync(DESK.hold + '.held', '');
   while (existsSync(DESK.hold)) await pause(100);
 };
+const held = async () => {
+  said(LONG_AGENT_LINE);
+  await waitHold();
+};
+const heldBeforeStart = async (prompt) => DESK !== null && DESK.holdBeforeStart === true && prompt.includes(RUN_STEP) && (await actorOf()) === HELD_ACTOR && (await waitHold());
 const deskTurn = async (prompt) => {
   appendFileSync(DESK.log, JSON.stringify(prompt) + '\n');
   if (prompt.includes(DESK_SLOW_WORD)) await pause(DESK_SLOW_MS);
@@ -134,7 +139,7 @@ const SCRIPT = [
   { says: ANSWERED_CALL[0], play: async () => work(await actorOf()) },
   { says: ANSWERED_CALL[1], play: async () => work(await actorOf()) },
   {
-    says: "Run your step from your note's log.",
+    says: RUN_STEP,
     play: async () => {
       const actor = await actorOf();
       if (SIGNS && actor === 'analyst') await askSigns();
@@ -159,6 +164,7 @@ const promptOf = (message) => {
 };
 const played = (prompt) => SCRIPT.find((entry) => (typeof entry.says === 'string' ? prompt.includes(entry.says) : entry.says.test(prompt)));
 const turn = async (message) => {
+  if (!deskLaunch) await heldBeforeStart(promptOf(message));
   write({ type: 'system', subtype: 'init', session_id: session, cwd: process.cwd(), tools: [], mcp_servers: [], model: 'scripted', permissionMode: 'default', apiKeySource: 'none', slash_commands: [], output_style: 'default', uuid: 'scripted-init' });
   const prompt = promptOf(message);
   if (HOLD_MS > 0 && !deskLaunch) await new Promise((done) => setTimeout(done, HOLD_MS));

@@ -48,6 +48,19 @@ describe('desk replay', () => {
     expect(events).toEqual([{ kind: 'done', agentKey: 'S1' }]);
   });
 
+  it("desk replay: an agent's next started row clears its done sign, and a later line of the old row keeps it", () => {
+    const at = new Date(0);
+    const terminal = new RemoteOwnerTerminal({ specId: 'ZZ-4', questionMinutes: 10, now: () => 0 });
+    terminal.showDone('analyst');
+    terminal.showDone('researcher');
+    terminal.progress({ at, subject: 'ZZ-4', stage: 'researcher', step: 'work', what: 'ended: cost $0.10' });
+    terminal.progress({ at, subject: 'ZZ-4', stage: 'analyst', step: 'clarify', what: 'started: session s-2' });
+
+    const events = followed(terminal).filter((event) => event.kind === 'done');
+
+    expect(events).toEqual([{ kind: 'done', agentKey: 'researcher' }]);
+  });
+
   it("desk replay: the desk's host line reaches a follower as one line event and makes no row", () => {
     const terminal = new RemoteOwnerTerminal({ specId: 'ZZ-4', questionMinutes: 10 });
     const live = followed(terminal);

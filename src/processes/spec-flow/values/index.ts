@@ -274,7 +274,7 @@ export {
   unknownTargetRefusal,
 } from './desk-turn-texts.ts';
 export { RUN_EVENT_BYTES, RUN_EVENT_KINDS, RUN_EVENT_LINES } from './run-event-lines.ts';
-export { DESK_LINE_LIMIT_BYTES, DESK_NOT_AVAILABLE, DESK_QUEUE_LIMIT, DESK_CAP_REACHED, DESK_STOPPED, deskNotOpenedText, deskReplyLine, droppedLinesText, LINE_TOO_LONG, QUEUE_FULL } from './desk-line-texts.ts';
+export { DESK_LINE_LIMIT_BYTES, DESK_NOT_AVAILABLE, DESK_QUEUE_LIMIT, DESK_CAP_REACHED, DESK_STOPPED, deskFailedText, deskNotOpenedText, deskReplyLine, droppedLinesText, LINE_TOO_LONG, QUEUE_FULL } from './desk-line-texts.ts';
 export type { QuestionBlock } from './clarify-answers.ts';
 export { assumedAnswerLine, clarifyAnswerLine, openQuestion, questionBlocks, writeAnswers } from './clarify-answers.ts';
 export { DISCOVERY_ANSWER_KEY, DISCOVERY_ASKER, DISCOVERY_LIMIT, DISCOVERY_REFUSALS, discoveryMark, discoveryMarks } from './discovery-questions.ts';
@@ -337,7 +337,7 @@ export {
   unconfiguredServer,
   wideningSettings,
 } from './launch-refusal-texts.ts';
-export { hungUpLine, interruptingText, laneStartedLine, notWorkingText, paneOpenedText, permissionDetail, RUN_OWNER, SHOWN_KINDS, TOLD_WAITING, TURN_ROLE } from './run-control-texts.ts';
+export { hungUpLine, interruptingText, laneStartedLine, LOG_WRITTEN, notWorkingText, paneOpenedText, permissionDetail, RUN_OWNER, SHOWN_KINDS, TOLD_WAITING, TURN_ROLE } from './run-control-texts.ts';
 export type { BoundaryCritic, StepPhase } from './step-loop-texts.ts';
 export {
   ACTOR,

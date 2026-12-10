@@ -1,7 +1,7 @@
 import { parsedArguments } from '#lib/command-help';
 import type { ExecutionViewFactory } from '#engine/api';
 import type { Redactor } from '#lib/secret-redaction';
-import { ANSWERED_RUN_TEXTS, type AttachPlace, attachToServer, fullExecutionView, homeOf, lineExecutionView } from '../start-up/index.ts';
+import { ANSWERED_RUN_TEXTS, type AttachPlace, attachToServer, fullExecutionView, homeOf, lineExecutionView, noColorOf } from '../start-up/index.ts';
 import type { CliCommand, CliCommandSpec, CliDeps } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
 
@@ -10,7 +10,7 @@ type ViewChoice = (deps: CliDeps, redactor: Redactor, specId: string) => Promise
 async function shownView(deps: CliDeps, redactor: Redactor, specId: string): Promise<ExecutionViewFactory> {
   if (!process.stdout.isTTY) return lineExecutionView(deps.print);
   const { route } = deps;
-  return fullExecutionView({ promptLine: true, redactor, ...ANSWERED_RUN_TEXTS, route: route && { route, home: homeOf(deps.env), specId } });
+  return fullExecutionView({ promptLine: true, redactor, ...ANSWERED_RUN_TEXTS, noColor: noColorOf(deps.env), route: route && { route, home: homeOf(deps.env), specId } });
 }
 
 export async function attachTo(place: AttachPlace, deps: CliDeps, view: ViewChoice = shownView): Promise<number> {

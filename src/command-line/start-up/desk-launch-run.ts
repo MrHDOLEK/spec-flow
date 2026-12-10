@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import type { Environment } from '#lib/child-environment';
 import type { Redactor } from '#lib/secret-redaction';
-import type { AgentOperation, ModeName, RecordedWrite } from '#engine/api';
+import type { AgentOperation, MeterEvent, ModeName, RecordedWrite } from '#engine/api';
 import { FLOW_SERVER_NAME, type PermissionAsker, type Suspension } from '#processes/spec-flow/api';
 import type { RunLaunchPolicy } from './launch-planner.ts';
 import type { LaunchRun } from './turn-runners.ts';
@@ -18,6 +18,15 @@ type MastraAgentHost = import('#adapters/model-agent').MastraAgentHost;
 type StallTimer = InstanceType<CodingAgentTypes['StallTimer']>;
 type ToolServer = ReturnType<CodingAgentTypes['sdkToolServer']>;
 type PermissionOutcome = Awaited<ReturnType<PermissionAsker['askPermission']>>;
+type ContextLimitPlace = import('#adapters/coding-agent').ContextLimitPlace;
+type RunObservation = import('#adapters/coding-agent').RunObservation;
+type StreamEvent = import('#adapters/coding-agent').StreamEvent;
+
+export type DeskMachine = {
+  readonly contextLimit: ContextLimitPlace | undefined;
+  readonly observation: RunObservation | undefined;
+  costed(event: StreamEvent): void;
+};
 
 export type DeskRunAdapters = Pick<WiringAdapters, 'codingAgent' | 'agentAccounts'>;
 
@@ -37,6 +46,7 @@ export type DeskRunParts = {
   readonly mastraAgent: MastraAgentHost;
   readonly stateFolder: string;
   readonly redactor: Redactor;
+  readonly machine: DeskMachine;
   readonly adapters: DeskRunAdapters;
 };
 
@@ -98,6 +108,14 @@ export class DeskLaunchRun implements LaunchRun {
     return this.#parts.specId;
   }
 
+  get contextLimit(): ContextLimitPlace | undefined {
+    return this.#parts.machine.contextLimit;
+  }
+
+  get observation(): RunObservation | undefined {
+    return this.#parts.machine.observation;
+  }
+
   serve(operations: readonly AgentOperation[]): void {
     this.#operations = operations;
   }
@@ -136,7 +154,15 @@ export class DeskLaunchRun implements LaunchRun {
 
   wrote(): void {}
 
-  observeStream(): void {}
+  observeMeter(event: MeterEvent): void {
+    this.#parts.logged(this.#parts.adapters.codingAgent.meterLine(event));
+  }
+
+  observeStream(_owner: string, event: StreamEvent): void {
+    this.#parts.machine.costed(event);
+    const ended = this.#parts.adapters.codingAgent.endedLine(event);
+    if (ended !== undefined) this.#parts.logged(ended);
+  }
 
   sshKey(): Promise<string> {
     return Promise.reject(new Error(NO_SSH_KEY));

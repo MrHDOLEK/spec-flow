@@ -16,6 +16,7 @@ import { ACTORS, DESK_NOT_AVAILABLE, DESK_STOPPED, LINE_TOO_LONG, notePath } fro
 const CLI = installPath('src', 'cli.ts');
 const GATE_FOLDER = 'spec-run-desk-gate';
 const ID_PREFIX = 'ZZ';
+const NIX_SHELL_FOLDER = /^nix-shell[.-]/;
 const TITLE = ['Ask', 'the', 'desk'];
 const HOOK = '# Specs\n\n## Project hook\n\n- **ID prefix:** ZZ\n- **Plans:** none. The spec file is the plan.\n- **Worktree:** no\n';
 const QUIET_GIT = ['-c', 'core.hooksPath=/dev/null', '-c', 'user.name=spec-run gate', '-c', 'user.email=spec-run@gate.invalid'];
@@ -27,6 +28,9 @@ const NARROW = 60;
 const ENTER = '\r';
 const ESC = '\u001b';
 const DESK_MARK = '◆ desk';
+const REPLY_BAR = '│';
+const CHOOSER = 'Interrupt which actor?';
+const DESK_TURN_END = ' desk -: log: ended:';
 const STATUS_SIGN = 'API-price estimate so far';
 const CUT_ROW = /\.\.\.\s*$/;
 const WARNING_TEXT = 'desk gate injected warning';
@@ -49,13 +53,13 @@ ANSI = re.compile(rb'\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07|\x1b[()][0-9A-
 shown = b''
 step = 0
 since = time.monotonic()
-def lines_in(path):
+def lines_in(path, part):
     if not os.path.exists(path):
         return 0
     with open(path) as held:
-        return len([line for line in held.read().split('\n') if line])
+        return len([line for line in held.read().split('\n') if line and part in line])
 def ready(entry):
-    if 'file' in entry and lines_in(entry['file']) < entry.get('lines', 0):
+    if 'file' in entry and lines_in(entry['file'], entry.get('match', '')) < entry.get('lines', 0):
         return False
     if 'file' in entry and not os.path.exists(entry['file']):
         return False
@@ -90,7 +94,7 @@ os.waitpid(pid, 0)
 sys.stdout.buffer.write(shown)
 `;
 
-type Step = { send?: string; file?: string; lines?: number; text?: string; count?: number; delay?: number; end?: boolean };
+type Step = { send?: string; file?: string; lines?: number; match?: string; text?: string; count?: number; delay?: number; end?: boolean };
 
 type DeskBlock = { on?: boolean; turnsPerRun?: number; account?: string; model?: string };
 
@@ -103,7 +107,7 @@ type Verdict = { ok: boolean; lines: string[] };
 function gateBase(): string {
   const temporary = realpathSync(tmpdir());
   const nixShellTop = process.env.NIX_BUILD_TOP;
-  const inNixShell = nixShellTop !== undefined && realpathSync(nixShellTop) === temporary && basename(temporary).startsWith('nix-shell.');
+  const inNixShell = nixShellTop !== undefined && realpathSync(nixShellTop) === temporary && NIX_SHELL_FOLDER.test(basename(temporary));
   return join(inNixShell ? dirname(temporary) : temporary, GATE_FOLDER);
 }
 
@@ -121,9 +125,16 @@ function takenSpecId(base: string): string {
   }
 }
 
-function placeOf(base: string, specId: string, realDesk?: string): GatePlace {
+type StandInChoice = { realDesk?: (root: string) => string; holdBeforeStart?: boolean };
+
+function placeOf(base: string, specId: string, choice: StandInChoice): GatePlace {
   const root = join(base, specId);
-  const desk = { hold: join(root, 'hold'), log: join(root, 'desk.log'), ...(realDesk === undefined ? {} : { realDesk }) };
+  const desk = {
+    hold: join(root, 'hold'),
+    log: join(root, 'desk.log'),
+    ...(choice.realDesk === undefined ? {} : { realDesk: choice.realDesk(root) }),
+    ...(choice.holdBeforeStart === true ? { holdBeforeStart: true } : {}),
+  };
   return { specId, root, home: join(root, 'home'), repo: join(root, 'repo'), notes: join(root, 'notes'), desk };
 }
 
@@ -213,10 +224,10 @@ async function onTerminal(place: GatePlace, env: NodeJS.ProcessEnv, steps: reado
   return { screen: stripVTControlCharacters(raw), times };
 }
 
-function prepared(desk: DeskBlock | undefined, realDesk?: string, accountHome?: string): GatePlace {
+function prepared(desk: DeskBlock | undefined, choice: StandInChoice = {}, accountHome?: (root: string) => string): GatePlace {
   const base = gateBase();
-  const place = placeOf(base, takenSpecId(base), realDesk);
-  madePlace(place, desk, accountHome);
+  const place = placeOf(base, takenSpecId(base), choice);
+  madePlace(place, desk, accountHome?.(place.root));
   writeFileSync(place.desk.hold, '');
   process.stderr.write(`desk-gate: scratch spec ${place.specId} in ${place.root}\n`);
   return place;
@@ -275,8 +286,8 @@ function deskAnswered(place: GatePlace, turns: number): Step {
   return { file: place.desk.log, lines: turns, delay: 2 };
 }
 
-async function deskCase(desk: DeskBlock, steps: (place: GatePlace) => Step[], judge: (place: GatePlace, shown: Shown) => Verdict, columns = WIDE): Promise<Verdict> {
-  const place = prepared(desk);
+async function deskCase(desk: DeskBlock, steps: (place: GatePlace) => Step[], judge: (place: GatePlace, shown: Shown) => Verdict, columns = WIDE, choice: StandInChoice = {}): Promise<Verdict> {
+  const place = prepared(desk, choice);
   const env = runEnvironment(place, standIn(place));
   startedPlace(place, env);
   return judge(place, await onTerminal(place, env, heldThen(steps(place), place), { columns }));
@@ -315,18 +326,41 @@ function newerClaude(place: GatePlace, standInPath: string, version: string): st
   return path;
 }
 
+function replyUnderAnyText(screen: string): boolean {
+  const rows = screen.split(/\r?\n|\r/);
+  const mark = rows.findIndex((row) => row.trim() === DESK_MARK);
+  return mark >= 0 && rows.slice(mark + 1).some((row) => row.startsWith(`${REPLY_BAR} `));
+}
+
+function replyUnderMark(screen: string): boolean {
+  const rows = screen.split(/\r?\n|\r/);
+  const mark = rows.findIndex((row) => row.trim() === DESK_MARK);
+  const reply = rows.findIndex((row) => row.includes(`${REPLY_BAR} ${DESK_REPLY}`));
+  return mark >= 0 && reply > mark;
+}
+
+function standInDesk(root: string): string {
+  return scriptedClaude(join(root, 'desk-bin'), { desk: { hold: join(root, 'hold'), log: join(root, 'desk.log') } });
+}
+
+function standInAccount(root: string): string {
+  const home = join(root, 'owner-home');
+  mkdirSync(home, { recursive: true });
+  return home;
+}
+
 function loggedLines(place: GatePlace, part: string): string[] {
   return textOf(progressLogPath(place.home, place.specId))
     .split('\n')
     .filter((line) => line.includes(LOGGED) && line.includes(part));
 }
 
-const CASES: Record<string, (accountHome: string | undefined) => Promise<Verdict>> = {
+const CASES: Record<string, (accountHome: string | undefined, standInOnly: boolean) => Promise<Verdict>> = {
   reply: () =>
     deskCase(
       { on: true },
       (place) => [typedLine(PLAIN_LINE), deskAnswered(place, 1)],
-      (place, shown) => verdict({ 'reply under the desk mark': shown.screen.includes(DESK_MARK) && shown.screen.includes(DESK_REPLY), 'no note line': inNoNote(place, PLAIN_LINE) }),
+      (place, shown) => verdict({ 'reply under the desk mark': replyUnderMark(shown.screen), 'no note line': inNoNote(place, PLAIN_LINE) }),
     ),
   forward: () =>
     deskCase(
@@ -356,7 +390,9 @@ const CASES: Record<string, (accountHome: string | undefined) => Promise<Verdict
     deskCase(
       { on: true },
       (place) => [typedLine(`answer ${DESK_SLOW_WORD}`), { file: place.desk.log, delay: 1 }, { send: ESC }, { delay: 3 }],
-      (place, shown) => verdict({ 'desk stopped': shown.screen.includes(DESK_STOPPED), 'no fallback': inNoNote(place, DESK_SLOW_WORD) }),
+      (place, shown) => verdict({ 'desk stopped': shown.screen.includes(DESK_STOPPED), 'no chooser': !shown.screen.includes(CHOOSER), 'no fallback': inNoNote(place, DESK_SLOW_WORD) }),
+      WIDE,
+      { holdBeforeStart: true },
     ),
   cap: () =>
     deskCase(
@@ -413,17 +449,23 @@ const CASES: Record<string, (accountHome: string | undefined) => Promise<Verdict
     const firstWords = LONG_AGENT_LINE.split(' ').slice(0, 6).join(' ');
     return verdict({ 'the run pane shows the researcher': shown.screen.includes(HELD_ACTOR), 'the run pane shows none of its text': !shown.screen.includes(firstWords) });
   },
-  'real-desk': async (accountHome) => {
-    if (accountHome === undefined) throw new Error('desk-gate: real-desk needs --account <the account home of the owner>');
-    const place = prepared({ on: true, account: 'owner', model: REAL_MODEL }, installedClaude(), accountHome);
+  'real-desk': async (accountHome, standInOnly) => {
+    if (accountHome === undefined && !standInOnly) throw new Error('desk-gate: real-desk needs --account <the account home of the owner>');
+    const choice: StandInChoice = { realDesk: standInOnly ? standInDesk : installedClaude };
+    const place = prepared({ on: true, account: 'owner', model: REAL_MODEL }, choice, standInOnly || accountHome === undefined ? standInAccount : () => accountHome);
     const env = runEnvironment(place, standIn(place));
     startedPlace(place, env);
-    const asked = [PLAIN_LINE, ...REAL_LINES].flatMap((line, index) => [typedLine(line), { text: DESK_MARK, count: index + 1, delay: 1 }]);
+    const logPath = progressLogPath(place.home, place.specId);
+    const asked = [PLAIN_LINE, ...REAL_LINES].flatMap((line, index) => [typedLine(line), { file: logPath, match: DESK_TURN_END, lines: index + 1 }]);
     const shown = await onTerminal(place, env, heldThen(asked, place));
     const seconds = shown.times.slice(2, 2 + asked.length).flatMap((at, index, all) => (index % 2 === 1 ? [Math.round(at - (all[index - 1] ?? at))] : []));
     process.stdout.write(`desk-gate: seconds from Enter to each reply: ${seconds.join(', ')}\n`);
     for (const line of textOf(progressLogPath(place.home, place.specId)).split('\n').filter((row) => row.includes(' desk ') && row.includes('context:'))) process.stdout.write(`desk-gate: ${line}\n`);
-    return verdict({ 'the desk replied': shown.screen.includes(DESK_MARK), 'each role line reached the researcher once': REAL_LINES.every((line) => onlyHeldNote(place, line)) });
+    return verdict({
+      'the desk replied': replyUnderAnyText(shown.screen),
+      'each line ended one desk turn': loggedLines(place, 'ended:').filter((line) => line.includes(DESK_TURN_END)).length === asked.length / 2,
+      'each role line reached the researcher once': REAL_LINES.every((line) => onlyHeldNote(place, line)),
+    });
   },
   'bare-words': () =>
     deskCase(
@@ -441,10 +483,10 @@ const CASES: Record<string, (accountHome: string | undefined) => Promise<Verdict
     ),
 };
 
-const { values } = parseArgs({ options: { case: { type: 'string' }, account: { type: 'string' } } });
+const { values } = parseArgs({ options: { case: { type: 'string' }, account: { type: 'string' }, 'stand-in-desk': { type: 'boolean' } } });
 const played = values.case === undefined ? undefined : CASES[values.case];
 if (played === undefined) throw new Error(`desk-gate: --case takes one of ${Object.keys(CASES).join(', ')}`);
-const result = await played(values.account);
+const result = await played(values.account, values['stand-in-desk'] === true);
 for (const line of result.lines) process.stdout.write(`${line}\n`);
 process.stdout.write(`${result.ok ? 'ok' : 'FAILED'}\n`);
 process.exitCode = result.ok ? 0 : 1;

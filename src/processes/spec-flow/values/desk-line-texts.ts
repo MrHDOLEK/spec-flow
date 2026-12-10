@@ -20,6 +20,10 @@ export function deskReplyLine(key: string, text: string): string {
   return `◆ ${key}: ${text}`;
 }
 
+export function deskFailedText(reason: string): string {
+  return `the desk turn failed: ${reason}`;
+}
+
 export function deskNotOpenedText(reason: string): string {
   return `the desk did not open: ${reason}`;
 }

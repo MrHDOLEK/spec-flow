@@ -1,11 +1,13 @@
-import { visibleWidth } from '@earendil-works/pi-tui';
+import { Text, visibleWidth } from '@earendil-works/pi-tui';
 import { describe, expect, it } from 'vitest';
 import { progressLine, readProgressLine, showProgress } from '#adapters/progress-log-file';
 import type { ViewRow } from '#engine/values';
 import { SecretRedactor } from '#lib/secret-redaction';
+import { BarredBlock } from './barred-block.ts';
 import { FixedLine } from './fixed-line.ts';
 import { LiveTranscript, STREAM_LINES } from './live-transcript.ts';
 import { trimmed } from './rendered-lines.fixture.ts';
+import { OptionList, questionItems } from './request-dialog.ts';
 import { ENTER, ScreenStandIn, settled, shows } from './screen-stand-in.fixture.ts';
 import { terminalView } from './terminal-view.ts';
 import { ViewChannel } from './view-channel.ts';
@@ -13,7 +15,7 @@ import { ViewChannel } from './view-channel.ts';
 const AT = new Date(2026, 11, 6, 9, 0, 0);
 const REPLY_KEY = 'desk';
 const ELLIPSIS = '...';
-const COLOUR_CODES = ['\u001b[94m', '\u001b[35m', '\u001b[33m', '\u001b[32m'];
+const COLOUR_CODES = ['\u001b[94m', '\u001b[35m', '\u001b[33m', '\u001b[32m', '\u001b[36m', '\u001b[31m'];
 const ROWS = /\r?\n/;
 const SHOWN_KINDS = { 'told, waiting: ': 'gets your words at its next tool call: ' };
 
@@ -165,6 +167,21 @@ describe('quiet look', () => {
     channel.close();
   });
 
+  it('quiet look: a pane-opened after a transcript event drops the live block of the agent, and its end commits nothing', async () => {
+    const { screen, channel, progress } = quietPlace();
+    progress(analystLine('started: session s-1'));
+    channel.transcript({ kind: 'tool-call', agentKey: 'analyst', id: 't1', name: 'Bash', shortForm: 'npm test' });
+    await shows(screen, '● Bash(npm test)');
+    const from = screen.mark();
+
+    channel.showPaneOpened('analyst');
+    progress(analystLine('ended: cost $0.10'));
+
+    await shows(screen, '09:00 analyst ended · $0.10', from);
+    channel.close();
+    expect(screen.text(from)).not.toContain('Bash(npm test)');
+  });
+
   it('quiet look: with no pane-opened, the view shows the transcript as today', async () => {
     const { screen, channel, progress } = quietPlace();
     progress(analystLine('started: session s-1'));
@@ -183,12 +200,17 @@ describe('quiet look', () => {
     progress(sliceLine('S1', 'ended: cost $0.10'));
     channel.showDone('S1');
     channel.showSideTurn(true);
+    channel.transcript({ kind: 'text', agentKey: 'analyst', text: 'Run `npm test` first.' });
+    channel.transcript({ kind: 'tool-call', agentKey: 'analyst', id: 't1', name: 'Bash', shortForm: 'npm test' });
+    channel.transcript({ kind: 'tool-result', agentKey: 'analyst', id: 't1', ok: false, shortForm: 'exit 1' });
 
     unanswered(channel.allowOrDeny({ tool: 'Bash', inputText: 'ls', inputHash: 'h1', title: '' }, 10, new AbortController().signal, 'analyst'));
 
     await shows(screen, '? analyst waiting for you · ● analyst work');
     await shows(screen, '◆ desk answering');
     await shows(screen, '✓ developer 1 done');
+    await shows(screen, 'Run npm test first.');
+    await shows(screen, '⎿ error: exit 1');
     expect(COLOUR_CODES.filter((code) => screen.written.includes(code))).toEqual([]);
     channel.close();
   });
@@ -236,6 +258,15 @@ describe('quiet look', () => {
     for (const word of words) expect(screen.text()).toContain(word);
     expect(shownRows(screen).filter((row) => row.trimEnd().endsWith(ELLIPSIS))).toEqual([]);
     channel.close();
+  });
+
+  it('quiet look: below 5 columns, a barred reply and an option list with descriptions keep every row inside the width', () => {
+    const reply = new BarredBlock(new Text('The analyst works on D2.', 0, 0), '│');
+    const options = new OptionList(questionItems({ id: 'D1', text: 'Which?', options: [{ key: 'A', label: 'one', description: 'the cheaper one' }], recommended: 'A' }), () => {});
+
+    const wider = [1, 2, 3, 4].flatMap((width) => [...reply.render(width), ...options.render(width)].filter((row) => visibleWidth(row) > width).map((row) => `${width}: ${row}`));
+
+    expect(wider).toEqual([]);
   });
 
   it('quiet look: a line with a wide character wraps at the right column', () => {

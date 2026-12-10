@@ -81,6 +81,34 @@ function count(shown: string, part: string): number {
   return shown.split(part).length - 1;
 }
 
+function longestLine(place: Place, args: string[]): string {
+  const { stdout, stderr } = spawnSync(process.execPath, [CLI, ...args], { cwd: place.repo, env: place.env, encoding: 'utf8' });
+  return `${stdout}${stderr}`.split('\n').reduce((longest, line) => (line.length > longest.length ? line : longest), '');
+}
+
+function unknownKeyHome(): Place {
+  const place = scratchHome();
+  appendFileSync(join(place.home, '.config', 'spec-run', 'config.yaml'), `${UNKNOWN_KEY}: 1\n`);
+  return place;
+}
+
+const UNKNOWN_KEY = 'aSettingThatNoPartOfTheConfigurationSchemaKnows';
+
+const COLOUR_CODE = new RegExp(`${'\u001b'}\\[(?:\\d+;)*(?:3[1-7]|9[0-7])m`, 'g');
+
+const ENDED_LINE = `${progressLine({ at: AT, specId: 'ZZ-9', actor: 'analyst', step: 'work', what: 'ended: cost $0.50' })}\n`;
+
+function colourCodes(shown: string): string[] {
+  return shown.match(COLOUR_CODE) ?? [];
+}
+
+function startedLog(place: Place): string {
+  const log = progressLogPath(place.home, 'ZZ-9');
+  mkdirSync(dirname(log), { recursive: true });
+  writeFileSync(log, `${progressLine({ at: AT, specId: 'ZZ-9', actor: 'analyst', step: 'work', what: 'started: session s-1' })}\n`);
+  return log;
+}
+
 describe('cli on a terminal', () => {
   it('view: on a terminal, status, config, vault keep their own output, watch shows the inline view, and start prints its result after it', async () => {
     const place = scratchHome();
@@ -106,5 +134,33 @@ describe('cli on a terminal', () => {
     expect(count(watch, VIEW_FRAME_ON)).toBeGreaterThanOrEqual(1);
     expect(watch.indexOf(VIEW_FRAME_OFF)).toBeGreaterThan(watch.indexOf(VIEW_FRAME_ON));
     expect(stripTerminalSequences(watch)).toContain('09:00 analyst started');
+  }, 120_000);
+
+  it('no colour: under NO_COLOR the watch view on a terminal draws no colour, and without it the view draws colour', async () => {
+    const plain = scratchHome();
+    const coloured = scratchHome();
+    const plainLog = startedLog(plain);
+    const colouredLog = startedLog(coloured);
+    const watch = ['watch', 'ZZ-9', '--actor', 'analyst', '--until-end'];
+
+    const [plainShown, colouredShown] = await Promise.all([
+      onTerminal({ ...plain, env: { ...plain.env, NO_COLOR: '1' } }, watch, () => appendFileSync(plainLog, ENDED_LINE)),
+      onTerminal(coloured, watch, () => appendFileSync(colouredLog, ENDED_LINE)),
+    ]);
+
+    expect(colourCodes(colouredShown).length).toBeGreaterThan(0);
+    expect(colourCodes(plainShown)).toEqual([]);
+  }, 120_000);
+
+  it('screen lines: on a terminal, completion and a --json call print and warn each line whole', async () => {
+    const place = scratchHome();
+    const broken = unknownKeyHome();
+    const whole = [longestLine(place, ['completion', 'zsh']), longestLine(place, ['access', 'qa', '--json']), longestLine(broken, ['access', 'qa', '--json'])];
+
+    const shown = await Promise.all([onTerminal(place, ['completion', 'zsh']), onTerminal(place, ['access', 'qa', '--json']), onTerminal(broken, ['access', 'qa', '--json'])]);
+
+    expect(whole.map((line) => line.length > 100)).toEqual([true, true, true]);
+    expect(whole[2]).toContain(UNKNOWN_KEY);
+    expect(shown.map((text, index) => text.replaceAll('\r\n', '\n').includes(whole[index] ?? ''))).toEqual([true, true, true]);
   }, 120_000);
 });

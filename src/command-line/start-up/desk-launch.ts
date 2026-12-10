@@ -3,7 +3,7 @@ import type { Redactor } from '#lib/secret-redaction';
 import type { AgentOperation, AgentProfile, ModeName } from '#engine/api';
 import { DESK_KEY, type DeskParts, deskSystemPrompt, FLOW_SERVER_NAME, type ProfileStep } from '#processes/spec-flow/api';
 import { specFlow } from '#processes/spec-flow/dsl';
-import { DeskLaunchRun } from './desk-launch-run.ts';
+import { type DeskMachine, DeskLaunchRun } from './desk-launch-run.ts';
 import { launchPlanner, type RunLaunchPolicy } from './launch-planner.ts';
 import type { RunPrinters } from './run-printers.ts';
 import { type LaunchStep, type TurnRunners, turnRunners } from './turn-runners.ts';
@@ -27,6 +27,7 @@ export type DeskPlace = {
   readonly accounts: ClaudeAccounts;
   readonly mastraAgent: MastraAgentHost;
   readonly printers: RunPrinters;
+  readonly machine: DeskMachine;
   readonly redactor: Redactor;
   readonly adapters: WiringAdapters;
   readonly runners?: TurnRunners | undefined;
@@ -72,9 +73,10 @@ function deskStep(place: DeskPlace): LaunchStep & ProfileStep {
   return { specId: place.specId, owner: DESK_KEY, noteActor: DESK_KEY, role: 'actor', step: DESK_KEY, cwd: place.cwd, prompt: '' };
 }
 
-function planRefusal(place: DeskPlace, policy: RunLaunchPolicy, profile: AgentProfile): string | undefined {
+function plannedLaunch(place: DeskPlace, policy: RunLaunchPolicy, profile: AgentProfile): OpenedDesk['launch'] {
   const plan = policy.planner.plan(policy, deskStep(place), { profile, permissionMode: DESK_MODE, definition: specFlow });
-  return 'refused' in plan ? plan.refused : undefined;
+  if ('refused' in plan) throw new Error(plan.refused);
+  return plan.options.launch;
 }
 
 function accountRefusal(place: DeskPlace, profile: AgentProfile): string | undefined {
@@ -89,8 +91,9 @@ export function deskParts(place: DeskPlace): DeskParts {
       const policy = deskPolicy(place.policy, place);
       const step = deskStep(place);
       const profile = policy.planner.profile(policy, step);
-      const refused = accountRefusal(place, profile) ?? planRefusal(place, policy, profile);
+      const refused = accountRefusal(place, profile);
       if (refused !== undefined) throw new Error(refused);
+      const launch = plannedLaunch(place, policy, profile);
       const run = new DeskLaunchRun({
         specId: place.specId,
         print,
@@ -107,6 +110,7 @@ export function deskParts(place: DeskPlace): DeskParts {
         mastraAgent: place.mastraAgent,
         stateFolder: place.stateFolder,
         redactor: place.redactor,
+        machine: place.machine,
         adapters,
       });
       run.serve(place.operations);
@@ -115,6 +119,7 @@ export function deskParts(place: DeskPlace): DeskParts {
         runner: runners({ run, step, profile, ended: () => undefined }),
         profile,
         cwd: place.cwd,
+        launch,
         stallMinutes: configuration.desk.stallMinutes,
         turnsPerRun: configuration.desk.turnsPerRun,
         release: () => run.release(),
