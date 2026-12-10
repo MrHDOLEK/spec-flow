@@ -7,6 +7,7 @@ import { stripTerminalSequences } from '@earendil-works/pi-tui';
 import { afterEach, describe, expect, it } from 'vitest';
 import { sdkExpectedCliVersion } from '#adapters/coding-agent';
 import { progressLine, progressLogPath } from '#adapters/progress-log-file';
+import { EMPTY_BOARD } from '#processes/spec-flow/values';
 
 const CLI = join(import.meta.dirname, 'cli.ts');
 const ALT_SCREEN_ON = '\u001b[?1049h';
@@ -149,8 +150,6 @@ const HOOK_ASKS_ONE_LINE = ['# Specs', '', '## Project hook', '', '- **ID prefix
 
 const FILLED = 'project hook filled';
 
-const PIPELINE_BOARD = ['---', '', 'kanban-plugin: basic', '', '---', '', ...['Backlog', 'Analyst', 'Researcher', 'Architect', 'Developer', 'QA', 'Done'].flatMap((column) => [`## ${column}`, '']), '%% kanban:settings', '{"kanban-plugin":"basic"}', '%%', ''].join('\n');
-
 const TERMINAL_SEQUENCE = new RegExp(`${'\u001b'}(?:\\[[0-9;?<>=]*[ -/]*[@-~]|\\][^${'\u0007'}]*${'\u0007'})`, 'g');
 
 function plainText(shown: string): string {
@@ -245,13 +244,14 @@ describe('cli on a terminal', () => {
     const place = scratchHome();
     writeFileSync(join(place.repo, 'docs', 'specs', 'README.md'), `${HOOK_ASKS_ONE_LINE}\n`);
     mkdirSync(join(dirname(place.home), 'notes', 'Boards'), { recursive: true });
-    writeFileSync(join(dirname(place.home), 'notes', 'Boards', 'Pipeline.md'), PIPELINE_BOARD);
+    writeFileSync(join(dirname(place.home), 'notes', 'Boards', 'Pipeline.md'), EMPTY_BOARD);
 
     const shown = await answeredOnTerminal(place, ['new', '--no-start', 'Print the date'], [
       ['Stop and write nothing', '\r'],
       ['Enter keeps', '\r'],
     ]);
 
+    expect(count(shown, VIEW_FRAME_ON)).toBeGreaterThan(0);
     expect(plainText(lastView(shown))).toContain('next: spec-run start');
   }, 120_000);
 
