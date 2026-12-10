@@ -22,6 +22,9 @@ This file gives each file of the build one owner and lists what crosses between 
 | Menu and hint         | `src/bridges/terminal-view/command-menu.ts`, `hint-line.ts`                       | The `/` menu, the hint text by state, Esc order                                                                                            | Know a process word                                                                 |
 | Quiet look            | `src/bridges/terminal-view/**`                                                    | The lines of option A, the colours, the wrap, the done sign, the quiet pane                                                                | Cut a line with `...`, except the status line and the hint lines                    |
 
+The desk launch runs under the run machine's context limit and trace (`desk-launch-run.ts:111-117`). At the limit,
+its hand-off guard ends the desk turn. Each desk span nests under the current phase span at the start of the turn.
+
 ## The owners
 
 The build runs in three phases. In each phase each file has one owner.

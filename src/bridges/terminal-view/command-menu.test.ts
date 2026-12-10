@@ -97,7 +97,7 @@ describe('command menu', () => {
     channel.close();
   });
 
-  it('command menu: /s in the middle of a line opens no menu', async () => {
+  it('command menu: pins that a slash mid-line opens no menu', async () => {
     const { screen, channel } = menuPlace();
     await shows(screen, IDLE_HINT);
     const from = screen.mark();
