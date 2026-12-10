@@ -16,11 +16,17 @@ export const EMPTY_BOARD =
 
 export const BOARD_KEPT = 'the board has cards; left as it is';
 
+const BOARD_KEPT_WITHOUT_CARDS = 'the board has no cards yet; left as it is';
+
+export function boardKept(board: string): string {
+  return BOARD_CARD_LINE.test(board) ? BOARD_KEPT : BOARD_KEPT_WITHOUT_CARDS;
+}
+
 export function boardScaffolded(vaultName: string): string {
   return `board scaffolded in vault ${vaultName}`;
 }
 
-const BOARD_AGAIN = 'check the vault and run the same command again; if the file is missing or empty, run spec-run board init';
+const BOARD_AGAIN = 'check the vault and run the same command again; if the file is empty, move it away and run spec-run board init';
 
 const BOARD_HEADING = /^## /m;
 

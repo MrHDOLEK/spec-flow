@@ -211,7 +211,7 @@ describe('the join over a vault in a folder', { timeout: PROCESS_TEST_MS }, () =
     expect({ plain: plain.out.join('\n'), asked: count(asked, '<ask the owner: '), filled: filled.out, hook: readFileSync(hook, 'utf8') }).toEqual({
       plain: expect.stringContaining(`the project hook ${hook} still asks the owner in 7 lines. spec-run new, start and resume ask them on a terminal, and refuse without one:`),
       asked: 7,
-      filled: ['board scaffolded in vault Manager', `project hook filled: ${hook}, 7 lines`],
+      filled: ['the board has no cards yet; left as it is', `project hook filled: ${hook}, 7 lines`],
       hook: expect.stringContaining(
         [
           '- **Plans:** none',

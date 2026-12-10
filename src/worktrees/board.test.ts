@@ -14,7 +14,7 @@ const SPEC_TEXT =
 
 const CARDS_BOARD = SMALL_BOARD.replace('## Backlog\n', '## Backlog\n\n- [ ] [[Tickets/AG-8-other/_index|AG-8 · other repository]]\n');
 
-const BOARD_AGAIN = 'check the vault and run the same command again; if the file is missing or empty, run spec-run board init';
+const BOARD_AGAIN = 'check the vault and run the same command again; if the file is empty, move it away and run spec-run board init';
 
 function answeredReads(flow: ScratchFlow, answers: readonly string[], commands: string[]): SpecFlowPorts {
   const queued = [...answers];
@@ -90,7 +90,8 @@ describe('flow: the board', () => {
 
 describe('board', () => {
   it('board: init writes the project hook from what the repository shows, with a placeholder for the rest, once', async () => {
-    const flow = scratchFlow({ board: '' });
+    const flow = scratchFlow();
+    rmSync(join(flow.vaultFolder, BOARD));
     flow.ports.place.repoName = 'print-date';
     mkdirSync(join(flow.folder, 'docs', 'ADR'), { recursive: true });
     writeFileSync(join(flow.folder, 'CLAUDE.md'), '# rules\n');
@@ -107,14 +108,15 @@ describe('board', () => {
     expect(text).toMatch(/^- \*\*Plans:\*\* <ask the owner: /m);
     expect(text).toMatch(/^- \*\*Verification:\*\* <ask the owner: /m);
     writeFileSync(hook, `${text}- **Worktree:** yes\n`);
-    expect((await boardInit(flow.ports)).split('\n')).toEqual(['board scaffolded in vault Manager', ...notice]);
+    expect((await boardInit(flow.ports)).split('\n')).toEqual(['the board has no cards yet; left as it is', ...notice]);
     expect(readFileSync(hook, 'utf8')).toContain('- **Worktree:** yes');
     const opened = await specNew(flow.ports, { title: 'First' }).catch((error: Error) => error.message);
     expect(String(opened)).not.toContain('holds no project hook');
   });
 
   it('board: init scaffolds the seven columns, and a rebuild keeps cards of other repositories', async () => {
-    const flow = scratchFlow({ board: '' });
+    const flow = scratchFlow();
+    rmSync(join(flow.vaultFolder, BOARD));
     writeFileSync(join(flow.specRoot, 'README.md'), '# Specs\n\n## Project hook\n\n- **ID prefix:** ZZ\n');
     expect(await boardInit(flow.ports)).toBe('board scaffolded in vault Manager');
     expect(readFileSync(join(flow.vaultFolder, BOARD), 'utf8').match(/^## /gm)).toHaveLength(7);
@@ -127,6 +129,27 @@ describe('board', () => {
     expect(text).toContain('- [ ] [[Tickets/AG-8-other/_index|AG-8 · other repository]]');
     expect(text).toContain('## Backlog\n\n- [ ] [[Tickets/ZZ-2-b/_index|ZZ-2 · A test]]');
     expect(text).toContain('## QA\n\n- [ ] [[Tickets/ZZ-10-c/_index|ZZ-10 · A test]]');
+  });
+
+  it.each([
+    { answer: 'an error text', readError: true, answers: [], refusal: `vault Manager answered "Error: the vault is busy" for Boards/Pipeline.md: ${BOARD_AGAIN}` },
+    { answer: 'no answer', readError: false, answers: [''], refusal: `vault Manager gave no answer for Boards/Pipeline.md: ${BOARD_AGAIN}` },
+  ])('board: init refuses in one line on $answer over a board with cards, keeps the board and sends only reads', async ({ readError, answers, refusal }) => {
+    const flow = scratchFlow({ board: CARDS_BOARD });
+    if (readError) writeFileSync(join(flow.vaultFolder, FOLDER_VAULT_SWITCHES.readError), '');
+    const commands: string[] = [];
+
+    const refused = await boardInit(answeredReads(flow, answers, commands)).then(
+      () => undefined,
+      (error: Error) => error.message,
+    );
+
+    expect({ refused, commands, board: readFileSync(join(flow.vaultFolder, BOARD), 'utf8'), hook: existsSync(join(flow.specRoot, 'README.md')) }).toEqual({
+      refused: refusal,
+      commands: ['read'],
+      board: CARDS_BOARD,
+      hook: false,
+    });
   });
 
   it('board: init of the missing parts scaffolds a missing board and writes a missing hook, and skips each part that exists with no line', async () => {

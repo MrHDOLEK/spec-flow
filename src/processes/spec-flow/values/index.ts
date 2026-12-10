@@ -111,6 +111,7 @@ export {
   DONE_MARKER,
   EMPTY_BOARD,
   boardCounts,
+  boardKept,
   boardScaffolded,
   boardUnread,
   boardUnwritten,

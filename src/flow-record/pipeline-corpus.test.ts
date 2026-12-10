@@ -440,8 +440,9 @@ describe('pipeline corpus', () => {
     expect(align).toThrowErrorMatchingInlineSnapshot(`[Error: ENOENT: no such file or directory, open 'gone.md']`);
   });
 
-  it('board scaffold on an empty board gives the answer and the board of today', async () => {
-    const flow = scratchFlow({ board: '' });
+  it('board scaffold on a missing board gives the answer and the board of today', async () => {
+    const flow = scratchFlow();
+    rmSync(join(flow.vaultFolder, 'Boards', 'Pipeline.md'));
 
     const answer = await boardInit(flow.ports);
 
