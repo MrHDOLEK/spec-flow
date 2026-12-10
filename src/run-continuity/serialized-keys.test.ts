@@ -51,6 +51,9 @@ const VIEW_EVENTS: readonly { readonly event: ViewEvent; readonly stored: string
   },
   { event: { kind: 'prompt-closed', id: 'p1' }, stored: '{"kind":"prompt-closed","id":"p1"}' },
   { event: { kind: 'mode', mode: 'plan' }, stored: '{"kind":"mode","mode":"plan"}' },
+  { event: { kind: 'done', agentKey: 'S1' }, stored: '{"kind":"done","owner":"S1"}' },
+  { event: { kind: 'pane-opened', agentKey: 'analyst' }, stored: '{"kind":"pane-opened","owner":"analyst"}' },
+  { event: { kind: 'side-turn', busy: true }, stored: '{"kind":"side-turn","busy":true}' },
 ];
 
 const HOSTED_ROW: HostedRow = {

@@ -179,6 +179,27 @@ One run of the spec flow passes through these parts:
 - `RunControl` in `src/processes/spec-flow/operators/run-control.ts` holds the row of one open run and saves it. It also
   writes the note lines and asks the owner.
 
+The owner desk is a model that answers the owner's plain lines during a run ([ADR_0011](docs/ADR/ADR_0011.md)). These
+parts hold it:
+
+- `RunControl.#ownerLine` routes each owner line. A `/` and a word of the command table run that command, and so does a
+  line that is just `status` or `help`. Every other line goes to the desk.
+- `OWNER_COMMANDS` in the spec flow's `values` (`owner-command-texts.ts`) is the command table. The spec flow's `api`
+  exports it as `ownerCommandTable`, and the `/` menu of the view shows it.
+- `OwnerDesk` in `src/processes/spec-flow/operators/owner-desk.ts` runs one desk turn at a time on `AgentTurn`.
+- `deskTools` in `src/processes/spec-flow/api/desk-tools.ts` holds the operations of the desk. `desk-texts.ts` in the
+  spec flow's `values` names them and holds the system prompt of the desk.
+- The port `DeskParts` in `src/processes/spec-flow/io/desk-parts.port.ts` opens the runner and the profile of the desk.
+  `RunWiring.desk` and `LocalWiring.desk` pass it to the run.
+- `desk-launch.ts` and `desk-launch-run.ts` in `src/command-line/start-up` answer the port from the configuration block
+  `desk`. `desk-settings.ts` in the spec flow's `values` defines the block.
+- `StderrRoute` in `src/command-line/start-up/stderr-route.ts` turns each other stderr write into a `log:` line while
+  a view is open. `RunPrinters` in `run-printers.ts` gives it the printer of the run.
+- `screenLines` in `src/command-line/views/screen-lines.ts` wraps the lines of a command with no view on a TTY.
+- `CommandMenu` and `HintLine` in the bridge `terminal-view` show the `/` menu and the hint line.
+- The engine's `HumanChannel` sends the view event kinds `done`, `pane-opened` and `side-turn` through `showDone`,
+  `showPaneOpened` and `showSideTurn`. Each kind is a stored name.
+
 The engine value `StatePlaces` names the state folder, the run store and the trace file. `statePlaces` of the engine's
 `values` joins them under a home. `runStatePlaces` of the spec flow's `values` passes it the names `spec-run` and
 `spec-run.db`. These files call `runStatePlaces` with a home:

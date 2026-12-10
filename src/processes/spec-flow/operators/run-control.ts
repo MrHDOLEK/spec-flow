@@ -459,7 +459,9 @@ export class RunControl<Machine extends RunMachine = RunMachine> implements RunP
     const agent = session?.role === TURN_ROLE.slice ? { ...place, slice: owner } : place;
     const opening = !this.#hostsOpened;
     this.#hostsOpened = true;
-    this.#hostCalls = this.#hostCalls.then(() => this.machine.stepShown(opening, place, agent));
+    this.#hostCalls = this.#hostCalls.then(async () => {
+      await this.machine.stepShown(opening, place, agent);
+    });
     return this.#hostCalls;
   }
 

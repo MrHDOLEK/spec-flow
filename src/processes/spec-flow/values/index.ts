@@ -248,7 +248,9 @@ export {
   OWNER_AWAY,
   QUESTION_WITHDRAWN,
 } from './owner-ask-texts.ts';
-export { finishedTold, HELP_LINES, nameTheTold, TELL_USAGE, toldEachReply, toldOneReply } from './owner-command-texts.ts';
+export { finishedTold, HELP_LINES, nameTheTold, OWNER_COMMANDS, TELL_USAGE, toldEachReply, toldOneReply } from './owner-command-texts.ts';
+export type { DeskSettings } from './desk-settings.ts';
+export { DESK_KEY, DESK_OPERATION_NAMES, deskSystemPrompt } from './desk-texts.ts';
 export type { QuestionBlock } from './clarify-answers.ts';
 export { assumedAnswerLine, clarifyAnswerLine, openQuestion, questionBlocks, writeAnswers } from './clarify-answers.ts';
 export { DISCOVERY_ANSWER_KEY, DISCOVERY_ASKER, DISCOVERY_LIMIT, DISCOVERY_REFUSALS, discoveryMark, discoveryMarks } from './discovery-questions.ts';

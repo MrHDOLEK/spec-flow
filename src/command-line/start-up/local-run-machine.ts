@@ -291,10 +291,11 @@ export class LocalRunMachine implements RunMachine, LaunchRun {
     this.#activity.started(owner, this.#pids());
   }
 
-  async stepShown(opening: boolean, place: StepShown, agent: AgentShown): Promise<void> {
+  async stepShown(opening: boolean, place: StepShown, agent: AgentShown): Promise<boolean> {
     if (opening) await this.#hosts.runOpened(this.#control.specId);
     await this.#hosts.stepStarted(place);
     await this.#hosts.agentStarted?.(agent);
+    return false;
   }
 
   activityLines(head: string, sessions: readonly ShownSession[]): string[] {

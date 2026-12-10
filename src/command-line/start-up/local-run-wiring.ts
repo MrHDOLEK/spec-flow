@@ -2,10 +2,12 @@ import { SystemClock } from '#lib/clock';
 import type { EngineResult, ExecutionClaims, ExecutionHost, HumanChannel, KeyedParts, ProgressSink, VersionHistory } from '#engine/api';
 import type { ServedExecutions } from '#engine/runtime';
 import {
+  type DeskParts,
   type DocumentsBackendKind,
   type OpenedRun,
   openedScopes,
   type OpenHooks,
+  type RunControl,
   type RunRequest,
   type RunSnapshot,
   type RunSshAgents,
@@ -50,6 +52,7 @@ export type LocalWiring = Omit<LocalRunDeps, 'record' | 'store' | 'progress'> & 
   specParts?(specId: string): LocalSpecParts;
   hostReserved?(hostKey: string): boolean;
   loadKeyedParts?(): Promise<KeyedParts>;
+  desk?(control: RunControl<LocalRunMachine>): DeskParts | undefined;
 };
 
 export function localRunWiring(wiring: LocalWiring): RunWiring<LocalRunMachine, LocalParts, LocalTracing> {

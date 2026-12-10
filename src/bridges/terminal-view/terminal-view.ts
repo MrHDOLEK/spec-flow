@@ -1,6 +1,6 @@
 import { type Component, ProcessTerminal, Spacer, type Terminal, Text, TuiMainScreen } from '@earendil-works/pi-tui';
 import type { ExecutionView, ExecutionViewFactory, ViewPrompts } from '#engine/io';
-import { type ModeName, type ProgramState, rowWho, type ViewEvent, type ViewRow } from '#engine/values';
+import { type ModeName, type ProgramState, rowWho, type TranscriptEvent, type ViewEvent, type ViewRow } from '#engine/values';
 import type { Redactor } from '#lib/secret-redaction';
 import { FixedLine } from './fixed-line.ts';
 import { LiveTranscript } from './live-transcript.ts';
@@ -12,6 +12,8 @@ import { bold } from './view-styles.ts';
 
 export type LineOriginReader = (line: string) => { readonly agentKey: string; readonly what: string } | undefined;
 
+export type MenuCommand = { readonly name: string; readonly usage: string; readonly description: string };
+
 export type TerminalViewOptions = {
   terminal?: Terminal;
   promptLine: boolean;
@@ -20,12 +22,23 @@ export type TerminalViewOptions = {
   redactor: Redactor;
   lineOrigin: LineOriginReader;
   app?: string;
+  commands?: readonly MenuCommand[];
+  replyKey?: string;
+  whoText?: (row: ViewRow) => string;
+  opened?: () => void;
+  closed?: () => void;
+  noColor?: boolean;
 };
 
 const TICK_MS = 1000;
 const HEADER_MARK = '── ';
 const MIN_LIVE_LINES = 3;
 const SHOWN_IN_TRANSCRIPT = ['text: ', 'tool: ', 'result: ', 'context: '];
+const TRANSCRIPT_KINDS: ReadonlySet<ViewEvent['kind']> = new Set(['text-delta', 'text', 'tool-call', 'tool-result']);
+
+function isTranscript(event: ViewEvent): event is TranscriptEvent {
+  return TRANSCRIPT_KINDS.has(event.kind);
+}
 
 class LiveRegion implements Component {
   readonly #parts: readonly Component[];
@@ -114,7 +127,7 @@ class TerminalView implements ExecutionView {
     else if (event.kind === 'prompt') this.#dialog.opened(event.prompt);
     else if (event.kind === 'prompt-closed') this.#dialog.closed(event.id);
     else if (event.kind === 'mode') this.#mode = event.mode;
-    else {
+    else if (isTranscript(event)) {
       this.#transcribed.add(event.agentKey);
       this.#transcript.take(event);
     }

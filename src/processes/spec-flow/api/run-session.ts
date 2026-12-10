@@ -25,7 +25,7 @@ import {
   unreservedHost,
   WORKFLOW_ENDED,
 } from '../values/index.ts';
-import { outcomeRunner, type RunMachine, type RunSshAgents, type SliceWorktrees, type TurnRunners } from '../io/index.ts';
+import { type DeskParts, outcomeRunner, type RunMachine, type RunSshAgents, type SliceWorktrees, type TurnRunners } from '../io/index.ts';
 import { type RunControl, type SliceRun, SpecRunEngine, type SpecRunRecord } from '../operators/index.ts';
 import type { RunStore } from '../storage/index.ts';
 import { notesPlaceChange, type RunRequest } from './run-request.ts';
@@ -63,6 +63,7 @@ export type RunWiring<Machine extends RunMachine, Parts, Tracing> = {
   specParts?(specId: string): ServedPlace<Parts>;
   hostReserved?(hostKey: string): boolean;
   loadKeyedParts?(): Promise<KeyedParts>;
+  desk?(control: RunControl<Machine>): DeskParts | undefined;
 };
 
 type ClaimedRun = ClaimedOpening<RunSnapshot>;

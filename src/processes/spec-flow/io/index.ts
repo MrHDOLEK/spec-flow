@@ -20,4 +20,5 @@ export { launchPlannerOf } from './launch-planning.ts';
 export type { RunSshAgents } from './run-ssh-agents.port.ts';
 export type { TurnRunners } from './turn-runners.port.ts';
 export type { RunMachine } from './run-machine.port.ts';
+export type { DeskParts } from './desk-parts.port.ts';
 export { outcomeRunner } from './outcome-runner.ts';
