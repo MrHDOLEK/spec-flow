@@ -31,6 +31,7 @@ function newPlace() {
       board: unused,
       specKnown: async (specId) => specId === OPENED_ID,
       projectHook: async () => undefined,
+      boardInitMissing: async () => ({ lines: [], refusal: undefined }),
     },
     runSpec: async (request) => {
       requests.push(request);

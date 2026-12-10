@@ -19,6 +19,10 @@ export function boardScaffolded(vaultName: string): string {
   return `board scaffolded in vault ${vaultName}`;
 }
 
+export function boardUnanswered(vaultName: string): string {
+  return `vault ${vaultName} did not answer: open Obsidian, then run the same command again`;
+}
+
 export function squeeze(lines: string[]): string[] {
   const out: string[] = [];
   let blank = false;

@@ -49,6 +49,7 @@ function startPlace() {
       board: async () => '',
       specKnown: async (specId) => specId === 'ZZ-1',
       projectHook: async () => undefined,
+      boardInitMissing: async () => ({ lines: [], refusal: undefined }),
     },
     runSpec: async (request) => {
       requests.push(request);
@@ -114,7 +115,7 @@ function servedStartDeps(): CliDeps {
   return {
     store: unused,
     claims: unused,
-    flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused, projectHook: async () => undefined },
+    flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused, projectHook: async () => undefined, boardInitMissing: async () => ({ lines: [], refusal: undefined }) },
     runSpec: unused,
     runProcess: unused,
     ownerTerminal: async () => {

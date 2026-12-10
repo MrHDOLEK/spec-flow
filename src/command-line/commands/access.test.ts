@@ -36,7 +36,7 @@ function accessScene() {
   const deps: CliDeps = {
     store: () => memoryRunStore(),
     claims: () => standInClaims(tmpdir()),
-    flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused, projectHook: async () => undefined },
+    flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused, projectHook: async () => undefined, boardInitMissing: async () => ({ lines: [], refusal: undefined }) },
     runSpec: unused,
     runProcess: unused,
     ownerTerminal: async () => {

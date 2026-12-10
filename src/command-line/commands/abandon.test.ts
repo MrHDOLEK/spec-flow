@@ -88,6 +88,7 @@ function cliDeps(place: TemporaryHome, out: string[], err: string[]): CliDeps {
       board: async () => '',
       specKnown: async () => false,
       projectHook: async () => undefined,
+      boardInitMissing: async () => ({ lines: [], refusal: undefined }),
     },
     runSpec: async () => {
       throw new Error('not used');

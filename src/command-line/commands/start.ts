@@ -3,7 +3,7 @@ import type { RunRequest } from '#processes/spec-flow/api';
 import { ARCHIVE_FACT, archivePlaceRefusal, hookRunRefusal, isSpecId, SPEC_KIT } from '#processes/spec-flow/api';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
-import { hookReady } from './project-hook-round.ts';
+import { boardAndHookReady } from './board-and-hook-ready.ts';
 import { resultLines } from '../views/index.ts';
 import { specFlow } from '#processes/spec-flow/dsl';
 
@@ -69,7 +69,7 @@ export async function runSpecCommand(request: RunRequest, deps: CliDeps): Promis
     deps.warn(noSpec(request.specId));
     return EXIT.failed;
   }
-  const refused = await hookReady(deps, request.specId);
+  const refused = await boardAndHookReady(deps, request.specId);
   if (refused !== undefined) {
     deps.warn(hookRunRefusal(request.specId, request.kind, refused));
     return EXIT.failed;

@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { SpecFlowPorts } from '#processes/spec-flow/io';
@@ -6,7 +6,7 @@ import { BOARD, type Spec } from '#processes/spec-flow/values';
 import { type ScratchFlow, scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
 import { resolveSpec } from '#adapters/spec-files';
 import { specNew } from '#processes/spec-flow/api';
-import { boardInit, boardRebuild, fillProjectHook, moveCard } from '#processes/spec-flow/io';
+import { boardInit, boardInitMissing, boardRebuild, fillProjectHook, moveCard } from '#processes/spec-flow/io';
 
 const SPEC_TEXT =
   '---\nid: ZZ-1\ntitle: A test\nstep: developer\nstatus: doing\nbranch: main\nrepo: x\nupdated: 2000-01-01\ntags: []\n---\n<!-- spec-card -->\n\n## Log\n';
@@ -107,6 +107,50 @@ describe('board', () => {
     expect(text).toContain('- [ ] [[Tickets/AG-8-other/_index|AG-8 · other repository]]');
     expect(text).toContain('## Backlog\n\n- [ ] [[Tickets/ZZ-2-b/_index|ZZ-2 · A test]]');
     expect(text).toContain('## QA\n\n- [ ] [[Tickets/ZZ-10-c/_index|ZZ-10 · A test]]');
+  });
+
+  it('board: init of the missing parts scaffolds a missing board and writes a missing hook, and skips each part that exists with no line', async () => {
+    const flow = scratchFlow();
+    flow.ports.place.repoName = 'print-date';
+    rmSync(join(flow.vaultFolder, BOARD));
+    const hook = join(flow.specRoot, 'README.md');
+
+    const made = await boardInitMissing(flow.ports);
+    await moveCard(flow.ports, { id: 'AG-8', title: 'other repository', ticketFolder: 'Tickets/AG-8-other' }, 'Developer');
+    const boardBefore = readFileSync(join(flow.vaultFolder, BOARD), 'utf8');
+    const hookBefore = readFileSync(hook, 'utf8');
+    const skipped = await boardInitMissing(flow.ports);
+
+    expect({ made, columns: boardBefore.match(/^## /gm)?.length, skipped, board: readFileSync(join(flow.vaultFolder, BOARD), 'utf8'), hook: readFileSync(hook, 'utf8') }).toEqual({
+      made: { lines: ['board scaffolded in vault Manager', `project hook written: ${hook}, with the ID prefix PR from the repository's name.`], refusal: undefined },
+      columns: 7,
+      skipped: { lines: [], refusal: undefined },
+      board: boardBefore,
+      hook: hookBefore,
+    });
+  });
+
+  it('board: init of the missing parts refuses in one line when the vault does not answer, and writes nothing', async () => {
+    const flow = scratchFlow();
+    const commands: string[] = [];
+    const silent: SpecFlowPorts = {
+      ...flow.ports,
+      documents: {
+        ...flow.ports.documents,
+        run: async (command) => {
+          commands.push(command);
+          return '';
+        },
+      },
+    };
+
+    const refused = await boardInitMissing(silent);
+
+    expect({ refused, commands, hook: existsSync(join(flow.specRoot, 'README.md')) }).toEqual({
+      refused: { lines: [], refusal: 'vault Manager did not answer: open Obsidian, then run the same command again' },
+      commands: ['read'],
+      hook: false,
+    });
   });
 
   it('project hook: a fill that leaves a line asking counts the lines it filled and returns the refusal', async () => {

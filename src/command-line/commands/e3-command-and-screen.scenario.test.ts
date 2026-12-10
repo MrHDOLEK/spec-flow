@@ -75,7 +75,7 @@ function printingDeps(out: string[]): CliDeps {
   return {
     store: unused,
     claims: unused,
-    flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused, projectHook: async () => undefined },
+    flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused, projectHook: async () => undefined, boardInitMissing: async () => ({ lines: [], refusal: undefined }) },
     runSpec: unused,
     runProcess: unused,
     ownerTerminal: async () => {

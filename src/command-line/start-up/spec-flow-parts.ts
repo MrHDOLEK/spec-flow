@@ -7,6 +7,7 @@ import {
   type HookAnswers,
   type HookFill,
   type HookRound,
+  type MissingParts,
   type SpecFlowPorts,
   type SpecRunRecord,
   type ToolServerFactory,
@@ -14,6 +15,7 @@ import {
   actorContextFor,
   actorTools,
   boardInit,
+  boardInitMissing,
   boardLockPath,
   boardShow,
   boardSync,
@@ -56,6 +58,7 @@ export type FlowParts = {
   board(action: BoardAction, options?: BoardInitOptions): Promise<string>;
   specKnown(specId: string): Promise<boolean>;
   projectHook(specId?: string): Promise<ProjectHookRound | undefined>;
+  boardInitMissing(specId?: string): Promise<MissingParts>;
 };
 
 export const NO_VAULT_KEY = 'no SPEC_VAULT_KEY: the secret source that secrets.source names gave no vault key';
@@ -142,6 +145,11 @@ export function vaultFlowParts(options: SpecFlowPortsOptions): FlowParts {
     }).then((ports) => flowOnBackend(ports, options.commands, options.retryMs));
     return base;
   };
+  const checkoutContext = async (specId: string | undefined): Promise<SpecFlowPorts> => {
+    const { checkoutPortsOf } = await specFiles();
+    const base = await context();
+    return (specId === undefined ? undefined : await checkoutPortsOf(base, specId)) ?? base;
+  };
   const opened = new Map<string, OpenedRecord>();
   const boards: Record<BoardAction, (ports: SpecFlowPorts, options?: BoardInitOptions) => Promise<string>> = {
     init: boardInit,
@@ -178,12 +186,12 @@ export function vaultFlowParts(options: SpecFlowPortsOptions): FlowParts {
       return specKnown(await context(), specId);
     },
     async projectHook(specId) {
-      const { checkoutPortsOf, diskRepositoryTooling } = await specFiles();
-      const base = await context();
-      const ports = (specId === undefined ? undefined : await checkoutPortsOf(base, specId)) ?? base;
+      const { diskRepositoryTooling } = await specFiles();
+      const ports = await checkoutContext(specId);
       const round = hookRound(ports, diskRepositoryTooling);
       return round && { ...round, fill: async (answers) => fillProjectHook(ports, answers) };
     },
+    boardInitMissing: async (specId) => boardInitMissing(await checkoutContext(specId)),
   };
 }
 

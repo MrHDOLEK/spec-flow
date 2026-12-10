@@ -189,9 +189,11 @@ spec-run account list
 
 ### Prepare each repository
 
-In each repository that uses the flow, run `spec-run board init`. Then fill in the project hook `docs/specs/README.md`
-with the owner. [INSTALL.md](skill/INSTALL.md), step 5, says what the hook holds. `spec-run start` refuses while
-a line `<ask the owner: …>` stays in the hook.
+In each repository that uses the flow, run `spec-run board init`. It makes the board in the vault. It also writes
+the project hook `docs/specs/README.md`. On a terminal, it then asks the owner the lines of the hook. When the board
+or the hook is missing, `spec-run new`, `start` and `resume` run the same steps first. They print one line for each
+part they make. [INSTALL.md](skill/INSTALL.md), step 5, says what the hook holds. `spec-run start` refuses while a line
+`<ask the owner: …>` stays in the hook.
 
 If you change this repository itself, switch on its commit guard once in each clone. The machine's git hook
 dispatcher then runs `commit-guard/pre-commit` before each commit:

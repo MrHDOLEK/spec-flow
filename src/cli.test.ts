@@ -70,6 +70,7 @@ function cli(result: EngineResult = { status: 'success' }) {
       },
       specKnown: async (specId) => specId === 'ZZ-1',
       projectHook: async () => undefined,
+      boardInitMissing: async () => ({ lines: [], refusal: undefined }),
     },
     runSpec: async (request) => {
       requests.push(request);

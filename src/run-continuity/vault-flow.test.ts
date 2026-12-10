@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { Configuration } from 'markdownlint';
 import { lint } from 'markdownlint/sync';
 import { parse } from 'yaml';
@@ -243,6 +243,53 @@ describe('the join over a vault in a folder', { timeout: PROCESS_TEST_MS }, () =
       made: EXIT.done,
       hook: expect.stringContaining('- **Verification:** `npm test`\n'),
       spec: true,
+    });
+  });
+
+  it('new: a repository with no board and no hook gets both before the spec opens', async () => {
+    const s = scene();
+    const hook = join(s.repo, 'docs', 'specs', 'README.md');
+    rmSync(hook);
+    writeFileSync(join(s.repo, 'Justfile'), 'test *ARGS:\n    uv run pytest {{ ARGS }}\n');
+    const answers = [
+      { key: 'accept', words: '' },
+      { key: 'other', words: '`AGENTS.md`' },
+      { key: 'other', words: 'this computer' },
+      { key: 'other', words: 'the hooks of the machine' },
+    ];
+
+    const first = await s.cli(['new', '--no-start', 'ZZ-1', 'Print', 'the', 'date'], { terminal: new ScriptedTerminal(answers) });
+    const second = await s.cli(['new', '--no-start', 'ZZ-2', 'Print', 'the', 'time'], { terminal: new ScriptedTerminal([]) });
+    const board = join(s.vault, 'Boards', 'Pipeline.md');
+
+    expect({ first: first.out.slice(0, 3), firstErr: first.err, second: second.out[0]?.split('\n')[0], secondErr: second.err, board: existsSync(board) ? readFileSync(board, 'utf8') : '', spec: existsSync(specPath(s)) }).toEqual({
+      first: ['board scaffolded in vault Manager', `project hook written: ${hook}, with the ID prefix RE from the repository's name.`, `project hook filled: ${hook}, 7 lines`],
+      firstErr: [],
+      second: `spec: ${join(s.repo, 'docs', 'specs', 'ZZ-2-print-the-time.md')}`,
+      secondErr: [],
+      board: expect.stringMatching(/## Backlog\n\n- \[ \] \[\[Tickets\/ZZ-2-print-the-time\/_index\|ZZ-2 · Print the time\]\]\n\n- \[ \] \[\[Tickets\/ZZ-1-print-the-date\/_index\|ZZ-1 · Print the date\]\]/),
+      spec: true,
+    });
+  });
+
+  it('start: a vault with no board gets one before the claim, and a board that exists stays as it is', async () => {
+    const s = scene();
+    await opened(s);
+    const board = join(s.vault, 'Boards', 'Pipeline.md');
+    writeFileSync(board, `${readFileSync(board, 'utf8')}\n- [ ] [[Tickets/AG-8-other/_index|AG-8 · other repository]]\n`);
+    const kept = readFileSync(board, 'utf8');
+
+    const resumed = await s.cli(['resume', 'ZZ-1']);
+    const keptAfter = readFileSync(board, 'utf8');
+    rmSync(board);
+    const started = await s.cli(['start', 'ZZ-1']);
+
+    expect({ resumed: resumed.out, kept: keptAfter, started: started.out[0], code: started.code, launched: s.launches.length > 0 }).toEqual({
+      resumed: [],
+      kept,
+      started: 'board scaffolded in vault Manager',
+      code: EXIT.done,
+      launched: true,
     });
   });
 
