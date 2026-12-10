@@ -25,12 +25,13 @@ const OTHER = 'other';
 
 const NO_LINE_READER = 'the run reads no owner lines now';
 const NO_CONTROLS = 'the run takes no interrupt or mode switch now';
+const DONE_REPLAY_MS = 60_000;
 
 type Accepted<T> = { kind: 'accepted'; value: T } | { kind: 'refused'; message: string };
 
 type Waiting = { prompt: OpenPrompt; settle(answer: PromptAnswer): AnswerResult };
 
-export type RemoteOwnerOptions = { specId: string; questionMinutes: number };
+export type RemoteOwnerOptions = { specId: string; questionMinutes: number; now?: () => number };
 
 function chosenAnswer(question: ShownQuestion, answer: PromptAnswer): Accepted<ChosenAnswer> {
   if (answer.kind !== 'question') return { kind: 'refused', message: `${question.id} is a question: answer it with a key` };
@@ -62,6 +63,10 @@ export class RemoteOwnerTerminal implements HumanChannel, RemoteHumanChannel {
   readonly #answered = new Set<string>();
   readonly #followers = new Set<(event: ViewEvent) => void>();
   readonly #rows = new Map<string, ViewRow>();
+  readonly #done = new Map<string, number>();
+  readonly #panes = new Set<string>();
+  readonly #now: () => number;
+  #sideTurn: boolean | undefined;
   #idle: ((line: string) => void) | undefined;
   #controls: HumanControls | undefined;
   #mode: ModeName | undefined;
@@ -71,6 +76,7 @@ export class RemoteOwnerTerminal implements HumanChannel, RemoteHumanChannel {
   constructor(options: RemoteOwnerOptions) {
     this.subject = options.specId;
     this.questionMinutes = options.questionMinutes;
+    this.#now = options.now ?? (() => Date.now());
   }
 
   #emit(event: ViewEvent): void {
@@ -133,6 +139,27 @@ export class RemoteOwnerTerminal implements HumanChannel, RemoteHumanChannel {
     this.#emit({ kind: 'mode', mode });
   }
 
+  showDone(agentKey: string): void {
+    this.#done.set(agentKey, this.#now());
+    this.#panes.delete(agentKey);
+    this.#emit({ kind: 'done', agentKey });
+  }
+
+  showPaneOpened(agentKey: string): void {
+    this.#panes.add(agentKey);
+    this.#emit({ kind: 'pane-opened', agentKey });
+  }
+
+  showSideTurn(busy: boolean): void {
+    this.#sideTurn = busy;
+    this.#emit({ kind: 'side-turn', busy });
+  }
+
+  #recentDone(): string[] {
+    const now = this.#now();
+    return [...this.#done].flatMap(([agentKey, at]) => (now - at < DONE_REPLAY_MS ? [agentKey] : []));
+  }
+
   interrupt(owner: string): string {
     return this.#closed || !this.#controls ? NO_CONTROLS : this.#controls.interrupt(owner);
   }
@@ -160,6 +187,9 @@ export class RemoteOwnerTerminal implements HumanChannel, RemoteHumanChannel {
   follow(listener: (event: ViewEvent) => void): () => void {
     for (const row of this.#rows.values()) listener({ kind: 'row', row });
     if (this.#mode) listener({ kind: 'mode', mode: this.#mode });
+    for (const agentKey of this.#panes) listener({ kind: 'pane-opened', agentKey });
+    for (const agentKey of this.#recentDone()) listener({ kind: 'done', agentKey });
+    if (this.#sideTurn !== undefined) listener({ kind: 'side-turn', busy: this.#sideTurn });
     for (const prompt of this.openPrompts()) listener({ kind: 'prompt', prompt });
     this.#followers.add(listener);
     return () => {

@@ -274,7 +274,7 @@ describe('run control', () => {
     const first = build({ record });
     startStep(first.control, 'researcher', 'researcher', 'work');
     first.control.machine.stallTimers.set('researcher', new StallTimer(15, () => {}, new SecretRedactor()));
-    first.idle.line?.('tell add the line zz-told to Work');
+    first.idle.line?.('/tell add the line zz-told to Work');
     await until(() => first.printed.length > 0);
     expect(first.printed).toEqual(['told researcher, waiting for its next tool call']);
     expect(first.progress.events.map((event) => event.what)).toContain('told, waiting: add the line zz-told to Work');
@@ -379,6 +379,7 @@ describe('run control', () => {
         placements.push(`begin ${place.slice ?? place.actor}`);
         if (placements.length === 1) await firstHeld;
         placements.push(`end ${place.slice ?? place.actor}`);
+        return false;
       },
     });
     const { control, record } = build({ extra: { hosts: holdingHosts } });

@@ -271,6 +271,31 @@ describe('hosts', { timeout: PROCESS_TEST_MS }, () => {
     expect(warnings[0]).toMatch(/^hc not reached: /);
   });
 
+  it('quiet pane: the agent pane reports that it opened in Rex and in Herdr', async () => {
+    const stand = standIn();
+    const place = { specId: 'ZZ-4', actor: 'analyst', step: 'work' };
+
+    const opened = [
+      await terminalHosts({ PATH: stand.path, TERM_PROGRAM: 'rex', REX_SESSION: 's3' }).agentStarted?.(place),
+      await terminalHosts({ PATH: stand.path, HC_TERMINAL_ID: 't7' }).agentStarted?.(place),
+    ];
+
+    expect(opened).toEqual([true, true]);
+  });
+
+  it('quiet pane: no pane opens outside Rex and Herdr, or when the host call fails', async () => {
+    const failing = standIn(['rex', 'hc', 'herdr-app'], 3);
+    const place = { specId: 'ZZ-4', actor: 'analyst', step: 'work' };
+
+    const opened = [
+      await terminalHosts({ PATH: failing.path }).agentStarted?.(place),
+      await terminalHosts({ PATH: failing.path, TERM_PROGRAM: 'rex' }).agentStarted?.(place),
+      await terminalHosts({ PATH: failing.path, HC_TERMINAL_ID: 't7' }).agentStarted?.(place),
+    ];
+
+    expect(opened).toEqual([false, false, false]);
+  });
+
   it('hosts: a panel per agent opens in Rex or Herdr', async () => {
     const stand = standIn();
     const launcher = installPath('bin', 'spec-run');

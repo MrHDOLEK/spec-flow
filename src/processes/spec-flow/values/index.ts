@@ -248,9 +248,31 @@ export {
   OWNER_AWAY,
   QUESTION_WITHDRAWN,
 } from './owner-ask-texts.ts';
-export { finishedTold, HELP_LINES, nameTheTold, OWNER_COMMANDS, TELL_USAGE, toldEachReply, toldOneReply } from './owner-command-texts.ts';
+export { COMMAND_MARK, finishedTold, HELP_LINES, nameTheTold, OWNER_COMMANDS, TELL_USAGE, TOLD_COMMAND, toldEachReply, toldOneReply, unknownCommandText } from './owner-command-texts.ts';
 export type { DeskSettings } from './desk-settings.ts';
-export { DESK_KEY, DESK_OPERATION_NAMES, deskSystemPrompt } from './desk-texts.ts';
+export { DESK_SETTINGS } from './desk-settings.ts';
+export type { DeskOperationName } from './desk-texts.ts';
+export { DESK_KEY, DESK_OPERATION_DESCRIPTIONS, DESK_OPERATION_NAMES, deskShapes, deskSystemPrompt } from './desk-texts.ts';
+export type { DeskExchange } from './desk-turn-texts.ts';
+export {
+  DESK_ASK_REFUSAL,
+  DESK_CALL_REFUSAL,
+  DESK_EXCHANGE_LIMIT,
+  DESK_HAND_OFF_REFUSAL,
+  DESK_STOP_REFUSAL,
+  deskTurnPrompt,
+  FORWARD_ONCE,
+  forwardedAnswer,
+  forwardTargetRefusal,
+  NO_OPEN_DESK_TURN,
+  NO_RECENT_LINES,
+  noSectionText,
+  NOTHING_YET,
+  REPLY_SHOWN,
+  unknownTargetRefusal,
+} from './desk-turn-texts.ts';
+export { RUN_EVENT_BYTES, RUN_EVENT_KINDS, RUN_EVENT_LINES } from './run-event-lines.ts';
+export { DESK_LINE_LIMIT_BYTES, DESK_NOT_AVAILABLE, DESK_QUEUE_LIMIT, DESK_CAP_REACHED, DESK_STOPPED, deskNotOpenedText, deskReplyLine, droppedLinesText, LINE_TOO_LONG, QUEUE_FULL } from './desk-line-texts.ts';
 export type { QuestionBlock } from './clarify-answers.ts';
 export { assumedAnswerLine, clarifyAnswerLine, openQuestion, questionBlocks, writeAnswers } from './clarify-answers.ts';
 export { DISCOVERY_ANSWER_KEY, DISCOVERY_ASKER, DISCOVERY_LIMIT, DISCOVERY_REFUSALS, discoveryMark, discoveryMarks } from './discovery-questions.ts';
@@ -313,7 +335,7 @@ export {
   unconfiguredServer,
   wideningSettings,
 } from './launch-refusal-texts.ts';
-export { hungUpLine, interruptingText, laneStartedLine, notWorkingText, permissionDetail, RUN_OWNER, TURN_ROLE } from './run-control-texts.ts';
+export { hungUpLine, interruptingText, laneStartedLine, notWorkingText, paneOpenedText, permissionDetail, RUN_OWNER, SHOWN_KINDS, TOLD_WAITING, TURN_ROLE } from './run-control-texts.ts';
 export type { BoundaryCritic, StepPhase } from './step-loop-texts.ts';
 export {
   ACTOR,

@@ -1,9 +1,10 @@
-import { type Component, Container, Editor, Input, type SelectItem, SelectList, Text, type TUI, truncateToWidth } from '@earendil-works/pi-tui';
+import { type Component, Container, Editor, Input, type SelectItem, SelectList, Text, type TUI, wrapTextWithAnsi } from '@earendil-works/pi-tui';
 import { answerLine, checkWords, type ChosenAnswer, type QuestionOption, type ShownQuestion, shownDescription, shownLabel, shownQuestionText, takesWordsOnly, type OpenPrompt } from '#engine/values';
 import type { ViewPrompts } from '#engine/io';
 import type { Redactor } from '#lib/secret-redaction';
-import { FixedLine } from './fixed-line.ts';
-import { dim, EDITOR_THEME, LIST_THEME } from './view-styles.ts';
+import { CommandMenu, type MenuCommand } from './command-menu.ts';
+import { HintLine } from './hint-line.ts';
+import { bold, EDITOR_THEME, LIST_THEME, type ViewPaint } from './view-styles.ts';
 
 const OTHER = 'other';
 const DESCRIPTION_INDENT = '    ';
@@ -13,6 +14,13 @@ const ANSWERED = '→';
 const IDLE_LINE_HINT = 'status, help or tell [<actor>] <words>';
 const EDITOR_KEYS = 'Enter sends, Shift+Enter starts a new line';
 const CONTROL_KEYS = 'Esc interrupts, Shift+Tab mode';
+const TABLE_HINT = '/ commands · Esc interrupts · Shift+Tab mode';
+const MENU_HINT = '↑ ↓ choose · Enter runs · Tab completes · Esc closes';
+const CHOOSE_HINT = '↑ ↓ choose · Enter answers';
+const WORDS_HINT = `${EDITOR_KEYS} · Enter alone or Esc lets it go on`;
+const ASKING_SIGN = '?';
+const TYPED_MARK = '›';
+const QUESTION_INDENT = 2;
 const ALL_ASKERS = 'all';
 const GO_ON = 'go on';
 const PERMISSION_ITEMS: SelectItem[] = [
@@ -30,6 +38,9 @@ export type DialogPlace = {
   prompts: ViewPrompts;
   redactor: Redactor;
   promptLine: boolean;
+  commands?: readonly MenuCommand[];
+  paint: ViewPaint;
+  who(agentKey: string): string;
   record(text: string): void;
   now(): number;
 };
@@ -50,10 +61,6 @@ export function questionItems(question: ShownQuestion): SelectItem[] {
   return [...items, { value: OTHER, label: `${OTHER}: type your words` }];
 }
 
-function askerOf(prompt: OpenPrompt): string {
-  return prompt.agentKey ? `${prompt.agentKey} asks ` : '';
-}
-
 class OptionList implements Component {
   readonly #list: SelectList;
   readonly #descriptions: readonly (string | undefined)[];
@@ -71,7 +78,8 @@ class OptionList implements Component {
   render(width: number): string[] {
     return this.#list.render(width).flatMap((line, index) => {
       const description = this.#descriptions[index];
-      return description ? [line, truncateToWidth(LIST_THEME.description(`${DESCRIPTION_INDENT}${description}`), width)] : [line];
+      if (!description) return [line];
+      return [line, ...wrapTextWithAnsi(description, Math.max(1, width - DESCRIPTION_INDENT.length)).map((row) => LIST_THEME.description(`${DESCRIPTION_INDENT}${row}`))];
     });
   }
 
@@ -88,7 +96,7 @@ export class RequestDialog implements Component {
   readonly #place: DialogPlace;
   readonly #box = new Container();
   readonly #editor: Editor;
-  readonly #hint = new FixedLine(dim(`${IDLE_LINE_HINT} · ${EDITOR_KEYS} · ${CONTROL_KEYS}`));
+  readonly #hint = new HintLine(() => this.#idleHint());
   readonly #open: OpenPrompt[] = [];
   readonly #answerLines = new Map<string, string[]>();
   #shown: string | undefined;
@@ -100,6 +108,7 @@ export class RequestDialog implements Component {
     this.#place = place;
     this.#editor = new Editor(place.tui, EDITOR_THEME);
     this.#editor.onSubmit = (text) => this.#idleLine(text);
+    if (place.commands) this.#editor.setAutocompleteProvider(new CommandMenu(place.commands));
     this.#showIdle();
   }
 
@@ -128,6 +137,14 @@ export class RequestDialog implements Component {
     return this.#shown === undefined && !this.#choosing;
   }
 
+  askers(): string[] {
+    return [...new Set(this.#open.map((prompt) => prompt.agentKey).filter((agentKey) => agentKey !== ''))];
+  }
+
+  menuOpen(): boolean {
+    return this.idle() && this.#editor.isShowingAutocomplete();
+  }
+
   escape(): boolean {
     if (this.#choosing) {
       this.#showIdle();
@@ -147,7 +164,7 @@ export class RequestDialog implements Component {
       this.#place.prompts.interrupt?.(only);
       return;
     }
-    const items: SelectItem[] = [...askers, ALL_ASKERS].map((asker) => ({ value: asker, label: asker }));
+    const items: SelectItem[] = [...askers.map((asker) => ({ value: asker, label: this.#place.who(asker) })), { value: ALL_ASKERS, label: ALL_ASKERS }];
     const list = new SelectList(items, items.length, LIST_THEME);
     list.onSelect = (item) => {
       this.#showIdle();
@@ -163,15 +180,26 @@ export class RequestDialog implements Component {
     this.#place.tui.setFocus(null);
   }
 
-  #shownText(text: string): Text {
-    return new Text(this.#place.redactor.redact(text), 0, 0);
+  #idleHint(): string {
+    if (!this.#place.commands) return `${IDLE_LINE_HINT} · ${EDITOR_KEYS} · ${CONTROL_KEYS}`;
+    return this.#editor.isShowingAutocomplete() ? MENU_HINT : TABLE_HINT;
+  }
+
+  #shownText(text: string, indent = 0): Text {
+    return new Text(this.#place.redactor.redact(text), indent, 0);
+  }
+
+  #asked(prompt: OpenPrompt, question: ShownQuestion, refusal = ''): Component[] {
+    const header = prompt.agentKey ? [new Text(this.#place.paint.asking(`${ASKING_SIGN} ${this.#place.who(prompt.agentKey)} asks`), 0, 0)] : [];
+    const lines = [`${question.id}: ${shownQuestionText(question)}`, ...(refusal ? [refusal] : [])];
+    return [...header, this.#shownText(lines.join('\n'), QUESTION_INDENT)];
   }
 
   #idleLine(text: string): void {
     const words = text.trim();
     if (words === '') return;
     this.#editor.addToHistory(words);
-    this.#place.record(`> ${words}`);
+    this.#place.record(`${TYPED_MARK} ${words}`);
     this.#place.prompts.idleLine(words);
   }
 
@@ -226,7 +254,7 @@ export class RequestDialog implements Component {
       return;
     }
     const list = new OptionList(this.#items(question), (value) => this.#askWords(round, question, value));
-    this.#show([this.#shownText(`${askerOf(round.prompt)}${question.id}: ${shownQuestionText(question)}`), list], list);
+    this.#show([...this.#asked(round.prompt, question), list, new HintLine(() => CHOOSE_HINT)], list);
   }
 
   #askWords(round: QuestionRound, question: ShownQuestion, key: string, refusal = ''): void {
@@ -243,13 +271,12 @@ export class RequestDialog implements Component {
       round.answers.push({ id: question.id, key: option ? option.key : OTHER, words: checked.line });
       this.#showQuestion({ ...round, index: round.index + 1 });
     };
-    const lines = [`${askerOf(round.prompt)}${question.id}: ${shownQuestionText(question)}`, ...(refusal ? [refusal] : [])];
-    this.#show([this.#shownText(lines.join('\n')), input], input);
+    this.#show([...this.#asked(round.prompt, question, refusal), input], input);
   }
 
   #answerWords(prompt: WordsPrompt, text: string): void {
     const words = text.trim();
-    this.#answerLines.set(prompt.id, [`${prompt.agentKey} ${ANSWERED} ${words === '' ? GO_ON : words}`]);
+    this.#answerLines.set(prompt.id, [`${this.#place.who(prompt.agentKey)} ${ANSWERED} ${words === '' ? GO_ON : words}`]);
     this.#place.prompts.answer(prompt.id, { kind: 'words', words });
   }
 
@@ -258,8 +285,8 @@ export class RequestDialog implements Component {
     this.#wordsShownAt = this.#place.now();
     const editor = new Editor(this.#place.tui, EDITOR_THEME);
     editor.onSubmit = (text) => this.#answerWords(prompt, text);
-    const hint = new FixedLine(dim(`${EDITOR_KEYS} · Enter alone or Esc lets it go on`));
-    this.#show([this.#shownText(`You interrupted ${prompt.agentKey}. Your words for ${prompt.agentKey}:`), editor, hint], editor);
+    const who = this.#place.who(prompt.agentKey);
+    this.#show([this.#shownText(`You interrupted ${who}. Your words for ${who}:`), editor, new HintLine(() => WORDS_HINT)], editor);
   }
 
   #showPermission(prompt: PermissionPrompt): void {
@@ -270,11 +297,10 @@ export class RequestDialog implements Component {
       this.#answerLines.set(prompt.id, [`${permission.tool} ${ANSWERED} ${answer}`]);
       this.#place.prompts.answer(prompt.id, { kind: 'permission', answer });
     };
-    const text = [
-      `${askerOf(prompt)}${permission.title || `Permission for ${permission.tool}`}`,
-      `${permission.tool}: ${permission.inputText} (input ${permission.inputHash})`,
-      `allow or deny, within ${prompt.minutes} minutes`,
-    ].join('\n');
-    this.#show([this.#shownText(text), list], list);
+    const { paint, redactor } = this.#place;
+    const asker = prompt.agentKey ? `${this.#place.who(prompt.agentKey)} asks to use` : 'permission to use';
+    const header = paint.asking(`${ASKING_SIGN} ${asker} ${permission.tool} · within ${prompt.minutes} minutes`);
+    const input = `${redactor.redact(permission.tool)}: ${bold(redactor.redact(permission.inputText))} (input ${redactor.redact(permission.inputHash)})`;
+    this.#show([new Text(header, 0, 0), new Text(input, 0, 0), list, new HintLine(() => CHOOSE_HINT)], list);
   }
 }

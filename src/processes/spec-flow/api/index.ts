@@ -33,5 +33,6 @@ export type { RunControl, SpecRunEngine } from '../operators/index.ts';
 export { stepPlacesOf } from '../rules/index.ts';
 export type { OpenedRun, OpenHooks, RunWiring } from './run-session.ts';
 export { endRun, openedScopes, openRun, specRunHost, storedRunRow } from './run-session.ts';
+export { deskTools } from './desk-tools.ts';
 export type { DeskParts, RunMachine } from '../io/index.ts';
-export { DESK_KEY, DESK_OPERATION_NAMES, deskSystemPrompt, OWNER_COMMANDS as ownerCommandTable } from '../values/index.ts';
+export { DESK_KEY, DESK_OPERATION_NAMES, deskSystemPrompt, OWNER_COMMANDS as ownerCommandTable, SHOWN_KINDS } from '../values/index.ts';

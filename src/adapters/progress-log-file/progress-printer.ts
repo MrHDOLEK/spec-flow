@@ -9,7 +9,10 @@ import { errorText } from '#lib/error-text';
 const OWNER_ONLY_FOLDER = 0o700;
 const OWNER_ONLY_FILE = 0o600;
 
-export type ProgressPrinterOptions = { logPath: string; print: (line: string) => void; redactor: Redactor };
+export type ProgressPrinterOptions = { logPath: string; print: (line: string) => void; redactor: Redactor; now?: () => Date };
+
+const LOGGED_KIND = 'log: ';
+const NO_STEP = '';
 
 export class ProgressPrinter implements ProgressSink {
   readonly #options: ProgressPrinterOptions;
@@ -28,6 +31,12 @@ export class ProgressPrinter implements ProgressSink {
     const line = redactor.redact(progressLine({ ...progressLineFields(progress), what }));
     this.#append(line);
     this.#show(line);
+  }
+
+  logged(stage: string, line: string): void {
+    const { redactor, now } = this.#options;
+    const what = `${LOGGED_KIND}${oneLine(redactor.redact(line))}`;
+    this.#append(redactor.redact(progressLine({ at: now?.() ?? new Date(), specId: '', actor: stage, step: NO_STEP, what })));
   }
 
   hold(): void {

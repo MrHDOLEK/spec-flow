@@ -87,6 +87,28 @@ describe('watch', { timeout: PROCESS_TEST_MS }, () => {
     await expect(watchProgress(deps, [], stop.signal, 10)).rejects.toThrow('watch takes one spec ID');
   });
 
+  it('stderr route: watch skips the log: lines of stage view, which the progress log keeps', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'spec-run-watch-'));
+    folders.push(home);
+    const at = new Date(2026, 11, 5, 9, 0, 0);
+    const printer = new ProgressPrinter({ logPath: progressLogPath(home, 'ZZ-4'), print: () => {}, redactor: new SecretRedactor(), now: () => at });
+    printer.event({ at, subject: 'ZZ-4', stage: 'analyst', step: 'work', what: 'started' });
+    printer.logged('view', '(node:7) Warning: a library line');
+    printer.event({ at, subject: 'ZZ-4', stage: 'analyst', step: 'work', what: 'log: work written' });
+    const printed: string[] = [];
+    const deps = { env: { HOME: home }, print: (line: string) => printed.push(line), warn: () => {} } as unknown as CliDeps;
+    const stop = new AbortController();
+
+    const watching = watchProgress(deps, ['ZZ-4'], stop.signal, 10);
+    const deadline = Date.now() + 2000;
+    while (printed.length < 2 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 5));
+    stop.abort();
+    await watching;
+
+    expect(printed).toEqual(['2026-12-05 09:00:00 analyst work: started', '2026-12-05 09:00:00 analyst work: log: work written']);
+    expect(readFileSync(progressLogPath(home, 'ZZ-4'), 'utf8')).toContain('view -: log: (node:7) Warning: a library line');
+  });
+
   it('watch: a panel per agent shows its text and result lines, and closes at its end', async () => {
     const home = mkdtempSync(join(tmpdir(), 'spec-run-watch-'));
     folders.push(home);

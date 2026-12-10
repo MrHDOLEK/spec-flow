@@ -1,10 +1,12 @@
 import { parsedArguments } from '#lib/command-help';
-import { ACTOR_NAMES, type ActorName } from '#processes/spec-flow/api';
-import { type AccessList, accessList } from '../start-up/index.ts';
+import { ACTOR_NAMES, DESK_KEY } from '#processes/spec-flow/api';
+import { type AccessList, accessList, type AccessName } from '../start-up/index.ts';
 import { type CliCommand, type CliCommandSpec, EXIT, UsageError } from './cli-command.ts';
 
-function isActorName(name: string): name is ActorName {
-  return (ACTOR_NAMES as readonly string[]).includes(name);
+const ACCESS_NAMES: readonly AccessName[] = [...ACTOR_NAMES, DESK_KEY];
+
+function isAccessName(name: string): name is AccessName {
+  return (ACCESS_NAMES as readonly string[]).includes(name);
 }
 
 function listText(name: string, values: readonly string[]): string {
@@ -48,12 +50,13 @@ const spec: CliCommandSpec = {
   group: 'Inspect',
   headline: 'Show what one actor may read, write, reach and load.',
   description:
-    'Lists the runner, the account, the sandbox, the tools, the reads, the writes, the hosts, the servers, the plugins and the skills of one actor. No process starts. It names secrets, never their values.',
-  arguments: [{ name: 'actor', description: 'The actor to show.', required: true, choices: ACTOR_NAMES }],
+    'Lists the runner, the account, the sandbox, the tools, the reads, the writes, the hosts, the servers, the plugins and the skills of one actor or the desk. No process starts. It names secrets, never their values.',
+  arguments: [{ name: 'actor', description: 'The actor or the desk to show.', required: true, choices: ACCESS_NAMES }],
   options: [{ name: 'json', type: 'boolean', description: 'Print the list as JSON.' }],
   examples: [
     { command: 'spec-run access developer', description: 'Show what the developer may read, write and open.' },
     { command: 'spec-run access qa --json', description: 'Print the access of qa as JSON.' },
+    { command: 'spec-run access desk', description: 'Show what the desk may read and reach.' },
   ],
 };
 
@@ -62,7 +65,7 @@ export const command: CliCommand = {
   run: async (args, deps) => {
     const parsed = parsedArguments(spec, args);
     const [actor, ...extra] = parsed.positionals;
-    if (actor === undefined || extra.length > 0 || !isActorName(actor)) throw new UsageError(`access takes one of ${ACTOR_NAMES.join(', ')}`);
+    if (actor === undefined || extra.length > 0 || !isAccessName(actor)) throw new UsageError(`access takes one of ${ACCESS_NAMES.join(', ')}`);
     const list = await accessList({ env: deps.env, cwd: deps.cwd }, actor);
     if (parsed.flag('json') === true) deps.print(JSON.stringify(list, null, 2));
     else for (const line of textLines(list)) deps.print(line);

@@ -1,15 +1,15 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { claudeHome } from './claude-home.fixture.ts';
 import { installPath } from '#lib/install-root';
-import { ACTORS, notePath } from '#processes/spec-flow/values';
+import { ACTORS, deskSystemPrompt, notePath } from '#processes/spec-flow/values';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { ACTOR_NAMES, actorProfile, loadConfiguration } from '#adapters/settings-files';
-import { SIGNS_COMMAND, SIGNS_QUESTION, scriptedClaude } from './scripted-claude.fixture.ts';
+import { DESK_REPLY, type DeskStandIn, SIGNS_COMMAND, SIGNS_QUESTION, scriptedClaude } from './scripted-claude.fixture.ts';
 import { COMMIT_IDENTITY } from '#lib/git-commands/commit-identity.fixture.ts';
 
 const CLI = installPath('src', 'cli.ts');
@@ -87,6 +87,71 @@ function playedStep(program: string, actor: string): Promise<PlayedCall[]> {
     });
   });
 }
+
+type DeskCall = { name: string; arguments: unknown };
+
+const DESK_PROMPT = deskSystemPrompt({ owner: 'en', record: 'en', knowledge: 'en' });
+
+function deskTurn(program: string, systemPrompt: string, line: string): Promise<DeskCall[]> {
+  const child = spawn(process.execPath, [program], { stdio: ['pipe', 'pipe', 'ignore'] });
+  const calls: DeskCall[] = [];
+  const send = (entry: unknown) => child.stdin.write(`${JSON.stringify(entry)}\n`);
+  send({ type: 'control_request', request_id: 'init', request: { subtype: 'initialize', hooks: {}, systemPrompt } });
+  send({ type: 'user', message: { role: 'user', content: line } });
+  return new Promise((done) => {
+    child.once('exit', () => done(calls));
+    createInterface({ input: child.stdout }).on('line', (text) => {
+      const entry = JSON.parse(text);
+      if (entry.type === 'result') child.stdin.end();
+      if (entry.type !== 'control_request' || entry.request.subtype !== 'mcp_message') return;
+      const params = entry.request.message.params;
+      calls.push({ name: params.name, arguments: params.arguments });
+      const content = [{ type: 'text', text: params.name === 'spec_context' ? 'actor: analyst' : 'ok' }];
+      send({ type: 'control_response', response: { subtype: 'success', request_id: entry.request_id, response: { mcp_response: { result: { content } } } } });
+    });
+  });
+}
+
+function deskStandIn(root: string, realDesk?: string): DeskStandIn {
+  return { hold: join(root, 'hold'), log: join(root, 'desk.log'), ...(realDesk === undefined ? {} : { realDesk }) };
+}
+
+function recordingCli(root: string): { path: string; seen: string } {
+  const path = join(root, 'real-claude');
+  const seen = join(root, 'real.seen');
+  writeFileSync(path, `#!/bin/sh\nhead -n 1 >> "${seen}"\n`);
+  chmodSync(path, 0o755);
+  return { path, seen };
+}
+
+describe('desk stand-in', { timeout: PROCESS_TEST_MS }, () => {
+  it('desk stand-in: on the launch of the desk it replies to a plain line and forwards a line that starts with a role', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'spec-run-desk-stand-in-'));
+    folders.push(root);
+    const program = scriptedClaude(join(root, 'bin'), { desk: deskStandIn(root) });
+
+    const [plain, told] = await Promise.all([deskTurn(program, DESK_PROMPT, 'how far is the run?'), deskTurn(program, DESK_PROMPT, 'researcher: also read ADR_0003')]);
+
+    expect(plain).toEqual([{ name: 'reply', arguments: { text: DESK_REPLY } }]);
+    expect(told).toEqual([{ name: 'forward', arguments: { target: 'researcher' } }]);
+    expect(readFileSync(join(root, 'desk.log'), 'utf8').trim().split('\n')).toHaveLength(2);
+  });
+
+  it('desk stand-in: with realDesk it hands the launch of the desk to that CLI and plays every other launch itself', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'spec-run-desk-stand-in-'));
+    folders.push(root);
+    const real = recordingCli(root);
+    const program = scriptedClaude(join(root, 'bin'), { desk: deskStandIn(root, real.path) });
+
+    const [desk, actor] = await Promise.all([deskTurn(program, DESK_PROMPT, 'how far is the run?'), deskTurn(program, 'You are the analyst.', 'Write the entry.')]);
+
+    const handed = existsSync(real.seen) ? readFileSync(real.seen, 'utf8').trim().split('\n') : [];
+    expect(desk).toEqual([]);
+    expect(actor).toEqual([]);
+    expect(handed.map((line) => JSON.parse(line).request.systemPrompt)).toEqual([DESK_PROMPT]);
+    expect(existsSync(join(root, 'desk.log'))).toBe(false);
+  });
+});
 
 describe('scripted claude', { timeout: PROCESS_TEST_MS }, () => {
   it('scripted claude: the signs option asks one question and one Bash call', async () => {

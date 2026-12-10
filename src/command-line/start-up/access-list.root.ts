@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Environment } from '#lib/child-environment';
-import { type ActorContext, type ActorName, actorOperationsFor } from '#processes/spec-flow/api';
+import { type ActorContext, type ActorName, actorOperationsFor, DESK_KEY, DESK_OPERATION_NAMES } from '#processes/spec-flow/api';
 import { type AgentProfile, BROWSER_SERVER_NAME, type ModeName, publicWebEntry, type Runner, sandboxKindOrigin, type TurnRole } from '#engine/api';
 import { type ConfiguredServer, FLOW_SERVER_NAME, type LaunchPlan, type ProfileStep } from '#processes/spec-flow/api';
 import { specFlow } from '#processes/spec-flow/dsl';
@@ -10,6 +10,7 @@ import { notesPlace, runLaunchPolicy, stepPlaces } from './run-launch-policy.ts'
 import { repositoryPath } from './process-wiring.root.ts';
 import { homeOf } from './home-folder.ts';
 import { type WiringAdapters, wiringAdapters } from './wiring-adapters.ts';
+import { DESK_MODE, deskPolicy } from './desk-launch.ts';
 
 type RunConfiguration = import('#adapters/settings-files').RunConfiguration;
 type Origins = ReturnType<typeof import('#adapters/settings-files').loadConfiguration>['origins'];
@@ -52,6 +53,10 @@ export type AccessList = {
 };
 
 export type AccessPlace = { readonly env: Environment; readonly cwd: string };
+
+export type AccessName = ActorName | typeof DESK_KEY;
+
+export type LoadedAccess = AccessPlace & { readonly configuration: RunConfiguration; readonly origins: Origins };
 
 const ROLES: Partial<Record<ActorName, TurnRole>> = { critic: 'critic', close: 'close', postmortem: 'postmortem' };
 const IN_PROCESS = 'in process';
@@ -111,6 +116,7 @@ async function sshKeyEntry(name: string | undefined, configuration: RunConfigura
 }
 
 function flowTools(actor: string, role: TurnRole): string[] {
+  if (actor === DESK_KEY) return [...DESK_OPERATION_NAMES];
   const context = { actor, role, step: 'work' } as ActorContext;
   return actorOperationsFor(context).map((operation) => operation.name);
 }
@@ -167,18 +173,28 @@ function modeText(mode: ModeName, { modeOptions }: Pick<AccessAdapters, 'modeOpt
   return `${mode} (Claude Code permissionMode ${options.permissionMode}${skips})`;
 }
 
-export async function accessList(place: AccessPlace, actor: ActorName): Promise<AccessList> {
-  const home = homeOf(place.env);
+export async function accessList(place: AccessPlace, actor: AccessName): Promise<AccessList> {
   const loaded = await accessAdapters();
+  const { configuration, origins } = loaded.wiring.settingsFiles.loadConfiguration({ home: homeOf(place.env), cwd: place.cwd, env: place.env });
+  return listedAccess({ ...place, configuration, origins }, actor, loaded);
+}
+
+export async function listedAccess(place: LoadedAccess, actor: AccessName, loaded?: AccessAdapters): Promise<AccessList> {
+  loaded ??= await accessAdapters();
+  const home = homeOf(place.env);
   const adapters = loaded.wiring;
-  const { configuration, origins } = adapters.settingsFiles.loadConfiguration({ home, cwd: place.cwd, env: place.env });
+  const { configuration, origins } = place;
   const repository = repositoryPath(place.env);
   const input = { configuration, env: place.env, home, repository };
-  const policy = { ...runLaunchPolicy(input, adapters), places: (step: ProfileStep) => stepPlaces(step, notesPlace(input, adapters), TMP_TOKEN, adapters) };
-  const role = ROLES[actor] ?? 'actor';
+  const run = runLaunchPolicy(input, adapters);
+  const desk = actor === DESK_KEY;
+  const placed = { ...run, places: (step: ProfileStep) => stepPlaces(step, notesPlace(input, adapters), TMP_TOKEN, adapters) };
+  const policy = desk ? deskPolicy(placed, { adapters, env: place.env, configuration }) : placed;
+  const role = desk ? 'actor' : (ROLES[actor] ?? 'actor');
+  const mode = desk ? DESK_MODE : configuration.permissions.start;
   const step: ProfileStep = { specId: 'access', owner: actor, noteActor: actor, role, cwd: place.cwd };
   const profile = policy.planner.profile(policy, step);
-  const plan = policy.planner.plan(policy, step, { profile, permissionMode: configuration.permissions.start });
+  const plan = policy.planner.plan(policy, step, { profile, permissionMode: mode });
   if (!('refused' in plan)) await plan.browser?.close();
   const sshKey = await sshKeyEntry(profile.credentials.sshKey, configuration, place.env, home, loaded);
   return {
@@ -189,7 +205,7 @@ export async function accessList(place: AccessPlace, actor: ActorName): Promise<
     ...(profile.effort === undefined ? {} : { effort: profile.effort }),
     sandbox: profile.sandbox.kind,
     sandboxOrigin: kindOrigin(profile, origins),
-    permissionMode: modeText(configuration.permissions.start, loaded),
+    permissionMode: modeText(mode, loaded),
     tools: profile.tools,
     allow: profile.allow,
     ask: profile.ask,

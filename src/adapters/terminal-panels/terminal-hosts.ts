@@ -7,7 +7,7 @@ export type StepPlace = { specId: string; actor: string; slice?: string; step: s
 export type TerminalHosts = {
   runOpened(specId: string): Promise<void>;
   stepStarted(place: StepPlace): Promise<void>;
-  agentStarted?(place: StepPlace): Promise<void>;
+  agentStarted?(place: StepPlace): Promise<boolean>;
 };
 
 export type TerminalHostsOptions = {
@@ -143,9 +143,10 @@ export function terminalHosts(env: Environment, options: TerminalHostsOptions = 
     herdrWarned = true;
     warn(line);
   };
-  const call = async (command: string, args: string[], warning = warn) => {
+  const call = async (command: string, args: string[], warning = warn): Promise<boolean> => {
     const { failure } = await callHost(command, args, env, limits);
     if (failure !== undefined) warning(`${command} not reached: ${failure}`);
+    return failure === undefined;
   };
   const findRunTab = async (terminal: string) => {
     const listing = await callHost(HERDR_APP, ['ls'], env, limits, 'pipe');
@@ -180,11 +181,12 @@ export function terminalHosts(env: Environment, options: TerminalHostsOptions = 
     },
     async agentStarted(place) {
       const watch = options.watchCommand ?? WATCH_COMMAND;
-      if (insideRex(env)) await call(REX, rexPanel(env, place, watch));
+      const inRex = insideRex(env) && (await call(REX, rexPanel(env, place, watch)));
       const terminal = env.HC_TERMINAL_ID;
-      if (!terminal) return;
+      if (!terminal) return inRex;
       runTab ??= findRunTab(terminal);
-      await call(HERDR, herdrPanel(place, watch, await runTab), warnHerdr);
+      const inHerdr = await call(HERDR, herdrPanel(place, watch, await runTab), warnHerdr);
+      return inRex || inHerdr;
     },
   };
 }

@@ -550,6 +550,13 @@ describe('stored names', () => {
         'research.secondModel.account',
         'research.secondModel.model',
         'research.secondModel.effort',
+        'desk.on',
+        'desk.runner',
+        'desk.account',
+        'desk.model',
+        'desk.effort',
+        'desk.stallMinutes',
+        'desk.turnsPerRun',
       ],
       actors: ['analyst', 'researcher', 'architect', 'developer', 'qa', 'critic', 'close', 'postmortem'],
       actor: [

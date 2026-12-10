@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -93,6 +93,20 @@ describe('progress', () => {
     printer.event(event('two'));
     expect(printed.filter((line) => line.startsWith('progress log not written'))).toHaveLength(1);
     expect(printed.filter((line) => line.endsWith('one') || line.endsWith('two'))).toHaveLength(2);
+  });
+
+  it('logged lines: a logged line goes into the progress log as one redacted log: line, and the terminal gets nothing', () => {
+    const home = scratchHome();
+    const path = progressLogPath(home, 'ZZ-4');
+    const printed: string[] = [];
+    const redactor = new SecretRedactor();
+    redactor.remember('DUMMY', 'dummyvalue0123456789abcdef');
+    const printer = new ProgressPrinter({ logPath: path, print: (line) => printed.push(line), redactor, now: () => AT });
+
+    printer.logged('view', '(node:7) Warning: dummyvalue0123456789abcdef\nleaked');
+
+    expect(printed).toEqual([]);
+    expect(existsSync(path) ? readFileSync(path, 'utf8') : '').toBe('2026-12-05 14:02:07 view -: log: (node:7) Warning: [secret: DUMMY] leaked\n');
   });
 
   it('progress: watch prints the last lines, then each new line, until it is stopped', async () => {

@@ -35,20 +35,36 @@ import {
   ACTORS,
   END_STATE_HOLD_MS,
   AUTONOMY,
+  COMMAND_MARK,
+  DESK_CAP_REACHED,
+  DESK_KEY,
+  DESK_LINE_LIMIT_BYTES,
+  DESK_NOT_AVAILABLE,
+  DESK_QUEUE_LIMIT,
+  DESK_STOPPED,
+  deskReplyLine,
+  droppedLinesText,
   hungUpLine,
   interruptingText,
   laneStartedLine,
+  LINE_TOO_LONG,
   type LanguageSettings,
   logLines,
   modeSwitchLine,
   notWorkingText,
   OWNER_WORDS_DETAIL,
+  paneOpenedText,
+  TOLD_WAITING,
   type PendingPrompt,
   permissionDetail,
   plainBody,
   plainLine,
   type PromptOwner,
+  QUEUE_FULL,
   REQUEST_KIND,
+  RUN_EVENT_BYTES,
+  RUN_EVENT_KINDS,
+  RUN_EVENT_LINES,
   RUN_OWNER,
   type RunEvent,
   runFields,
@@ -60,6 +76,7 @@ import {
   statusLine,
   suspendLine,
   type Suspension,
+  TOLD_COMMAND,
   TURN_ROLE,
   type WrittenLine,
 } from '../values/index.ts';
@@ -68,7 +85,8 @@ import { liveAskRoundOpen } from '../reducers/index.ts';
 import { type LaunchPolicy, type PermissionAsker, type RunMachine, runNote } from '../io/index.ts';
 import { askOwner, type AskOwnerInput } from './ask-owner.ts';
 import { NoteInbox } from './note-inbox.ts';
-import { ownerCommand, type RunPlace } from './owner-commands.ts';
+import { commandLineOf, ownerCommand, type RunPlace, toldWhole } from './owner-commands.ts';
+import type { DeskLines } from './owner-desk.ts';
 import { PromptQueue, type QueueSuspension } from './prompt-queue.ts';
 import { StatusSigns } from './status-signs.ts';
 import type { SpecRunRecord } from './closing-record.ts';
@@ -129,6 +147,18 @@ const HUMAN_ANSWERS: Answerer = { kind: 'human' };
 
 type LeftQuestions = { readonly suspension: Suspension; readonly result: AskHumanResult };
 
+type QueuedLine = { readonly kind: 'command' | 'desk'; readonly line: string };
+
+type DeskSeat = 'none' | 'opening' | 'seated' | 'closed';
+
+type KeptLine = { readonly line: string; readonly bytes: number };
+
+const TEXT_BYTES = new TextEncoder();
+
+function recentLine(event: ProgressEvent): string {
+  return `${event.at.toISOString()} ${event.stage}${event.lane === undefined ? '' : ` ${event.lane}`}: ${event.what}`;
+}
+
 export class RunControl<Machine extends RunMachine = RunMachine> implements RunPlace {
   readonly specId: string;
   readonly redactor: Redactor;
@@ -155,6 +185,12 @@ export class RunControl<Machine extends RunMachine = RunMachine> implements RunP
   readonly #openSessions = new Set<string>();
   readonly #highestMode: ModeName;
   #mode: ModeName;
+  #deskSeat: DeskSeat = 'none';
+  #desk: DeskLines | undefined;
+  readonly #deskQueue: QueuedLine[] = [];
+  #deskDrain: Promise<void> | undefined;
+  #capShown = false;
+  readonly #recent: KeptLine[] = [];
 
   constructor(deps: RunControlDeps<Machine>, scope: ControlScope) {
     this.#deps = deps;
@@ -193,7 +229,7 @@ export class RunControl<Machine extends RunMachine = RunMachine> implements RunP
     this.inbox = new NoteInbox({
       notes: { noteLog: (note, line) => this.own.noteLog(note, line), noteText: (note) => deps.record.noteText(note) },
       noteOf: (owner) => this.snapshot.sessions[owner]?.noteActor ?? owner,
-      told: (told) => this.#progress(told.asker, `told, waiting: ${told.words}`),
+      told: (told) => this.#progress(told.asker, `${TOLD_WAITING}${told.words}`),
     });
     const permissions = deps.permissions ?? DEFAULT_PERMISSIONS;
     this.#mode = permissions.start;
@@ -202,7 +238,12 @@ export class RunControl<Machine extends RunMachine = RunMachine> implements RunP
     deps.terminal.control?.({ interrupt: (owner) => this.interrupt(owner), switchMode: () => this.switchMode() });
     deps.terminal.showMode?.(this.#mode);
     this.machine = deps.machine(this);
-    this.signs = new StatusSigns({ specId: this.specId, show: (state) => deps.terminal.showState?.(state), ownerOf: (owner) => this.viewOwner(owner) });
+    this.signs = new StatusSigns({
+      specId: this.specId,
+      show: (state) => deps.terminal.showState?.(state),
+      done: (agentKey) => deps.terminal.showDone?.(agentKey),
+      ownerOf: (owner) => this.viewOwner(owner),
+    });
   }
 
   get policy(): LaunchPolicy {
@@ -250,6 +291,7 @@ export class RunControl<Machine extends RunMachine = RunMachine> implements RunP
   }
 
   interrupt(owner: string): string {
+    if (owner === DESK_KEY) return this.#desk?.interrupt() === true ? DESK_STOPPED : notWorkingText(owner);
     const owners = [...this.interrupts.keys()].filter((working) => working === owner || this.viewOwner(working) === owner);
     if (owners.length === 0) return notWorkingText(owner);
     for (const working of owners) {
@@ -273,21 +315,155 @@ export class RunControl<Machine extends RunMachine = RunMachine> implements RunP
       what,
     };
     if (session?.role === TURN_ROLE.slice) event.lane = owner;
+    this.#keepRecent(event);
     this.#deps.progress.event(event);
+  }
+
+  #keepRecent(event: ProgressEvent): void {
+    if (!RUN_EVENT_KINDS.some((kind) => event.what.startsWith(kind))) return;
+    const line = recentLine(event);
+    this.#recent.push({ line, bytes: TEXT_BYTES.encode(line).length + 1 });
+    while (this.#recent.length > RUN_EVENT_LINES || this.#recentBytes() > RUN_EVENT_BYTES) this.#recent.shift();
+  }
+
+  #recentBytes(): number {
+    return this.#recent.reduce((sum, kept) => sum + kept.bytes, 0);
+  }
+
+  recentLines(): string[] {
+    return this.#recent.map((kept) => this.redactor.redact(kept.line));
+  }
+
+  sideTurn(busy: boolean): void {
+    this.#deps.terminal.showSideTurn?.(busy);
+  }
+
+  deskReply(text: string): void {
+    const shown = this.redactor.redact(text);
+    const { terminal } = this.#deps;
+    if (terminal.transcript) terminal.transcript({ kind: 'text', agentKey: DESK_KEY, text: shown });
+    else this.#print(deskReplyLine(DESK_KEY, shown));
   }
 
   notice(what: string): void {
     this.#progress(this.snapshot.actor || RUN_OWNER, what);
   }
 
-  async #ownerLine(line: string): Promise<void> {
-    for (const shown of await ownerCommand(line, this)) this.#deps.terminal.print?.(shown);
+  awaitDesk(): void {
+    if (this.#deskSeat === 'none') this.#deskSeat = 'opening';
+  }
+
+  seatDesk(desk: DeskLines | undefined): void {
+    if (this.#deskSeat === 'closed') {
+      desk?.stop();
+      return;
+    }
+    const opening = this.#deskSeat === 'opening';
+    this.#desk = desk;
+    this.#deskSeat = desk === undefined ? 'none' : 'seated';
+    if (desk === undefined && opening) this.#print(DESK_NOT_AVAILABLE);
+    this.#drainDesk();
+  }
+
+  closeDesk(): Promise<void> {
+    this.#dropDesk();
+    return this.#deskDrain ?? Promise.resolve();
+  }
+
+  printLine(line: string): void {
+    this.#print(this.redactor.redact(line));
+  }
+
+  #print(line: string): void {
+    this.#deps.terminal.print?.(line);
+  }
+
+  #printAll(lines: readonly string[]): void {
+    for (const line of lines) this.#print(line);
+  }
+
+  async #ownerLine(typed: string): Promise<void> {
+    const line = typed.trim();
+    if (line === '') return;
+    const command = commandLineOf(line);
+    if (command !== undefined) {
+      if (command.name === TOLD_COMMAND && this.#deskWaits()) {
+        this.#queueLine({ kind: 'command', line: command.line });
+        return;
+      }
+      this.#printAll(await ownerCommand(command.line, this));
+      return;
+    }
+    if (TEXT_BYTES.encode(line).length > DESK_LINE_LIMIT_BYTES) {
+      this.#print(LINE_TOO_LONG);
+      return;
+    }
+    if (this.#deskSeat === 'none') this.#printAll(await this.#withoutDesk(line));
+    else if (this.#deskSeat === 'closed') this.#print(droppedLinesText(1));
+    else this.#queueLine({ kind: 'desk', line });
   }
 
   #ownerLineCaught(line: string): void {
-    this.#ownerLine(line).catch((error: unknown) => {
-      this.#deps.terminal.print?.(`words not handled: ${errorText(error)}`);
+    this.#ownerLine(line).catch((error: unknown) => this.#notHandled(error));
+  }
+
+  #notHandled(error: unknown): void {
+    this.#print(`words not handled: ${errorText(error)}`);
+  }
+
+  #withoutDesk(line: string): Promise<string[]> {
+    return line.startsWith(COMMAND_MARK) ? ownerCommand(line, this) : toldWhole(this, line);
+  }
+
+  #deskWaits(): boolean {
+    return this.#deskSeat === 'opening' || this.#deskDrain !== undefined || this.#deskQueue.length > 0;
+  }
+
+  #queueLine(queued: QueuedLine): void {
+    if (this.#deskQueue.length >= DESK_QUEUE_LIMIT) {
+      this.#print(QUEUE_FULL);
+      return;
+    }
+    this.#deskQueue.push(queued);
+    this.#drainDesk();
+  }
+
+  #drainDesk(): void {
+    if (this.#deskDrain !== undefined || this.#deskSeat === 'opening' || this.#deskQueue.length === 0) return;
+    this.#deskDrain = this.#drainedDesk().finally(() => {
+      this.#deskDrain = undefined;
+      this.#drainDesk();
     });
+  }
+
+  async #drainedDesk(): Promise<void> {
+    for (let queued = this.#deskQueue.shift(); queued !== undefined; queued = this.#deskQueue.shift()) {
+      try {
+        this.#printAll(await this.#queuedLine(queued));
+      } catch (error) {
+        this.#notHandled(error);
+      }
+    }
+  }
+
+  async #queuedLine(queued: QueuedLine): Promise<string[]> {
+    if (queued.kind === 'command') return ownerCommand(queued.line, this);
+    const desk = this.#desk;
+    if (this.#deskSeat !== 'seated' || desk === undefined) return this.#withoutDesk(queued.line);
+    const outcome = await desk.take(queued.line);
+    if (outcome === 'fallback') return this.#withoutDesk(queued.line);
+    if (outcome !== 'capped') return [];
+    const notice = this.#capShown ? [] : [DESK_CAP_REACHED];
+    this.#capShown = true;
+    return [...notice, ...(await this.#withoutDesk(queued.line))];
+  }
+
+  #dropDesk(): void {
+    if (this.#deskSeat === 'none' || this.#deskSeat === 'closed') return;
+    const dropped = this.#deskQueue.splice(0).length;
+    this.#deskSeat = 'closed';
+    this.#desk?.stop();
+    if (dropped > 0) this.#print(droppedLinesText(dropped));
   }
 
   get keyedParts(): KeyedParts {
@@ -405,6 +581,7 @@ export class RunControl<Machine extends RunMachine = RunMachine> implements RunP
   }
 
   suspend(noteActor: string, suspension: Suspension): Promise<void> {
+    this.#dropDesk();
     this.#suspending ??= this.#writeSuspension(noteActor, suspension);
     return this.#suspending;
   }
@@ -460,7 +637,10 @@ export class RunControl<Machine extends RunMachine = RunMachine> implements RunP
     const opening = !this.#hostsOpened;
     this.#hostsOpened = true;
     this.#hostCalls = this.#hostCalls.then(async () => {
-      await this.machine.stepShown(opening, place, agent);
+      if (!(await this.machine.stepShown(opening, place, agent))) return;
+      const shown = this.viewOwner(owner);
+      this.#deps.terminal.showPaneOpened?.(shown);
+      this.#print(paneOpenedText(this.specId, shown));
     });
     return this.#hostCalls;
   }
@@ -635,6 +815,7 @@ export class RunControl<Machine extends RunMachine = RunMachine> implements RunP
     this.signs.hungUp();
     this.machine.refuseSpawns();
     this.stopAgents();
+    this.#dropDesk();
     await this.machine.endChildren();
   }
 

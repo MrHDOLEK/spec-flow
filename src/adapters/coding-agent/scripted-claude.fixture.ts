@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { FLOW_SERVER_NAME, OWNER_ALLOWED, OWNER_DENIED } from '#processes/spec-flow/values';
+import { ACTORS, DESK_OPERATION_NAMES, FLOW_SERVER_NAME, OWNER_ALLOWED, OWNER_DENIED } from '#processes/spec-flow/values';
 import { sdkExpectedCliVersion } from './cli-version.ts';
 
 const STAND_IN_NAME = 'claude';
@@ -9,16 +9,39 @@ export const SIGNS_QUESTION = 'S1';
 
 export const SIGNS_COMMAND = 'git tag zz-signs';
 
-export type ScriptedOptions = { signs?: boolean };
+export const DESK_REPLY = 'the desk read your line';
 
-function standInProgram(version: string, signs: boolean): string {
+export const DESK_SLOW_WORD = 'slowly';
+
+export const DESK_SLOW_MS = 30_000;
+
+export const LONG_AGENT_LINE =
+  'The researcher reads the plans, the decision records and the code of the repository, and it writes down what is true now, word by word, for the owner.';
+
+export const HELD_ACTOR = 'researcher';
+
+export type DeskStandIn = { hold: string; log: string; realDesk?: string };
+
+export type ScriptedOptions = { signs?: boolean; desk?: DeskStandIn };
+
+function standInProgram(version: string, signs: boolean, desk: DeskStandIn | undefined): string {
   return String.raw`#!/usr/bin/env node
+import { spawn } from 'node:child_process';
+import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 const VERSION = ${JSON.stringify(version)};
 const SERVER = ${JSON.stringify(FLOW_SERVER_NAME)};
 const SIGNS = ${JSON.stringify(signs)};
 const SIGNS_QUESTION = ${JSON.stringify(SIGNS_QUESTION)};
 const SIGNS_COMMAND = ${JSON.stringify(SIGNS_COMMAND)};
+const DESK = ${JSON.stringify(desk ?? null)};
+const DESK_OPERATIONS = ${JSON.stringify(DESK_OPERATION_NAMES)};
+const DESK_REPLY = ${JSON.stringify(DESK_REPLY)};
+const DESK_SLOW_WORD = ${JSON.stringify(DESK_SLOW_WORD)};
+const DESK_SLOW_MS = ${JSON.stringify(DESK_SLOW_MS)};
+const LONG_AGENT_LINE = ${JSON.stringify(LONG_AGENT_LINE)};
+const HELD_ACTOR = ${JSON.stringify(HELD_ACTOR)};
+const FORWARDED = new RegExp('^(' + ${JSON.stringify(ACTORS.join('|'))} + '|S[0-9]+): ', 'm');
 const ANSWERED_CALL = [${JSON.stringify(OWNER_ALLOWED)}, ${JSON.stringify(OWNER_DENIED)}];
 if (process.argv.includes('--version') || process.argv.includes('-v')) {
   process.stdout.write(VERSION + ' (Claude Code)\n');
@@ -37,15 +60,34 @@ const ask = (request) => {
   write({ type: 'control_request', request_id: id, request });
   return new Promise((done) => pending.set(id, done));
 };
-const call = async (name, args) => {
+const call = async (name, args, failureEnds = true) => {
   const answer = await ask({ subtype: 'mcp_message', server_name: SERVER, message: { jsonrpc: '2.0', id: requests + 1, method: 'tools/call', params: { name, arguments: args } } });
   const reply = answer.response?.mcp_response ?? {};
   const text = (reply.result?.content ?? []).map((item) => item.text ?? '').join('\n');
   if (reply.error || reply.result?.isError) {
     process.stderr.write('scripted claude: ' + name + ' failed: ' + (reply.error?.message ?? text) + '\n');
-    process.exit(1);
+    if (failureEnds) process.exit(1);
   }
   return text;
+};
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+const deskOf = (systemPrompt) => {
+  const text = JSON.stringify(systemPrompt ?? '');
+  return DESK !== null && DESK_OPERATIONS.every((name) => text.includes('- ' + name + ': '));
+};
+const said = (text) => write({ type: 'assistant', message: { id: 'scripted-said', role: 'assistant', model: 'scripted', content: [{ type: 'text', text }], usage: { input_tokens: 1, output_tokens: 1 } }, parent_tool_use_id: null, session_id: session, uuid: 'scripted-said' });
+const held = async () => {
+  said(LONG_AGENT_LINE);
+  writeFileSync(DESK.hold + '.held', '');
+  while (existsSync(DESK.hold)) await pause(100);
+};
+const deskTurn = async (prompt) => {
+  appendFileSync(DESK.log, JSON.stringify(prompt) + '\n');
+  if (prompt.includes(DESK_SLOW_WORD)) await pause(DESK_SLOW_MS);
+  const target = FORWARDED.exec(prompt)?.[1];
+  if (target) await call('forward', { target }, false);
+  else await call('reply', { text: DESK_REPLY }, false);
+  return '';
 };
 const toolNames = async () => {
   const answer = await ask({ subtype: 'mcp_message', server_name: SERVER, message: { jsonrpc: '2.0', id: requests + 1, method: 'tools/list', params: {} } });
@@ -94,6 +136,7 @@ const SCRIPT = [
       const actor = await actorOf();
       if (SIGNS && actor === 'analyst') await askSigns();
       if (SIGNS && actor === 'researcher' && !(await bashSigns())) return '';
+      if (DESK !== null && actor === HELD_ACTOR) await held();
       return work(actor);
     },
   },
@@ -114,13 +157,25 @@ const promptOf = (message) => {
 const played = (prompt) => SCRIPT.find((entry) => (typeof entry.says === 'string' ? prompt.includes(entry.says) : entry.says.test(prompt)));
 const turn = async (message) => {
   write({ type: 'system', subtype: 'init', session_id: session, cwd: process.cwd(), tools: [], mcp_servers: [], model: 'scripted', permissionMode: 'default', apiKeySource: 'none', slash_commands: [], output_style: 'default', uuid: 'scripted-init' });
-  const entry = played(promptOf(message));
+  const prompt = promptOf(message);
+  const entry = deskLaunch ? { play: () => deskTurn(prompt) } : played(prompt);
   const text = entry ? await entry.play() : (await feedback(await actorOf()), '');
   write({ type: 'assistant', message: { id: 'scripted-text', role: 'assistant', model: 'scripted', content: [{ type: 'text', text }], usage: { input_tokens: 1, output_tokens: 1 } }, parent_tool_use_id: null, session_id: session, uuid: 'scripted-text' });
   write({ type: 'result', subtype: 'success', is_error: false, result: text, num_turns: 1, duration_ms: 1, duration_api_ms: 1, total_cost_usd: 0, usage: { input_tokens: 1, output_tokens: 1 }, modelUsage: {}, permission_denials: [], session_id: session, uuid: 'scripted-result' });
 };
+let deskLaunch = false;
+let realDesk;
+const handedOff = (line) => {
+  realDesk = spawn(DESK.realDesk, process.argv.slice(2), { stdio: ['pipe', 'inherit', 'inherit'] });
+  realDesk.on('exit', (code) => process.exit(code ?? 1));
+  realDesk.stdin.write(line + '\n');
+};
 const lines = createInterface({ input: process.stdin });
 lines.on('line', (line) => {
+  if (realDesk) {
+    realDesk.stdin.write(line + '\n');
+    return;
+  }
   const message = JSON.parse(line);
   if (message.type === 'control_response') {
     pending.get(message.response.request_id)?.(message.response);
@@ -129,20 +184,25 @@ lines.on('line', (line) => {
   if (message.type === 'control_request') {
     const initialize = message.request?.subtype === 'initialize';
     if (initialize) hooks = message.request.hooks ?? {};
+    if (initialize) deskLaunch = deskOf(message.request.systemPrompt);
+    if (deskLaunch && DESK.realDesk) {
+      handedOff(line);
+      return;
+    }
     const response = initialize ? { hook_on_failure_supported: true, managed_settings_applied: true, settings_applied: true, disallowed_tools_applied: true } : {};
     write({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response } });
     return;
   }
   if (message.type === 'user') void turn(message);
 });
-lines.on('close', () => process.exit(0));
+lines.on('close', () => (realDesk ? realDesk.stdin.end() : process.exit(0)));
 `;
 }
 
 export function scriptedClaude(folder: string, options: ScriptedOptions = {}): string {
   mkdirSync(folder, { recursive: true });
   const program = join(folder, STAND_IN_NAME);
-  writeFileSync(program, standInProgram(sdkExpectedCliVersion(), options.signs === true));
+  writeFileSync(program, standInProgram(sdkExpectedCliVersion(), options.signs === true, options.desk));
   chmodSync(program, 0o755);
   return program;
 }

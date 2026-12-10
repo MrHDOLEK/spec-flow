@@ -1,7 +1,8 @@
 import type { Clock } from '#lib/clock';
 import type { Redactor } from '#lib/secret-redaction';
+import { errorText } from '#lib/error-text';
 import type { HumanChannel, KeyedParts, MeterSink, ProgressSink, VersionHistory } from '#engine/io';
-import { answerPolicyNamed, checkedDefinition, claimExecution, type ExecutionClaims, type ExecutionHost, type HostedBranchEnd, type HostedExecution, partKeysOf, type ProcessDefinition } from '#engine/api';
+import { type AgentOperation, answerPolicyNamed, checkedDefinition, claimExecution, type ExecutionClaims, type ExecutionHost, type HostedBranchEnd, type HostedExecution, partKeysOf, type ProcessDefinition } from '#engine/api';
 import { sequencesAfter } from '#engine/reducers';
 import type { DocumentsBackendKind, EngineResult, RowStatus } from '#engine/values';
 import type { AnswerPolicy } from '#engine/rules';
@@ -10,6 +11,7 @@ import {
   type ActorOutcome,
   AUTONOMY,
   CLOSE_SEQUENCE,
+  deskNotOpenedText,
   HUNG_UP,
   isRunStep,
   newSnapshot,
@@ -26,10 +28,11 @@ import {
   WORKFLOW_ENDED,
 } from '../values/index.ts';
 import { type DeskParts, outcomeRunner, type RunMachine, type RunSshAgents, type SliceWorktrees, type TurnRunners } from '../io/index.ts';
-import { type RunControl, type SliceRun, SpecRunEngine, type SpecRunRecord } from '../operators/index.ts';
+import { OwnerDesk, type RunControl, type SliceRun, SpecRunEngine, type SpecRunRecord } from '../operators/index.ts';
 import type { RunStore } from '../storage/index.ts';
 import { notesPlaceChange, type RunRequest } from './run-request.ts';
 import { runHangupSteps } from './run-hangup-steps.ts';
+import { deskTools } from './desk-tools.ts';
 
 export type ServedPlace<Parts> = { readonly terminal: HumanChannel; readonly parts: Parts };
 
@@ -63,7 +66,7 @@ export type RunWiring<Machine extends RunMachine, Parts, Tracing> = {
   specParts?(specId: string): ServedPlace<Parts>;
   hostReserved?(hostKey: string): boolean;
   loadKeyedParts?(): Promise<KeyedParts>;
-  desk?(control: RunControl<Machine>): DeskParts | undefined;
+  desk?(control: RunControl<Machine>, operations: readonly AgentOperation[]): DeskParts | undefined;
 };
 
 type ClaimedRun = ClaimedOpening<RunSnapshot>;
@@ -81,6 +84,30 @@ export type OpenedRun<Machine extends RunMachine, Tracing> = {
 export type OpenHooks = { detach(): void; hungUp?(): Promise<void>; ended?(result: EngineResult): void };
 
 const HUNG_UP_LAUNCH: ActorOutcome = { kind: 'failed', sessionId: '', reason: HUNG_UP };
+
+type DeskOpening = { readonly desk: OwnerDesk; readonly parts: DeskParts };
+
+function deskOpening<Machine extends RunMachine, Parts, Tracing>(wiring: RunWiring<Machine, Parts, Tracing>, control: RunControl<Machine>): DeskOpening | undefined {
+  const desk = new OwnerDesk(control);
+  const parts = wiring.desk?.(control, deskTools(control, desk));
+  if (parts === undefined) return undefined;
+  control.awaitDesk();
+  return { desk, parts };
+}
+
+async function seatDesk<Machine extends RunMachine>(scope: ExecutionScope<RunSnapshot>, control: RunControl<Machine>, opening: DeskOpening): Promise<void> {
+  try {
+    const opened = await scope.open(
+      () => opening.parts.open((line) => control.printLine(line)),
+      (desk) => desk.release(),
+    );
+    opening.desk.seat(opened);
+    control.seatDesk(opening.desk);
+  } catch (error) {
+    control.notice(deskNotOpenedText(errorText(error)));
+    control.seatDesk(undefined);
+  }
+}
 
 export type OpenResult<Machine extends RunMachine, Tracing> = { kind: 'opened'; run: OpenedRun<Machine, Tracing> } | { kind: 'refused'; message: string };
 
@@ -160,6 +187,7 @@ async function openClaimed<Machine extends RunMachine, Parts, Tracing>(wiring: R
   const scope = await ExecutionScope.claimed(claim, snapshot, (state) => wiring.store.save(state));
   const keyedParts = await wiring.loadKeyedParts?.();
   const control = wiring.control({ record, scope, progress: wiring.progress(request.specId), keyedParts, served: wiring.specParts?.(request.specId), meter: wiring.meter });
+  const desk = deskOpening(wiring, control);
   const planned = checkedDefinition(definition, partKeysOf(control.keyedParts));
   if (planned.kind === 'refused') for (const refusal of planned.refusals) control.notice(`plan check ${refusal.rule}: ${refusal.reason}`);
   const engine = new SpecRunEngine<Machine, Tracing>({
@@ -168,6 +196,7 @@ async function openClaimed<Machine extends RunMachine, Parts, Tracing>(wiring: R
     worktrees: wiring.worktrees(facts, record.actionPlace().ports.history),
     specText: () => wiring.specText(facts),
   });
+  if (desk !== undefined) await seatDesk(scope, control, desk);
   if (request.kind === 'start') {
     await engine.baseline();
   } else {
@@ -246,6 +275,7 @@ export async function endRun<Machine extends RunMachine, Tracing>(run: OpenedRun
   const result = redactedResult(ended, run.control.redactor);
   const status = FINAL_STATUS[result.status];
   if (status && !run.control.hangingUp()) run.control.apply({ kind: 'fields-set', fields: { status } });
+  await run.control.closeDesk();
   try {
     await run.control.save();
     await run.control.release();

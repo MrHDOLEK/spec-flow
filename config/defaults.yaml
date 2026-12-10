@@ -631,3 +631,11 @@ research:
     runner: mastra-agent
     account: default
     model: anthropic/claude-sonnet-5-5
+desk:
+  on: true
+  runner: claude-code
+  account: default
+  model: claude-opus-5-5
+  effort: medium
+  stallMinutes: 3
+  turnsPerRun: 50

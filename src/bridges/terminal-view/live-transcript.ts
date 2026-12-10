@@ -1,9 +1,9 @@
-import { type Component, Spacer, truncateToWidth } from '@earendil-works/pi-tui';
+import { type Component, Spacer, wrapTextWithAnsi } from '@earendil-works/pi-tui';
 import type { TranscriptEvent } from '#engine/values';
 import type { Redactor } from '#lib/secret-redaction';
 import { FixedLine } from './fixed-line.ts';
 import { GuardedMarkdown } from './guarded-markdown.ts';
-import { dim, red } from './view-styles.ts';
+import { dim, red, type Style } from './view-styles.ts';
 
 export const STREAM_LINES = 8;
 
@@ -24,7 +24,7 @@ type ToolResult = Extract<TranscriptEvent, { kind: 'tool-result' }>;
 
 type TranscriptCommit = (owner: string, entries: Component[]) => void;
 
-export type TranscriptPlace = { redactor: Redactor; commit: TranscriptCommit; label: (owner: string) => string };
+export type TranscriptPlace = { redactor: Redactor; commit: TranscriptCommit; label: (owner: string) => string; failed?: Style };
 
 function callText(call: Pick<ShownCall, 'name' | 'shortForm'>): string {
   return call.shortForm === '' ? call.name : `${call.name}(${call.shortForm})`;
@@ -166,12 +166,12 @@ export class LiveTranscript implements Component {
 
   #resultEntry(result: ToolResult): Component {
     const line = this.#shown(resultLine(result));
-    return new FixedLine(result.ok ? dim(line) : red(line));
+    return new FixedLine(result.ok ? dim(line) : (this.#place.failed ?? red)(line));
   }
 
   #pendingLines(call: ShownCall, width: number): string[] {
     const lines = [callLine(call), ...call.subagentCalls.map(subagentLine)];
-    return lines.map((line) => truncateToWidth(dim(this.#shown(line)), width));
+    return lines.flatMap((line) => wrapTextWithAnsi(dim(this.#shown(line)), width));
   }
 
   #block(owner: string, live: AgentLive, width: number): string[] {
@@ -181,6 +181,6 @@ export class LiveTranscript implements Component {
     const calls = [...live.calls.values()].flatMap((call) => this.#pendingLines(call, width));
     const body = [...text, ...calls].slice(-STREAM_LINES);
     if (body.length === 0) return [];
-    return [truncateToWidth(dim(this.#shown(this.#place.label(owner))), width), ...body];
+    return [...wrapTextWithAnsi(dim(this.#shown(this.#place.label(owner))), width), ...body];
   }
 }

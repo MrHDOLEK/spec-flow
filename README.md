@@ -237,7 +237,7 @@ spec-run board sync && spec-run board show
    First, the analyst can ask up to 10 discovery questions per spec. A discovery question has no options, so you type
    your words at once.
 5. Follow the run from a second terminal with `spec-run watch AG-9` or `spec-run status AG-9`. In the run's own
-   terminal, type `status`, `help` or `tell [<actor>] <words>`.
+   terminal, type a command after `/`, such as `/status`, or ask the owner desk in plain words.
 6. If the run suspends, it exits with code 3 and names the stop. Do what the stop asks, then:
 
    ```bash
@@ -365,11 +365,19 @@ For zsh, put `fpath=(~/.zfunc $fpath)` into `~/.zshrc` before the line that runs
 
 ### The run's terminal
 
-While a run works, the owner types into its terminal:
+While a run works, the owner types into its terminal. A line that starts with `/` runs a command, and `/` opens a
+menu of the commands:
 
-- `status` shows the actor, the step, each live process and a row per actor and slice.
-- `help` lists the words.
-- `tell [<actor>] <words>` writes `owner told: <words>` into the actor's note, then a callback hands the words over.
+- `/status` shows the actor, the step, each live process and a row per actor and slice.
+- `/help` lists the commands.
+- `/tell [<actor>] <words>` writes `owner told: <words>` into the actor's note, then a callback hands the words over.
+
+A line that is just `status` or just `help` runs that command without `/`. Any other line goes to the owner desk:
+
+- The desk is a model. It answers under `◆ desk`, or it passes your whole line to one agent.
+- The settings block `desk` names its runner, account, model and turn limit.
+- With `desk.on: false`, or when the desk does not open, a plain line goes whole to the one actor at work.
+- Esc with only the desk at work stops the desk's answer.
 
 In a terminal, the run shows its work inline, the way Claude Code does. The text of each actor streams in as Markdown,
 and each tool call is one row with its result under it. A live region at the bottom holds one block per working actor,

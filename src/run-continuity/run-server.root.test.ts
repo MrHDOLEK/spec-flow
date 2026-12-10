@@ -696,7 +696,7 @@ describe('attach', () => {
     expect(second.some((event) => event.kind === 'line' && event.line.endsWith('refused: a run for ZZ-1 exists'))).toBe(true);
     expect(() => new RunClient({ url: 'http://192.0.2.1:4112', token: TOKEN, specId: 'ZZ-1', paths: SERVER_PATHS })).toThrow('192.0.2.1 is not local');
     prompts?.idleLine('help');
-    await until(() => shown.some((event) => event.kind === 'line' && event.line.startsWith('tell [<actor>] <words>')));
+    await until(() => shown.some((event) => event.kind === 'line' && event.line.startsWith('/tell [<actor>] <words>')));
     if (opened?.kind === 'prompt') prompts?.answer(opened.prompt.id, { kind: 'question', answers: [{ id: 'Q1', key: 'A', words: '' }] });
     await until(async () => (await h.records.get('ZZ-1')?.clarify('analyst'))?.includes('**Answer:** A. "one"') === true);
     await until(() => shown.some((event) => event.kind === 'prompt-closed'));

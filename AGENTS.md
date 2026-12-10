@@ -190,13 +190,16 @@ parts hold it:
 - `deskTools` in `src/processes/spec-flow/api/desk-tools.ts` holds the operations of the desk. `desk-texts.ts` in the
   spec flow's `values` names them and holds the system prompt of the desk.
 - The port `DeskParts` in `src/processes/spec-flow/io/desk-parts.port.ts` opens the runner and the profile of the desk.
-  `RunWiring.desk` and `LocalWiring.desk` pass it to the run.
+  `RunWiring.desk` and `LocalWiring.desk` pass it to the run. They take the operations of `deskTools`, and the desk
+  launch serves them.
 - `desk-launch.ts` and `desk-launch-run.ts` in `src/command-line/start-up` answer the port from the configuration block
   `desk`. `desk-settings.ts` in the spec flow's `values` defines the block.
 - `StderrRoute` in `src/command-line/start-up/stderr-route.ts` turns each other stderr write into a `log:` line while
   a view is open. `RunPrinters` in `run-printers.ts` gives it the printer of the run.
 - `screenLines` in `src/command-line/views/screen-lines.ts` wraps the lines of a command with no view on a TTY.
 - `CommandMenu` and `HintLine` in the bridge `terminal-view` show the `/` menu and the hint line.
+- `SHOWN_KINDS` in the spec flow's `values` names the text that the view shows for a kind of progress line, such as
+  `told, waiting:`. The command line passes it to the view option `shownKinds`.
 - The engine's `HumanChannel` sends the view event kinds `done`, `pane-opened` and `side-turn` through `showDone`,
   `showPaneOpened` and `showSideTurn`. Each kind is a stored name.
 

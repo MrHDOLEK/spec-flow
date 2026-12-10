@@ -2156,6 +2156,64 @@
         "secondModel"
       ],
       "additionalProperties": false
+    },
+    "desk": {
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean",
+          "description": "false turns the desk off: a plain line then goes whole to the one working actor"
+        },
+        "runner": {
+          "type": "string",
+          "enum": [
+            "claude-code",
+            "mastra-agent"
+          ],
+          "description": "the runner of each desk turn"
+        },
+        "account": {
+          "type": "string",
+          "minLength": 1,
+          "description": "the account home that the desk runs under"
+        },
+        "model": {
+          "description": "the model of the desk",
+          "type": "string",
+          "minLength": 1
+        },
+        "effort": {
+          "description": "the effort of each desk turn",
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        "stallMinutes": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "the minutes a desk turn may go without a tool call before it stalls and ends"
+        },
+        "turnsPerRun": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "the most desk turns in one process: each start or resume counts from 0"
+        }
+      },
+      "required": [
+        "on",
+        "runner",
+        "account",
+        "stallMinutes",
+        "turnsPerRun"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -2175,7 +2233,8 @@
     "environment",
     "rules",
     "actors",
-    "research"
+    "research",
+    "desk"
   ],
   "additionalProperties": false
 }

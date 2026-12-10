@@ -3,7 +3,7 @@ import { SecretRedactor } from '#lib/secret-redaction';
 import { rmSync } from 'node:fs';
 import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
-import { HELP_LINES, OWNER_TOLD, OWNER_TOLD_DELIVERED, toldHash } from '#processes/spec-flow/values';
+import { HELP_LINES, OWNER_TOLD, OWNER_TOLD_DELIVERED, toldHash, unknownCommandText } from '#processes/spec-flow/values';
 import { checkWords, type ShownQuestion, type ToldWords } from '#engine/values';
 import { fakeFlowRecord, type FakeFlowRecord } from './flow-record.fixture.ts';
 import { askOwner, NoteInbox, ownerCommand, PromptQueue, type RunPlace } from '#processes/spec-flow/operators';
@@ -214,16 +214,16 @@ describe('words reader', () => {
     expect(await ownerCommand('tell developer join later', one.run)).toEqual(['told developer, waiting for its next tool call']);
     expect(one.told).toEqual(['researcher: add zz-told', 'developer: join later']);
     expect(await ownerCommand('', one.run)).toEqual([]);
-    expect(await ownerCommand('stop now', one.run)).toEqual(['unknown word: stop. Type help.']);
-    expect(await ownerCommand('tell', one.run)).toEqual(['tell needs words: tell [<actor>] <words>']);
-    expect(await ownerCommand('tell analyst', one.run)).toEqual(['tell needs words: tell [<actor>] <words>']);
+    expect(await ownerCommand('stop now', one.run)).toEqual([unknownCommandText('stop')]);
+    expect(await ownerCommand('tell', one.run)).toEqual(['/tell needs words: /tell [<actor>] <words>']);
+    expect(await ownerCommand('tell analyst', one.run)).toEqual(['/tell needs words: /tell [<actor>] <words>']);
     expect(one.told).toEqual(['researcher: add zz-told', 'developer: join later']);
   });
 
   it('words: tell to a finished actor is refused, and to one still to come waits for its start', async () => {
     const run = place(['researcher'], undefined, ['analyst']);
     expect(await ownerCommand('tell analyst look again', run.run)).toEqual([
-      'analyst is finished. tell goes to an actor at work or still to come.',
+      'analyst is finished. /tell goes to an actor at work or still to come.',
     ]);
     expect(await ownerCommand('tell developer start from G54', run.run)).toEqual(['told developer, waiting for its next tool call']);
     expect(run.told).toEqual(['developer: start from G54']);
@@ -231,10 +231,10 @@ describe('words reader', () => {
 
   it('words: tell with several actors at work, or none, asks for the name', async () => {
     const two = place(['S7', 'S8']);
-    expect(await ownerCommand('tell go on', two.run)).toEqual(['name the actor: tell <actor> <words>, one of S7, S8']);
+    expect(await ownerCommand('tell go on', two.run)).toEqual(['name the actor: /tell <actor> <words>, one of S7, S8']);
     expect(await ownerCommand('tell S8 go on', two.run)).toEqual(['told S8, waiting for its next tool call']);
     const none = place([]);
-    expect(await ownerCommand('tell go on', none.run)).toEqual(['name the actor: tell <actor> <words>, one of analyst, researcher, developer, S7, S8']);
+    expect(await ownerCommand('tell go on', none.run)).toEqual(['name the actor: /tell <actor> <words>, one of analyst, researcher, developer, S7, S8']);
     const refusal = checkWords('a \\n b');
     const message = refusal.kind === 'refused' ? refusal.message : 'checkWords passed the escape pair';
     const refusing = place(['researcher']);

@@ -50,6 +50,18 @@ export class ViewChannel implements HumanChannel {
     if (!this.#closed) this.#opened().showState?.(state);
   }
 
+  showDone(agentKey: string): void {
+    this.show({ kind: 'done', agentKey });
+  }
+
+  showPaneOpened(agentKey: string): void {
+    this.show({ kind: 'pane-opened', agentKey });
+  }
+
+  showSideTurn(busy: boolean): void {
+    this.show({ kind: 'side-turn', busy });
+  }
+
   async words(asker: string, signal: AbortSignal): Promise<string> {
     const answer = await this.#ask((id) => ({ id, subject: this.#subject, agentKey: asker, kind: 'words' }), signal);
     if (answer.kind !== 'words') throw new Error(`no words for ${asker}`);

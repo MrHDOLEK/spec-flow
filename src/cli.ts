@@ -19,7 +19,7 @@ import {
 } from '#lib/command-help';
 import { nearestName } from '#lib/similar-names';
 import { allCommands, type CliCommand, type CliDeps, COMMAND_GROUPS, commandNamed, TOOL_NAME, UsageError } from '#command-line/commands';
-import { EXIT } from '#command-line/views';
+import { EXIT, printsWhole, screenLines } from '#command-line/views';
 import type { Mastra } from '@mastra/core';
 import type { ClaimObjects, ProcessWiring } from '#command-line/start-up';
 import type { CollectorExporter, SpanMeter } from '#bridges/trace-export';
@@ -44,6 +44,14 @@ export type Screens = { out: Screen; err: Screen };
 
 function processScreens(env: CliDeps['env']): Screens {
   return { out: screenOf(process.stdout, env), err: screenOf(process.stderr, env) };
+}
+
+type TextStream = { isTTY?: boolean | undefined; columns?: number | undefined; write(text: string): boolean };
+
+const SCREEN_ROW_END = '\n';
+
+function screenFitted(stream: TextStream, env: CliDeps['env'], wraps: boolean): (line: string) => string {
+  return (line) => (wraps && stream.isTTY === true ? screenLines(line, screenOf(stream, env).width).join(SCREEN_ROW_END) : line);
 }
 
 function versionLines(): string[] {
@@ -146,14 +154,20 @@ type ProcessDeps = { deps: CliDeps; shutdown(): Promise<void>; hangingUp(): bool
 
 const RUN_VIEW_COMMANDS: ReadonlySet<string | undefined> = new Set(['new', 'start', 'resume']);
 
-async function processDeps(command: string | undefined): Promise<ProcessDeps> {
-  const { processFlowParts, processHangupWiring, repositoryPath, runTerminal, StaleLines, wiringAdapters } = await import('#command-line/start-up');
+async function processDeps(argv: readonly string[]): Promise<ProcessDeps> {
+  const { processFlowParts, processHangupWiring, repositoryPath, RunPrinters, runTerminal, StaleLines, StderrRoute, VIEW_STAGE, wiringAdapters } = await import('#command-line/start-up');
+  const { DESK_KEY, ownerCommandTable, SHOWN_KINDS } = await import('#processes/spec-flow/api');
+  const [command] = argv;
+  const printed = screenFitted(process.stdout, process.env, !printsWhole(argv));
+  const route = new StderrRoute(process.stderr, screenFitted(process.stderr, process.env, true));
+  const printers = new RunPrinters();
+  const warn = (line: string) => route.own(line);
   const { SecretRedactor } = await import('#lib/secret-redaction');
   const { SpanMeter } = await import('#bridges/trace-export');
   const { SPEC_TRACE_KEY } = await import('#processes/spec-flow/values');
   const { processObjects } = await import('#command-line/start-up');
   const objects = processObjects();
-  const stale = new StaleLines();
+  const stale = new StaleLines(warn);
   const redactor = new SecretRedactor();
   const meter = new SpanMeter(SPEC_TRACE_KEY);
   const adapters = await wiringAdapters();
@@ -162,11 +176,20 @@ async function processDeps(command: string | undefined): Promise<ProcessDeps> {
   let mastra: Mastra | undefined;
   let collector: CollectorExporter | undefined;
   const hangup = await processHangupWiring(
-    { objects, parts: flow, stale, redactor, meter: meter.record, adapters, ...(viewed ? { terminal: await runTerminal(redactor) } : {}) },
+    {
+      objects,
+      parts: flow,
+      stale,
+      redactor,
+      meter: meter.record,
+      adapters,
+      printers,
+      ...(viewed ? { terminal: await runTerminal(redactor, { commands: ownerCommandTable, replyKey: DESK_KEY, shownKinds: SHOWN_KINDS, route, logged: (line) => printers.loggedInEach(VIEW_STAGE, line) }) } : {}),
+    },
     { mastra: () => mastra, collector: () => collector, exit: (code) => process.exit(code) },
   );
   const { wiring } = hangup;
-  const print = (line: string) => process.stdout.write(`${line}\n`);
+  const print = (line: string) => process.stdout.write(`${printed(line)}\n`);
   const deps: CliDeps = {
     store: () => wiring().store,
     claims: () => wiring().claims,
@@ -174,11 +197,12 @@ async function processDeps(command: string | undefined): Promise<ProcessDeps> {
     env: process.env,
     cwd: process.cwd(),
     print,
-    warn: (line) => process.stderr.write(`${line}\n`),
+    warn,
+    route,
     redactor,
     serveSession: async () => {
       const { serveAgentTools } = await import('#command-line/start-up');
-      return serveAgentTools({ objects, warn: (line) => process.stderr.write(`${line}\n`) });
+      return serveAgentTools({ objects, warn });
     },
     installMachine: (options) => installedMachine(options, print, objects),
     runProcess: async (name, subject) => {
@@ -189,7 +213,7 @@ async function processDeps(command: string | undefined): Promise<ProcessDeps> {
       const { checkInstalledCli } = await import('#adapters/coding-agent');
       const verdict = await checkInstalledCli(wiring().claudePath);
       if (verdict.kind === 'refused') return { status: 'refused', message: verdict.message };
-      if (verdict.kind === 'warning') process.stderr.write(`${verdict.message}\n`);
+      if (verdict.kind === 'warning') warn(verdict.message);
       const { workflowResult, useHost } = await import('#bridges/workflow-host');
       const { localRunHost } = await import('#command-line/start-up');
       useHost(async () => localRunHost(wiring()));
@@ -254,7 +278,7 @@ export async function endProcess(code: number, end: ProcessEnd): Promise<void> {
 }
 
 if (calledDirectly()) {
-  const { deps, shutdown, hangingUp } = await processDeps(process.argv[2]);
+  const { deps, shutdown, hangingUp } = await processDeps(process.argv.slice(2));
   const code = await main(process.argv.slice(2), deps);
   await endProcess(code, { hangingUp, shutdown, exit: (exitCode) => process.exit(exitCode) });
 }

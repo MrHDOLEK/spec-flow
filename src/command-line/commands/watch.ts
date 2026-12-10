@@ -1,7 +1,8 @@
 import { parsedArguments } from '#lib/command-help';
 import type { ExecutionViewFactory } from '#engine/api';
-import { fullExecutionView, homeOf, lineExecutionView, progressLogFile } from '../start-up/index.ts';
+import { fullExecutionView, homeOf, lineExecutionView, progressLogFile, VIEW_STAGE } from '../start-up/index.ts';
 import { SecretRedactor } from '#lib/secret-redaction';
+import { SHOWN_KINDS } from '#processes/spec-flow/api';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
 
@@ -11,6 +12,9 @@ export const RUN_CHECK_MS = 2000;
 const READS_WITH_NO_ROW = 3;
 const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 const NO_PROMPTS = { answer: () => {}, idleLine: () => {} };
+const LOGGED_KIND = 'log: ';
+
+type WatchView = (specId: string) => Promise<ExecutionViewFactory>;
 
 const spec: CliCommandSpec = {
   name: 'watch',
@@ -61,7 +65,7 @@ export async function watchProgress(
   args: string[],
   signal: AbortSignal,
   pollMs: number,
-  view?: ExecutionViewFactory,
+  view?: WatchView,
   runCheckMs = pollMs,
 ): Promise<number> {
   const parsed = parsedArguments(spec, args);
@@ -70,10 +74,15 @@ export async function watchProgress(
   const untilEnd = parsed.flag('until-end') === true;
   const { followProgress, lineOrigin, ProgressRows, progressLogPath } = await progressLogFile();
   const ended = new AbortController();
-  const shown = (view ?? (await lineExecutionView(deps.print)))(NO_PROMPTS);
+  const shown = (await (view ?? (() => lineExecutionView(deps.print)))(id))(NO_PROMPTS);
   const rows = new ProgressRows();
   let open = true;
+  const routed = (line: string) => {
+    const origin = lineOrigin(line);
+    return origin?.agentKey === VIEW_STAGE && origin.what.startsWith(LOGGED_KIND);
+  };
   const take = (line: string, print: boolean) => {
+    if (routed(line)) return;
     for (const event of rows.take(line, id)) {
       if (event.kind === 'row') open = true;
       if (event.kind === 'row-ended') open = false;
@@ -105,7 +114,10 @@ export const command: CliCommand = {
     const stop = new AbortController();
     const listener = () => stop.abort();
     for (const signal of STOP_SIGNALS) process.once(signal, listener);
-    const view = process.stdout.isTTY ? await fullExecutionView({ promptLine: false, redactor: new SecretRedactor() }) : await lineExecutionView(deps.print);
+    const route = deps.route;
+    const home = homeOf(deps.env);
+    const view: WatchView = (specId) =>
+      process.stdout.isTTY ? fullExecutionView({ promptLine: false, redactor: new SecretRedactor(), shownKinds: SHOWN_KINDS, route: route && { route, home, specId } }) : lineExecutionView(deps.print);
     try {
       return await watchProgress(deps, args, stop.signal, WATCH_POLL_MS, view, RUN_CHECK_MS);
     } finally {

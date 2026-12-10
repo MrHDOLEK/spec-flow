@@ -12,6 +12,7 @@ function recordingPlace(working: readonly string[], dialog: Dialog = { takesEsca
   return {
     done,
     hangUp: () => done.push('hang up'),
+    menuOpen: () => false,
     switchMode: () => done.push('switch mode'),
     escapeDialog: () => {
       if (dialog.takesEscape) done.push('dialog escape');

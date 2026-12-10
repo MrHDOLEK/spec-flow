@@ -1,67 +1,16 @@
 import { PassThrough } from 'node:stream';
-import { type ProgramStatus, stripTerminalSequences, type Terminal } from '@earendil-works/pi-tui';
 import { describe, expect, it } from 'vitest';
 import { LineChannel, lineView, ViewChannel } from './index.ts';
 import { contextWhat } from '#engine/values';
 import { lineOrigin, progressLine, showProgress } from '#adapters/progress-log-file';
 import { SecretRedactor } from '#lib/secret-redaction';
 import { statusText } from './status-line.ts';
+import { DOWN, ENTER, ESCAPE, ScreenStandIn, SHIFT_TAB, shows } from './screen-stand-in.fixture.ts';
 import { terminalView } from './terminal-view.ts';
 
 const CONTROL = new RegExp(`[${String.fromCharCode(0)}-${String.fromCharCode(8)}${String.fromCharCode(0x0b)}-${String.fromCharCode(0x1f)}${String.fromCharCode(0x7f)}]`);
-const DOWN = '\u001b[B';
-const ENTER = '\r';
-const ESCAPE = '\u001b';
-const SHIFT_TAB = '\u001b[Z';
 const CLEAR_SCROLLBACK = '\u001b[3J';
 const ALTERNATE_SCREEN = '\u001b[?1049h';
-
-class ScreenStandIn implements Terminal {
-  written = '';
-  readonly statuses: ProgramStatus[] = [];
-  #input: (data: string) => void = () => {};
-  readonly columns = 120;
-  readonly rows = 30;
-  readonly kittyProtocolActive = false;
-
-  start(onInput: (data: string) => void): void {
-    this.#input = onInput;
-  }
-  stop(): void {}
-  drainInput(): Promise<void> {
-    return Promise.resolve();
-  }
-  write(data: string): void {
-    this.written += data;
-  }
-  moveBy(): void {}
-  hideCursor(): void {}
-  showCursor(): void {}
-  clearLine(): void {}
-  clearFromCursor(): void {}
-  clearScreen(): void {}
-  setTitle(): void {}
-  setProgress(): void {}
-  setProgramStatus(status: ProgramStatus): void {
-    this.statuses.push(status);
-  }
-
-  type(data: string): void {
-    for (const key of data.length > 1 && !data.startsWith('\u001b') ? [...data] : [data]) this.#input(key);
-  }
-
-  text(): string {
-    return stripTerminalSequences(this.written);
-  }
-}
-
-async function shows(screen: ScreenStandIn, text: string): Promise<void> {
-  const deadline = Date.now() + 2000;
-  while (!screen.text().includes(text)) {
-    if (Date.now() > deadline) expect(screen.text().slice(-2000)).toContain(text);
-    await new Promise((next) => setTimeout(next, 5));
-  }
-}
 
 const AT = new Date(2026, 11, 6, 9, 0, 0);
 
@@ -76,8 +25,8 @@ describe('view', () => {
     progress(progressLine({ at: AT, specId: 'ZZ-4', actor: 'developer', slice: 'S12', step: 'slice', what: 'started: session s-2' }), 'ZZ-4');
     progress(progressLine({ at: AT, specId: 'ZZ-4', actor: 'developer', slice: 'S12', step: 'slice', what: contextWhat({ usedTokens: 120_000, limitTokens: 500_000 }) }), 'ZZ-4');
     progress(progressLine({ at: AT, specId: 'ZZ-4', actor: 'analyst', step: 'work', what: 'ended: cost $0.42' }), 'ZZ-4');
-    await shows(screen, 'ZZ-4 · developer/S12 slice 120k/500k idle 12s');
-    await shows(screen, 'analyst work: ended: cost $0.42');
+    await shows(screen, '● developer/S12 slice 120k/500k idle 12s · ZZ-4 · 0s');
+    await shows(screen, '09:00 analyst ended · $0.42');
     expect(screen.written).not.toContain(ALTERNATE_SCREEN);
 
     const stop = new AbortController();
@@ -91,7 +40,8 @@ describe('view', () => {
       recommended: 'A',
     };
     const chosen = terminal.choose(question, stop.signal, 'architect');
-    await shows(screen, 'architect asks Q1: Which store?');
+    await shows(screen, '? architect asks');
+    await shows(screen, 'Q1: Which store?');
     await shows(screen, 'one file beside the run store');
     await shows(screen, 'columns, fast for the metrics');
     expect(screen.text().indexOf('A: libSQL (recommended)')).toBeLessThan(screen.text().indexOf('B: DuckDB'));
@@ -107,7 +57,7 @@ describe('view', () => {
 
     const permission = { tool: 'Bash', inputText: 'git push', inputHash: 'h1', title: 'Push the branch?' };
     const allowed = terminal.allowOrDeny(permission, 5, stop.signal);
-    await shows(screen, 'allow or deny, within 5 minutes');
+    await shows(screen, '? permission to use Bash · within 5 minutes');
     screen.type(ENTER);
     expect(await allowed).toBe('allow');
     await shows(screen, 'Bash → allow');
@@ -116,8 +66,18 @@ describe('view', () => {
     screen.type('status');
     screen.type(ENTER);
     expect(ownerLines).toEqual(['status']);
-    await shows(screen, '> status');
+    await shows(screen, '› status');
     terminal.close();
+  });
+
+  it('view: the view calls opened when it starts and closed when it closes', () => {
+    const calls: string[] = [];
+    const view = terminalView({ lineOrigin, terminal: new ScreenStandIn(), promptLine: false, redactor: new SecretRedactor(), opened: () => calls.push('opened'), closed: () => calls.push('closed') })({ answer: () => {}, idleLine: () => {} });
+    const atStart = [...calls];
+
+    view.close();
+
+    expect({ atStart, calls }).toEqual({ atStart: ['opened'], calls: ['opened', 'closed'] });
   });
 
   it('view: a terminal that is not a TTY gets the lines only', () => {
@@ -197,7 +157,7 @@ describe('view', () => {
     terminal.showMode('ask');
     const progress = showProgress(terminal);
     progress(progressLine({ at: AT, specId: 'ZZ-4', actor: 'analyst', step: 'work', what: 'started: session s-1' }), 'ZZ-4');
-    await shows(screen, 'ZZ-4 · mode ask · analyst work');
+    await shows(screen, '● analyst work idle 0s · ZZ-4 · mode ask');
     await shows(screen, 'Esc interrupts, Shift+Tab mode');
     screen.type(ESCAPE);
     expect(interrupted).toEqual(['analyst']);
@@ -205,7 +165,7 @@ describe('view', () => {
     screen.type(SHIFT_TAB);
     expect(switched).toBe(1);
     terminal.showMode('auto');
-    await shows(screen, 'ZZ-4 · mode auto · analyst work');
+    await shows(screen, '● analyst work idle 0s · ZZ-4 · mode auto');
 
     progress(progressLine({ at: AT, specId: 'ZZ-4', actor: 'developer', slice: 'S1', step: 'slice', what: 'started: session s-2' }), 'ZZ-4');
     screen.type(ESCAPE);
@@ -258,7 +218,8 @@ describe('view', () => {
       recommended: 'A',
     };
     const chosen = terminal.choose(question, new AbortController().signal, 'architect');
-    await shows(screen, 'architect asks Q1: Który magazyn?');
+    await shows(screen, '? architect asks');
+    await shows(screen, 'Q1: Który magazyn?');
     await shows(screen, 'A: jeden plik (recommended)');
     await shows(screen, 'obok magazynu przebiegu');
     expect(screen.text()).not.toContain('Which store');
@@ -275,7 +236,8 @@ describe('view', () => {
     const screen = new ScreenStandIn();
     const terminal = new ViewChannel({ subject: 'ZZ-4', view: terminalView({ lineOrigin, terminal: screen, promptLine: false, redactor: new SecretRedactor() }) });
     const chosen = terminal.choose({ id: 'D1', text: '### D1 — Who reads the report?', options: [] }, new AbortController().signal, 'analyst');
-    await shows(screen, 'analyst asks D1: ### D1 — Who reads the report?');
+    await shows(screen, '? analyst asks');
+    await shows(screen, 'D1: ### D1 — Who reads the report?');
     await shows(screen, 'Your words:');
     expect(screen.text()).not.toContain('other: type your words');
     screen.type(ENTER);
@@ -309,7 +271,7 @@ describe('view', () => {
     const answered: string[] = [];
     const view = terminalView({ lineOrigin, terminal: screen, promptLine: false, redactor: new SecretRedactor() })({ answer: (id) => answered.push(id), idleLine: () => {} });
     view.show({ kind: 'prompt', prompt: { id: 'p1', subject: 'ZZ-4', agentKey: 'developer', kind: 'permission', permission: { tool: 'Bash', inputText: 'ls', inputHash: 'h', title: '' }, minutes: 5 } });
-    await shows(screen, 'allow or deny, within 5 minutes');
+    await shows(screen, '? developer asks to use Bash · within 5 minutes');
     screen.type(ENTER);
     expect(answered).toEqual(['p1']);
     await new Promise((next) => setTimeout(next, 50));
@@ -324,7 +286,7 @@ describe('view', () => {
       { agentKey: 'analyst', stage: 'analyst', step: 'work', usedTokens: 1_500, limitTokens: 160_000, costUsd: 0.42 },
       { agentKey: 'S1', stage: 'developer', lane: 'S1', step: 'slice', lastEventAt: AT },
     ];
-    expect(statusText({ subjectId: 'ZZ-4', rows, elapsedMs: 65_000, now: AT.getTime() + 12_000 })).toBe('ZZ-4 · analyst work 2k/160k $0.42 · developer/S1 slice idle 12s · 1m 5s');
+    expect(statusText({ subjectId: 'ZZ-4', rows, elapsedMs: 65_000, now: AT.getTime() + 12_000 })).toBe('● analyst work 2k/160k $0.42 · ● developer/S1 slice idle 12s · ZZ-4 · 1m 5s');
     expect(statusText({ subjectId: undefined, rows: [], elapsedMs: 0, now: 0 })).toBe('0s');
   });
 
@@ -346,7 +308,7 @@ describe('view', () => {
     const screen = new ScreenStandIn();
     const view = new ViewChannel({ view: terminalView({ lineOrigin, terminal: screen, promptLine: false, redactor: new SecretRedactor() }) });
     const allowed = view.allowOrDeny(permission, 5, new AbortController().signal);
-    await shows(screen, 'allow or deny, within 5 minutes');
+    await shows(screen, 'within 5 minutes');
     screen.type(ENTER);
     expect(await allowed).toBe('allow');
     view.close();

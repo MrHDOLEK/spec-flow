@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { stripTerminalSequences } from '@earendil-works/pi-tui';
 import { afterEach, describe, expect, it } from 'vitest';
 import { sdkExpectedCliVersion } from '#adapters/coding-agent';
 import { progressLine, progressLogPath } from '#adapters/progress-log-file';
@@ -104,6 +105,6 @@ describe('cli on a terminal', () => {
     expect(count(watch, ALT_SCREEN_ON)).toBe(0);
     expect(count(watch, VIEW_FRAME_ON)).toBeGreaterThanOrEqual(1);
     expect(watch.indexOf(VIEW_FRAME_OFF)).toBeGreaterThan(watch.indexOf(VIEW_FRAME_ON));
-    expect(watch).toContain('analyst work: started: session s-1');
+    expect(stripTerminalSequences(watch)).toContain('09:00 analyst started');
   }, 120_000);
 });

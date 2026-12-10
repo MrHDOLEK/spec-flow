@@ -17,6 +17,10 @@ import { turnRunners } from './turn-runners.ts';
 import type { LocalOpenedRun, LocalWiring } from './local-run-wiring.ts';
 import { type WiringAdapters, wiringAdapters } from './wiring-adapters.ts';
 import { homeOf } from './home-folder.ts';
+import { RunPrinters } from './run-printers.ts';
+import { deskParts } from './desk-launch.ts';
+import { type ViewTexts, viewTexts } from './execution-views.ts';
+import type { StderrRoute } from './stderr-route.ts';
 
 type RunConfiguration = import('#adapters/settings-files').RunConfiguration;
 type SecretSource = import('#adapters/secret-store').SecretSource;
@@ -101,9 +105,18 @@ export type WiringOptions = {
   hangupExit?: HangupExit;
   hangupDecided?: HangupDecided;
   adapters?: WiringAdapters;
+  printers?: RunPrinters;
 };
 
-export type ProcessWiring = LocalWiring & { store: RunStore; stores: DatabaseExecutionStores; storeUrl: string; secretNames: string[]; configuration: RunConfiguration; terminal: HumanChannel };
+export type ProcessWiring = LocalWiring & {
+  store: RunStore;
+  stores: DatabaseExecutionStores;
+  storeUrl: string;
+  secretNames: string[];
+  configuration: RunConfiguration;
+  terminal: HumanChannel;
+  printers: RunPrinters;
+};
 
 function contextLimitPlace(configuration: RunConfiguration, stateFolder: string, { contextWindowsFile }: Pick<WiringAdapters, 'contextWindowsFile'>): ContextLimitPlace {
   const windows = new contextWindowsFile.FileModelWindows(contextWindowsFile.contextWindowsPath(stateFolder));
@@ -117,10 +130,17 @@ function contextLimitPlace(configuration: RunConfiguration, stateFolder: string,
 
 const STATE_SIGN_APP = 'spec-run';
 
-export async function runTerminal(redactor: SecretRedactor): Promise<HumanChannel> {
+export type RunViewParts = ViewTexts & { readonly route?: StderrRoute | undefined; readonly logged?: ((line: string) => void) | undefined };
+
+export async function runTerminal(redactor: SecretRedactor, parts: RunViewParts = {}): Promise<HumanChannel> {
   const { terminalLineChannel, terminalView, ViewChannel } = await import('#bridges/terminal-view');
   const { lineOrigin } = await import('#adapters/progress-log-file');
-  return process.stdin.isTTY && process.stdout.isTTY ? new ViewChannel({ view: terminalView({ promptLine: true, redactor, lineOrigin, app: STATE_SIGN_APP }) }) : terminalLineChannel(redactor);
+  if (!(process.stdin.isTTY && process.stdout.isTTY)) return terminalLineChannel(redactor);
+  const shown: { channel?: HumanChannel } = {};
+  const { route, logged } = parts;
+  const routed = route === undefined || logged === undefined ? {} : route.routedView({ logged, show: (line) => shown.channel?.print?.(line) });
+  shown.channel = new ViewChannel({ view: terminalView({ promptLine: true, redactor, lineOrigin, app: STATE_SIGN_APP, ...viewTexts(parts), ...routed }) });
+  return shown.channel;
 }
 
 function shownProgress(terminal: HumanChannel, rows: ProgressRows, print: ((line: string) => void) | undefined, adapters: Pick<WiringAdapters, 'terminalView' | 'progressLogFile'>): (line: string, specId: string) => void {
@@ -159,8 +179,18 @@ function wiredProcess(options: WiringOptions, adapters: WiringAdapters): Process
   const processes = new codingAgent.ActorProcesses();
   const policy = runLaunchPolicy({ configuration, env, home, repository }, adapters);
   const files = new specFiles.DiskRepositoryFiles();
+  const printers = options.printers ?? new RunPrinters();
+  const claudePath = env.SPEC_RUN_CLAUDE_PATH ?? codingAgent.installedCliPath(home);
+  const accounts = agentAccounts.claudeAccounts(configuration.accounts, { home, defaultHome: policy.claudeHome });
+  const mastraAgent = {
+    stateFolder: state,
+    browserProfile: agentBrowser.browserProfilesRoot(home),
+    dockerHost: configuration.docker.host,
+    ...(configuration.secrets.checkModelInput ? { checkModelInput: true } : {}),
+  };
   return {
     configuration,
+    printers,
     store: executionStoreOf(specFlow, stores),
     stores,
     storeUrl: places.storeUrl,
@@ -171,7 +201,7 @@ function wiredProcess(options: WiringOptions, adapters: WiringAdapters): Process
     processes,
     launchLog: new codingAgent.LaunchLog(join(state, 'launch.log'), redactor),
     env: { ...env },
-    claudePath: env.SPEC_RUN_CLAUDE_PATH ?? codingAgent.installedCliPath(home),
+    claudePath,
     actorServer: parts.actorServer,
     permissionMinutes: configuration.limits.permissionMinutes,
     stallMinutes: configuration.limits.stallMinutes,
@@ -182,7 +212,7 @@ function wiredProcess(options: WiringOptions, adapters: WiringAdapters): Process
     languages: configuration.language,
     permissions: configuration.permissions,
     progress: (specId) => {
-      const printer = new progressLogFile.ProgressPrinter({ logPath: progressLogFile.progressLogPath(home, specId), print: (line) => print(line, specId), redactor });
+      const printer = printers.kept(specId, new progressLogFile.ProgressPrinter({ logPath: progressLogFile.progressLogPath(home, specId), print: (line) => print(line, specId), redactor }));
       return viewShown ? unheld(printer) : printer;
     },
     rows,
@@ -190,13 +220,8 @@ function wiredProcess(options: WiringOptions, adapters: WiringAdapters): Process
     meter: options.meter,
     waitFor: configuration.auto.waitFor,
     checkModelInput: configuration.secrets.checkModelInput,
-    accounts: agentAccounts.claudeAccounts(configuration.accounts, { home, defaultHome: policy.claudeHome }),
-    mastraAgent: {
-      stateFolder: state,
-      browserProfile: agentBrowser.browserProfilesRoot(home),
-      dockerHost: configuration.docker.host,
-      ...(configuration.secrets.checkModelInput ? { checkModelInput: true } : {}),
-    },
+    accounts,
+    mastraAgent,
     hosts: (warn) => terminalPanels.terminalHosts(env, { warn }),
     sshAgents: new keyAgent.ActorSshAgents({ stateFolder: state }),
     specParts: (specId) => ({ terminal, processes, sshAgents: new keyAgent.ActorSshAgents({ stateFolder: state, specId }) }),
@@ -204,6 +229,10 @@ function wiredProcess(options: WiringOptions, adapters: WiringAdapters): Process
     policy,
     redactor,
     loadKeyedParts: () => specFlowKeyedParts(redactor),
+    desk: (control, operations) =>
+      configuration.desk.on
+        ? deskParts({ specId: control.specId, operations, configuration, policy, env, cwd, claudePath, stateFolder: state, accounts, mastraAgent, printers, redactor, adapters })
+        : undefined,
     today: systemTextClock.today,
     record: (specId) => parts.record(specId),
     runners: turnRunners(adapters),
