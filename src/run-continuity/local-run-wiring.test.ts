@@ -111,6 +111,11 @@ async function startWorkflow(inputData: { specId: string; kind?: 'start' | 'resu
   return run.start({ inputData: { kind: 'start', ...inputData } });
 }
 
+function refusalOf(result: Awaited<ReturnType<typeof startWorkflow>>): string {
+  const ended = result.status === 'success' ? (result.result as { status?: string; message?: string }) : undefined;
+  return ended?.status === 'refused' ? (ended.message ?? '') : result.status;
+}
+
 describe('workflow', () => {
   it('run: the workflow specRun has one step per actor and runs a spec to the post-mortem', async () => {
     const record = fakeFlowRecord('ZZ-1');
@@ -183,7 +188,7 @@ describe('workflow', () => {
     expect((await store.latest('ZZ-6'))?.notesBackend).toBe('folder');
     wired.notesBackend = 'obsidian';
     const refused = await startWorkflow({ specId: 'ZZ-6', kind: 'resume' });
-    expect(refused.status === 'failed' ? String(refused.error?.message ?? refused.error) : '').toBe(
+    expect(refusalOf(refused)).toBe(
       'ZZ-6: the run was suspended on the folder notes backend, and notes.backend is now obsidian. Set it back with spec-run config set notes.backend folder',
     );
     wired.notesBackend = 'folder';
@@ -207,7 +212,7 @@ describe('workflow', () => {
     expect(await store.latest('ZZ-7')).toMatchObject({ notesFolder: '/notes/Manager', vaultName: 'Manager' });
     const refusal = async () => {
       const refused = await startWorkflow({ specId: 'ZZ-7', kind: 'resume' });
-      return refused.status === 'failed' ? String(refused.error?.message ?? refused.error) : refused.status;
+      return refusalOf(refused);
     };
     wired.notesFolder = '/notes/Other';
     expect(await refusal()).toBe(
@@ -230,8 +235,7 @@ describe('workflow', () => {
     try {
       await import('node:fs').then(({ writeFileSync }) => writeFileSync(join(folder, 'locks', 'ZZ-1.lock', 'pid'), String(holder.pid)));
       const result = await startWorkflow({ specId: 'ZZ-1' });
-      expect(result.status).toBe('failed');
-      expect(result.status === 'failed' ? String(result.error?.message ?? result.error) : '').toContain('a run for ZZ-1 exists');
+      expect(refusalOf(result)).toContain('a run for ZZ-1 exists');
     } finally {
       holder.kill();
     }
@@ -267,8 +271,7 @@ describe('workflow', () => {
     const record = fakeFlowRecord('ZZ-3', { mode: 'session' });
     wiring(record, memoryRunStore());
     const result = await startWorkflow({ specId: 'ZZ-3' });
-    expect(result.status).toBe('failed');
-    expect(result.status === 'failed' ? String(result.error?.message ?? result.error) : '').toContain(SESSION_FLOW);
+    expect(refusalOf(result)).toContain(SESSION_FLOW);
     expect(record.cards).toEqual([]);
   });
 
@@ -279,7 +282,7 @@ describe('workflow', () => {
 
     const result = await startWorkflow({ specId: 'ZZ-3' });
 
-    const message = result.status === 'failed' ? String(result.error?.message ?? result.error) : '';
+    const message = refusalOf(result);
     expect([message, record.cards, existsSync(join(folder, 'locks', 'ZZ-3.lock'))]).toEqual(['ZZ-3: agents answer only off the default branch: main is the default branch', [], false]);
   });
 

@@ -20,7 +20,7 @@ export type StartAnswer = { kind: 'refused' | 'gone'; message: string } | { kind
 
 export type StartedRun = { runId: string; answer: Promise<StartAnswer> };
 
-type RunResult = { status?: string; reason?: string; stop?: string; detail?: string };
+type RunResult = { status?: string; reason?: string; stop?: string; detail?: string; message?: string };
 
 type StartBody = { status?: string; result?: RunResult; error?: { message?: string } | string };
 
@@ -34,6 +34,7 @@ async function startAnswer(response: Response): Promise<StartAnswer> {
   const error = typeof body?.error === 'string' ? body.error : body?.error?.message;
   if (!response.ok) return { kind: 'refused', message: `the server refused the start: ${response.status} ${error ?? ''}`.trim() };
   if (body?.status === 'failed') return { kind: 'refused', message: error ?? 'the run failed' };
+  if (body?.result?.status === 'refused') return { kind: 'refused', message: body.result.message ?? 'the run was refused' };
   const reason = endReason(body?.result);
   return { kind: 'ended', status: body?.result?.status ?? body?.status ?? 'unknown', ...(reason === undefined ? {} : { reason }) };
 }

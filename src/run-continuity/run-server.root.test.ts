@@ -424,8 +424,8 @@ describe('run server', () => {
     const refusedResume = await startSpec(h, 'ZZ-1', 'resume');
     const again = await refusedStart.result;
     const resumed = await refusedResume.result;
-    expect([again.status, again.error?.message]).toEqual(['failed', 'a run for ZZ-1 exists']);
-    expect([resumed.status, resumed.error?.message]).toEqual(['failed', 'a run for ZZ-1 exists']);
+    expect(again.result).toEqual({ status: 'refused', message: 'a run for ZZ-1 exists' });
+    expect(resumed.result).toEqual({ status: 'refused', message: 'a run for ZZ-1 exists' });
     for (const refused of [refusedStart, refusedResume]) await h.call(`${WORKFLOW}/runs/${refused.runId}/cancel`, { method: 'POST', body: {} });
     expect([readFileSync(join(lock, 'pid'), 'utf8'), readFileSync(join(lock, 'owner'), 'utf8')]).toEqual(held);
     expect(alive(sleepers.get('ZZ-1') ?? 0)).toBe(true);
@@ -443,7 +443,7 @@ describe('run server', () => {
 
     const told = (await (await h.call('/spec-run/runs/ZZ-1/lines', { method: 'POST', body: { line: 'still there' } })).json()) as { reply: string };
     const health = await (await h.call('/health', { token: '' })).json();
-    expect([refused.result.error?.message, health, told.reply === NONE_OPEN, alive(sleepers.get('ZZ-1') ?? 0)]).toEqual(['a run for ZZ-1 exists', { status: 'ok', runs: 1 }, false, true]);
+    expect([refused.result.result?.message, health, told.reply === NONE_OPEN, alive(sleepers.get('ZZ-1') ?? 0)]).toEqual(['a run for ZZ-1 exists', { status: 'ok', runs: 1 }, false, true]);
   });
 
   it('serve: a second start-async of one workflow run id while the first runs gets 409', async () => {
@@ -527,14 +527,14 @@ describe('run server', () => {
     await until(() => works === 1);
     expect((await h.call(`${WORKFLOW}/runs/${first.runId}/cancel`, { method: 'POST', body: {} })).status).toBe(200);
     const early = await (await startSpec(h, 'ZZ-1', 'resume')).result;
-    expect([early.status, early.error?.message]).toEqual(['failed', 'a run for ZZ-1 exists']);
+    expect(early.result).toEqual({ status: 'refused', message: 'a run for ZZ-1 exists' });
     await until(() => !existsSync(lock));
     await startSpec(h, 'ZZ-1', 'resume');
     await until(() => resumed.length === 1);
     await first.result;
     await new Promise((resolve) => setTimeout(resolve, 300));
     const third = await (await startSpec(h, 'ZZ-1', 'resume')).result;
-    expect([third.status, third.error?.message]).toEqual(['failed', 'a run for ZZ-1 exists']);
+    expect(third.result).toEqual({ status: 'refused', message: 'a run for ZZ-1 exists' });
     expect([existsSync(lock), alive(resumed[0] ?? 0)]).toEqual([true, true]);
     expect(h.launched).toEqual(['ZZ-1 analyst/work', 'ZZ-1 analyst/work']);
     expect(await noteLog(h, 'ZZ-1')).toEqual(['opened', 'work started 1', 'run interrupted: cancel', 'work started 2']);
