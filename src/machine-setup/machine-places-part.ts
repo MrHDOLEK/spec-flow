@@ -106,7 +106,8 @@ function checkedPlaces(context: MachineContext): PartState {
 
 function answered(context: MachineContext, proposal: Proposal): PlaceValue | undefined {
   if (proposal.value !== undefined) return proposal.value;
-  return context.ask?.(`${proposal.key}: ${proposal.open}`, proposal.searched);
+  const typed = context.ask?.(`${proposal.key}: ${proposal.open}`, proposal.searched);
+  return typed === undefined ? undefined : expanded(context, typed);
 }
 
 function writtenPlaces(context: MachineContext, found: PartState): PartState {

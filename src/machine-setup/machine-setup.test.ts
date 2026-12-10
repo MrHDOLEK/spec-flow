@@ -397,6 +397,23 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     }
   });
 
+  it('machine setup: the install parts read a machine place under ~ as the run does', () => {
+    const box = machine(['claude']);
+    const claude = join(box.home, '.local', 'bin', 'claude');
+    mkdirSync(dirname(claude), { recursive: true });
+    executable(claude, `#!/bin/sh\necho '${sdkExpectedCliVersion()} (Claude Code)'\n`);
+    mkdirSync(join(box.home, '.config', 'spec-run'), { recursive: true });
+    writeFileSync(join(box.home, '.config', 'spec-run', 'config.yaml'), 'secrets:\n  source: file\nmachine:\n  claudeHome: ~/.claude-work\n  claudeProgram: ~/.local/bin/claude\n');
+    delete box.context.env.SPEC_RUN_CLAUDE_HOME;
+
+    installMachine(box.context, { check: false });
+
+    expect({ claude: lineOf(box.lines, 'claude'), mcp: lineOf(box.lines, 'mcp') }).toEqual({
+      claude: `claude: ${claude} ${sdkExpectedCliVersion()}, the version the agent SDK expects`,
+      mcp: `mcp: spec-run registered in ${join(box.home, '.claude-work')}`,
+    });
+  });
+
   it('machine setup: the managed settings come from machine.managedSettings, and SPEC_RUN_MANAGED_SETTINGS adds paths', () => {
     const box = machine([]);
     const [listed, added] = [join(box.home, 'listed', 'managed-settings.json'), join(box.home, 'added', 'managed-settings.json')];
@@ -556,6 +573,17 @@ describe('machine places: a staged WSL home with the Linux Obsidian', () => {
       complete: false,
       open: [`machine places: machine.claudeProgram: found none of ${join(silent.home, '.local', 'bin', 'claude')}; run spec-run config set machine.claudeProgram <path>`],
     });
+  });
+
+  it('writes a typed answer under ~ as an absolute path', () => {
+    const asking = placesBox('wsl', ['~/chosen/claude']);
+    stagedLinuxHome(asking.home);
+    rmSync(join(asking.home, '.local', 'bin', 'claude'));
+
+    installMachine(asking.context, { check: false });
+
+    const written = parse(readFileSync(join(asking.home, '.config', 'spec-run', 'config.yaml'), 'utf8')) as { machine: { claudeProgram: string } };
+    expect(written.machine.claudeProgram).toBe(join(asking.home, 'chosen', 'claude'));
   });
 });
 

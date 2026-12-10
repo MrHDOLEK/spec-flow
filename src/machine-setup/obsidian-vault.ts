@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { homePlace, notesFolderOf } from '#adapters/settings-files';
+import { notesFolderOf } from '#adapters/settings-files';
 import { lastLine, type MachineContext, onPath, runTool, toolProject } from './machine-context.ts';
 import { machineSettings, missingPlace, userConfiguration } from './machine-reports.ts';
 import { done, type PartState, type SetupPart, wanting } from './setup-part.ts';
@@ -34,7 +34,7 @@ function vaultPlace(context: MachineContext, notes: Notes, obsidianSettings: str
   return {
     folder: notesFolderOf(notes, context.home),
     files,
-    registry: join(homePlace(obsidianSettings, context.home), OBSIDIAN_REGISTRY_FILE),
+    registry: join(obsidianSettings, OBSIDIAN_REGISTRY_FILE),
     plugins: jsonOf<VaultPlugin[]>(join(files, 'plugins.json'), []),
   };
 }

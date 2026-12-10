@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { compareCliVersion, parseCliVersion, sdkExpectedCliVersion } from '#adapters/coding-agent';
-import { loadConfiguration, machinePlacesRefusal } from '#adapters/settings-files';
+import { loadConfiguration, machinePlacesRefusal, placedMachine } from '#adapters/settings-files';
 import { configureFilePath } from '#adapters/secret-store';
 import { xdgFolders } from '#lib/xdg-folders';
 import { type MachineContext, onPath, runTool, toolProject } from './machine-context.ts';
@@ -24,7 +24,8 @@ export const nodePart: SetupPart = {
 type Machine = NonNullable<ReturnType<typeof userConfiguration>['machine']>;
 
 export function machineSettings(context: MachineContext): Machine {
-  return loadConfiguration({ home: context.home, cwd: '/', env: context.env }, { withoutRepository: true }).configuration.machine ?? {};
+  const { machine } = loadConfiguration({ home: context.home, cwd: '/', env: context.env }, { withoutRepository: true }).configuration;
+  return placedMachine(machine, context.home);
 }
 
 export function missingPlace(key: keyof Machine): PartState {
