@@ -1,7 +1,7 @@
 ---
 id: SF-7
 title: Owner desk, slash menu and quiet view
-step: developer
+step: qa
 status: doing
 mode: subagents
 auto: true
@@ -10,7 +10,7 @@ repo: spec-flow-SF-8
 vault: Tickets/SF-7-owner-desk-slash-menu-and-quiet-view
 created: 2026-12-10
 updated: 2026-12-10
-tags: [spec/SF-7, step/developer, branch/SF-8, status/doing]
+tags: [spec/SF-7, step/qa, branch/SF-8, status/doing]
 ---
 <!-- spec-card -->
 <!-- markdownlint-disable-file MD013 MD025 -->
@@ -82,3 +82,4 @@ Rows 3 to 13 and 18 run the product in a pseudo-terminal with the stand-in CLI, 
 - 2026-12-10 07:26 — architect done: Q1 b built in, three critics settled, 17 tasks over 3 slices, 18 gate rows, ADR_0011
 - 2026-12-10 10:33 — owner: SF-7 continues on the SF-8 branch with SF-8; SF-7's gate rows run there in the shared qa
 - 2026-12-10 10:47 — SF-7 has no dedicated worktree now, so its close removes no worktree. SF-8's close removes `spec-flow-SF-8`. Every command names the ID, such as `/spec SF-7`. The session removes the old `spec-flow-SF-7` worktree by hand
+- 2026-12-10 10:53 — developer done: 2493757, tasks 1-16 built over 3 rounds, verification exit 0 at 0d8bd90 (2421 tests); gate rows run in the shared qa on SF-8, task 17 after rows 16 and 17

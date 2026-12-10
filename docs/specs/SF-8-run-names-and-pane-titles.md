@@ -1,7 +1,7 @@
 ---
 id: SF-8
 title: Run names and pane titles
-step: developer
+step: qa
 status: doing
 mode: subagents
 worktree: dedicated
@@ -11,7 +11,7 @@ repo: spec-flow-SF-8
 vault: Tickets/SF-8-run-names-and-pane-titles
 created: 2026-12-10
 updated: 2026-12-10
-tags: [spec/SF-8, step/developer, branch/SF-8, status/doing]
+tags: [spec/SF-8, step/qa, branch/SF-8, status/doing]
 ---
 <!-- spec-card -->
 <!-- markdownlint-disable-file MD013 MD025 -->
@@ -181,3 +181,4 @@ Each line of the summary's `## What` against the table:
 - 2026-12-10 01:01 — researcher done: no earlier Herdr pane name, REX_SESSION likely set, one herdr-app ls per run kept
 - 2026-12-10 01:29 — architect done: 3 slices, 14 tasks, 13 gate rows, A1 to A7 assumed, no own ADR
 - 2026-12-10 10:47 — owner: SF-7 continues on the SF-8 branch with SF-8. SF-7's gate rows run here in the shared qa. Every command names the ID, such as `/spec SF-8`
+- 2026-12-10 10:54 — developer done: 2493757, tasks 1-13 built over 6 rounds, verification exit 0 at 0d8bd90 (2421 tests); row 5 before 4a, task 14 after the gate rows
