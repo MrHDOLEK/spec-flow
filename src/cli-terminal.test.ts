@@ -124,6 +124,10 @@ function afterLastView(shown: string): string {
   return shown.slice(Math.max(0, shown.lastIndexOf(VIEW_FRAME_OFF)));
 }
 
+function lastView(shown: string): string {
+  return shown.slice(Math.max(0, shown.lastIndexOf(VIEW_FRAME_ON)));
+}
+
 function count(shown: string, part: string): number {
   return shown.split(part).length - 1;
 }
@@ -144,6 +148,8 @@ const UNKNOWN_KEY = 'aSettingThatNoPartOfTheConfigurationSchemaKnows';
 const HOOK_ASKS_ONE_LINE = ['# Specs', '', '## Project hook', '', '- **ID prefix:** ZZ', '- **Contract regeneration:** <ask the owner: the command that regenerates anything generated, or none>'].join('\n');
 
 const FILLED = 'project hook filled';
+
+const PIPELINE_BOARD = ['---', '', 'kanban-plugin: basic', '', '---', '', ...['Backlog', 'Analyst', 'Researcher', 'Architect', 'Developer', 'QA', 'Done'].flatMap((column) => [`## ${column}`, '']), '%% kanban:settings', '{"kanban-plugin":"basic"}', '%%', ''].join('\n');
 
 const TERMINAL_SEQUENCE = new RegExp(`${'\u001b'}(?:\\[[0-9;?<>=]*[ -/]*[@-~]|\\][^${'\u0007'}]*${'\u0007'})`, 'g');
 
@@ -233,6 +239,20 @@ describe('cli on a terminal', () => {
     ]);
 
     expect({ shown: plainText(shown).includes(FILLED), outside: plainText(outsideViewFrames(shown)).includes(FILLED) }).toEqual({ shown: true, outside: false });
+  }, 120_000);
+
+  it('hook round on a terminal: new --no-start closes the run view at its end and leaves the spec lines on the screen', async () => {
+    const place = scratchHome();
+    writeFileSync(join(place.repo, 'docs', 'specs', 'README.md'), `${HOOK_ASKS_ONE_LINE}\n`);
+    mkdirSync(join(dirname(place.home), 'notes', 'Boards'), { recursive: true });
+    writeFileSync(join(dirname(place.home), 'notes', 'Boards', 'Pipeline.md'), PIPELINE_BOARD);
+
+    const shown = await answeredOnTerminal(place, ['new', '--no-start', 'Print the date'], [
+      ['Stop and write nothing', '\r'],
+      ['Enter keeps', '\r'],
+    ]);
+
+    expect(plainText(lastView(shown))).toContain('next: spec-run start');
   }, 120_000);
 
   it('screen lines: on a terminal, completion and a --json call print and warn each line whole', async () => {
