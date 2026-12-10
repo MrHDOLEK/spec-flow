@@ -33,8 +33,9 @@ claude                                             # log in once
 
 4. Restart Obsidian, and check *Community plugins*: *REST and MCP server* is on. Its server listens on
    `127.0.0.1:27124`.
-5. Optional, for a vault that syncs (iCloud, Syncthing, Obsidian Sync): `export SPEC_VAULT_DIR=<the vault's folder on
-   disk>`. A synced vault sometimes reads as nothing. With this set, the run's reads fall back to the file on disk.
+5. Check that `spec-run install --check` prints `machine places: <system>, every place set`. The install writes the
+   vault's folder into `notes.folder`, from Obsidian's list of vaults. A synced vault sometimes reads as nothing. The
+   run's reads then fall back to the file under `notes.folder`.
 
 ## 3. The run, its secrets and its accounts
 

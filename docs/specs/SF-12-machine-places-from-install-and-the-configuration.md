@@ -57,7 +57,7 @@ Each task names its decision. Its proof runs with the hook's single-test command
 - [x] 11. `missingSkills`: a launch refuses a skill that no folder holds, in one line that names `spec-run install` · DP7 · proved by `launch plan: a skill that no folder holds refuses`
 - [x] 12. If `XDG_STATE_HOME` is absolute, `bin/spec-run` writes its nvm marker under it. With no nvm and no `brew`, it prints one line with nvm's install page and exits 1 · Q4, DP10 · proved by `bash bin/launcher.test.sh`
 - [x] 13. The scene of `resumes the owner copies` and `vault-scene.fixture.ts` set `notes.folder` to the folder of the held rows · Must not of the resume · proved by `resumes the owner copies`
-- [ ] 14. The docs: README *Set it up once*, `skill/INSTALL.md:36` (no `SPEC_VAULT_DIR` step), and the owner's WSL machine as a gate place in `docs/specs/README.md` · Q3 · proved by `vale AGENTS.md README.md` and `markdownlint-cli2`
+- [x] 14. The docs: README *Set it up once*, `skill/INSTALL.md:36` (no `SPEC_VAULT_DIR` step), and the owner's WSL machine as a gate place in `docs/specs/README.md` · Q3 · proved by `vale AGENTS.md README.md` and `markdownlint-cli2`
 
 `$S` is the scratchpad of the session. Each row on this Mac uses its own folder under `$S`, so rows can run at the same time. No row uses a port.
 

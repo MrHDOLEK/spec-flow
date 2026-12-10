@@ -46,7 +46,8 @@ The repository is one Node project:
 
 | Part                                                     | Needed for                                    | Comes from                                                                    |
 | -------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------- |
-| macOS with Homebrew                                      | the install of a missing nvm                  | <https://brew.sh>                                                             |
+| macOS, Linux or WSL                                      | the run                                       | `config/machine-places.yaml` lists the places of each system                  |
+| nvm, or Homebrew                                         | the install of Node                           | <https://github.com/nvm-sh/nvm#installing-and-updating>, or <https://brew.sh> |
 | Claude Code, logged in                                   | every profile with `runner: claude-code`      | `curl -fsSL https://claude.ai/install.sh \| bash`, then `claude` and `/login` |
 | Node 26.12.1 through nvm                                 | the run                                       | `spec-run install`                                                            |
 | APM (Agent Package Manager) on `PATH`                    | the skills, rules and MCP servers of actors   | the APM install of the machine                                                |
@@ -72,26 +73,29 @@ After each `git pull`, run `spec-run install` again. It installs the packages of
 a changed `apm.yml`.
 
 The launcher does the Node part first. It finds nvm in `$NVM_DIR` or in Homebrew's folder. If nvm is missing, it runs
-`brew install nvm` and writes a marker in `~/.local/state/spec-run/`. Then it installs the Node version of `.nvmrc` and
-runs `bin/install-packages`. If the marker shows that the install put nvm there, `spec-run install --uninstall-nvm`
+`brew install nvm` and writes a marker in the state folder, `$XDG_STATE_HOME/spec-run/` or `~/.local/state/spec-run/`.
+With no nvm and no `brew`, it prints one line with nvm's install page and exits 1. Then it installs the Node version of
+`.nvmrc` and runs `bin/install-packages`. If the marker shows that the install put nvm there, `spec-run install --uninstall-nvm`
 removes it. Inside an actor, `install` refuses everything but `--check`.
 
 Then the install prints one line per part, `<part>: <state>`. A part that is not ready says what to do.
 
-| Part               | `install` does                                                                                 | `--check` reports                                                 |
-| ------------------ | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `node`             | the launcher installs it                                                                       | the version, against `.nvmrc`                                     |
-| `claude`           | nothing                                                                                        | the CLI, and whether the agent SDK accepts its version            |
-| `configuration`    | writes `~/.config/spec-run/config.yaml`: the source `1password` with `op` on `PATH`, or `file` | the file, and whether it is valid                                 |
-| `secrets`          | nothing                                                                                        | `op` on `PATH`, or `configure.env` with mode 600                  |
-| `notes`            | sets up the Obsidian vault, its folders and its plugins                                        | the backend, and what the vault lacks                             |
-| `apm`              | `apm install --root ~/.local/share/spec-run/apm --target claude`                               | the install of the actors' skills                                 |
-| `launcher`         | links `~/.local/bin/spec-run`                                                                  | the link                                                          |
-| `mcp`              | `claude mcp add --scope user spec-run -- ~/.local/bin/spec-run mcp`                            | the registration                                                  |
-| `herdr template`   | copies `~/.config/herdr-core/templates/spec-run.md`                                            | the template                                                      |
-| `codex skill`      | copies `skill` to `~/.agents/skills/spec-flow`                                                 | the copy                                                          |
-| `managed settings` | nothing                                                                                        | an admin tier of Claude Code, which drops the run's managed rules |
-| `terminal hosts`   | nothing                                                                                        | `rex` and `hc` on `PATH`                                          |
+| Part               | `install` does                                                                                  | `--check` reports                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `node`             | the launcher installs it                                                                        | the version, against `.nvmrc`                                                                  |
+| `configuration`    | writes `~/.config/spec-run/config.yaml`: the source `1password` with `op` on `PATH`, or `file`  | the file, and whether it is valid                                                              |
+| `machine places`   | writes each missing place into the user file, as [The machine places](#the-machine-places) says | each missing place and its proposal                                                            |
+| `claude`           | nothing                                                                                         | the CLI at `machine.claudeProgram`, and whether the agent SDK accepts its version              |
+| `secrets`          | nothing                                                                                         | `op` on `PATH`, or `configure.env` with mode 600                                               |
+| `notes`            | sets up the Obsidian vault, its folders and its plugins                                         | the backend, and what the vault lacks                                                          |
+| `apm`              | `apm install --only apm --root ~/.local/share/spec-run/apm --target claude`                     | the install of the actors' skills                                                              |
+| `spec-flow skill`  | copies `skill` to `~/.local/share/spec-run/apm/.claude/skills/spec-flow`                        | the copy                                                                                       |
+| `launcher`         | links `~/.local/bin/spec-run`                                                                   | the link                                                                                       |
+| `mcp`              | `claude mcp add --scope user spec-run -- ~/.local/bin/spec-run mcp`                             | the registration                                                                               |
+| `herdr template`   | copies `~/.config/herdr-core/templates/spec-run.md`                                             | the template                                                                                   |
+| `codex skill`      | copies `skill` to `~/.agents/skills/spec-flow`                                                  | the copy                                                                                       |
+| `managed settings` | nothing                                                                                         | an admin tier of Claude Code at `machine.managedSettings`, which drops the run's managed rules |
+| `terminal hosts`   | nothing                                                                                         | `rex` and `hc` on `PATH`                                                                       |
 
 After the parts, the install looks for leftover processes of dead runs. A run records each ssh-agent that it starts in
 `~/.local/state/spec-run/ssh-agents/`. An agent is a leftover when the run that started it has ended and no open or
@@ -100,23 +104,49 @@ for each one, stops nothing and exits 1. `install` stops each one and prints `le
 (<command>)`. If the run store does not load, the install prints `leftover check skipped: <reason>` and keeps its exit
 code.
 
-The part `notes` finds the vault through `SPEC_VAULT_DIR`, else through the iCloud folder of Obsidian. It makes the
-folders `Boards`, `Tickets` and `Knowledge`. It downloads the plugins Kanban and `cli-rest-mcp` at the versions in
-`config/obsidian-vault/plugins.json`, and blocks the commands `rename` and `move` of `cli-rest-mcp`. If Obsidian has
-not run yet, the part changes nothing and says so.
+The part `notes` takes the vault's folder from `notes.folder`, and Obsidian's list of vaults from
+`machine.obsidianSettings`. It makes the folders `Boards`, `Tickets` and `Knowledge`. It downloads the plugins Kanban
+and `cli-rest-mcp` at the versions in `config/obsidian-vault/plugins.json`, and blocks the commands `rename` and `move`
+of `cli-rest-mcp`. If Obsidian has not run yet, the part changes nothing and says so.
+
+### The machine places
+
+The run reads every place of another program from the configuration. No place of one system lives in the code. The
+run refuses before its first turn when a place is missing, in one line that names `spec-run install`.
+
+| Key                         | Holds                                                     |
+| --------------------------- | --------------------------------------------------------- |
+| `notes.folder`              | the vault's folder on disk                                |
+| `machine.claudeHome`        | the home of the `default` account                         |
+| `machine.claudeProgram`     | the Claude Code CLI that the run starts                   |
+| `machine.obsidianSettings`  | Obsidian's settings folder, which holds `obsidian.json`   |
+| `machine.managedSettings`   | the files of an admin tier of Claude Code                 |
+| `machine.secretFolders`     | the folders of the secret app, which no actor can read    |
+| `machine.programFolders`    | the program folders whose read-only commands ask no owner |
+
+The part `machine places` fills each missing key in this order:
+
+1. A set environment variable, such as `SPEC_VAULT_DIR`. The variables table in [Configure it](#configure-it) lists
+   them.
+2. The install table `config/machine-places.yaml`, for macOS, Linux or WSL. A list key takes every path of the table.
+3. For `notes.folder`, the vault in Obsidian's `obsidian.json` whose name is `notes.vault`.
+
+A key with one place that exists gets that place. A key with none, or with several, asks you in a terminal. Without a
+terminal, the install writes the sure keys, prints one line per open key and exits 1. Set an open key with
+`spec-run config set <key> <path>`. `install --check` names each missing key and its proposal, and changes nothing.
 
 ### Choose where the notes live
 
 The configuration is never in Obsidian. Obsidian is only one place for the notes.
 
-| `notes.backend`      | The notes live                                                                     | Needs                                                     |
-| -------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `obsidian` (default) | in the vault `notes.vault`, through the plugin `cli-rest-mcp` on `127.0.0.1:27124` | Obsidian open, the plugin on, the secret `SPEC_VAULT_KEY` |
-| `folder`             | as Markdown files under `notes.folder`, with a notes index for search              | an absolute path in `notes.folder`                        |
+| `notes.backend`      | The notes live                                                                     | Needs                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `obsidian` (default) | in the vault `notes.vault`, through the plugin `cli-rest-mcp` on `127.0.0.1:27124` | Obsidian open, the plugin on, the secret `SPEC_VAULT_KEY`, `notes.folder` |
+| `folder`             | as Markdown files under `notes.folder`, with a notes index for search              | an absolute path in `notes.folder`                                        |
 
 The session flow (`/spec` in Claude Code) writes through the Obsidian CLI only. A spec that a session drives needs
-Obsidian, whatever `notes.backend` says. If the vault syncs, set `SPEC_VAULT_DIR` to its folder on disk. A synced vault
-sometimes reads as empty, and the run then reads the file on disk.
+Obsidian, whatever `notes.backend` says. A synced vault sometimes reads as empty. The run then reads the file on disk
+under `notes.folder`.
 
 ### Store the secrets
 
@@ -163,7 +193,7 @@ Under `secrets.source: file`, write `NAME=value` lines into `~/.config/spec-run/
 
 ### Add Claude Code accounts
 
-Every profile names an account. The account `default` uses `SPEC_RUN_CLAUDE_HOME`, else `~/.claude`. To run an actor on
+Every profile names an account. The account `default` uses `machine.claudeHome`. To run an actor on
 another subscription, add an account and give it to the actor:
 
 ```bash
@@ -557,6 +587,9 @@ and exits within 30 seconds.
 | `~/.local/state/spec-run/locks/<ID>.lock`   | the claim of one spec                        |
 | `~/.cache/spec-flow/board-<vault>.lock`     | the board lock, shared with the session flow |
 
+`XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME` and `XDG_DATA_HOME` move these folders when they hold an absolute
+path. The run then uses `spec-run` or `spec-flow` under the moved folder.
+
 ### When it does not work
 
 | Symptom                                                  | Cause                                                        | Fix                                                                  |
@@ -589,7 +622,7 @@ The configuration has four layers, lowest first:
 1. The tool's defaults, `config/defaults.yaml`. It holds one full profile per actor.
 2. The user file, `~/.config/spec-run/config.yaml`. `spec-run install` writes a first one.
 3. A repository file, `.spec-run.yaml` at the repository root. It only narrows.
-4. Environment variables, for the three time limits and the two permission modes.
+4. Environment variables, for the three time limits, the two permission modes and the machine places.
 
 The merge rules:
 
@@ -600,7 +633,7 @@ The merge rules:
   `ask`, `sandbox.denyRead` and `sandbox.denyWrite`.
 - The repository file can lower `limits.*`, set `commits.body`, `commits.trailers` and `commits.noVerify` to `false`,
   and set `language.record`. It can lower `permissions.start` and `permissions.highest`, but never to `boundary`. Any
-  other key stops the run with this line:
+  other key, such as a `machine` key, stops the run with this line:
   `<file>:<line> <path>: repository files may only narrow`.
 - Only the user file and the environment can set `boundary`. `permissions.start` must not be above
   `permissions.highest`.
@@ -648,7 +681,8 @@ actors:
 | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `notes.backend`                                                            | `obsidian`. The other value is `folder`                                                  |
 | `notes.vault`                                                              | `Manager`                                                                                |
-| `notes.folder`                                                             | unset. The `folder` backend needs it                                                     |
+| `notes.folder`                                                             | unset. `spec-run install` writes it                                                      |
+| `machine.*`                                                                | unset. `spec-run install` writes each key                                                |
 | `secrets.source`                                                           | `1password`. The other value is `file`                                                   |
 | `secrets.checkModelInput`                                                  | `false`. A Mastra coding agent checks its model input always                             |
 | `limits.rounds`, `limits.critics`, `limits.reentries`                      | 5, 2, 3                                                                                  |
@@ -661,7 +695,7 @@ actors:
 | `rules.deny`                                                               | force pushes and `--no-verify` pushes                                                    |
 | `rules.ask`                                                                | `Bash(gh pr merge *)`                                                                    |
 | `rules.denyRead`                                                           | the secret folders, the state folder and `{notes}`                                       |
-| `accounts.<name>.home`                                                     | one account, `default`, in the default Claude Code home                                  |
+| `accounts.<name>.home`                                                     | one account, `default`, in `machine.claudeHome`                                          |
 | `docker.host`                                                              | unset, then `DOCKER_HOST`                                                                |
 | `auto.waitFor`                                                             | `scope`, `security`, `cost`, `irreversible`                                              |
 | `telemetry.otlp` (`endpoint`, `protocol`, `headerSecret`)                  | unset, so no collector                                                                   |
@@ -725,10 +759,11 @@ older `spec-run`, remove the top-level `sandbox` key and every `kind: host`, bec
 | `SPEC_RUN_STALL_MINUTES`, `SPEC_RUN_TASK_MINUTES`, `SPEC_RUN_PERMISSION_MINUTES` | the time limits of `limits.*`                                                    |
 | `SPEC_RUN_PERMISSIONS_START`, `SPEC_RUN_PERMISSIONS_HIGHEST`                     | `permissions.start` and `permissions.highest`                                    |
 | `SPEC_VAULT`                                                                     | the vault name in place of `notes.vault`                                         |
-| `SPEC_VAULT_DIR`                                                                 | the Obsidian vault's folder on disk, which `{notes}` names                       |
+| `SPEC_VAULT_DIR`                                                                 | `notes.folder`, the vault's folder on disk, which `{notes}` names                |
 | `SPEC_LOCK_DIR`                                                                  | the folder of the board lock and the note locks, by default `~/.cache/spec-flow` |
-| `SPEC_RUN_CLAUDE_HOME`                                                           | the home of the `default` account, by default `~/.claude`                        |
-| `SPEC_RUN_CLAUDE_PATH`                                                           | the Claude Code CLI the run starts                                               |
+| `SPEC_RUN_CLAUDE_HOME`                                                           | `machine.claudeHome`                                                             |
+| `SPEC_RUN_CLAUDE_PATH`                                                           | `machine.claudeProgram`                                                          |
+| `SPEC_RUN_MANAGED_SETTINGS`                                                      | `machine.managedSettings`, as paths joined by `:`                                |
 | `SPEC_RUN_REPOSITORY`                                                            | the checkout that holds the tool. The launcher sets it                           |
 | `SPEC_RUN_ACTOR`                                                                 | set by the run in each actor process                                             |
 
