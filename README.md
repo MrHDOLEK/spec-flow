@@ -131,11 +131,11 @@ The part `machine places` fills each missing key in this order:
    variable or point it at an existing path.
 2. The install table `config/machine-places.yaml`, for macOS, Linux or WSL. A list key takes every path of the table
    and every path of its set variable.
-   On WSL, `machine.secretFolders` also takes the 1Password data of the Windows app in `%LOCALAPPDATA%`. The install
-   finds that folder through `cmd.exe` and `wslpath`, each within 15 seconds. It takes `cmd.exe` from `PATH`, else
-   from `/mnt/c/Windows/System32/cmd.exe`. If a call fails or the folder does not exist, the key stays open, and every
-   run refuses until you set it. Its line prints the whole `config set` command, with the table paths and the pattern
-   of the Windows path.
+   1Password is optional, and no run needs a 1Password folder. `machine.secretFolders` takes the 1Password folders of
+   the table. On WSL, the key also takes the 1Password data of the Windows app in `%LOCALAPPDATA%`. The install looks
+   for that folder through `cmd.exe` and `wslpath`, each within 15 seconds. It takes `cmd.exe` from `PATH`, else from
+   `/mnt/c/Windows/System32/cmd.exe`. If a call fails or the folder does not exist, the key takes the other paths.
+   An empty list, `'[]'`, also lets a run start.
 3. For `notes.folder`, the vault in Obsidian's `obsidian.json` whose name is `notes.vault`.
 
 A key with one place that exists gets that place. A key with none, or with several, asks you in a terminal. Without a
