@@ -2,7 +2,7 @@
 id: SF-10
 title: Web access to every host
 step: done
-status: doing
+status: done
 mode: subagents
 worktree: dedicated
 auto: true
@@ -11,7 +11,7 @@ repo: spec-flow-SF-10
 vault: Tickets/SF-10-web-access-to-every-host
 created: 2026-12-10
 updated: 2026-12-10
-tags: [spec/SF-10, step/done, branch/SF-10, status/doing]
+tags: [spec/SF-10, step/done, branch/SF-10, status/done]
 ---
 <!-- spec-card -->
 <!-- markdownlint-disable-file MD013 MD025 -->
@@ -20,23 +20,16 @@ tags: [spec/SF-10, step/done, branch/SF-10, status/doing]
 
 ## Summary
 
-The entry `*` in an actor's `sandbox.domains` lets its `WebFetch` reach every public web host except the git hosts, so the owner no longer lists each site by hand.
-Under the sandbox kind `local`, the shell keeps its listed hosts and always denies the git hosts. Under `host`, the shell has no sandbox.
+An actor's `WebFetch` reached only the hosts in its `sandbox.domains`, so the owner listed each site by hand.
+The entry `*` now lets `WebFetch` read every public web host on a default port, except the git hosts. Under `local`, the shell keeps its list and always denies the git hosts.
+The launch refuses entries that open the shell to every host, and `spec-run access` names the reach of `*` by sandbox kind.
 
-## Plan
+## Shipped
 
-**Delivers:** none, the spec file is the plan · **Built by:** one implementer, one `opus` agent at `high` (D6) · **Extra file:** none · **ADR:** [ADR_0010](../ADR/ADR_0010.md) proposed
-**Mechanism:** Claude Code's PreToolUse hook judges each `WebFetch` through the call rule before the SDK's permission rules. Its sandbox proxy enforces `allowedDomains` and `deniedDomains` for sandboxed commands only, so the lone `git push` keeps its host. Under `host` no proxy runs (ADR_0006). No state is kept.
-
-- [x] 1. Move the public-name checks of `src/core/process-engine/rules/browser-hosts.ts:6-62` into a new `src/core/process-engine/rules/public-hosts.ts`. Export `publicHostListed(url, hosts)` through `rules/index.ts`. `browser-hosts.ts` imports it. — D1 · proved by `browser: the public web entry opens a public host on its default port and refuses a ported, local or private one`, unchanged.
-- [x] 2. `hostRefusal` (`call-decision.ts:163-172`) takes the host name once: `new URL(url).hostname`, which decodes and lowercases it, without its trailing dots. All three checks get that one name. A git host is refused first with `a git host: <host>` from spec-flow `values`, also when the list names it (D3 B, build round 1). Else a listed host keeps today's path, with `*` left out of the list. Else `publicHostListed` passes an `http:` or `https:` URL. Else today's text. `gitHost` (`git-hosts.ts:9-11`) also drops trailing dots, so `github.com.` in a list stops the start. — D1, D3, Q2, critique finding 1 · proved by `web hosts: the public web entry lets WebFetch reach a public name on its default port`, `web hosts: the public web entry refuses local, private and link-local hosts and other ports`, `web hosts: the public web entry refuses a git host with its own text` and `web hosts: a list without the public web entry keeps its matches`. Build round 1 added `web hosts: the public web entry matches no host name that holds a star`, `web hosts: a git host stays refused beside a broad entry and when the list names it`, `web hosts: a padded public web entry counts as the entry itself`, `web hosts: the public web entry opens http and https only` and `access: names no WebFetch reach for an actor on a runner without WebFetch`.
-- [x] 3. `plannedSandbox` drops `*` and adds `deniedDomains` from `gitHostDenies()` of `git-hosts.ts`. `PlannedSandbox` gets the field, and `sdkSandbox` copies it to `network.deniedDomains`. — D2 · proved by `sandbox: the public web entry stays out of the shell list, and the git hosts are denied in both forms` and `launch: a sandbox network ask for a host that only the public web entry covers is refused`.
-- [x] 4. `sandboxReachRefusal` refuses `WebFetch(domain:*)` in the profile's and the home's allow lists, and `*` in the home's `allowedDomains`, with one text from spec-flow `values`. — D4 · proved by `sandbox: a bare public web entry that opens the shell to every host stops the start` and `sandbox: the public web entry in domains passes the start, and beside a git host it stops it`.
-- [x] 5. For a profile whose `profile.sandbox.domains` hold `*`, `spec-run access` prints one more line. It reads the profile, not the plan, because the plan drops `*` (D2). Under `local` it is `WebFetch: every public web host except git hosts; the shell keeps its list`. Under `host` it is `WebFetch: every public web host except git hosts; the shell has no sandbox`. `AccessList` and `--json` carry the line. — RQ2 · proved by `access: names the WebFetch reach of the public web entry under local and under host`.
-- [x] 6. `.describe` on `domains` at `spec-flow-settings.ts:14` with the text of Done 6, then `npm run config-schema`. — Done 6 · proved by `config: schema.json is current`.
-- [x] 7. README (`:400-403`, `:636`) and AGENTS.md (*Research holds these rules*) say that an actor's `sandbox.domains` takes `*` for `WebFetch` only, and link ADR_0010. — Q1 · proved by `vale AGENTS.md README.md` in the verification command.
-
-Single test: `nix-shell --run "npm test -- -t '<name>'"`, from the worktree root. Each test row passes only with at least `1 passed` and `0 failed` in the output, because `-t` with no match can exit 0. Any other count is red. `$Q` is the session scratchpad. Each product row from G15 to G18 has its own scratch home, so these rows can run at the same time.
+- `ac518b4` feat: let * in sandbox.domains open WebFetch to every public host
+- `08cbc63` docs: record the SF-10 gate results
+- `WebFetch` with `*` on every actor whose `sandbox.domains` holds it, on the branch `SF-10`, pull request #11
+- CI: pipeline 48484303348 success, holds `08cbc63` · pushed by the session, 2026-12-10
 
 | #   | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                    | Where                                                                                                                                          | Command                                                                                                                                                                                                                                                                                                              | Result                                                                                            |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -61,22 +54,31 @@ Single test: `nix-shell --run "npm test -- -t '<name>'"`, from the worktree root
 | G19 | In a real run under `local`, five calls of the analyst give these results. `WebFetch` to `https://example.com/` passes. `curl -sI --max-time 10 https://example.com` and `curl -sI --max-time 10 https://github.com` exit non-zero, because the sandbox proxy refuses them. `curl -sI --max-time 10 https://context7.com` exits 0. A lone `git ls-remote https://github.com/octocat/Hello-World` prints refs | this Mac, **the owner starts it** (subscription run), in the scratch repository `~/Development/sf10-web-gate`. See *G19 steps*                 | `cd ~/Development/sf10-web-gate && ~/Development/spec-flow-SF-10/bin/spec-run new --brief brief.md "Web gate"`. Each `curl` call runs as `curl -sI --max-time 10 <url>; echo "curl exit $?"`, so the turn shows the exit code                                                                                        | ⏭ not run — "1 accept", owner, 2026-12-10. `## Open` names the run that holds it                  |
 | G20 | After the merge, each actor in the owner's configuration holds exactly `domains: ["*"]`                                                                                                                                                                                                                                                                                                                      | this Mac, **the owner starts it**, after the G19 rollback. See *G20 steps*                                                                     | `spec-run config show \| grep '^actors\.[^.]*\.sandbox\.domains: ' \| grep -cvx 'actors\.[^.]*\.sandbox\.domains: \["\*"\]'` prints `0`                                                                                                                                                                              | ⏭ not run — "1 accept", owner, 2026-12-10. The session runs it after the merge, as `## Open` says |
 
-**G19 steps.** The session runs steps 1, 2 and 5. The owner runs steps 3 and 4.
+## Decisions
 
-1. Copy `~/.config/spec-run/config.yaml` to `config.yaml.pre-SF-10-gate`.
-2. With `spec-run config set`, set for the analyst: `sandbox.kind` to `local`, `sandbox.domains` to `["*", <the analyst's current list>]`, and `allow` to its current list plus `Bash(curl -sI *)` and `Bash(git ls-remote *)`. The current lists come from `spec-run access analyst --json`. Make `~/Development/sf10-web-gate` with `git init`, one commit, and `brief.md` that asks the analyst for the five calls and their output.
-3. Start the run with the G19 command. Answer `allow` to the `WebFetch` question, because a host that `*` covers gives `ask` with no allow rule.
-4. Read the five results in the analyst's note, then stop the run.
-5. Roll back: `spec-run abandon <ID>`. Delete the ticket folder `Tickets/<ID>-web-gate` in the vault through the CLI. Remove the spec file, run `board_sync` in the scratch repository so the card goes, then remove `~/Development/sf10-web-gate`. Copy `config.yaml.pre-SF-10-gate` back to `config.yaml`. This rollback runs before G20.
+- Q1 Does `*` open the shell sandbox's network too? → no, `WebFetch` only; the shell drops `*` and always denies the git hosts · [ADR_0010](../ADR/ADR_0010.md)
+- Q2 Does `*` reach local and private hosts? → no, public names and addresses on default ports only · [ADR_0010](../ADR/ADR_0010.md)
+- RQ1 Does the launch refuse a bare `*` that opens the shell? → yes, `WebFetch(domain:*)` in either allow list and `*` in the home's `allowedDomains` · [ADR_0010](../ADR/ADR_0010.md)
+- RQ2 What does `spec-run access` say about the shell? → one `WebFetch:` line that names the shell's reach by kind · [ADR_0010](../ADR/ADR_0010.md)
+- D1 Where does `*` get its meaning? → a new engine rule `publicHostListed`; `domainListed` keeps its matches · [ADR_0010](../ADR/ADR_0010.md)
+- D2 Where does the shell list drop `*`? → in the plan, which also sets the twelve git-host `deniedDomains` · [ADR_0010](../ADR/ADR_0010.md)
+- D3 Which `WebFetch` calls does the git-host text refuse? → every git host, checked first, listed or not · [ADR_0010](../ADR/ADR_0010.md)
+- D4 What keeps an allow rule from widening the shell? → the launch refusal of RQ1 · [ADR_0010](../ADR/ADR_0010.md)
+- D5 What goes into the owner's file? → exactly `domains: ["*"]` for every actor, after the merge · [ADR_0010](../ADR/ADR_0010.md)
+- D6 Who builds? → one implementer with the balanced reviewer
+- The owner accepted every answer at the final review: "1 accept", 2026-12-10
 
-**G20 steps.** The session runs them after the merge.
+## Open
 
-1. Copy `~/.config/spec-run/config.yaml` to `config.yaml.pre-SF-10`.
-2. Take the actor names from the `actors.<name>.sandbox.domains` lines of `spec-run config show` at run time, because SF-7 can add a desk profile. The command lists every actor that `spec-run access` takes.
-3. For each actor, run `spec-run config set actors.<actor>.sandbox.domains '["*"]'`.
-4. Run the G20 command. It prints the count of actors whose `sandbox.domains` is not exactly `["*"]`.
+- G19, a real run with agents under `local`, did not run. → a later paid run by the owner, with the steps in the working notes
+- G20 runs after the merge: the session copies `config.yaml` to `config.yaml.pre-SF-10` and sets `domains: ["*"]` for every actor. → this spec's merge
+- A Teredo address in `2001::/32` passes `*`. → no spec yet
+- A narrow wildcard such as `*.com` in an allow rule still widens the shell. → no spec yet
+- Nothing checks the repository's own `.claude/settings.json` for `WebFetch(domain:*)`. → no spec yet
+- A public name that resolves to a private address passes, as for the browser. → no spec yet
+- The last copy of the `*` test sits in `spec-flow-settings.ts:38` and could move to engine `values`. → no spec yet
 
-Rollback: `cp ~/.config/spec-run/config.yaml.pre-SF-10 ~/.config/spec-run/config.yaml`.
+Working notes: `git show a80c9a2:docs/specs/SF-10-web-access-to-every-host.md` · vault `Tickets/SF-10-web-access-to-every-host/`
 
 ## Log
 
@@ -89,3 +91,4 @@ Rollback: `cp ~/.config/spec-run/config.yaml.pre-SF-10 ~/.config/spec-run/config
 - 2026-12-10 02:59 — gate started
 - 2026-12-10 03:07 — final review: waiting on the owner
 - 2026-12-10 07:08 — final review accepted: 1 accept
+- 2026-12-10 07:10 — closed
