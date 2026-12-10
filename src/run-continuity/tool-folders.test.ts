@@ -63,6 +63,23 @@ describe('tool folders follow the XDG variables', { timeout: PROCESS_TEST_MS }, 
       home: [],
     });
   });
+
+  it.each([
+    ['XDG_CONFIG_HOME', 'configuration'],
+    ['XDG_DATA_HOME', 'data'],
+  ])('the run refuses %s inside a worktree, so an actor cannot write the %s root', async (variable, root) => {
+    const place = movedPlace();
+    writeFileSync(join(place.cwd, '.git'), 'gitdir: /elsewhere/.git/worktrees/repo\n');
+    const inside = join(place.cwd, 'tool-root');
+    mkdirSync(join(inside, 'spec-run'), { recursive: true });
+    const env = { ...place.env, [variable]: inside };
+    writeFileSync(join(variable === 'XDG_CONFIG_HOME' ? inside : place.config, 'spec-run', 'config.yaml'), standInPlacesText(place.home, join(place.cwd, '..', 'notes')));
+
+    const wiring = processWiring({ objects: standInObjects(), redactor: new SecretRedactor(), home: place.home, env, cwd: place.cwd });
+
+    await expect(wiring).rejects.toThrow(`${variable} puts the ${root} root ${inside} inside the repository ${place.cwd}: point ${variable} outside every repository and worktree`);
+    expect(existsSync(join(place.state, 'spec-run'))).toBe(false);
+  });
 });
 
 describe('board lock: follows XDG_CACHE_HOME', () => {

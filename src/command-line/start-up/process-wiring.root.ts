@@ -180,6 +180,8 @@ function wiredProcess(options: WiringOptions, adapters: WiringAdapters, stored: 
   const { redactor } = options;
   const parts = options.parts ?? flowPartsOf(env, stale ? { stale, redactor } : { redactor }, adapters);
   const cwd = options.cwd ?? process.cwd();
+  const outsideRoot = settingsFiles.toolRootRefusal(env, home);
+  if (outsideRoot !== undefined) throw new Error(outsideRoot);
   const loaded = settingsFiles.loadConfiguration({ home, cwd, env });
   const { configuration } = loaded;
   const machine = settingsFiles.machinePlacesOf(configuration, home);

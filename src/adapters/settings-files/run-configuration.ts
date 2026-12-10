@@ -61,7 +61,7 @@ export function userFile(configurationRoot: string): string {
   return join(configurationRoot, 'spec-run', 'config.yaml');
 }
 
-function repositoryRoot(cwd: string): string | undefined {
+export function repositoryRoot(cwd: string): string | undefined {
   let folder = cwd;
   while (!existsSync(join(folder, '.git'))) {
     const parent = dirname(folder);

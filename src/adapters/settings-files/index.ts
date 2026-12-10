@@ -5,6 +5,7 @@ export { homePlace } from './home-place.ts';
 export { claudeHomeOf, MACHINE_KEYS, machinePlacesOf, machinePlacesRefusal, missingMachinePlaces, missingNotesFolderRefusal, placedMachine } from './machine-places.ts';
 export { REPOSITORY_FILE_NAME, actorProfile, agentProfile, environmentPlaces, environmentValues, loadConfiguration, placesForBackend, userFile } from './run-configuration.ts';
 export { SCHEMA_FILE, schemaText } from './schema-file.ts';
+export { toolRootRefusal } from './tool-root-place.ts';
 export { editUserFile, setUserValue } from './user-file-edit.ts';
 export { ConfigurationError } from './yaml-layer.ts';
 export { notesLintSettings } from './notes-lint-settings.ts';
