@@ -528,6 +528,8 @@ function placesBox(system: MachineContext['system'], answers: readonly string[] 
 }
 
 const SLEEP_AFTER_ANSWER = 'exec /bin/sleep 3\n';
+const SLOW_START_LIMIT_MS = 5_000;
+const HANG_PAST_SLOW_START = 'exec /bin/sleep 60\n';
 
 function linuxSecretFolders(home: string): string[] {
   return [join(home, '.config', '1Password'), join(home, 'snap', '1password', 'current', '.config', '1Password')];
@@ -639,10 +641,10 @@ describe('machine places: a staged WSL home with the Linux Obsidian', () => {
     expect(context.windowsCalls).toEqual({ fixedShell: '/mnt/c/Windows/System32/cmd.exe', limitMs: 15_000 });
   });
 
-  it('calls a hung cmd.exe once in one install', () => {
+  it('calls a hung cmd.exe once in one install', { timeout: PROCESS_TEST_MS }, () => {
     const box = placesBox('wsl', undefined);
-    windowsShell(join(stagedWslHome(box).stubs, 'cmd.exe'), box.log, SLEEP_AFTER_ANSWER);
-    box.context.windowsCalls.limitMs = 1_000;
+    windowsShell(join(stagedWslHome(box).stubs, 'cmd.exe'), box.log, HANG_PAST_SLOW_START);
+    box.context.windowsCalls.limitMs = SLOW_START_LIMIT_MS;
 
     installMachine(box.context, { check: false });
 
