@@ -38,12 +38,16 @@ export const command: CliCommand = {
     const [action, ...extra] = args;
     const known = BOARD_ACTIONS.find((name) => name === action);
     if (!known || extra.length > 0) throw new UsageError('board takes init, sync or show');
-    deps.print(await deps.flow.board(known));
-    if (known !== 'init') return EXIT.done;
+    if (known !== 'init') {
+      deps.print(await deps.flow.board(known));
+      return EXIT.done;
+    }
+    const terminal = (await deps.ownerTerminal()).present;
+    deps.print(await deps.flow.board(known, { hookNotice: !terminal }));
     const round = await deps.flow.projectHook();
-    if (round === undefined || !(await deps.ownerTerminal()).present) return EXIT.done;
-    const stopped = await hookFilled(deps, round);
-    if (stopped !== undefined) deps.warn(stopped);
+    if (round === undefined || !terminal) return EXIT.done;
+    const refused = await hookFilled(deps, round);
+    if (refused !== undefined) deps.warn(refused);
     return EXIT.done;
   },
 };

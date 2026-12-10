@@ -41,11 +41,22 @@ describe('repository tooling', () => {
       makeTargets: ['check'],
       npmScripts: { test: 'vitest run', generate: 'node gen.js' },
       pythonTools: ['ruff', 'pytest'],
-      uvLocked: true,
+      pythonManager: 'uv',
       commitHooks: ['.pre-commit-config.yaml'],
       workflows: ['.github/workflows/ci.yml'],
-      guardrails: ['CLAUDE.md', 'README.md'],
+      guardrails: ['CLAUDE.md'],
       folders: { plans: false, decisions: true },
     });
+  });
+
+  it.each<[string, Record<string, string>, Partial<ReturnType<typeof diskRepositoryTooling.facts>>]>([
+    ['lefthook and a hooks folder are commit hooks', { 'lefthook.yml': 'pre-commit: {}\n', '.githooks/pre-commit': '#!/bin/sh\n' }, { commitHooks: ['lefthook.yml', '.githooks'] }],
+    ['a Just recipe with a default parameter is a recipe', { Justfile: "set shell := ['bash', '-c']\nalias t := test\ntest filter='' *ARGS:\n    uv run pytest -k {{ filter }}\n" }, { justRecipes: ['test'] }],
+    ['every target of a Makefile line is a target', { Makefile: '.PHONY: test check\ntest check: build\n\tpytest\nCC := cc\n' }, { makeTargets: ['test', 'check'] }],
+    ['a Poetry lock file names Poetry', { 'pyproject.toml': '[tool.poetry]\nname = "app"\n[tool.pytest.ini_options]\n', 'poetry.lock': '' }, { pythonTools: ['pytest'], pythonManager: 'poetry' }],
+    ['a Python repository with no lock file names no manager', { 'pyproject.toml': '[project]\ndependencies = ["pytest"]\n' }, { pythonTools: ['pytest'], pythonManager: undefined }],
+    ['the README is no guardrail', { 'README.md': '# app\n', 'AGENTS.md': '# rules\n' }, { guardrails: ['AGENTS.md'] }],
+  ])('repository tooling: %s', (_rule, files, facts) => {
+    expect(diskRepositoryTooling.facts(repositoryWith(files))).toMatchObject(facts);
   });
 });

@@ -118,7 +118,7 @@ export {
   squeeze,
   versionOrder,
 } from './board-texts.ts';
-export type { HookAnswers, HookQuestion, ToolingFacts } from './project-hook-texts.ts';
+export type { HookAnswers, HookQuestion, PythonManager, ToolingFacts } from './project-hook-texts.ts';
 export {
   COMMIT_HOOK_FILES,
   DECISIONS_FOLDER,
@@ -126,7 +126,6 @@ export {
   HOOK_ROUND_ID,
   HOOK_ROUND_OPTIONS,
   PLANS_FOLDER,
-  PROPOSED_GUARDRAIL_FILES,
   PYTHON_TOOLS,
   WORKFLOWS_FOLDER,
   filledHookText,
@@ -140,6 +139,7 @@ export {
   hookRoundText,
   hookRunRefusal,
   hookStoppedText,
+  hookWordsUnusedText,
   hookWrittenLine,
   placeholderNoticeText,
   projectHookText,

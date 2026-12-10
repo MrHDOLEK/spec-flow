@@ -6,7 +6,7 @@ import { BOARD, type Spec } from '#processes/spec-flow/values';
 import { type ScratchFlow, scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
 import { resolveSpec } from '#adapters/spec-files';
 import { specNew } from '#processes/spec-flow/api';
-import { boardInit, boardRebuild, moveCard } from '#processes/spec-flow/io';
+import { boardInit, boardRebuild, fillProjectHook, moveCard } from '#processes/spec-flow/io';
 
 const SPEC_TEXT =
   '---\nid: ZZ-1\ntitle: A test\nstep: developer\nstatus: doing\nbranch: main\nrepo: x\nupdated: 2000-01-01\ntags: []\n---\n<!-- spec-card -->\n\n## Log\n';
@@ -78,7 +78,7 @@ describe('board', () => {
     const said = (await boardInit(flow.ports)).split('\n');
     const text = readFileSync(hook, 'utf8');
     const asked = text.split('\n').filter((line) => line.includes('<ask the owner: '));
-    const notice = [`the project hook ${hook} still asks the owner in ${asked.length} lines. spec-run start refuses until the owner fills them:`, ...asked];
+    const notice = [`the project hook ${hook} still asks the owner in ${asked.length} lines. spec-run new, start and resume ask them on a terminal, and refuse without one:`, ...asked];
     expect(asked.length).toBeGreaterThan(0);
     expect(said).toEqual(['board scaffolded in vault Manager', `project hook written: ${hook}, with the ID prefix PR from the repository's name.`, ...notice]);
     expect(text).toContain('## Project hook\n\n- **ID prefix:** PR\n');
@@ -107,5 +107,19 @@ describe('board', () => {
     expect(text).toContain('- [ ] [[Tickets/AG-8-other/_index|AG-8 · other repository]]');
     expect(text).toContain('## Backlog\n\n- [ ] [[Tickets/ZZ-2-b/_index|ZZ-2 · A test]]');
     expect(text).toContain('## QA\n\n- [ ] [[Tickets/ZZ-10-c/_index|ZZ-10 · A test]]');
+  });
+
+  it('project hook: a fill that leaves a line asking counts the lines it filled and returns the refusal', async () => {
+    const flow = scratchFlow({ board: '' });
+    const hook = join(flow.specRoot, 'README.md');
+    mkdirSync(flow.specRoot, { recursive: true });
+    writeFileSync(hook, '## Project hook\n\n- **Verification:** <ask the owner: the command>\n- **Commit:** <ask the owner: the hooks>\n');
+
+    const filled = fillProjectHook(flow.ports, { Verification: '`npm test`', Commit: '' });
+
+    expect(filled).toEqual({
+      line: `project hook filled: ${hook}, 1 lines, and 1 lines still ask the owner`,
+      refusal: `the project hook ${hook} still asks the owner in 1 lines. Run spec-run board init on a terminal to fill them`,
+    });
   });
 });

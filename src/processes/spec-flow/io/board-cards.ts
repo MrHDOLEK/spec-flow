@@ -7,10 +7,12 @@ export async function moveCard(ports: SpecFlowPorts, owner: CardOwner, column: s
   await ports.locks.board(() => cardMovePipeline(ports).run({ owner, column, box }));
 }
 
-export async function boardInit(ports: SpecFlowPorts): Promise<string> {
+export type BoardInitOptions = { readonly hookNotice: boolean };
+
+export async function boardInit(ports: SpecFlowPorts, options: BoardInitOptions = { hookNotice: true }): Promise<string> {
   const board = await boardScaffoldPipeline(ports).run(BOARD);
   const hook = writeProjectHook(ports);
-  return [board, hook, placeholderNotice(ports)].filter((line) => line !== undefined).join('\n');
+  return [board, hook, options.hookNotice ? placeholderNotice(ports) : undefined].filter((line) => line !== undefined).join('\n');
 }
 
 export async function boardRebuild(ports: SpecFlowPorts): Promise<string> {

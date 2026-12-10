@@ -1,9 +1,11 @@
 import { type TextClock, systemTextClock } from '#lib/clock';
 import {
   type BoardAction,
+  type BoardInitOptions,
   type NewSpecOptions,
   type DocumentsBackend,
   type HookAnswers,
+  type HookFill,
   type HookRound,
   type SpecFlowPorts,
   type SpecRunRecord,
@@ -45,13 +47,13 @@ type FlowToolServer = ReturnType<ActorServers['sdkToolServer']>;
 
 type OpenedSpec = { id: string; text: string };
 
-export type ProjectHookRound = HookRound & { fill(answers: HookAnswers): Promise<string> };
+export type ProjectHookRound = HookRound & { fill(answers: HookAnswers): Promise<HookFill> };
 
 export type FlowParts = {
   record(specId: string): Promise<SpecRunRecord>;
   actorServer: ToolServerFactory<FlowToolServer>;
   newSpec(options: NewSpecOptions): Promise<OpenedSpec>;
-  board(action: BoardAction): Promise<string>;
+  board(action: BoardAction, options?: BoardInitOptions): Promise<string>;
   specKnown(specId: string): Promise<boolean>;
   projectHook(specId?: string): Promise<ProjectHookRound | undefined>;
 };
@@ -141,7 +143,7 @@ export function vaultFlowParts(options: SpecFlowPortsOptions): FlowParts {
     return base;
   };
   const opened = new Map<string, OpenedRecord>();
-  const boards: Record<BoardAction, (ports: SpecFlowPorts) => Promise<string>> = {
+  const boards: Record<BoardAction, (ports: SpecFlowPorts, options?: BoardInitOptions) => Promise<string>> = {
     init: boardInit,
     sync: boardSync,
     show: boardShow,
@@ -170,7 +172,7 @@ export function vaultFlowParts(options: SpecFlowPortsOptions): FlowParts {
       });
       return { id: answer.spec.id, text: answer.text };
     },
-    board: async (action) => boards[action](await context()),
+    board: async (action, options) => boards[action](await context(), options),
     async specKnown(specId) {
       const { specKnown } = await specFiles();
       return specKnown(await context(), specId);

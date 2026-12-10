@@ -1,15 +1,18 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RepositoryTooling } from '#processes/spec-flow/io';
-import { COMMIT_HOOK_FILES, DECISIONS_FOLDER, PLANS_FOLDER, PROPOSED_GUARDRAIL_FILES, PYTHON_TOOLS, type ToolingFacts, WORKFLOWS_FOLDER } from '#processes/spec-flow/values';
+import { COMMIT_HOOK_FILES, DECISIONS_FOLDER, GUARDRAIL_FILES, PLANS_FOLDER, PYTHON_TOOLS, type PythonManager, type ToolingFacts, WORKFLOWS_FOLDER } from '#processes/spec-flow/values';
 
 const JUST_FILES = ['justfile', 'Justfile', '.justfile'];
 const MAKE_FILES = ['GNUmakefile', 'makefile', 'Makefile'];
 const PACKAGE_FILE = 'package.json';
 const PYPROJECT_FILE = 'pyproject.toml';
 const UV_LOCK_FILE = 'uv.lock';
-const JUST_RECIPE = /^@?([A-Za-z_][\w-]*)[^:=\n]*:(?!=)/gm;
-const MAKE_TARGET = /^([A-Za-z_][\w-]*)\s*:(?!=)/gm;
+const POETRY_LOCK_FILE = 'poetry.lock';
+const POETRY_TABLE = /^\[tool\.poetry\]/m;
+const JUST_RECIPE = /^@?([A-Za-z_][\w-]*)(?:[ \t]+[$+*]?[A-Za-z_][\w-]*(?:=(?:'[^'\n]*'|"[^"\n]*"|[^\s:'"]+))?)*[ \t]*:(?!=)/gm;
+const MAKE_TARGETS = /^([A-Za-z_][\w-]*(?:[ \t]+[A-Za-z_][\w-]*)*)[ \t]*:(?!=)/gm;
+const NAME_GAP = /[ \t]+/;
 const WORKFLOW_FILE = /\.ya?ml$/;
 
 function firstText(repo: string, names: readonly string[]): string {
@@ -24,6 +27,16 @@ function namesMatching(text: string, pattern: RegExp): string[] {
 function stringScripts(value: unknown): Record<string, string> {
   if (typeof value !== 'object' || value === null) return {};
   return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+}
+
+function makeTargets(text: string): string[] {
+  return [...new Set(namesMatching(text, MAKE_TARGETS).flatMap((names) => names.split(NAME_GAP)))];
+}
+
+function pythonManager(repo: string): PythonManager | undefined {
+  if (existsSync(join(repo, UV_LOCK_FILE))) return 'uv';
+  if (existsSync(join(repo, POETRY_LOCK_FILE)) || POETRY_TABLE.test(firstText(repo, [PYPROJECT_FILE]))) return 'poetry';
+  return undefined;
 }
 
 function npmScripts(repo: string): Record<string, string> {
@@ -55,13 +68,13 @@ export const diskRepositoryTooling: RepositoryTooling = {
     const present = (name: string): boolean => existsSync(join(repo, name));
     return {
       justRecipes: namesMatching(firstText(repo, JUST_FILES), JUST_RECIPE),
-      makeTargets: namesMatching(firstText(repo, MAKE_FILES), MAKE_TARGET),
+      makeTargets: makeTargets(firstText(repo, MAKE_FILES)),
       npmScripts: npmScripts(repo),
       pythonTools: pythonTools(repo),
-      uvLocked: present(UV_LOCK_FILE),
+      pythonManager: pythonManager(repo),
       commitHooks: COMMIT_HOOK_FILES.filter(present),
       workflows: workflows(repo),
-      guardrails: PROPOSED_GUARDRAIL_FILES.filter(present),
+      guardrails: GUARDRAIL_FILES.filter(present),
       folders: { plans: present(PLANS_FOLDER), decisions: present(DECISIONS_FOLDER) },
     };
   },

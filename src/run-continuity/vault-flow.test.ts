@@ -191,7 +191,7 @@ describe('the join over a vault in a folder', { timeout: PROCESS_TEST_MS }, () =
     expect(analyst).toMatch(/— clarify answered\n/);
   });
 
-  it('board init: on a terminal asks the hook round and writes the answers, without one prints the notice', async () => {
+  it('board init: on a terminal asks the hook round once and writes the answers, without one prints the notice', async () => {
     const s = scene();
     const hook = join(s.repo, 'docs', 'specs', 'README.md');
     rmSync(hook);
@@ -199,12 +199,19 @@ describe('the join over a vault in a folder', { timeout: PROCESS_TEST_MS }, () =
 
     const plain = await s.cli(['board', 'init']);
     const asked = readFileSync(hook, 'utf8');
-    const filled = await s.cli(['board', 'init'], { terminal: new ScriptedTerminal([{ key: 'accept', words: '' }, { key: 'other', words: '`AGENTS.md`' }, { key: 'other', words: 'the hooks of the machine' }]) });
+    const filled = await s.cli(['board', 'init'], {
+      terminal: new ScriptedTerminal([
+        { key: 'accept', words: '' },
+        { key: 'other', words: '`AGENTS.md`' },
+        { key: 'other', words: 'this computer' },
+        { key: 'other', words: 'the hooks of the machine' },
+      ]),
+    });
 
-    expect({ plain: plain.out.join('\n'), asked: count(asked, '<ask the owner: '), filled: filled.out.at(-1), hook: readFileSync(hook, 'utf8') }).toEqual({
-      plain: expect.stringContaining(`the project hook ${hook} still asks the owner in 7 lines.`),
+    expect({ plain: plain.out.join('\n'), asked: count(asked, '<ask the owner: '), filled: filled.out, hook: readFileSync(hook, 'utf8') }).toEqual({
+      plain: expect.stringContaining(`the project hook ${hook} still asks the owner in 7 lines. spec-run new, start and resume ask them on a terminal, and refuse without one:`),
       asked: 7,
-      filled: `project hook filled: ${hook}, 7 lines`,
+      filled: ['board scaffolded in vault Manager', `project hook filled: ${hook}, 7 lines`],
       hook: expect.stringContaining(
         [
           '- **Plans:** none',
@@ -257,6 +264,44 @@ describe('the join over a vault in a folder', { timeout: PROCESS_TEST_MS }, () =
       launchesBefore: 0,
       started: EXIT.done,
       hook: expect.stringContaining('- **Verification:** `npm test`\n'),
+    });
+  });
+
+  it('start: a round that leaves a line asking says how many lines it filled, and the start refuses with the lines left', async () => {
+    const s = scene();
+    await opened(s);
+    const hook = join(s.repo, 'docs', 'specs', 'README.md');
+    writeFileSync(hook, `${readFileSync(hook, 'utf8')}- **Verification:** <ask the owner: the command that says a change is good>\n- **Commit:** <ask the owner: where the hooks are>\n`);
+
+    const started = await s.cli(['start', 'ZZ-1'], { terminal: new ScriptedTerminal([{ key: 'accept', words: '' }, { key: 'other', words: '`npm test`' }, { key: 'other', words: '' }]) });
+
+    const status = await s.cli(['status', 'ZZ-1']);
+
+    expect({ started, launches: s.launches, status: status.out }).toEqual({
+      started: {
+        code: EXIT.failed,
+        out: [`project hook filled: ${hook}, 1 lines, and 1 lines still ask the owner`],
+        err: [`ZZ-1: not started: the project hook ${hook} still asks the owner in 1 lines. Run spec-run board init on a terminal to fill them`],
+      },
+      launches: [],
+      status: ['ZZ-1: no run'],
+    });
+  });
+
+  it("start: the round fills the hook of the spec's own worktree, and the start goes on", async () => {
+    const s = scene();
+    await opened(s, '--worktree');
+    const worktreeHook = join(s.root, 'repo-ZZ-1', 'docs', 'specs', 'README.md');
+    const mainHook = readFileSync(join(s.repo, 'docs', 'specs', 'README.md'), 'utf8');
+    writeFileSync(worktreeHook, `${readFileSync(worktreeHook, 'utf8')}- **Verification:** <ask the owner: the command that says a change is good>\n`);
+
+    const started = await s.cli(['start', 'ZZ-1'], { terminal: new ScriptedTerminal([{ key: 'accept', words: '' }, { key: 'other', words: '`npm test`' }]) });
+
+    expect({ filled: started.out[0], refused: started.err.filter((line) => line.includes('not started')), launched: s.launches.length > 0, main: readFileSync(join(s.repo, 'docs', 'specs', 'README.md'), 'utf8') }).toEqual({
+      filled: `project hook filled: ${worktreeHook}, 1 lines`,
+      refused: [],
+      launched: true,
+      main: mainHook,
     });
   });
 

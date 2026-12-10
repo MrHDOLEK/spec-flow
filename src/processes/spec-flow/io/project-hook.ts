@@ -20,6 +20,8 @@ import {
 
 export type HookRound = { readonly path: string; readonly questions: readonly HookQuestion[] };
 
+export type HookFill = { readonly line: string; readonly refusal: string | undefined };
+
 export function placeholderNotice(ports: SpecFlowPorts): string | undefined {
   const path = hookPath(ports.place.specRoot);
   return placeholderNoticeText(path, hookPlaceholders(ports.files.read(path)));
@@ -38,10 +40,13 @@ export function hookRound(ports: SpecFlowPorts, tooling: RepositoryTooling): Hoo
   return { path, questions: hookQuestions(text, tooling.facts(ports.place.repo)) };
 }
 
-export function fillProjectHook(ports: SpecFlowPorts, answers: HookAnswers): string {
+export function fillProjectHook(ports: SpecFlowPorts, answers: HookAnswers): HookFill {
   const path = hookPath(ports.place.specRoot);
-  ports.files.write(path, filledHookText(ports.files.read(path) ?? '', answers));
-  return hookFilledLine(path, Object.keys(answers).length);
+  const text = ports.files.read(path) ?? '';
+  const filled = filledHookText(text, answers);
+  ports.files.write(path, filled);
+  const left = hookPlaceholders(filled).length;
+  return { line: hookFilledLine(path, hookPlaceholders(text).length - left, left), refusal: left === 0 ? undefined : hookAsksText(path, left) };
 }
 
 export function writeProjectHook(ports: SpecFlowPorts): string | undefined {
