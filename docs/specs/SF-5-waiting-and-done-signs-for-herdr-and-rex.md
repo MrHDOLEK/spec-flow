@@ -1,16 +1,16 @@
 ---
 id: SF-5
 title: Waiting and done signs for Herdr and Rex
-step: qa
-status: blocked
+step: done
+status: doing
 mode: run
 worktree: dedicated
 branch: SF-5
 repo: spec-flow
 vault: Tickets/SF-5-waiting-and-done-signs-for-herdr-and-rex
 created: 2026-12-09
-updated: 2026-12-09
-tags: [spec/SF-5, step/qa, branch/SF-5, status/blocked]
+updated: 2026-12-10
+tags: [spec/SF-5, step/done, branch/docs-ak-close-sf-3-and-sf-5, status/doing]
 ---
 <!-- spec-card -->
 <!-- markdownlint-disable-file MD013 MD025 MD034 -->
@@ -66,3 +66,4 @@ Rows 1 to 7 need Herdr, Rex or a pty: the owner starts them. Rows 1 to 5 run one
 - 2026-12-09 21:02 — architect done: - **How:** `RunControl` keeps one program state in `StatusSigns`, folded by the rule `programStateOf`: blocked, then working, then done. It sends each change through the optional engine member `HumanChannel.showState?`. `ViewChannel` and `TerminalView` redact it and hand it to pi-tui's `setProgramStatus`, which writes OSC 7501 only to a terminal that answers the query.
 - 2026-12-09 22:53 — developer done: - **What shipped (in the tree, not committed):** a local run reports one program state to the terminal through `HumanChannel.showState?`. pi-tui writes it as OSC 7501 to Herdr and Rex: `working`; `blocked` while a question or a permission waits; `done` at a hand-on past its gates, a slice's end, or the end of close and the post-mortem; at the end `done`, `blocked` or `error`, held 2 s after the claim is released. A waiting permission names the tool only (DV2 a). Tasks 1 to 8 ticked; task 9 waits for qa's rows.
 - 2026-12-09 23:03 — gate-step: rows 1-8 and the verification waiting on the owner: the commit plus the hook's nix-shell verification (QA1), scripts/status-signs-gate.ts in Herdr and Rex (QA2, QA3), the script -q pty runs of rows 6 and 7 (QA4), row 8 in nix-shell (QA5)
+- 2026-12-10 08:10 — close stopped: page not written: Knowledge/Tickets/SF-5.md did not read back
