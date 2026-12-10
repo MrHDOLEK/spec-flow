@@ -118,7 +118,32 @@ export {
   squeeze,
   versionOrder,
 } from './board-texts.ts';
-export { DECISIONS_FOLDER, GUARDRAIL_FILES, PLANS_FOLDER, hookPath, hookPlaceholders, hookWrittenLine, placeholderNoticeText, projectHookText } from './project-hook-texts.ts';
+export type { HookAnswers, HookQuestion, ToolingFacts } from './project-hook-texts.ts';
+export {
+  COMMIT_HOOK_FILES,
+  DECISIONS_FOLDER,
+  GUARDRAIL_FILES,
+  HOOK_ROUND_ID,
+  HOOK_ROUND_OPTIONS,
+  PLANS_FOLDER,
+  PROPOSED_GUARDRAIL_FILES,
+  PYTHON_TOOLS,
+  WORKFLOWS_FOLDER,
+  filledHookText,
+  hookAsksText,
+  hookFilledLine,
+  hookLineChoice,
+  hookLineText,
+  hookPath,
+  hookPlaceholders,
+  hookQuestions,
+  hookRoundText,
+  hookRunRefusal,
+  hookStoppedText,
+  hookWrittenLine,
+  placeholderNoticeText,
+  projectHookText,
+} from './project-hook-texts.ts';
 export { KNOWLEDGE_PAGES, SPEC_FLOW_KNOWLEDGE_TEXTS } from './knowledge-texts.ts';
 export type { ActorCalledStop, NamedStop, Suspension } from './named-stops.ts';
 export {

@@ -3,6 +3,8 @@ import {
   type BoardAction,
   type NewSpecOptions,
   type DocumentsBackend,
+  type HookAnswers,
+  type HookRound,
   type SpecFlowPorts,
   type SpecRunRecord,
   type ToolServerFactory,
@@ -13,6 +15,8 @@ import {
   boardLockPath,
   boardShow,
   boardSync,
+  fillProjectHook,
+  hookRound,
   specNew,
   specRunRecord,
   vaultSpecRecord,
@@ -41,12 +45,15 @@ type FlowToolServer = ReturnType<ActorServers['sdkToolServer']>;
 
 type OpenedSpec = { id: string; text: string };
 
+export type ProjectHookRound = HookRound & { fill(answers: HookAnswers): Promise<string> };
+
 export type FlowParts = {
   record(specId: string): Promise<SpecRunRecord>;
   actorServer: ToolServerFactory<FlowToolServer>;
   newSpec(options: NewSpecOptions): Promise<OpenedSpec>;
   board(action: BoardAction): Promise<string>;
   specKnown(specId: string): Promise<boolean>;
+  projectHook(specId?: string): Promise<ProjectHookRound | undefined>;
 };
 
 export const NO_VAULT_KEY = 'no SPEC_VAULT_KEY: the secret source that secrets.source names gave no vault key';
@@ -167,6 +174,12 @@ export function vaultFlowParts(options: SpecFlowPortsOptions): FlowParts {
     async specKnown(specId) {
       const { specKnown } = await specFiles();
       return specKnown(await context(), specId);
+    },
+    async projectHook(specId) {
+      const { diskRepositoryTooling, locateSpec } = await specFiles();
+      const ports = specId === undefined ? await context() : (await locateSpec(await context(), specId)).ports;
+      const round = hookRound(ports, diskRepositoryTooling);
+      return round && { ...round, fill: async (answers) => fillProjectHook(ports, answers) };
     },
   };
 }

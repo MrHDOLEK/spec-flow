@@ -1,6 +1,6 @@
 import type { CommandShape } from '#lib/command-help';
 import type { FlowParts } from '../start-up/index.ts';
-import type { EngineResult } from '#engine/api';
+import type { EngineResult, HumanChannel } from '#engine/api';
 import type { RunRequest } from '#processes/spec-flow/api';
 import type { RunClaims, StderrRoute } from '../start-up/index.ts';
 import type { RunStore } from '#processes/spec-flow/api';
@@ -13,6 +13,7 @@ export type CliDeps = {
   claims(): RunClaims;
   flow: FlowParts;
   runSpec(request: RunRequest): Promise<EngineResult>;
+  ownerTerminal(): Promise<HumanChannel>;
   runProcess(name: string, subject: string): Promise<EngineResult>;
   serveSession(): Promise<number>;
   installMachine(options: { check: boolean }): Promise<boolean>;

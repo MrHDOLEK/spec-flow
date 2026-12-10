@@ -87,12 +87,16 @@ function cliDeps(place: TemporaryHome, out: string[], err: string[]): CliDeps {
       newSpec: async () => ({ id: '', text: '' }),
       board: async () => '',
       specKnown: async () => false,
+      projectHook: async () => undefined,
     },
     runSpec: async () => {
       throw new Error('not used');
     },
     runProcess: async () => {
       throw new Error('not used');
+    },
+    ownerTerminal: async () => {
+      throw new Error('no owner terminal here');
     },
     serveSession: async () => EXIT.done,
     installMachine: async () => false,

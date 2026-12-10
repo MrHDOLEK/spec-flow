@@ -7,7 +7,9 @@ export type { Branches, KnowledgeAnswer, KnowledgeRecord, KnowledgeTicket, NoteR
 export { autoAnswers, finished, lockedNote, noteExists, noteLog, openNote, sectionLine, setSection } from './notes.ts';
 export { appendPostmortem, bump, deleteSummary, finalReview, onDefaultBranch, setAuto, tickPostmortemAction, writeFinalReview } from './spec-progress.ts';
 export { boardInit, boardRebuild, boardShow, boardSync, moveCard } from './board-cards.ts';
-export { placeholderNotice } from './project-hook.ts';
+export type { HookRound } from './project-hook.ts';
+export { fillProjectHook, hookAsks, hookRound } from './project-hook.ts';
+export type { RepositoryTooling } from './repository-tooling.port.ts';
 export { PERMISSION_MODES } from './permission-modes.ts';
 export type { PermissionAsker, PermissionGateRun } from './owner-permission.ts';
 export { ownerPermissionHost } from './owner-permission.ts';

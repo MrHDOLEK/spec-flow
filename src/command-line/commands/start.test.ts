@@ -48,6 +48,7 @@ function startPlace() {
       newSpec: async () => ({ id: '', text: '' }),
       board: async () => '',
       specKnown: async (specId) => specId === 'ZZ-1',
+      projectHook: async () => undefined,
     },
     runSpec: async (request) => {
       requests.push(request);
@@ -55,6 +56,9 @@ function startPlace() {
     },
     runProcess: async () => {
       throw new Error('not used');
+    },
+    ownerTerminal: async () => {
+      throw new Error('no owner terminal here');
     },
     serveSession: async () => EXIT.done,
     installMachine: async () => false,
@@ -110,9 +114,12 @@ function servedStartDeps(): CliDeps {
   return {
     store: unused,
     claims: unused,
-    flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused },
+    flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused, projectHook: async () => undefined },
     runSpec: unused,
     runProcess: unused,
+    ownerTerminal: async () => {
+      throw new Error('no owner terminal here');
+    },
     serveSession: unused,
     installMachine: unused,
     env: { HOME: home },

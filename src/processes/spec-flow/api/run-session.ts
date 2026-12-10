@@ -13,6 +13,7 @@ import {
   CLOSE_SEQUENCE,
   deskNotOpenedText,
   HUNG_UP,
+  hookRunRefusal,
   isRunStep,
   newSnapshot,
   notAStepText,
@@ -161,8 +162,8 @@ async function openClaimed<Machine extends RunMachine, Parts, Tracing>(wiring: R
   const request = frontMatterChoice(asked, facts);
   if (facts.mode !== RUN_MODE) return refuse(sessionFlowRefusal(request.specId, facts.mode));
   if (request.kind === 'start' && facts.status === 'done') return refuse(`${request.specId} is closed`);
-  const notice = request.kind === 'start' ? await record.hookNotice() : '';
-  if (notice) return refuse(`${request.specId}: not started: ${notice}`);
+  const notice = await record.hookNotice();
+  if (notice) return refuse(hookRunRefusal(request.specId, request.kind, notice));
   const autonomy = chosenAutonomy(request, facts);
   const { definition } = wiring;
   const chosen = autonomy === undefined ? undefined : answerPolicyNamed(definition, autonomy);
