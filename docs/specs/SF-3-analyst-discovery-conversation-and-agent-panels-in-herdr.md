@@ -1,7 +1,7 @@
 ---
 id: SF-3
 title: Analyst discovery conversation and agent panels in Herdr
-step: developer
+step: qa
 status: blocked
 mode: run
 worktree: dedicated
@@ -10,7 +10,7 @@ repo: spec-flow
 vault: Tickets/SF-3-analyst-discovery-conversation-and-agent-panels-in-herdr
 created: 2026-12-09
 updated: 2026-12-09
-tags: [spec/SF-3, step/developer, branch/SF-3, status/blocked]
+tags: [spec/SF-3, step/qa, branch/SF-3, status/blocked]
 ---
 <!-- spec-card -->
 <!-- markdownlint-disable-file MD013 MD025 -->
@@ -46,7 +46,7 @@ The developer's `## Work` names each slice's files, the files it must not touch,
 - [x] 1. A — Schema and engine types accept a discovery question; refuse `recommended` without options and options without `recommended` (Done 3) — D3 · proved by `ask_owner refuses recommended on a discovery question`
 - [x] 2. A — Only the analyst in its work phase asks one; the 11th of the spec is refused, counted from the marks of the whole note (Done 2, 5) — D2 · proved by `ask_owner refuses a discovery question outside the analyst's work`, `ask_owner refuses the eleventh discovery question`
 - [x] 3. A — The operator writes the `other` answer line and the mark, keeps the live round open, refuses a discovery question that the policy hands to an agent, and lets a floor question wait (Done 1, 4, 14) — D2 · proved by `a discovery answer logs its own line and keeps the live round open`, `under auto a discovery question is refused unless the floor holds it`
-- [ ] 4. A — The line channel, the view dialog and `attach` ask for words at once (Done 6) — D3 · proved by `line channel asks words at once for a discovery question`, `dialog asks words at once for a discovery question`, `attach takes words for a discovery question` (the route and the mark); "at once" for attach by the dialog test, because attach shows prompts through `RequestDialog` (`src/command-line/commands/attach.ts:12`)
+- [x] 4. A — The line channel, the view dialog and `attach` ask for words at once (Done 6) — D3 · proved by `line channel asks words at once for a discovery question`, `dialog asks words at once for a discovery question`, `attach takes words for a discovery question` (the route and the mark); "at once" for attach by the dialog test, because attach shows prompts through `RequestDialog` (`src/command-line/commands/attach.ts:12`)
 - [x] 5. A — A stored row that waits on a discovery question decodes and resumes (Done 7, 13) — D2 · proved by `a row with a discovery question resumes`, `stored names`, `resumes the owner copies`
 - [x] 6. A — The analyst's brief gets *Discovery*, adapted from `brainstorming-source/SKILL.txt`; `prompts/base.md`, `prompts/references/actor-operations.md`, `skill/` and the tool description name discovery questions; `skill/SKILL.md:222` names the work-phase exception and points to ADR_0007; `prompts/brainstorming-license.md` holds the whole `LICENSE.txt` — D3, D4 · proved by `profile briefs`, `operations`, `markdownlint-cli2`
 - [x] 7. Orchestrator — after slice A is in, delete `brainstorming-source/` — D4 · proved by `git status --porcelain brainstorming-source` printing nothing
@@ -88,3 +88,6 @@ Accepted untested (owner, P2, 2026-12-09): the layout of 6 or more panes in one 
 - 2026-12-09 21:33 — stalled: none
 - 2026-12-09 22:01 — resumed after stalled
 - 2026-12-09 22:19 — blocks: Task 4's proof `attach takes words for a discovery question` still fails on `listen EPERM`: the owner chose X1=B (sandbox.network.allowLocalBinding: true), but this session's sandbox does not have it yet. Set it, then resume; the developer runs the proof, a reverted mutation and the full verification. Other round-1 findings are settled.
+- 2026-12-09 22:33 — resumed after blocks
+- 2026-12-09 22:53 — developer done: ### What shipped
+- 2026-12-09 23:03 — gate-step: rows 1-4 waiting on the owner: <sf3> new "<need>" in a Herdr pane with zsh herdr-gate.zsh <HC_TERMINAL_ID> 600 beside it (rows 1-3: grep -c ' — discovery answered: ' on 01-analyst.md, git branch --show-current), and <sf3> new "<need>" in a Rex pane (row 4)
