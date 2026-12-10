@@ -112,7 +112,14 @@ of `cli-rest-mcp`. If Obsidian has not run yet, the part changes nothing and say
 ### The machine places
 
 The run reads every place of another program from the configuration. No place of one system lives in the code. The
-run refuses before its first turn when a place is missing, in one line that names `spec-run install`.
+run refuses before its first turn when a place is missing, in one line that names `spec-run install`. The commands
+`config`, `status`, `abandon`, `watch` and `vault` still run, so you can set the missing place.
+
+Under the backend `obsidian`, the run also refuses in these cases. Each refusal names the variable or the key to
+change.
+
+- `notes.folder` names a folder that does not exist, also when `SPEC_VAULT_DIR` sets it.
+- `SPEC_VAULT` names another vault than the base name of `notes.folder`.
 
 | Key                         | Holds                                                     |
 | --------------------------- | --------------------------------------------------------- |
@@ -127,8 +134,8 @@ run refuses before its first turn when a place is missing, in one line that name
 The part `machine places` fills each missing key in this order:
 
 1. A set environment variable, such as `SPEC_VAULT_DIR`. The variables table in [Configure it](#configure-it) lists
-   them. If the variable names a path that does not exist, the key stays open. Its line tells you to unset the
-   variable or point it at an existing path.
+   them. If the variable names a path that does not exist, the key stays open, also when the user file holds it. Its
+   line tells you to unset the variable or point it at an existing path.
 2. The install table `config/machine-places.yaml`, for macOS, Linux or WSL. A list key takes every path of the table
    and every path of its set variable.
    1Password is optional, and no run needs a 1Password folder. `machine.secretFolders` takes the 1Password folders of
@@ -597,7 +604,9 @@ and exits within 30 seconds.
 | `~/.cache/spec-flow/board-<vault>.lock`     | the board lock, shared with the session flow |
 
 `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME` and `XDG_DATA_HOME` move these folders when they hold an absolute
-path. The run then uses `spec-run` or `spec-flow` under the moved folder.
+path. The run then uses `spec-run` or `spec-flow` under the moved folder. Each launch denies the configuration and
+state folders at the moved place and at the default place. A run refuses `XDG_CONFIG_HOME` or `XDG_DATA_HOME` inside a
+repository or a worktree, because an actor could then change the user file or the skills.
 
 ### When it does not work
 

@@ -112,6 +112,9 @@ The command line has four parts:
 
 - `src/command-line/commands` holds one file per command. `command-loaders.ts` and `command-table.ts` list the
   commands, and the help and the completion read that list.
+  Two more files hold no command. `board-and-hook-ready.ts` makes the board and fills the project hook before
+  `new` and `start`. `project-hook-round.ts` asks the owner the questions of the hook round, for these two and for
+  `board`.
 - `src/command-line/views` holds `EXIT`, the exit codes of the commands. It also holds `resultLines`, which turns
   the end of a run into the lines and the exit code of a command.
 - `src/command-line/run-server-routes` holds the replies of the run server's own routes. It also holds
@@ -200,8 +203,8 @@ parts hold it:
 - `CommandMenu` and `HintLine` in the bridge `terminal-view` show the `/` menu and the hint line.
 - `SHOWN_KINDS` in the spec flow's `values` names the text that the view shows for a kind of progress line, such as
   `told, waiting:`. The command line passes it to the view option `shownKinds`.
-- The engine's `HumanChannel` sends the view event kinds `done`, `pane-opened` and `side-turn` through `showDone`,
-  `showPaneOpened` and `showSideTurn`. Each kind is a stored name.
+- The engine's `HumanChannel` sends the view event kinds `done`, `pane-opened`, `side-turn` and `title` through
+  `showDone`, `showPaneOpened`, `showSideTurn` and `showTitle`. Each kind is a stored name.
 
 The engine value `StatePlaces` names the state folder, the run store and the trace file. `statePlaces` of the engine's
 `values` joins them under a state root. `runStatePlaces` of the spec flow's `values` passes it the names `spec-run` and
