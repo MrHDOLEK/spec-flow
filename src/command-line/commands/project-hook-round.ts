@@ -1,4 +1,4 @@
-import type { HumanChannel } from '#engine/api';
+import { checkWords, type HumanChannel } from '#engine/api';
 import {
   HOOK_ROUND_ID,
   HOOK_ROUND_OPTIONS,
@@ -20,9 +20,15 @@ type Picked = { readonly key: string; readonly words: string };
 
 type Option = { readonly key: string; readonly label: string };
 
+function foldedLine(words: string): string | undefined {
+  const checked = checkWords(words);
+  return checked.kind === 'line' ? checked.line : undefined;
+}
+
 function ownWords(picked: Picked, options: readonly Option[]): string {
-  const kept = options.find((option) => option.key === picked.key)?.label;
-  return picked.words.trim() === '' || picked.words === kept ? '' : picked.words;
+  const label = options.find((option) => option.key === picked.key)?.label;
+  const kept = label === undefined ? undefined : foldedLine(label);
+  return picked.words.trim() === '' || (kept !== undefined && foldedLine(picked.words) === kept) ? '' : picked.words;
 }
 
 function unusedWords(channel: HumanChannel, words: string): void {

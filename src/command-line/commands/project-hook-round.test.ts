@@ -86,6 +86,22 @@ describe('hook round', () => {
     });
   });
 
+  it('hook round: a plain Enter on a line whose label holds a double space keeps that line, as the channel sends the label folded', async () => {
+    const round = { ...hookRound(), questions: hookRound().questions.map((question) => (question.label === 'Verification' ? { ...question, proposal: '`npm run a  b`' } : question)) };
+    const terminal = new ScriptedTerminal([
+      { key: 'change', words: '' },
+      { key: '3', words: 'Verification: `npm run a b`' },
+      { key: 'other', words: '`npm run c`' },
+      { key: 'accept', words: '' },
+      { key: 'other', words: 'this Mac' },
+      { key: 'other', words: 'lefthook' },
+    ]);
+
+    const answers = await ownerHookAnswers(round, terminal, new AbortController().signal);
+
+    expect(answers?.Verification).toBe('`npm run c`');
+  });
+
   it('hook round: stop writes nothing', async () => {
     const answers = await ownerHookAnswers(hookRound(), new ScriptedTerminal([{ key: 'stop', words: '' }]), new AbortController().signal);
 
