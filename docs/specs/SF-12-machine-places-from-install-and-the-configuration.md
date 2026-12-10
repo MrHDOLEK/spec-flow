@@ -1,7 +1,7 @@
 ---
 id: SF-12
 title: Machine places from install and the configuration
-step: developer
+step: qa
 status: doing
 mode: subagents
 auto: true
@@ -10,7 +10,7 @@ repo: spec-flow-SF-8
 vault: Tickets/SF-12-machine-places-from-install-and-the-configuration
 created: 2026-12-10
 updated: 2026-12-10
-tags: [spec/SF-12, step/developer, branch/SF-8, status/doing]
+tags: [spec/SF-12, step/qa, branch/SF-8, status/doing]
 ---
 <!-- spec-card -->
 <!-- markdownlint-disable-file MD013 MD025 -->
@@ -88,3 +88,4 @@ Each task names its decision. Its proof runs with the hook's single-test command
 - 2026-12-10 12:26 — analyst done: D1-D5 kept, Q1-Q4 assumed auto, 7 critic findings settled
 - 2026-12-10 12:46 — researcher done: SDK loads folder plugins, WSL by /proc osrelease, no sync of the user file, 7 critic findings settled
 - 2026-12-10 13:24 — architect done: owner chose one implementer, AG-13 after SF-12, one install at rollout
+- 2026-12-10 16:01 — developer done: 15 tasks built on SF-12-build, 5 review rounds, full verification green at 7655a8a
