@@ -86,6 +86,13 @@ function scratchHome(): Place {
   return { home, repo, env: { HOME: home, PATH: '/usr/bin:/bin', SPEC_RUN_CLAUDE_PATH: join(bin, 'claude') } };
 }
 
+function readyRepository(place: Place): Place {
+  mkdirSync(join(dirname(place.home), 'notes', 'Boards'), { recursive: true });
+  writeFileSync(join(dirname(place.home), 'notes', 'Boards', 'Pipeline.md'), EMPTY_BOARD);
+  writeFileSync(join(place.repo, 'docs', 'specs', 'README.md'), `${FILLED_HOOK}\n`);
+  return place;
+}
+
 function python(): string {
   return spawnSync('/bin/sh', ['-c', 'command -v python3'], { encoding: 'utf8' }).stdout.trim();
 }
@@ -150,6 +157,8 @@ const HOOK_ASKS_ONE_LINE = ['# Specs', '', '## Project hook', '', '- **ID prefix
 
 const FILLED = 'project hook filled';
 
+const FILLED_HOOK = ['# Specs', '', '## Project hook', '', '- **ID prefix:** ZZ'].join('\n');
+
 const TERMINAL_SEQUENCE = new RegExp(`${'\u001b'}(?:\\[[0-9;?<>=]*[ -/]*[@-~]|\\][^${'\u0007'}]*${'\u0007'})`, 'g');
 
 function plainText(shown: string): string {
@@ -174,7 +183,7 @@ function startedLog(place: Place): string {
 describe('cli on a terminal', () => {
   it('view: on a terminal, status, config, vault keep their own output, watch shows the inline view, and start prints its result after it', async () => {
     const place = scratchHome();
-    const started = scratchHome();
+    const started = readyRepository(scratchHome());
     const log = progressLogPath(place.home, 'ZZ-9');
     mkdirSync(dirname(log), { recursive: true });
     writeFileSync(log, `${progressLine({ at: AT, specId: 'ZZ-9', actor: 'analyst', step: 'work', what: 'started: session s-1' })}\n`);
@@ -186,7 +195,7 @@ describe('cli on a terminal', () => {
       onTerminal(place, ['watch', 'ZZ-9', '--actor', 'analyst', '--until-end'], () => appendFileSync(log, `${ended}\n`)),
       onTerminal(started, ['start', 'ZZ-9']),
     ]);
-    expect(afterLastView(start)).toContain('spec-run board init');
+    expect(afterLastView(start)).toContain('ZZ-9: this spec runs in the session flow (mode: session)');
     expect(status).toContain('no runs');
     expect(check).toContain('config: ok:');
     expect(notes).toContain('config set:');

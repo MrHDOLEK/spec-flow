@@ -10,10 +10,12 @@ import { physicalPlan } from '#engine/api';
 import { SPEC_RUN_STEPS } from '#processes/spec-flow/api';
 import { specFlow } from '#processes/spec-flow/dsl';
 import { observabilityFileBeside } from '#engine/values';
-import { runStatePlaces } from '#processes/spec-flow/values';
+import { EMPTY_BOARD, runStatePlaces } from '#processes/spec-flow/values';
 
 const CLI = join(import.meta.dirname, 'cli.ts');
 const folders: string[] = [];
+
+const FILLED_HOOK = ['# Specs', '', '## Project hook', '', '- **ID prefix:** ZZ'].join('\n');
 
 afterEach(() => {
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
@@ -25,7 +27,9 @@ function scratchHome(): { home: string; repo: string; env: NodeJS.ProcessEnv } {
   const home = join(root, 'home');
   const repo = join(root, 'repo');
   const bin = join(root, 'bin');
-  for (const folder of [join(home, '.config', 'spec-run'), join(repo, 'docs', 'specs'), join(root, 'notes'), bin]) mkdirSync(folder, { recursive: true });
+  for (const folder of [join(home, '.config', 'spec-run'), join(repo, 'docs', 'specs'), join(root, 'notes', 'Boards'), bin]) mkdirSync(folder, { recursive: true });
+  writeFileSync(join(root, 'notes', 'Boards', 'Pipeline.md'), EMPTY_BOARD);
+  writeFileSync(join(repo, 'docs', 'specs', 'README.md'), `${FILLED_HOOK}\n`);
   writeFileSync(join(repo, 'docs', 'specs', 'ZZ-9-print-the-date.md'), '---\nid: ZZ-9\nmode: session\n---\n');
   writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${join(root, 'notes')}\n`);
   writeFileSync(join(bin, 'claude'), `#!/bin/sh\necho '${sdkExpectedCliVersion()} (Claude Code)'\n`);
