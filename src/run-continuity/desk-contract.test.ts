@@ -20,4 +20,12 @@ describe('desk contract', () => {
 
     expect(missing).toEqual([]);
   });
+
+  it('the desk prompt says the desk renames nothing and the owner types /rename <words>', () => {
+    const prompt = deskSystemPrompt({ owner: 'pl', record: 'en', knowledge: 'en' });
+
+    const renameLines = prompt.split('\n').filter((line) => line.includes('/rename <words>'));
+
+    expect(renameLines).toEqual(['You cannot rename the run. When the owner asks for a run name, reply that the owner types /rename <words>, and forward nothing.']);
+  });
 });

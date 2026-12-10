@@ -10,7 +10,7 @@ export type ReadLine = { at: Date; actor: string; slice?: string; step: string; 
 
 export type ProgressLineFields = ReadLine & { specId: string };
 
-export type LineOrigin = { readonly agentKey: string; readonly what: string; readonly at: Date; readonly stage: string; readonly lane?: string };
+export type LineOrigin = { readonly agentKey: string; readonly what: string; readonly at: Date; readonly stage: string; readonly step: string; readonly lane?: string };
 
 export function progressLineFields(event: ProgressEvent): ProgressLineFields {
   const { at, subject, stage, lane, step, what } = event;
@@ -38,7 +38,7 @@ export function readProgressLine(line: string): ReadLine | undefined {
 export function lineOrigin(line: string): LineOrigin | undefined {
   const read = readProgressLine(line);
   if (!read) return undefined;
-  const origin = { agentKey: read.slice ?? read.actor, what: read.what, at: read.at, stage: read.actor };
+  const origin = { agentKey: read.slice ?? read.actor, what: read.what, at: read.at, stage: read.actor, step: read.step };
   return read.slice === undefined ? origin : { ...origin, lane: read.slice };
 }
 

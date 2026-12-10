@@ -12,7 +12,7 @@ import { StatusLine, statusText } from './status-line.ts';
 import { terminalKeys } from './terminal-keys.ts';
 import { bold, redactedPaint, type ViewPaint, viewPaint } from './view-styles.ts';
 
-type LineOrigin = { readonly agentKey: string; readonly what: string; readonly at?: Date; readonly stage?: string; readonly lane?: string };
+type LineOrigin = { readonly agentKey: string; readonly what: string; readonly at?: Date; readonly stage?: string; readonly step?: string; readonly lane?: string };
 
 export type LineOriginReader = (line: string) => LineOrigin | undefined;
 
@@ -58,7 +58,7 @@ function quietWhat(what: string, shownKinds: Readonly<Record<string, string>>): 
 }
 
 function originRow(origin: LineOrigin): ViewRow {
-  const row: ViewRow = { agentKey: origin.agentKey, stage: origin.stage ?? origin.agentKey, step: '' };
+  const row: ViewRow = { agentKey: origin.agentKey, stage: origin.stage ?? origin.agentKey, step: origin.step ?? '' };
   if (origin.lane !== undefined) row.lane = origin.lane;
   return row;
 }

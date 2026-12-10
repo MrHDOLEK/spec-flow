@@ -5,6 +5,7 @@ export { notesFrom } from './notes-backends.ts';
 export { homeOf } from './home-folder.ts';
 export { INSIDE_A_RUN, serveAgentTools, sessionProcessCommands, sessionVaultCommands, specFlowOperations } from './agent-tool-server.root.ts';
 export { fullExecutionView, lineExecutionView } from './execution-views.ts';
+export { ANSWERED_RUN_TEXTS, FOLLOWED_RUN_TEXTS } from './run-view-texts.ts';
 export { StderrRoute, VIEW_STAGE } from './stderr-route.ts';
 export { RunPrinters } from './run-printers.ts';
 export { progressLogFile } from './progress-log-file.ts';

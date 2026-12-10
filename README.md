@@ -455,7 +455,7 @@ The run opens panels by itself. It needs no configuration.
 
 Each terminal of the run shows a title, with the parts joined by ` · `:
 
-- The run's own terminal and `spec-run attach` show the spec ID, such as `AG-9`, and the run name after a `rename`.
+- The run's own terminal and `spec-run attach` show the spec ID, such as `AG-9`, and the run name after a `/rename`.
 - An agent pane shows its role first, such as `developer 2 · AG-9 · fix login` or `critic of architect · AG-9`.
 - The roles are the actor names, `developer <n>` for slice `S<n>`, `critic of <actor>`, `close` and `post-mortem`.
 

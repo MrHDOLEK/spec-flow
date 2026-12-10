@@ -15,7 +15,7 @@ import { memoryRunStore } from '#processes/spec-flow/storage/run-store.fixture.t
 import { freshSnapshot } from '../../run-continuity/run-snapshots.fixture.ts';
 import { standInClaims } from '../../run-continuity/run-claims.fixture.ts';
 import type { ExecutionViewFactory } from '#engine/api';
-import type { RunStore } from '#processes/spec-flow/api';
+import type { RunSnapshot, RunStore } from '#processes/spec-flow/api';
 
 const folders: string[] = [];
 const WATCH_WINDOW_MS = 2000;
@@ -202,6 +202,25 @@ describe('watch', { timeout: PROCESS_TEST_MS }, () => {
     expect(reads).toBe(4);
   });
 
+  it('watch: --until-end ends after three checks whose run status read fails', async () => {
+    let statusReads = 0;
+    const running = { latest: async () => freshSnapshot('ZZ-4', false) };
+    const claims = {
+      opening: {
+        statusOf: () => {
+          statusReads += 1;
+          throw new Error('the run claims do not open');
+        },
+      },
+    };
+    const deps = { env: { HOME: watchHome() }, store: () => running, claims: () => claims, print: () => {}, warn: () => {} } as unknown as CliDeps;
+
+    const ended = watchedFor(deps, ['ZZ-4', '--until-end']);
+
+    await expect(ended).resolves.toBe(EXIT.done);
+    expect(statusReads).toBe(3);
+  });
+
   it('watch: --until-end without --actor goes on past the end line of one agent', async () => {
     const home = watchHome();
     const printer = new ProgressPrinter({ logPath: progressLogPath(home, 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
@@ -268,6 +287,35 @@ describe('watch', { timeout: PROCESS_TEST_MS }, () => {
       whileFailing: ['developer 2 · ZZ-4 · fix login'],
       after: ['developer 2 · ZZ-4 · fix login', 'developer 2 · ZZ-4 · other name'],
     });
+  });
+
+  it('watch title: no row read starts while the last one is pending, so a late answer sets no old title', async () => {
+    const row = { ...freshSnapshot('ZZ-4', false), runName: 'fix login' };
+    const answers: ((latest: RunSnapshot) => void)[] = [];
+    let reads = 0;
+    const store = {
+      latest: async () => {
+        reads += 1;
+        if (reads === 1) return row;
+        return new Promise<RunSnapshot>((answer) => answers.push(answer));
+      },
+    };
+    const titles: string[] = [];
+    const view: ExecutionViewFactory = () => ({ show: (event) => event.kind === 'title' && titles.push(event.text), close: () => {} });
+    const deps = { env: { HOME: watchHome() }, store: () => store, claims: () => standInClaims(tmpdir()), print: () => {}, warn: () => {} } as unknown as CliDeps;
+    const stopping = new AbortController();
+    const watching = watchProgress(deps, ['ZZ-4'], stopping.signal, 10, async () => view);
+    await until(() => answers.length > 0);
+    await new Promise((wait) => setTimeout(wait, 100));
+    const readsWhilePending = reads;
+
+    answers[0]?.({ ...row, runName: 'other name' });
+    await until(() => titles.length > 1);
+    stopping.abort();
+    await watching;
+    for (const answer of answers) answer({ ...row, runName: 'late name' });
+
+    expect({ readsWhilePending, titles }).toEqual({ readsWhilePending: 2, titles: ['ZZ-4 · fix login', 'ZZ-4 · other name'] });
   });
 });
 

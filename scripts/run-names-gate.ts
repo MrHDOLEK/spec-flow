@@ -90,7 +90,7 @@ function git(repo: string, args: string[]): void {
 
 function configurationText(notes: string, servePort: number | undefined): string {
   const serve = servePort === undefined ? [] : ['serve:', `  host: ${SERVE_HOST}`, `  port: ${servePort}`];
-  return ['notes:', '  backend: folder', `  folder: ${notes}`, 'secrets:', '  source: file', '  checkModelInput: false', 'limits:', '  permissionMinutes: 1', ...serve, ''].join('\n');
+  return ['notes:', '  backend: folder', `  folder: ${notes}`, 'secrets:', '  source: file', '  checkModelInput: false', 'limits:', '  permissionMinutes: 1', 'desk:', '  on: false', ...serve, ''].join('\n');
 }
 
 function madePlace(place: GatePlace, servePort: number | undefined): void {

@@ -155,8 +155,7 @@ type ProcessDeps = { deps: CliDeps; shutdown(): Promise<void>; hangingUp(): bool
 const RUN_VIEW_COMMANDS: ReadonlySet<string | undefined> = new Set(['new', 'start', 'resume']);
 
 async function processDeps(argv: readonly string[]): Promise<ProcessDeps> {
-  const { processFlowParts, processHangupWiring, repositoryPath, RunPrinters, runTerminal, StaleLines, StderrRoute, VIEW_STAGE, wiringAdapters } = await import('#command-line/start-up');
-  const { DESK_KEY, ownerCommandTable, rowRole, SHOWN_KINDS } = await import('#processes/spec-flow/api');
+  const { ANSWERED_RUN_TEXTS, processFlowParts, processHangupWiring, repositoryPath, RunPrinters, runTerminal, StaleLines, StderrRoute, VIEW_STAGE, wiringAdapters } = await import('#command-line/start-up');
   const [command] = argv;
   const printed = screenFitted(process.stdout, process.env, !printsWhole(argv));
   const route = new StderrRoute(process.stderr, screenFitted(process.stderr, process.env, true));
@@ -184,7 +183,7 @@ async function processDeps(argv: readonly string[]): Promise<ProcessDeps> {
       meter: meter.record,
       adapters,
       printers,
-      ...(viewed ? { terminal: await runTerminal(redactor, { commands: ownerCommandTable, replyKey: DESK_KEY, shownKinds: SHOWN_KINDS, whoText: rowRole, route, logged: (line) => printers.loggedInEach(VIEW_STAGE, line) }) } : {}),
+      ...(viewed ? { terminal: await runTerminal(redactor, { ...ANSWERED_RUN_TEXTS, route, logged: (line) => printers.loggedInEach(VIEW_STAGE, line) }) } : {}),
     },
     { mastra: () => mastra, collector: () => collector, exit: (code) => process.exit(code) },
   );

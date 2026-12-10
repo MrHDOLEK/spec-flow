@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { paneRole, rowRole, shownRole, storedKeyOf } from './pane-roles.ts';
+import { paneRole, rowRole, storedKeyOf } from './pane-roles.ts';
 
 describe('pane roles', () => {
   it('pane roles: an actor shows its name, a slice its developer number and a critic the actor it reads', () => {
@@ -23,20 +23,23 @@ describe('pane roles', () => {
     expect(roles).toEqual(['critic of architect: scale', 'critic of architect: losing-option', 'close', 'post-mortem']);
   });
 
-  it('pane roles: a progress event shows the role of its lane, else of its agent key', () => {
-    const roles = [shownRole('S2', 'developer', 'S2'), shownRole('qa-critic', 'qa'), shownRole('analyst', 'analyst')];
+  it('pane roles: a row of the view during a critique names the critic of its stage', () => {
+    const rows = [
+      { agentKey: 'architect', stage: 'architect', step: 'critique' },
+      { agentKey: 'qa', stage: 'qa', step: 'critique' },
+    ];
 
-    expect(roles).toEqual(['developer 2', 'critic of qa', 'analyst']);
+    expect(rows.map(rowRole)).toEqual(['critic of architect', 'critic of qa']);
   });
 
-  it('pane roles: a row of the view shows the role of its lane, else of its agent key', () => {
+  it('pane roles: a row of the view outside a critique shows the role of its lane, else of its agent key', () => {
     const rows = [
       { agentKey: 'S2', stage: 'developer', lane: 'S2', step: 'slice' },
-      { agentKey: 'architect-critic', stage: 'architect', step: 'critique' },
+      { agentKey: 'architect', stage: 'architect', step: 'settle' },
       { agentKey: 'researcher', stage: 'researcher', step: 'work' },
     ];
 
-    expect(rows.map(rowRole)).toEqual(['developer 2', 'critic of architect', 'researcher']);
+    expect(rows.map(rowRole)).toEqual(['developer 2', 'architect', 'researcher']);
   });
 
   it('pane roles: a role at the start of the words gives its stored key and the rest, the lens forms before the critic form', () => {

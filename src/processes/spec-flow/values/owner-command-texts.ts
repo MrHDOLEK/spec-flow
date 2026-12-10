@@ -11,11 +11,13 @@ export const COMMAND_MARK = '/';
 
 export const TOLD_COMMAND = 'tell';
 
+export const RENAME_COMMAND = `${COMMAND_MARK}rename <words>`;
+
 export const OWNER_COMMANDS: readonly OwnerCommandRow[] = [
   { name: 'status', usage: '/status', description: 'the actors at work, their meters and the stall time left', bare: 'alone' },
   { name: 'help', usage: '/help', description: 'the commands and the keys', bare: 'alone' },
   { name: TOLD_COMMAND, usage: '/tell [<actor>] <words>', description: 'words for an actor at work, read at its next tool call', bare: 'never' },
-  { name: 'rename', usage: '/rename <words>', description: 'a name for this run, shown in the title of each pane', bare: 'never' },
+  { name: 'rename', usage: RENAME_COMMAND, description: 'a name for this run, shown in the title of each pane', bare: 'never' },
 ];
 
 export const HELP_LINES = [

@@ -9,9 +9,12 @@ import { SecretRedactor } from '#lib/secret-redaction';
 import { ActorProcesses, LaunchLog } from '#adapters/coding-agent';
 import { terminalHosts, type TerminalHosts } from '#adapters/terminal-panels';
 import { hostStandIn } from '#adapters/terminal-panels/host-stand-in.fixture.ts';
-import { LineChannel, ViewChannel } from '#bridges/terminal-view';
+import { LineChannel, terminalView, ViewChannel } from '#bridges/terminal-view';
+import { ScreenStandIn, shows } from '#bridges/terminal-view/screen-stand-in.fixture.ts';
+import { lineOrigin, ProgressPrinter, progressLogPath, showProgress } from '#adapters/progress-log-file';
+import type { ProgressSink } from '#engine/io';
 import { memoryRunStore } from '#processes/spec-flow/storage/run-store.fixture.ts';
-import { type LocalRunControl, type LocalRunDeps, localRunControl, processWiring } from '#command-line/start-up';
+import { ANSWERED_RUN_TEXTS, FOLLOWED_RUN_TEXTS, type LocalRunControl, type LocalRunDeps, localRunControl, processWiring } from '#command-line/start-up';
 import { ScriptedTerminal } from './actor-script.fixture.ts';
 import { fakeFlowRecord } from './flow-record.fixture.ts';
 import { QUIET_SSH_AGENTS, standInRunDeps } from './run-deps.fixture.ts';
@@ -39,7 +42,7 @@ function folder(): string {
 
 type RunHosts = LocalRunDeps['hosts'];
 
-type RunParts = { hosts: RunHosts; notices?: string[]; stopped?: () => void };
+type RunParts = { hosts: RunHosts; notices?: string[]; stopped?: () => void; progress?: ProgressSink };
 
 function openedControl(parts: RunParts): LocalRunControl {
   const place = folder();
@@ -60,7 +63,7 @@ function openedControl(parts: RunParts): LocalRunControl {
       today: () => '2026-12-10',
       ...standInRunDeps(place),
       hosts: parts.hosts,
-      progress: { event: (event) => parts.notices?.push(event.what), hold: () => {}, release: () => {} },
+      progress: parts.progress ?? { event: (event) => parts.notices?.push(event.what), hold: () => {}, release: () => {} },
       sshAgents: { ...QUIET_SSH_AGENTS, stopAll: async () => parts.stopped?.() },
     },
     new ExecutionScope(freshSnapshot('ZZ-1', false), (state) => store.save(state)),
@@ -149,5 +152,28 @@ describe('host names wiring', { timeout: PROCESS_TEST_MS }, () => {
     }
 
     expect(renamed).toEqual([[], ['herdr-app do pane.rename {"pane":"p7","name":"ZZ-1"}']]);
+  });
+});
+
+describe('view roles wiring', { timeout: PROCESS_TEST_MS }, () => {
+  it('view roles wiring: the run views name the critic of architect from the progress line that its run control writes', async () => {
+    const shown: string[] = [];
+
+    for (const texts of [FOLLOWED_RUN_TEXTS, ANSWERED_RUN_TEXTS]) {
+      const screen = new ScreenStandIn();
+      const view = terminalView({ lineOrigin, terminal: screen, promptLine: false, redactor: new SecretRedactor(), ...texts })({ answer: () => {}, idleLine: () => {} });
+      const printer = new ProgressPrinter({ logPath: progressLogPath(folder(), 'ZZ-1'), print: showProgress(view), redactor: new SecretRedactor() });
+      const control = openedControl({ hosts: recordingHosts([]), progress: printer });
+      control.apply({ kind: 'entry-set', field: 'sessions', key: 'architect-critic', entry: { role: 'critic', noteActor: 'architect', sessionId: '' } });
+      control.apply({ kind: 'fields-set', fields: { step: 'critique' } });
+
+      control.sessionStarted('architect-critic', 's-1');
+      await shows(screen, 'started');
+      shown.push(screen.text());
+      view.close();
+      await control.release();
+    }
+
+    expect(shown.map((text) => text.includes('critic of architect started'))).toEqual([true, true]);
   });
 });

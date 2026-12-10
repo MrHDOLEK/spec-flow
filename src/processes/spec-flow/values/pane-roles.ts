@@ -1,6 +1,6 @@
 import { ACTORS } from './actor-names.ts';
 import { TURN_ROLE } from './run-control-texts.ts';
-import { BOUNDARY_CRITICS, boundaryOwner, criticOwner } from './step-loop-texts.ts';
+import { BOUNDARY_CRITICS, boundaryOwner, criticOwner, LAUNCH_STEP } from './step-loop-texts.ts';
 
 const SLICE_KEY = /^S(\d+)$/;
 
@@ -27,12 +27,10 @@ export function paneRole(owner: string, session?: { role: string; noteActor: str
   return KEYED_ROLES.find((keyed) => keyed.key === owner)?.role ?? owner;
 }
 
-export function shownRole(agentKey: string, stage: string, lane?: string): string {
-  return lane === undefined ? paneRole(agentKey) : paneRole(lane, { role: TURN_ROLE.slice, noteActor: stage });
-}
-
-export function rowRole(row: { readonly agentKey: string; readonly stage: string; readonly lane?: string }): string {
-  return shownRole(row.agentKey, row.stage, row.lane);
+export function rowRole(row: { readonly agentKey: string; readonly stage: string; readonly step: string; readonly lane?: string }): string {
+  if (row.lane !== undefined) return paneRole(row.lane, { role: TURN_ROLE.slice, noteActor: row.stage });
+  if (row.step === LAUNCH_STEP.critique) return criticRole(row.stage);
+  return paneRole(row.agentKey);
 }
 
 function restAfter(words: string, role: string): string | undefined {

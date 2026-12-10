@@ -9,7 +9,7 @@ Every agent of SF-8 reads this file first. It fixes the names, the texts and the
 | Part                                                             | Slice | Place                                                                       |
 | ---------------------------------------------------------------- | ----- | --------------------------------------------------------------------------- |
 | `runNameOf`, `runTitle`, `paneTitle`, the texts                  | S1    | `src/processes/spec-flow/values/run-names.ts`, `owner-command-texts.ts`     |
-| `paneRole`, `shownRole`, `storedKeyOf`                           | S1    | `src/processes/spec-flow/values/pane-roles.ts`                              |
+| `paneRole`, `rowRole`, `storedKeyOf`                             | S1    | `src/processes/spec-flow/values/pane-roles.ts`                              |
 | `RunSnapshot.runName?`                                           | S1    | `src/processes/spec-flow/values/run-snapshot.ts`                            |
 | `RunPlace.rename`, `RunControl.rename`, the label in `#showStep` | S1    | `src/processes/spec-flow/operators/`                                        |
 | `RunMachine.nameShown(text)`                                     | S1    | `src/processes/spec-flow/io/run-machine.port.ts`                            |
@@ -34,7 +34,7 @@ export function runTitle(specId: string, runName?: string): string;
 export function paneTitle(role: string, specId: string, runName?: string): string;
 
 export function paneRole(owner: string, session?: { role: string; noteActor: string }): string;
-export function shownRole(agentKey: string, stage: string, lane?: string): string;
+export function rowRole(row: { agentKey: string; stage: string; step: string; lane?: string }): string;
 export function storedKeyOf(words: string): { key: string; rest: string } | undefined;
 
 type RunPlace = { rename(words: string): Promise<string[]> };
@@ -55,8 +55,8 @@ type TerminalHostsOptions = { renames?: boolean };
 
 | Name             | Text                                                                                                           |
 | ---------------- | -------------------------------------------------------------------------------------------------------------- |
-| `RENAME_USAGE`   | `rename <words>: a name of 1 to 40 characters for this run`                                                    |
-| The help line    | `rename <words>: a name for this run, shown in the title of each pane`                                         |
+| `RENAME_USAGE`   | `/rename <words>: a name of 1 to 40 characters for this run`                                                   |
+| The help line    | `/rename <words>: a name for this run, shown in the title of each pane`                                        |
 | The current name | `run name: <name>`, or `run name: none`                                                                        |
 | The reply        | `renamed: <run title>`                                                                                         |
 | A refusal        | `name refused: <reason>`, then the usage                                                                       |
@@ -92,11 +92,13 @@ A rename once the run is ending gets the one line `name refused: the run is endi
 
 The role MUST come from the stored session key, never from an index of `ParallelSteps`.
 
+A row of the view holds no session key. A critic writes its progress lines under the stage of its actor, with no lane and the step `critique`. So `rowRole` MUST give `developer <n>` for a row with a lane, and `critic of <stage>` for a row with the step `critique`. Any other row gets the role of its agent key. The view cannot tell a lens critic from the critic of its actor.
+
 `storedKeyOf` reads a role at the start of the words. It MUST try the lens forms before `critic of <actor>`. Any other start gives `undefined`.
 
-### R4. `rename` and `tell`
+### R4. `/rename` and `/tell`
 
-- `ownerCommand` MUST send the word `rename` to `RunPlace.rename` with the rest of the line.
+- `ownerCommand` MUST send `/rename` to `RunPlace.rename` with the rest of the line. The row `rename` has `bare: 'never'`, so a bare `rename` goes to the desk.
 - `RunControl.rename` with no words MUST reply the current name and the usage.
 - A taken name MUST be stored with `fields-set` of `runName` and saved before the reply.
 - A name that `redactor.redact` changes MUST be refused.
@@ -105,7 +107,7 @@ The role MUST come from the stored session key, never from an index of `Parallel
 - `RunControl.rename` MUST refuse once `RunControl.release` has started or a hang-up has begun, and store nothing. `endRun` releases the claim and then holds the end view for 2 s, so a save there would hold no claim and could overwrite a resume by another process.
 - A rename whose save ends after the release has started keeps its stored name, but sends no title.
 - `#showTitle` MUST catch a failed host call at its own boundary. It writes one progress line `title not shown: <error>`, and `#hostCalls` stays usable for the next call.
-- `tell` MUST ask `storedKeyOf` first. With a key, the key is the first word and the rest is the words. Then `tell` runs as today.
+- `/tell` MUST ask `storedKeyOf` first. With a key, the key is the first word and the rest is the words. Then `tell` runs as today.
 
 ### R5. The views
 
@@ -120,6 +122,8 @@ The role MUST come from the stored session key, never from an index of `Parallel
 - At its start it MUST set `paneTitle(role, id, runName)`, or `runTitle(id, runName)` with no `--title`.
 - Every `RUN_CHECK_MS` it MUST read the latest row and set the title again when `runName` changed. It MUST do this with or without `--until-end`.
 - A failed row read MUST leave the title as it was and MUST NOT stop the watch.
+- A row read MUST NOT start while the last one is pending, and no answer MUST set a title after the watch has ended.
+- With `--until-end`, a failed status read MUST count as a check with no row, as SF-9 says. So the watch ends after 3 of them.
 
 ### R7. The panels
 
@@ -154,12 +158,12 @@ The role MUST come from the stored session key, never from an index of `Parallel
 
 Each scenario names the test that derives from it.
 
-- **GIVEN** a run of `SF-9` with no name **WHEN** the owner types `rename fix login` **THEN** the row holds `runName: fix login`, the reply is `renamed: SF-9 · fix login`, and the terminal gets that title. Test: `owner rename: rename fix login stores runName and replies the new title`.
-- **GIVEN** a run whose release has started, or a hang-up **WHEN** the owner types `rename late name` **THEN** the reply is `name refused: the run is ending` and the row keeps its name. Test: `owner rename: a rename after the release has started or a hang-up has begun is refused, and the row keeps its name`.
+- **GIVEN** a run of `SF-9` with no name **WHEN** the owner types `/rename fix login` **THEN** the row holds `runName: fix login`, the reply is `renamed: SF-9 · fix login`, and the terminal gets that title. Test: `owner rename: rename fix login stores runName and replies the new title`.
+- **GIVEN** a run whose release has started, or a hang-up **WHEN** the owner types `/rename late name` **THEN** the reply is `name refused: the run is ending` and the row keeps its name. Test: `owner rename: a rename after the release has started or a hang-up has begun is refused, and the row keeps its name`.
 - **GIVEN** a `nameShown` that throws **WHEN** the run opens and a step starts **THEN** one progress line reads `title not shown: <error>`, and the step still reaches the machine. Test: `owner rename: a failed host call of a title writes one progress line, and the next step still reaches the machine`.
 - **GIVEN** a store whose save fails **WHEN** a start opens **THEN** the open throws, and `runClosed` runs once. Test: `owner rename: an open that fails after the run control is built releases the machine, so runClosed puts the titles back`.
 - **GIVEN** a stored name **WHEN** the run suspends and resumes **THEN** the first title is `SF-9 · fix login`. Test: `owner rename: the first title after a suspend and a resume holds the run name`.
-- **GIVEN** slice S2 at work **WHEN** the owner types `tell developer 2 fix X` **THEN** only S2 gets `fix X`. Test: `tell roles: tell developer 2 reaches S2 only`.
+- **GIVEN** slice S2 at work **WHEN** the owner types `/tell developer 2 fix X` **THEN** only S2 gets `fix X`. Test: `tell roles: tell developer 2 reaches S2 only`.
 - **GIVEN** a Herdr run with renames on **WHEN** the run opens and later an agent starts **THEN** `herdr-app ls` runs once, and the pane rename names the listed pane. Test: `host names: runNamed renames the pane that the one herdr-app ls lists for HC_TERMINAL_ID, and agentStarted lists no more`.
 - **GIVEN** a Rex label `SF-7` **WHEN** run SF-8 renames and ends **THEN** it puts back `""`. Test: `host names: an earlier Rex label in the form of a run title is put back as the empty label`.
 - **GIVEN** the run set `SF-8 · x` **WHEN** the label is `other` at the end **THEN** the run leaves `other`. Test: `host names: runClosed leaves a Rex label that another run or the owner set`.
@@ -170,6 +174,9 @@ Each scenario names the test that derives from it.
 - **GIVEN** the name `fix "x" \ y` **WHEN** `runNamed` runs **THEN** `pane.rename` gets one JSON argument whose `name` reads back as that text. Test: `host names: a name with a quote and a backslash reaches pane.rename as one JSON string`.
 - **GIVEN** a listing with no pane for `HC_TERMINAL_ID` **WHEN** `runNamed` runs **THEN** no `pane.rename` call runs. Test: `host names: a terminal with no listed pane gets no pane.rename`.
 - **GIVEN** a failing `pane.rename` and `session rename` **WHEN** the run renames **THEN** one warning per host, and the run goes on to its next step (Done 17). Tests: `host names: a failed pane.rename or session rename warns once and ends no step` and `host names wiring: a failed rename ends no step of the run`.
+- **GIVEN** the critic of the architect at work **WHEN** its run control writes its start line **THEN** each run view shows `critic of architect started`. Test: `view roles wiring: the run views name the critic of architect from the progress line that its run control writes`.
+- **GIVEN** a row read that has not ended **WHEN** the next check of the watch is due **THEN** no read starts, and an answer after the end of the watch sets no title. Test: `watch title: no row read starts while the last one is pending, so a late answer sets no old title`.
+- **GIVEN** a status read that fails **WHEN** `watch --until-end` checks 3 times **THEN** the watch ends. Test: `watch: --until-end ends after three checks whose run status read fails`.
 
 ## Lifecycle
 
@@ -183,7 +190,7 @@ Each row is one way a name leaves or changes.
 | A rename call lands after the close      | Stays                           | Keeps the run title until the next run renames it | Keeps the run title. The next run in the session counts it as a leftover |
 | The open fails after the run control     | Not saved                       | Unnamed by `runClosed` from `release`             | Put back if still the run's                                              |
 | A host call fails                        | Not touched                     | Unchanged, one warning per run                    | Unchanged, one warning per run. No put-back without a read               |
-| A second `rename`                        | Replaced                        | Renamed                                           | Renamed, and the last label set changes                                  |
+| A second `/rename`                       | Replaced                        | Renamed                                           | Renamed, and the last label set changes                                  |
 | The owner renames by hand during the run | Not touched                     | Unnamed at the end (D1)                           | Left as the owner set it                                                 |
 | A second run in the same Rex session     | Each row keeps its own          | Not shared                                        | See D4 of the architect's note                                           |
 | A run under `serve`                      | Stored and replayed to `attach` | No call                                           | No call                                                                  |
@@ -195,4 +202,4 @@ The OSC title of each view:
 | Normal end, hang-up            | The view sets an empty title at its close      | The watch sets an empty title at its close, then its pane closes |
 | Kill with no handler           | The title stays until another program sets one | The pane closes with its watch                                   |
 | A failed row read in the watch | Not touched                                    | The title stays as it was, and the watch goes on                 |
-| A second `rename`              | Set again                                      | Set again within two polls                                       |
+| A second `/rename`             | Set again                                      | Set again within two polls                                       |

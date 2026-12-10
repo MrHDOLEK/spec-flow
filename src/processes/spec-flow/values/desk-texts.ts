@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { LANGUAGE_NAMES } from '#engine/values';
 import { ACTORS } from './actor-names.ts';
 import type { LanguageSettings } from './language-lines.ts';
+import { RENAME_COMMAND } from './owner-command-texts.ts';
 
 export const DESK_KEY = 'desk';
 
@@ -34,6 +35,7 @@ export function deskSystemPrompt(languages: LanguageSettings): string {
     'forward takes only the target. You never write words into a note, and you forward at most once per owner line.',
     'You never answer a question, a permission prompt or a words prompt of an agent. Only the owner answers them.',
     'To stop an agent, say in your reply that the owner can press Esc. You stop nothing yourself.',
+    `You cannot rename the run. When the owner asks for a run name, reply that the owner types ${RENAME_COMMAND}, and forward nothing.`,
     `Reply in ${LANGUAGE_NAMES[languages.owner]}. Be short and use plain words.`,
     '',
     'Your operations:',
