@@ -45,11 +45,16 @@ export async function specKnown(ports: SpecFlowPorts, id: string): Promise<boole
   return (await checkoutHolding(ports, id)) !== undefined || (await closedSpecOnBranch(ports, id)) !== undefined;
 }
 
+export async function checkoutPortsOf(ports: SpecFlowPorts, id: string): Promise<SpecFlowPorts | undefined> {
+  if (ports.place.specRootOverride || specFileIn(ports.place.specRoot, id)) return ports;
+  const checkout = await checkoutHolding(ports, id);
+  return checkout && checkout !== ports.place.repo ? { ...ports, place: await placeOfCheckout(ports, checkout) } : undefined;
+}
+
 export async function locateSpec(ports: SpecFlowPorts, id: string): Promise<LocatedSpec> {
   const here = async (at: SpecFlowPorts): Promise<LocatedSpec> => ({ ports: at, spec: await resolveSpec(at, id), closedText: '' });
-  if (ports.place.specRootOverride || specFileIn(ports.place.specRoot, id)) return here(ports);
-  const checkout = await checkoutHolding(ports, id);
-  if (checkout && checkout !== ports.place.repo) return here({ ...ports, place: await placeOfCheckout(ports, checkout) });
+  const open = await checkoutPortsOf(ports, id);
+  if (open) return here(open);
   const closed = await closedSpecOnBranch(ports, id);
   if (!closed) return here(ports);
   await specCheck(ports);

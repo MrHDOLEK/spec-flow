@@ -176,8 +176,9 @@ export function vaultFlowParts(options: SpecFlowPortsOptions): FlowParts {
       return specKnown(await context(), specId);
     },
     async projectHook(specId) {
-      const { diskRepositoryTooling, locateSpec } = await specFiles();
-      const ports = specId === undefined ? await context() : (await locateSpec(await context(), specId)).ports;
+      const { checkoutPortsOf, diskRepositoryTooling } = await specFiles();
+      const base = await context();
+      const ports = (specId === undefined ? undefined : await checkoutPortsOf(base, specId)) ?? base;
       const round = hookRound(ports, diskRepositoryTooling);
       return round && { ...round, fill: async (answers) => fillProjectHook(ports, answers) };
     },
