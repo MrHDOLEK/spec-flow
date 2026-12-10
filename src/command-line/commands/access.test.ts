@@ -9,6 +9,7 @@ import { INSTALL_ROOT } from '#lib/install-root';
 import { memoryRunStore } from '#processes/spec-flow/storage/run-store.fixture.ts';
 import { standInClaims } from '../../run-continuity/run-claims.fixture.ts';
 import { standInPlacesText } from '#adapters/settings-files/machine-places.fixture.ts';
+import { skillsIn } from '#adapters/coding-agent/held-skills.fixture.ts';
 
 const PUBLIC_KEY = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEWB15694a/gkyT5mK9unPSSMfCfDqA0OjJIpqz8F2FI zz-access-test';
 const FINGERPRINT = 'SHA256:Kr4QXjmalXYMjScf3HmS18Bd1Tr/h46EjOuEGWtJpi8';
@@ -25,7 +26,7 @@ function accessScene() {
   mkdirSync(join(repo, '.git'), { recursive: true });
   mkdirSync(join(home, '.config', 'spec-run'), { recursive: true });
   mkdirSync(join(home, 'keys'));
-  mkdirSync(join(home, '.claude'));
+  skillsIn(join(home, '.claude', 'skills'));
   writeFileSync(join(home, 'keys', 'qa.pub'), `${PUBLIC_KEY}\n`);
   writeFileSync(join(home, '.config', 'spec-run', 'configure.env'), 'QA_KEY=~/keys/qa\n', { mode: 0o600 });
   writeFileSync(
