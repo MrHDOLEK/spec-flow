@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 export const PLACE_VARIABLES = [
   'SPEC_VAULT_DIR',
@@ -56,7 +56,7 @@ export function standInMachineText(home: string): string {
 }
 
 export function standInPlacesText(home: string, notesFolder: string): string {
-  return `notes:\n  folder: ${JSON.stringify(notesFolder)}\n${standInMachineText(home)}`;
+  return `notes:\n  folder: ${JSON.stringify(notesFolder)}\n  vault: ${JSON.stringify(basename(notesFolder))}\n${standInMachineText(home)}`;
 }
 
 export function standInUserFile(home: string, text = ''): string {

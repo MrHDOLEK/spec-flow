@@ -51,12 +51,13 @@ export function missingNotesFolderRefusal(merged: Pick<MergedConfiguration, 'con
 
 export function vaultNameRefusal(configuration: PlacedConfiguration, env: Environment, home: string): string | undefined {
   const { notes } = configuration;
-  const named = env.SPEC_VAULT;
-  if (notes.backend !== VAULT_BACKEND || !notes.folder || !named) return undefined;
+  if (notes.backend !== VAULT_BACKEND || !notes.folder) return undefined;
+  const named = env.SPEC_VAULT || notes.vault;
   const folder = homePlace(notes.folder, home);
   const held = basename(folder);
   if (named === held) return undefined;
-  return `SPEC_VAULT names the vault ${named}, and notes.folder ${folder} holds the vault ${held}: unset SPEC_VAULT or set it to ${held}`;
+  if (env.SPEC_VAULT) return `SPEC_VAULT names the vault ${named}, and notes.folder ${folder} holds the vault ${held}: unset SPEC_VAULT or set it to ${held}`;
+  return `notes.vault names the vault ${named}, and notes.folder ${folder} holds the vault ${held}: run spec-run config set notes.vault ${held}`;
 }
 
 function placedPaths(paths: readonly string[], home: string): string[] {

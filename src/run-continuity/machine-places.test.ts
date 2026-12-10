@@ -78,7 +78,7 @@ describe('machine places: SPEC_VAULT_DIR names the vault of the obsidian backend
 describe('machine places: the run reads each place from the configuration', () => {
   async function placesOf(variables: (home: string) => Record<string, string>, machineBlock = MACHINE_BLOCK) {
     const at = machine('');
-    const vault = join(at.home, 'vault');
+    const vault = join(at.home, 'Manager');
     mkdirSync(vault);
     writeFileSync(join(at.home, '.config', 'spec-run', 'config.yaml'), `${machineBlock}notes:\n  folder: ${vault}\n`);
     const placed = { HOME: at.home, ...variables(at.home) };
@@ -106,8 +106,8 @@ describe('machine places: the run reads each place from the configuration', () =
       claudeHome: '/places/claude',
       claudeProgram: '/places/bin/claude',
       account: { name: 'default', home: '/places/claude' },
-      notes: join(home, 'vault'),
-      onDisk: join(home, 'vault'),
+      notes: join(home, 'Manager'),
+      onDisk: join(home, 'Manager'),
       secretFolders: ['/places/1Password'],
       policySecretFolders: ['/places/1Password'],
       programFolders: ['/places/bin'],
@@ -124,21 +124,21 @@ describe('machine places: the run reads each place from the configuration', () =
 
   it('lets a set override variable win over the user file', async () => {
     const places = await placesOf((home) => {
-      mkdirSync(join(home, 'over-vault'));
-      return { SPEC_RUN_CLAUDE_HOME: '/over/claude', SPEC_RUN_CLAUDE_PATH: '/over/bin/claude', SPEC_VAULT_DIR: join(home, 'over-vault') };
+      mkdirSync(join(home, 'over', 'Manager'), { recursive: true });
+      return { SPEC_RUN_CLAUDE_HOME: '/over/claude', SPEC_RUN_CLAUDE_PATH: '/over/bin/claude', SPEC_VAULT_DIR: join(home, 'over', 'Manager') };
     });
 
     expect({ claudeHome: places.claudeHome, claudeProgram: places.claudeProgram, account: places.account, notes: places.notes, onDisk: places.onDisk }).toEqual({
       claudeHome: '/over/claude',
       claudeProgram: '/over/bin/claude',
       account: { name: 'default', home: '/over/claude' },
-      notes: join(places.home, 'over-vault'),
-      onDisk: join(places.home, 'over-vault'),
+      notes: join(places.home, 'over', 'Manager'),
+      onDisk: join(places.home, 'over', 'Manager'),
     });
   });
 });
 
-describe('machine places: under obsidian, SPEC_VAULT names the vault of notes.folder', () => {
+describe('machine places: under obsidian, the vault name of the run is the vault of notes.folder', () => {
   it('refuses SPEC_VAULT=Other when notes.folder holds the vault Manager', async () => {
     const at = machine('');
     const vault = join(at.home, 'Manager');
@@ -148,5 +148,28 @@ describe('machine places: under obsidian, SPEC_VAULT names the vault of notes.fo
     const wiring = processWiring({ objects: standInObjects(), redactor: new SecretRedactor(), home: at.home, env: { HOME: at.home, SPEC_VAULT: 'Other' }, cwd: at.repository });
 
     await expect(wiring).rejects.toThrow(`SPEC_VAULT names the vault Other, and notes.folder ${vault} holds the vault Manager: unset SPEC_VAULT or set it to Manager`);
+  });
+
+  it('refuses the vault Manager of notes.vault when SPEC_VAULT is unset and notes.folder holds the vault Work', async () => {
+    const at = machine('');
+    const vault = join(at.home, 'Work');
+    mkdirSync(vault);
+    writeFileSync(join(at.home, '.config', 'spec-run', 'config.yaml'), `${MACHINE_BLOCK}notes:\n  backend: obsidian\n  vault: Manager\n  folder: ${vault}\n`);
+
+    const wiring = processWiring({ objects: standInObjects(), redactor: new SecretRedactor(), home: at.home, env: { HOME: at.home }, cwd: at.repository });
+
+    await expect(wiring).rejects.toThrow(`notes.vault names the vault Manager, and notes.folder ${vault} holds the vault Work: run spec-run config set notes.vault Work`);
+  });
+});
+
+describe('machine places: under obsidian, a missing notes folder refuses', () => {
+  it('refuses a missing notes.folder of the user file with the command that sets it', async () => {
+    const at = machine('');
+    const vault = join(at.home, 'Manager');
+    writeFileSync(join(at.home, '.config', 'spec-run', 'config.yaml'), `${MACHINE_BLOCK}notes:\n  backend: obsidian\n  folder: ${vault}\n`);
+
+    const wiring = processWiring({ objects: standInObjects(), redactor: new SecretRedactor(), home: at.home, env: { HOME: at.home }, cwd: at.repository });
+
+    await expect(wiring).rejects.toThrow(`notes.folder names ${vault}, which does not exist: run spec-run config set notes.folder <path>`);
   });
 });
