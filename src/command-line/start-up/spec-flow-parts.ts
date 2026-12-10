@@ -70,7 +70,7 @@ export type SpecFlowPortsOptions = {
   clock?: TextClock;
   retryMs?: number;
   lockWaitMs?: number;
-  notes?: () => NotesSettings;
+  notes: () => NotesSettings;
 };
 
 export async function specFlowPorts(options: SpecFlowPortsOptions): Promise<SpecFlowPorts> {
@@ -82,8 +82,8 @@ export async function specFlowPorts(options: SpecFlowPortsOptions): Promise<Spec
   const { KnowledgeSource, vaultKnowledgeRecord } = await import('#adapters/vault-knowledge');
   const { MarkdownNoteRules, NOTES_LINT_FILE } = await import('#adapters/note-lint');
   const { notesFolderOf, notesLintSettings } = await import('#adapters/settings-files');
-  const notes = options.notes?.();
-  const vaultName = vaultNameOf(env);
+  const notes = options.notes();
+  const vaultName = vaultNameOf(env, notes.vault);
   const boardLock = {
     path: boardLockPath(lockFolderOf(env, homeOf(env)), vaultName),
     tries: 240,
@@ -93,7 +93,7 @@ export async function specFlowPorts(options: SpecFlowPortsOptions): Promise<Spec
   const git = new GuardedGit(new SpawnedGit(programGroups(), env), env);
   const documents = guardedVault({
     commands: options.commands,
-    folderOnDisk: notes?.folder ? notesFolderOf(notes, homeOf(env)) : undefined,
+    folderOnDisk: notes.folder ? notesFolderOf(notes, homeOf(env)) : undefined,
     ...(options.retryMs === undefined ? {} : { retryMs: options.retryMs }),
   });
   return {
@@ -144,7 +144,7 @@ export function vaultFlowParts(options: SpecFlowPortsOptions): FlowParts {
       ...(options.clock === undefined ? {} : { clock: options.clock }),
       ...(options.retryMs === undefined ? {} : { retryMs: options.retryMs }),
       ...(options.lockWaitMs === undefined ? {} : { lockWaitMs: options.lockWaitMs }),
-      ...(options.notes === undefined ? {} : { notes: options.notes }),
+      notes: options.notes,
     }).then((ports) => flowOnBackend(ports, options.commands, options.retryMs));
     return base;
   };

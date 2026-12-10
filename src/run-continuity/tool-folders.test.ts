@@ -68,7 +68,7 @@ describe('tool folders follow the XDG variables', { timeout: PROCESS_TEST_MS }, 
 describe('board lock: follows XDG_CACHE_HOME', () => {
   it('takes the board lock in spec-flow under the cache root', async () => {
     const place = movedPlace();
-    const ports = await specFlowPorts({ commands: { run: async () => '' }, cwd: place.cwd, env: place.env });
+    const ports = await specFlowPorts({ commands: { run: async () => '' }, cwd: place.cwd, env: place.env, notes: () => ({ backend: 'obsidian', vault: 'Manager' }) });
 
     const held = await ports.locks.board(async () => existsSync(join(place.cache, 'spec-flow', 'board-Manager.lock')));
 

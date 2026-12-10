@@ -102,7 +102,7 @@ export function vaultScene(script?: ToolScript): VaultScene {
     script,
     printed: [],
     stale: new StaleLines((line) => scene.printed.push(`stale outside a run: ${line}`)),
-    parts: (cwd = repo) => vaultFlowParts({ commands, cwd, env, retryMs: 0, lockWaitMs: 20 }),
+    parts: (cwd = repo) => vaultFlowParts({ commands, cwd, env, retryMs: 0, lockWaitMs: 20, notes: () => ({ backend: 'obsidian', vault: 'Manager' }) }),
     async cli(argv, options = {}) {
       const parts = scene.parts(options.cwd);
       const wiring = {

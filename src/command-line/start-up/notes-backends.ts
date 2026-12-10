@@ -37,8 +37,8 @@ function staleToError(line: string): void {
 }
 
 export async function notesFrom(settings: NotesSettings, language: Language, places: NotesPlaces): Promise<ConfiguredNotes> {
-  const vaultName = places.env.SPEC_VAULT || settings.vault;
   const { pluginConnection, vaultNameOf } = await import('#adapters/notes-vault-plugin');
+  const vaultName = vaultNameOf(places.env, settings.vault);
   if (settings.backend === 'obsidian') {
     const connection = pluginConnection({ key: places.key, vaultName, ...(places.pluginUrl ? { url: places.pluginUrl } : {}) });
     return { backend: { kind: 'obsidian', run: connection.run }, settings, vaultName, folder: undefined, index: undefined };
@@ -49,7 +49,7 @@ export async function notesFrom(settings: NotesSettings, language: Language, pla
   const { lockFolderOf } = await import('#adapters/note-write-lock');
   const folder = notesFolderOf(settings, places.home);
   const index = new NotesIndex({ file: notesIndexFile(runStateOf(places.env, places.home).folder), root: folder, language, stale: places.stale ?? staleToError });
-  const lock = { folder: lockFolderOf(places.env, places.home), vault: vaultNameOf(places.env) };
+  const lock = { folder: lockFolderOf(places.env, places.home), vault: vaultName };
   const backend = folderBackend({ root: folder, lock, changes: index, search: index });
   return { backend, settings, vaultName, folder, index };
 }

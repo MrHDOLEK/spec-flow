@@ -447,8 +447,8 @@ describe('stored names', () => {
     const folder = scratchFolder();
     const home = scratchFolder();
     const commands = { run: async () => '' };
-    const placed = await specFlowPorts({ commands, cwd: folder, env: { SPEC_LOCK_DIR: folder, SPEC_VAULT: 'Work' } });
-    const homed = await specFlowPorts({ commands, cwd: folder, env: { HOME: home } });
+    const placed = await specFlowPorts({ commands, cwd: folder, env: { SPEC_LOCK_DIR: folder, SPEC_VAULT: 'Work' }, notes: () => ({ backend: 'obsidian', vault: 'Manager' }) });
+    const homed = await specFlowPorts({ commands, cwd: folder, env: { HOME: home }, notes: () => ({ backend: 'obsidian', vault: 'Manager' }) });
 
     const placedInside = await placed.locks.board(async () => readdirSync(join(folder, 'board-Work.lock')));
     const homedInside = await homed.locks.board(async () => readdirSync(join(home, '.cache', 'spec-flow', 'board-Manager.lock')));
