@@ -39,7 +39,7 @@ function place(): Place {
 }
 
 function userFile(home: string, text: string): void {
-  mkdirSync(join(home, '.config', 'spec-run'), { recursive: true });
+  for (const folder of [join(home, '.config', 'spec-run'), join(home, 'notes')]) mkdirSync(folder, { recursive: true });
   writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `${text}${standInPlacesText(home, join(home, 'notes'))}`);
 }
 

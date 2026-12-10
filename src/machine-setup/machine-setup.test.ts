@@ -725,6 +725,19 @@ describe('machine places: --check names each missing place and changes nothing',
     });
   });
 
+  it('names a set variable that names a missing notes folder over a full user file, and does not say every place set', () => {
+    const box = placesBox('wsl', undefined);
+    stagedWslHome(box);
+    installMachine(box.context, { check: false });
+    const missing = join(box.home, 'iCloud', 'Manager');
+    box.context.env.SPEC_VAULT_DIR = missing;
+    box.lines.length = 0;
+
+    installMachine(box.context, { check: true });
+
+    expect(lineOf(box.lines, 'machine places')).toBe(`machine places: wsl, missing notes.folder SPEC_VAULT_DIR names ${missing}, which does not exist`);
+  });
+
   it('proposes the table paths and the paths of a set list variable', () => {
     const box = placesBox('linux', undefined);
     box.context.env.SPEC_RUN_MANAGED_SETTINGS = join(box.home, 'admin', 'managed-settings.json');

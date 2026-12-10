@@ -76,14 +76,18 @@ describe('machine places: SPEC_VAULT_DIR names the vault of the obsidian backend
 });
 
 describe('machine places: the run reads each place from the configuration', () => {
-  async function placesOf(env: Record<string, string>, machineBlock = MACHINE_BLOCK) {
-    const at = machine(`${machineBlock}notes:\n  folder: /places/vault\n`);
-    const placed = { HOME: at.home, ...env };
+  async function placesOf(variables: (home: string) => Record<string, string>, machineBlock = MACHINE_BLOCK) {
+    const at = machine('');
+    const vault = join(at.home, 'vault');
+    mkdirSync(vault);
+    writeFileSync(join(at.home, '.config', 'spec-run', 'config.yaml'), `${machineBlock}notes:\n  folder: ${vault}\n`);
+    const placed = { HOME: at.home, ...variables(at.home) };
     const wiring = await processWiring({ objects: standInObjects(), redactor: new SecretRedactor(), home: at.home, env: placed, cwd: at.repository });
     const notes = () => loadConfiguration({ home: at.home, cwd: at.repository, env: placed }).configuration.notes;
     const ports = await specFlowPorts({ commands: { run: async () => '' }, cwd: at.repository, env: placed, notes });
     wiring.stores.close();
     return {
+      home: at.home,
       claudeHome: wiring.policy.claudeHome,
       claudeProgram: wiring.claudePath,
       account: wiring.accounts?.('default'),
@@ -96,14 +100,14 @@ describe('machine places: the run reads each place from the configuration', () =
   }
 
   it('takes the Claude home, the Claude program, the vault folder and the folder lists from the user file', async () => {
-    const places = await placesOf({});
+    const { home, ...places } = await placesOf(() => ({}));
 
     expect(places).toEqual({
       claudeHome: '/places/claude',
       claudeProgram: '/places/bin/claude',
       account: { name: 'default', home: '/places/claude' },
-      notes: '/places/vault',
-      onDisk: '/places/vault',
+      notes: join(home, 'vault'),
+      onDisk: join(home, 'vault'),
       secretFolders: ['/places/1Password'],
       policySecretFolders: ['/places/1Password'],
       programFolders: ['/places/bin'],
@@ -113,20 +117,23 @@ describe('machine places: the run reads each place from the configuration', () =
   it('runs with an empty secretFolders list, as on a machine with no 1Password', async () => {
     const block = MACHINE_BLOCK.replace('secretFolders: [/places/1Password]', 'secretFolders: []');
 
-    const places = await placesOf({}, block);
+    const places = await placesOf(() => ({}), block);
 
     expect({ secretFolders: places.secretFolders, policySecretFolders: places.policySecretFolders }).toEqual({ secretFolders: [], policySecretFolders: [] });
   });
 
   it('lets a set override variable win over the user file', async () => {
-    const places = await placesOf({ SPEC_RUN_CLAUDE_HOME: '/over/claude', SPEC_RUN_CLAUDE_PATH: '/over/bin/claude', SPEC_VAULT_DIR: '/over/vault' });
+    const places = await placesOf((home) => {
+      mkdirSync(join(home, 'over-vault'));
+      return { SPEC_RUN_CLAUDE_HOME: '/over/claude', SPEC_RUN_CLAUDE_PATH: '/over/bin/claude', SPEC_VAULT_DIR: join(home, 'over-vault') };
+    });
 
     expect({ claudeHome: places.claudeHome, claudeProgram: places.claudeProgram, account: places.account, notes: places.notes, onDisk: places.onDisk }).toEqual({
       claudeHome: '/over/claude',
       claudeProgram: '/over/bin/claude',
       account: { name: 'default', home: '/over/claude' },
-      notes: '/over/vault',
-      onDisk: '/over/vault',
+      notes: join(places.home, 'over-vault'),
+      onDisk: join(places.home, 'over-vault'),
     });
   });
 });

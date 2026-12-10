@@ -63,6 +63,7 @@ export function standInUserFile(home: string, text = ''): string {
   const folder = join(home, '.config', 'spec-run');
   mkdirSync(folder, { recursive: true });
   const file = join(folder, 'config.yaml');
+  mkdirSync(join(home, 'notes'), { recursive: true });
   writeFileSync(file, `${text}${standInPlacesText(home, join(home, 'notes'))}`);
   return file;
 }

@@ -1,5 +1,7 @@
+import { existsSync } from 'node:fs';
 import type { RunConfiguration } from './configuration-schema.ts';
 import { homePlace } from './home-place.ts';
+import type { MergedConfiguration } from './layer-merge.ts';
 import { notesFolderOf } from './notes-folder-path.ts';
 
 type Machine = NonNullable<RunConfiguration['machine']>;
@@ -30,6 +32,19 @@ export function missingMachinePlaces(configuration: PlacedConfiguration): string
 
 export function machinePlacesRefusal(missing: readonly string[]): string {
   return `the configuration lacks ${missing.join(', ')}: run ${INSTALL_COMMAND}`;
+}
+
+const VAULT_BACKEND: RunConfiguration['notes']['backend'] = 'obsidian';
+const ENVIRONMENT_LAYER = 'environment';
+
+export function missingNotesFolderRefusal(merged: Pick<MergedConfiguration, 'configuration' | 'origins'>, home: string): string | undefined {
+  const { notes } = merged.configuration;
+  if (notes.backend !== VAULT_BACKEND || !notes.folder) return undefined;
+  const folder = homePlace(notes.folder, home);
+  if (existsSync(folder)) return undefined;
+  const origin = merged.origins.get('notes.folder')?.at(-1);
+  if (origin?.layer === ENVIRONMENT_LAYER) return `${origin.place} names the notes folder ${folder}, which does not exist: unset ${origin.place} or point it at the vault`;
+  return `notes.folder names ${folder}, which does not exist: run spec-run config set notes.folder <path>`;
 }
 
 function placedPaths(paths: readonly string[], home: string): string[] {

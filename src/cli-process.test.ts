@@ -93,3 +93,19 @@ describe('machine places: a missing place stops no command that repairs or reads
     });
   }, 60_000);
 });
+
+describe('machine places: a run never takes a notes folder that does not exist', () => {
+  it('start refuses in one line that names SPEC_VAULT_DIR when it names a missing folder over a full user file', () => {
+    const place = scratchHome();
+    const missing = join(place.home, 'iCloud', 'Manager');
+    writeFileSync(join(place.home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: obsidian\n  folder: ${join(place.home, '..', 'notes')}\n${standInMachineText(place.home)}`);
+
+    const ran = spawnSync(process.execPath, [CLI, 'start', 'ZZ-9'], { cwd: place.repo, env: { ...place.env, SPEC_VAULT_DIR: missing }, encoding: 'utf8', timeout: 60_000 });
+
+    expect({ status: ran.status, lines: ran.stderr.split('\n').filter(Boolean) }).toEqual({
+      status: 1,
+      lines: [`spec-run: SPEC_VAULT_DIR names the notes folder ${missing}, which does not exist: unset SPEC_VAULT_DIR or point it at the vault`],
+    });
+    expect(existsSync(join(place.home, '.local', 'state', 'spec-run', 'spec-run.db'))).toBe(false);
+  }, 60_000);
+});

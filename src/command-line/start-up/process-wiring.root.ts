@@ -180,8 +180,11 @@ function wiredProcess(options: WiringOptions, adapters: WiringAdapters, stored: 
   const { redactor } = options;
   const parts = options.parts ?? flowPartsOf(env, stale ? { stale, redactor } : { redactor }, adapters);
   const cwd = options.cwd ?? process.cwd();
-  const { configuration } = settingsFiles.loadConfiguration({ home, cwd, env });
+  const loaded = settingsFiles.loadConfiguration({ home, cwd, env });
+  const { configuration } = loaded;
   const machine = settingsFiles.machinePlacesOf(configuration, home);
+  const notesMissing = settingsFiles.missingNotesFolderRefusal(loaded, home);
+  if (notesMissing !== undefined) throw new Error(notesMissing);
   const { store, stores, storeUrl, claims, stateFolder: state } = stored();
   const repository = repositoryPath(env);
   const secrets = rememberedSecrets(secretStore.lazySecretSource({ env, home, kind: () => configuration.secrets.source }), redactor);

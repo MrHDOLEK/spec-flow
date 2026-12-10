@@ -25,6 +25,7 @@ const PART_NAME = 'machine places';
 const NOTES_FOLDER = 'notes.folder';
 const KNOWN_PLACES_FILE = ['config', 'machine-places.yaml'];
 const LIST_KEYS: readonly MachineKey[] = ['managedSettings', 'secretFolders', 'programFolders'];
+const SINGLE_PLACE_KEYS: readonly string[] = [NOTES_FOLDER, ...MACHINE_KEYS.filter((key) => !LIST_KEYS.includes(key)).map((key) => `machine.${key}`)];
 const CONFIGURATION_MARK = '{configuration}';
 const USER_MARK = '{user}';
 const WINDOWS_LOCAL_APP_DATA_MARK = '{windows-local-app-data}';
@@ -114,14 +115,25 @@ function obsidianFolders(proposal: Proposal | undefined, configured: string | un
   return proposal?.searched ?? [];
 }
 
+function missingVariablePlaces(context: MachineContext, missing: readonly string[], notesBackend: NotesBackend): Proposal[] {
+  return SINGLE_PLACE_KEYS.filter((key) => !missing.includes(key)).flatMap((key) => {
+    const proposal = variableProposal(context, key, notesBackend);
+    return proposal?.remedy === undefined ? [] : [proposal];
+  });
+}
+
 function settledProposals(context: MachineContext, settle: Settle, windowsFolder: WindowsFolder): { proposal: Proposal; value: PlaceValue | undefined }[] {
   const configuration = userConfiguration(context);
   const missing = missingMachinePlaces(configuration);
   const known = knownPlaces(join(context.repository, ...KNOWN_PLACES_FILE), context.system);
-  const machine = MACHINE_KEYS.filter((key) => missing.includes(`machine.${key}`)).map((key) => {
-    const proposal = machineProposal(context, known, key, configuration.notes.backend, windowsFolder);
-    return { proposal, value: settle(proposal) };
-  });
+  const overridden = missingVariablePlaces(context, missing, configuration.notes.backend).map((proposal) => ({ proposal, value: settle(proposal) }));
+  const machine = [
+    ...overridden,
+    ...MACHINE_KEYS.filter((key) => missing.includes(`machine.${key}`)).map((key) => {
+      const proposal = machineProposal(context, known, key, configuration.notes.backend, windowsFolder);
+      return { proposal, value: settle(proposal) };
+    }),
+  ];
   if (!missing.includes(NOTES_FOLDER)) return machine;
   const obsidian = machine.find((each) => each.proposal.key === 'machine.obsidianSettings');
   const folders = obsidianFolders(obsidian?.proposal, configuration.machine?.obsidianSettings, obsidian?.value, context.home);

@@ -21,7 +21,7 @@ function movedPlace(): MovedPlace {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'tool-folders-')));
   folders.push(root);
   const [home, cwd, config, state, cache, data] = ['home', 'repo', 'config', 'state', 'cache', 'data'].map((name) => join(root, name)) as [string, string, string, string, string, string];
-  for (const folder of [home, cwd, join(config, 'spec-run')]) mkdirSync(folder, { recursive: true });
+  for (const folder of [home, cwd, join(root, 'notes'), join(config, 'spec-run')]) mkdirSync(folder, { recursive: true });
   const env = { HOME: home, XDG_CONFIG_HOME: config, XDG_STATE_HOME: state, XDG_CACHE_HOME: cache, XDG_DATA_HOME: data };
   return { home, cwd, config, state, cache, data, env };
 }
@@ -40,7 +40,7 @@ describe('tool folders follow the XDG variables', { timeout: PROCESS_TEST_MS }, 
 
   it('the run reads its user file, keeps its store and progress log in the state root, and adds the skills folder of the data root', async () => {
     const place = movedPlace();
-    writeFileSync(join(place.config, 'spec-run', 'config.yaml'), `limits:\n  permissionMinutes: 7\n${standInPlacesText(place.home, join(place.home, 'notes'))}`);
+    writeFileSync(join(place.config, 'spec-run', 'config.yaml'), `limits:\n  permissionMinutes: 7\n${standInPlacesText(place.home, join(place.cwd, '..', 'notes'))}`);
 
     const wiring = await processWiring({ objects: standInObjects(), redactor: new SecretRedactor(), home: place.home, env: place.env, cwd: place.cwd });
     wiring.progress('ZZ-1').event({ at: new Date('2026-12-10T10:00:00.000Z'), subject: 'ZZ-1', stage: 'developer', step: 'work', what: 'moved' });
