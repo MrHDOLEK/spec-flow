@@ -281,6 +281,15 @@ describe('launch plan: moved configuration and state folders stay denied', () =>
     expect(denied.guarded).toContain(join(config, 'spec-run'));
   });
 
+  it('denies a secret folder under ~/.config also under the moved configuration root', () => {
+    const place = policyPlace();
+    const config = join(mkdtempSync(join(tmpdir(), 'spec-run-moved-')), 'c');
+
+    const denied = deniedPaths({ XDG_CONFIG_HOME: config }, place, ['~/.config/1Password']);
+
+    expect(denied.secret).toEqual(expect.arrayContaining([join(place.home, '.config', '1Password'), join(config, '1Password')]));
+  });
+
   it('denies the tool folders under the home with no XDG variable set', () => {
     const place = policyPlace();
 
