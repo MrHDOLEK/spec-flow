@@ -51,6 +51,15 @@ describe('machine places: a repository file cannot name machine', () => {
     expect(fromUser).toBe('loaded');
     expect(fromRepository).toContain('machine.claudeHome: repository files may only narrow');
   });
+
+  it('refuses a joined machine list in a repository file', () => {
+    const at = machine(MACHINE_BLOCK);
+    writeFileSync(join(at.repository, '.spec-run.yaml'), 'machine:\n  managedSettings: [/elsewhere/managed-settings.json]\n');
+
+    const refusal = refusalOf(() => loadConfiguration({ home: at.home, cwd: at.repository, env: { HOME: at.home } }));
+
+    expect(refusal).toContain('machine.managedSettings: repository files may only narrow');
+  });
 });
 
 describe('machine places: SPEC_VAULT_DIR names the vault of the obsidian backend only', () => {

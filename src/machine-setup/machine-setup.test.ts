@@ -622,12 +622,40 @@ describe('machine places: --check names each missing place and changes nothing',
     const box = placesBox('linux', undefined);
     box.context.env.SPEC_RUN_CLAUDE_HOME = join(box.home, 'claude-elsewhere');
     box.context.env.SPEC_VAULT_DIR = join(box.home, 'vault-elsewhere');
+    for (const folder of ['claude-elsewhere', 'vault-elsewhere']) mkdirSync(join(box.home, folder));
 
     installMachine(box.context, { check: true });
 
     const line = lineOf(box.lines, 'machine places');
     expect(line).toContain(`notes.folder proposed ${join(box.home, 'vault-elsewhere')}`);
     expect(line).toContain(`machine.claudeHome proposed ${join(box.home, 'claude-elsewhere')}`);
+  });
+
+  it('leaves a place open in its own line when its set variable names a missing path, and writes nothing for it', () => {
+    const box = placesBox('wsl', undefined);
+    stagedLinuxHome(box.home);
+    const missing = join(box.home, 'iCloud', 'Manager');
+    box.context.env.SPEC_VAULT_DIR = missing;
+
+    const complete = installMachine(box.context, { check: false });
+
+    const { configuration } = loadConfiguration({ home: box.home, cwd: '/', env: { HOME: box.home } }, { withoutRepository: true });
+    expect({ complete, folder: configuration.notes.folder, open: box.lines.filter((line) => line.startsWith('machine places: ')) }).toEqual({
+      complete: false,
+      folder: undefined,
+      open: [`machine places: notes.folder: SPEC_VAULT_DIR names ${missing}, which does not exist; run spec-run config set notes.folder <path>`],
+    });
+  });
+
+  it('proposes the table paths and the paths of a set list variable', () => {
+    const box = placesBox('linux', undefined);
+    box.context.env.SPEC_RUN_MANAGED_SETTINGS = join(box.home, 'admin', 'managed-settings.json');
+
+    installMachine(box.context, { check: true });
+
+    expect(lineOf(box.lines, 'machine places')).toContain(
+      `machine.managedSettings proposed /etc/claude-code/managed-settings.json, /etc/claude-code/managed-settings.d, ${join(box.home, 'admin', 'managed-settings.json')};`,
+    );
   });
 
   it('proposes no SPEC_VAULT_DIR for notes.folder under the folder backend', () => {

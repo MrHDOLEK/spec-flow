@@ -45,11 +45,24 @@ function candidatePaths(context: MachineContext, path: string): string[] {
   return folder === undefined ? [] : [expanded(context, path.replace(WINDOWS_LOCAL_APP_DATA_MARK, folder))];
 }
 
-function variableProposal(context: MachineContext, key: string, notesBackend: NotesBackend): Proposal | undefined {
+function variableValue(context: MachineContext, key: string, notesBackend: NotesBackend): { variable: string; value: PlaceValue } | undefined {
   const set = placesForBackend(environmentPlaces(context.env), notesBackend).find((place) => place.path.join('.') === key);
   if (set === undefined) return undefined;
   const value = Array.isArray(set.value) ? set.value.map((path: string) => homePlace(path, context.home)) : homePlace(String(set.value), context.home);
-  return { key, value, searched: [], open: '' };
+  return { variable: set.variable, value };
+}
+
+function variableProposal(context: MachineContext, key: string, notesBackend: NotesBackend): Proposal | undefined {
+  const set = variableValue(context, key, notesBackend);
+  if (set === undefined || typeof set.value !== 'string') return undefined;
+  if (existsSync(set.value)) return { key, value: set.value, searched: [], open: '' };
+  return { key, value: undefined, searched: [], open: `${set.variable} names ${set.value}, which does not exist` };
+}
+
+function listProposal(context: MachineContext, key: string, searched: readonly string[], notesBackend: NotesBackend): Proposal {
+  const set = variableValue(context, key, notesBackend);
+  const added = set === undefined ? [] : typeof set.value === 'string' ? [set.value] : set.value;
+  return { key, value: [...new Set([...searched, ...added])], searched, open: '' };
 }
 
 function choice(key: string, searched: readonly string[], found: readonly string[]): Proposal {
@@ -60,10 +73,10 @@ function choice(key: string, searched: readonly string[], found: readonly string
 
 function machineProposal(context: MachineContext, known: KnownPlaces, key: MachineKey, notesBackend: NotesBackend): Proposal {
   const name = `machine.${key}`;
+  const searched = known[key].flatMap((path) => candidatePaths(context, path));
+  if (LIST_KEYS.includes(key)) return listProposal(context, name, searched, notesBackend);
   const variable = variableProposal(context, name, notesBackend);
   if (variable !== undefined) return variable;
-  const searched = known[key].flatMap((path) => candidatePaths(context, path));
-  if (LIST_KEYS.includes(key)) return { key: name, value: searched, searched, open: '' };
   return choice(name, searched, searched.filter((path) => existsSync(path)));
 }
 
