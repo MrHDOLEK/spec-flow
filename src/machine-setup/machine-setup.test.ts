@@ -5,7 +5,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { REFERENCES_FOLDER } from '#adapters/prompt-files';
-import { loadConfiguration, machinePlacesOf, missingMachinePlaces, setUserValue, userFile } from '#adapters/settings-files';
+import { loadConfiguration, machinePlacesOf, missingMachinePlaces } from '#adapters/settings-files';
 import { CODEX_SKILL_FOLDER, CODEX_COPY_MARKER } from './codex-skill.ts';
 import { sdkExpectedCliVersion } from '#adapters/coding-agent';
 import { type MachineContext, processMachineContext } from './machine-context.ts';
@@ -13,7 +13,6 @@ import { installMachine } from './machine-setup.ts';
 import { windowsLocalAppData } from './windows-folders.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { INSTALL_ROOT } from '#lib/install-root';
-import { readShell } from '#lib/shell-words';
 
 const REPOSITORY = INSTALL_ROOT;
 const NVMRC = readFileSync(join(REPOSITORY, '.nvmrc'), 'utf8').trim();
@@ -528,16 +527,10 @@ function placesBox(system: MachineContext['system'], answers: readonly string[] 
   return { ...box, asked };
 }
 
-const WINDOWS_USER_FOLDER = '/mnt/c/Users/<Windows user>/AppData/Local/1Password';
 const SLEEP_AFTER_ANSWER = 'exec /bin/sleep 3\n';
 
 function linuxSecretFolders(home: string): string[] {
   return [join(home, '.config', '1Password'), join(home, 'snap', '1password', 'current', '.config', '1Password')];
-}
-
-function windowsFolderOpen(home: string): string {
-  const list = [...linuxSecretFolders(home), WINDOWS_USER_FOLDER].map((path) => JSON.stringify(path)).join(', ');
-  return `machine places: machine.secretFolders: the 1Password folder of the Windows app was not found (cmd.exe or wslpath); run spec-run config set machine.secretFolders '[${list}]'`;
 }
 
 function windowsShell(place: string, log: string, after = ''): void {
@@ -598,40 +591,32 @@ describe('machine places: a staged WSL home with the Linux Obsidian', () => {
 
   it.each([
     ['cmd.exe is neither on PATH nor at its fixed place', (staged: ReturnType<typeof stagedWslHome>) => rmSync(join(staged.stubs, 'cmd.exe'))],
+    [
+      'cmd.exe answers past its time limit',
+      (staged: ReturnType<typeof stagedWslHome>, box: ReturnType<typeof placesBox>) => {
+        windowsShell(join(staged.stubs, 'cmd.exe'), box.log, SLEEP_AFTER_ANSWER);
+        box.context.windowsCalls.limitMs = 500;
+      },
+    ],
+    ['wslpath fails', (staged: ReturnType<typeof stagedWslHome>) => executable(join(staged.stubs, 'wslpath'), '#!/bin/sh\nexit 1\n')],
     ['the folder that wslpath names does not exist', (staged: ReturnType<typeof stagedWslHome>) => rmSync(staged.windowsFolder, { recursive: true })],
-  ])('leaves machine.secretFolders open in one line, and asks nothing, when %s', (_case, unfound) => {
+  ])('writes machine.secretFolders with the resolved table paths, asks nothing and leaves no place open when %s', (_case, unfound) => {
     const box = placesBox('wsl', [join('/', 'typed', '1Password')]);
-    unfound(stagedWslHome(box));
+    unfound(stagedWslHome(box), box);
 
-    const complete = installMachine(box.context, { check: false });
+    installMachine(box.context, { check: false });
 
     const { configuration } = loadConfiguration({ home: box.home, cwd: '/', env: { HOME: box.home } }, { withoutRepository: true });
-    expect({ complete, asked: box.asked, secretFolders: configuration.machine?.secretFolders, open: box.lines.filter((line) => line.startsWith('machine places: ')) }).toEqual({
-      complete: false,
+    expect({
+      asked: box.asked,
+      missing: missingMachinePlaces(configuration),
+      secretFolders: configuration.machine?.secretFolders,
+      lines: box.lines.filter((line) => line.startsWith('machine places: ')),
+    }).toEqual({
       asked: [],
-      secretFolders: undefined,
-      open: [windowsFolderOpen(box.home)],
-    });
-  });
-
-  it('sets machine.secretFolders to the table paths and the Windows path pattern when the owner runs the command of its open line', () => {
-    const box = placesBox('wsl', undefined);
-    rmSync(join(stagedWslHome(box).stubs, 'cmd.exe'));
-    installMachine(box.context, { check: false });
-    const line = lineOf(box.lines, 'machine places');
-    const words = readShell(line.slice(line.indexOf('; run ') + '; run '.length))?.segments[0]?.words.map((word) => word.text) ?? [];
-    const [program, command, action, key = '', value = ''] = words;
-    const places = { home: box.home, cwd: '/', env: { HOME: box.home } };
-
-    setUserValue(places, userFile(join(box.home, '.config')), key, value);
-
-    const { configuration } = loadConfiguration(places, { withoutRepository: true });
-    expect({ program, command, action, count: words.length, secretFolders: configuration.machine?.secretFolders }).toEqual({
-      program: 'spec-run',
-      command: 'config',
-      action: 'set',
-      count: 5,
-      secretFolders: [...linuxSecretFolders(box.home), WINDOWS_USER_FOLDER],
+      missing: [],
+      secretFolders: linuxSecretFolders(box.home),
+      lines: ['machine places: wsl, every place set'],
     });
   });
 

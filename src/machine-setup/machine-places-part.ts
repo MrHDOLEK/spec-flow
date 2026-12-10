@@ -28,9 +28,6 @@ const LIST_KEYS: readonly MachineKey[] = ['managedSettings', 'secretFolders', 'p
 const CONFIGURATION_MARK = '{configuration}';
 const USER_MARK = '{user}';
 const WINDOWS_LOCAL_APP_DATA_MARK = '{windows-local-app-data}';
-const WINDOWS_FOLDER_UNFOUND = 'the 1Password folder of the Windows app was not found (cmd.exe or wslpath)';
-const WINDOWS_USER_LOCAL_APP_DATA = '/mnt/c/Users/<Windows user>/AppData/Local';
-const SINGLE_QUOTE = /'/g;
 
 function placesOf(context: MachineContext) {
   return { home: context.home, cwd: '/', env: context.env };
@@ -54,17 +51,16 @@ function windowsFolderOnce(context: MachineContext): WindowsFolder {
   };
 }
 
-function tablePaths(context: MachineContext, paths: readonly string[], windowsFolder: string): string[] {
-  return paths.map((path) => expanded(context, path.replace(WINDOWS_LOCAL_APP_DATA_MARK, windowsFolder)));
+function tablePaths(context: MachineContext, paths: readonly string[], windowsFolder: WindowsFolder): string[] {
+  return paths.flatMap((path) => {
+    if (!path.includes(WINDOWS_LOCAL_APP_DATA_MARK)) return [expanded(context, path)];
+    const found = windowsFolder();
+    return found === undefined ? [] : [expanded(context, path.replace(WINDOWS_LOCAL_APP_DATA_MARK, found))];
+  });
 }
 
 function setPlaceCommand(key: string, value: string): string {
   return `run spec-run config set ${key} ${value}`;
-}
-
-function shellListArgument(paths: readonly string[]): string {
-  const list = `[${paths.map((path) => JSON.stringify(path)).join(', ')}]`;
-  return `'${list.replace(SINGLE_QUOTE, "'\\''")}'`;
 }
 
 function variableValue(context: MachineContext, key: string, notesBackend: NotesBackend): { variable: string; value: PlaceValue } | undefined {
@@ -95,12 +91,7 @@ function choice(key: string, searched: readonly string[], found: readonly string
 
 function machineProposal(context: MachineContext, known: KnownPlaces, key: MachineKey, notesBackend: NotesBackend, windowsFolder: WindowsFolder): Proposal {
   const name = `machine.${key}`;
-  const found = known[key].some((path) => path.includes(WINDOWS_LOCAL_APP_DATA_MARK)) ? windowsFolder() : '';
-  if (found === undefined) {
-    const remedy = setPlaceCommand(name, shellListArgument(tablePaths(context, known[key], WINDOWS_USER_LOCAL_APP_DATA)));
-    return { key: name, value: undefined, searched: [], open: WINDOWS_FOLDER_UNFOUND, remedy };
-  }
-  const searched = tablePaths(context, known[key], found);
+  const searched = tablePaths(context, known[key], windowsFolder);
   if (LIST_KEYS.includes(key)) return listProposal(context, name, searched, notesBackend);
   const variable = variableProposal(context, name, notesBackend);
   if (variable !== undefined) return variable;
