@@ -510,6 +510,7 @@ describe('stored names', () => {
       SPEC_RUN_PERMISSION_MINUTES: '7',
       SPEC_RUN_PERMISSIONS_START: 'ask',
       SPEC_RUN_PERMISSIONS_HIGHEST: 'auto',
+      SPEC_VAULT_DIR: '/vault',
     });
 
     const keys = {
@@ -527,6 +528,12 @@ describe('stored names', () => {
         'secrets.checkModelInput',
         'accounts.*.home',
         'docker.host',
+        'machine.claudeHome',
+        'machine.claudeProgram',
+        'machine.obsidianSettings',
+        'machine.managedSettings',
+        'machine.secretFolders',
+        'machine.programFolders',
         'sandbox.kind',
         'auto.waitFor',
         'telemetry.otlp.endpoint',
@@ -608,6 +615,7 @@ describe('stored names', () => {
       'SPEC_RUN_PERMISSION_MINUTES limits.permissionMinutes',
       'SPEC_RUN_PERMISSIONS_START permissions.start',
       'SPEC_RUN_PERMISSIONS_HIGHEST permissions.highest',
+      'SPEC_VAULT_DIR notes.folder',
     ]);
   });
 

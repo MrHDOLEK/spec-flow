@@ -8,10 +8,15 @@ import { SecretRedactor } from '#lib/secret-redaction';
 import { INSTALL_ROOT } from '#lib/install-root';
 import { memoryRunStore } from '#processes/spec-flow/storage/run-store.fixture.ts';
 import { standInClaims } from '../../run-continuity/run-claims.fixture.ts';
+import { standInPlacesText } from '#adapters/settings-files/machine-places.fixture.ts';
 
 const PUBLIC_KEY = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEWB15694a/gkyT5mK9unPSSMfCfDqA0OjJIpqz8F2FI zz-access-test';
 const FINGERPRINT = 'SHA256:Kr4QXjmalXYMjScf3HmS18Bd1Tr/h46EjOuEGWtJpi8';
 const DUMMY = 'zz-dummy-access-value-4711';
+
+function settingsText(home: string, lines: readonly string[]): string {
+  return `${lines.join('\n')}${standInPlacesText(home, join(home, 'notes'))}`;
+}
 
 function accessScene() {
   const root = mkdtempSync(join(tmpdir(), 'spec-run-access-'));
@@ -25,7 +30,7 @@ function accessScene() {
   writeFileSync(join(home, '.config', 'spec-run', 'configure.env'), 'QA_KEY=~/keys/qa\n', { mode: 0o600 });
   writeFileSync(
     join(home, '.config', 'spec-run', 'config.yaml'),
-    ['secrets:', '  source: file', 'actors:', '  qa:', '    environment: ["ZZ_DUMMY"]', '    credentials:', '      sshKey: QA_KEY', '    browser:', '      hosts: ["localhost:5173"]', ''].join('\n'),
+    settingsText(home, ['secrets:', '  source: file', 'actors:', '  qa:', '    environment: ["ZZ_DUMMY"]', '    credentials:', '      sshKey: QA_KEY', '    browser:', '      hosts: ["localhost:5173"]', '']),
   );
   writeFileSync(join(home, '.claude', 'settings.json'), JSON.stringify({ permissions: { deny: ['Bash(curl *)'] } }));
   const out: string[] = [];
@@ -82,7 +87,7 @@ describe('access', { timeout: PROCESS_TEST_MS }, () => {
     expect(await main(['access', 'analyst'], scene.deps)).toBe(EXIT.done);
     expect(scene.out).toContain('permission mode: ask (Claude Code permissionMode default)');
     scene.out.length = 0;
-    writeFileSync(join(scene.home, '.config', 'spec-run', 'config.yaml'), ['permissions:', '  start: boundary', '  highest: boundary', ''].join('\n'));
+    writeFileSync(join(scene.home, '.config', 'spec-run', 'config.yaml'), settingsText(scene.home, ['permissions:', '  start: boundary', '  highest: boundary', '']));
     expect(await main(['access', 'analyst', '--json'], scene.deps)).toBe(EXIT.done);
     expect(JSON.parse(scene.out.join('\n')).permissionMode).toBe('boundary (Claude Code permissionMode bypassPermissions with allowDangerouslySkipPermissions)');
   });
@@ -91,7 +96,7 @@ describe('access', { timeout: PROCESS_TEST_MS }, () => {
     const scene = accessScene();
     mkdirSync(join(scene.home, '.claude-work'));
     writeFileSync(join(scene.home, '.claude-work', 'settings.json'), JSON.stringify({ permissions: { deny: ['Bash(wget *)'] } }));
-    writeFileSync(join(scene.home, '.config', 'spec-run', 'config.yaml'), ['accounts:', '  work:', '    home: ~/.claude-work', 'actors:', '  analyst:', '    account: work', ''].join('\n'));
+    writeFileSync(join(scene.home, '.config', 'spec-run', 'config.yaml'), settingsText(scene.home, ['accounts:', '  work:', '    home: ~/.claude-work', 'actors:', '  analyst:', '    account: work', '']));
     expect(await main(['access', 'analyst', '--json'], scene.deps)).toBe(EXIT.done);
     const listed = JSON.parse(scene.out.join('\n'));
     expect(listed.account).toBe('work');
@@ -108,7 +113,7 @@ describe('access', { timeout: PROCESS_TEST_MS }, () => {
     };
 
     const defaults = await shown('analyst');
-    writeFileSync(userFile, ['sandbox:', '  kind: host', 'actors:', '  developer:', '    sandbox:', '      kind: local', ''].join('\n'));
+    writeFileSync(userFile, settingsText(scene.home, ['sandbox:', '  kind: host', 'actors:', '  developer:', '    sandbox:', '      kind: local', '']));
     const [machine, profile] = [await shown('analyst'), await shown('developer')];
     scene.out.length = 0;
     await main(['access', 'analyst', '--json'], scene.deps);
@@ -124,7 +129,7 @@ describe('access', { timeout: PROCESS_TEST_MS }, () => {
     const scene = accessScene();
     const userFile = join(scene.home, '.config', 'spec-run', 'config.yaml');
     const reach = async (kind: string, domains: string) => {
-      writeFileSync(userFile, ['actors:', '  qa:', '    sandbox:', `      kind: ${kind}`, `      domains: ${domains}`, ''].join('\n'));
+      writeFileSync(userFile, settingsText(scene.home, ['actors:', '  qa:', '    sandbox:', `      kind: ${kind}`, `      domains: ${domains}`, '']));
       scene.out.length = 0;
       await main(['access', 'qa'], scene.deps);
       const lines = scene.out.filter((line) => line.startsWith('WebFetch: ') || line.startsWith('domains: '));
@@ -149,7 +154,7 @@ describe('access', { timeout: PROCESS_TEST_MS }, () => {
     const scene = accessScene();
     writeFileSync(
       join(scene.home, '.config', 'spec-run', 'config.yaml'),
-      ['actors:', '  qa:', '    runner: mastra-agent', '    model: anthropic/claude-sonnet-4-5', '    sandbox:', '      domains: ["*"]', ''].join('\n'),
+      settingsText(scene.home, ['actors:', '  qa:', '    runner: mastra-agent', '    model: anthropic/claude-sonnet-4-5', '    sandbox:', '      domains: ["*"]', '']),
     );
 
     await main(['access', 'qa', '--json'], scene.deps);

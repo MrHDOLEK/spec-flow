@@ -11,6 +11,7 @@ import { useHost, workflowResult } from '#bridges/workflow-host';
 import { localRunHost } from '#command-line/start-up';
 import { specRunWorkflows } from '#command-line/start-up';
 import { folderVault } from '#adapters/notes-folder/folder-vault.fixture.ts';
+import { standInPlacesText } from '#adapters/settings-files/machine-places.fixture.ts';
 import type { DocumentCommands } from '#engine/io';
 import { type ToolScript, toolLaunch } from './tool-launch.fixture.ts';
 import { processObjects, vaultFlowParts } from '#command-line/start-up';
@@ -64,7 +65,9 @@ export type VaultScene = {
 
 const WRITES = new Set(['create', 'delete', 'append']);
 
-const SCENE_DESK_OFF = 'desk:\n  on: false\n';
+function sceneSettings(home: string, vault: string): string {
+  return `desk:\n  on: false\n${standInPlacesText(home, vault)}`;
+}
 
 export function vaultScene(script?: ToolScript): VaultScene {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'spec-run-join-')));
@@ -72,7 +75,7 @@ export function vaultScene(script?: ToolScript): VaultScene {
   const vault = join(root, 'vault');
   const home = join(root, 'home');
   for (const folder of [join(repo, 'docs', 'specs'), vault, join(home, '.config', 'spec-run')]) mkdirSync(folder, { recursive: true });
-  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), SCENE_DESK_OFF);
+  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), sceneSettings(home, vault));
   writeFileSync(join(repo, 'docs', 'specs', 'README.md'), SCENE_HOOK);
   quietGit(root, ['init', '-q', '-b', 'main', repo]);
   quietGit(repo, ['add', '-A']);

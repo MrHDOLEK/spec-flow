@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createClient } from '@libsql/client';
 import { afterEach, describe, expect, it } from 'vitest';
+import { standInPlacesText } from '#adapters/settings-files/machine-places.fixture.ts';
 import { stubBox } from '#adapters/coding-agent/stub-claude.fixture.ts';
 import { type StandInModel, standInModel } from '#adapters/model-agent/stand-in-model.fixture.ts';
 import type { ProcessEntry } from '#engine/api';
@@ -94,7 +95,7 @@ function standInComputer(home: string, calls: (folder: string) => readonly unkno
   const claudeHome = join(home, 'claude-home');
   mkdirSync(claudeHome);
   mkdirSync(join(home, '.config', 'spec-run'), { recursive: true });
-  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `environment:\n${STUB_NAMES.map((name) => `  - ${name}\n`).join('')}${userLayer}`);
+  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `environment:\n${STUB_NAMES.map((name) => `  - ${name}\n`).join('')}${userLayer}${standInPlacesText(home, join(home, 'notes'))}`);
   return { HOME: home, PATH: process.env.PATH, SPEC_RUN_CLAUDE_PATH: box.claude, SPEC_RUN_CLAUDE_HOME: claudeHome, STUB_MODE: 'replay', STUB_REPLAY: researcherReplay(box.folder, calls(box.folder)), STUB_LOG: box.log };
 }
 

@@ -62,6 +62,11 @@ function stubScripts(folder: string, log: string): Record<Stub, string> {
   };
 }
 
+function notesFolderIn(home: string, folder: string): void {
+  mkdirSync(join(home, '.config', 'spec-run'), { recursive: true });
+  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `secrets:\n  source: file\nnotes:\n  folder: ${JSON.stringify(folder)}\n`);
+}
+
 function machine(stubs: Stub[], extra: Partial<MachineContext> = {}): Machine {
   const root = mkdtempSync(join(tmpdir(), 'spec-run-machine-'));
   const home = join(root, 'home');
@@ -399,6 +404,7 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
 
   it('machine setup: the vault waits until Obsidian has run, and the install writes nothing before', () => {
     const box = machine(['curl']);
+    notesFolderIn(box.home, join(box.home, 'vaults', 'Manager'));
     installMachine(box.context, { check: false });
     expect(lineOf(box.lines, 'notes')).toBe('notes: obsidian, Obsidian has not run yet: open it once, then run spec-run install again');
     expect(existsSync(join(box.home, 'Library'))).toBe(false);
@@ -410,7 +416,8 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     const registry = join(box.home, 'Library', 'Application Support', 'obsidian', 'obsidian.json');
     mkdirSync(dirname(registry), { recursive: true });
     writeFileSync(registry, JSON.stringify({ vaults: {} }));
-    const vault = join(box.home, 'Library', 'Mobile Documents', 'iCloud~md~obsidian', 'Documents', 'Manager');
+    const vault = join(box.home, 'vaults', 'Manager');
+    notesFolderIn(box.home, vault);
     const settings = join(vault, '.obsidian', 'plugins', 'cli-rest-mcp', 'data.json');
     mkdirSync(dirname(settings), { recursive: true });
     writeFileSync(settings, JSON.stringify({ port: 27124, blockedCommands: ['delete'] }));
@@ -439,10 +446,10 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     expect(Object.keys((JSON.parse(readFileSync(registry, 'utf8')) as { vaults: object }).vaults)).toHaveLength(1);
   });
 
-  it('machine setup: --check names what the vault lacks, in the folder SPEC_VAULT_DIR names, and changes nothing', () => {
+  it('machine setup: --check names what the vault lacks, in the folder notes.folder names, and changes nothing', () => {
     const box = machine([]);
     const vault = join(box.home, 'elsewhere', 'Manager');
-    box.context.env.SPEC_VAULT_DIR = vault;
+    notesFolderIn(box.home, vault);
     installMachine(box.context, { check: true });
     const line = lineOf(box.lines, 'notes');
     expect(line.startsWith(`notes: obsidian, vault ${vault}: not registered in Obsidian; `)).toBe(true);

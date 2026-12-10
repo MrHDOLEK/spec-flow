@@ -28,7 +28,6 @@ export async function wiringAdapters() {
   const { DatabaseExecutionStores, preparedStateFolder } = await import('#adapters/execution-store-database');
   const { ActorSshAgents } = await import('#adapters/key-agent');
   const { mastraTurnRunner, ModelRunnerCheck, providerKeyNames } = await import('#adapters/model-agent');
-  const { obsidianVaultFolder } = await import('#adapters/notes-vault-plugin');
   const { ProgressPrinter, ProgressRows, progressLogPath, rowText, showProgress } = await import('#adapters/progress-log-file');
   const { actorSystemPrompt } = await import('#adapters/prompt-files');
   const { RunTmpFolders, systemTmpRoot } = await import('#adapters/scratch-folders');
@@ -69,7 +68,6 @@ export async function wiringAdapters() {
     executionStoreDatabase: { DatabaseExecutionStores, preparedStateFolder },
     keyAgent: { ActorSshAgents },
     modelAgent: { mastraTurnRunner, ModelRunnerCheck, providerKeyNames },
-    notesVaultPlugin: { obsidianVaultFolder },
     progressLogFile: { ProgressPrinter, ProgressRows, progressLogPath, rowText, showProgress },
     promptFiles: { actorSystemPrompt },
     scratchFolders: { RunTmpFolders, systemTmpRoot },

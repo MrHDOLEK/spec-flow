@@ -25,10 +25,8 @@ function knownActor(settingsFiles: SettingsFiles, name: string): ActorName {
   return name as ActorName;
 }
 
-export function notesPlace(input: PolicyInput, { settingsFiles, notesVaultPlugin }: Pick<WiringAdapters, 'settingsFiles' | 'notesVaultPlugin'>): string {
-  const notes = input.configuration.notes;
-  if (notes.backend === 'folder') return settingsFiles.notesFolderOf(notes, input.home);
-  return notesVaultPlugin.obsidianVaultFolder(input.env, input.home, notes.vault);
+export function notesPlace(input: PolicyInput, { settingsFiles }: Pick<WiringAdapters, 'settingsFiles'>): string {
+  return settingsFiles.notesFolderOf(input.configuration.notes, input.home);
 }
 
 export function stepPlaces(step: ProfileStep, notes: string, tmp: string, { versionHistory }: Pick<WiringAdapters, 'versionHistory'>): PathPlaces {

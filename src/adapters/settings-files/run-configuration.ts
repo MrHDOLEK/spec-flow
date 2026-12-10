@@ -34,6 +34,10 @@ const ENVIRONMENT_LIMITS: Record<string, keyof RunConfiguration['limits']> = {
   SPEC_RUN_PERMISSION_MINUTES: 'permissionMinutes',
 };
 
+const ENVIRONMENT_PLACES: Record<string, readonly string[]> = {
+  SPEC_VAULT_DIR: ['notes', 'folder'],
+};
+
 const WHOLE_NUMBER = /^[1-9][0-9]*$/;
 
 const ENVIRONMENT_MODES: Record<string, 'start' | 'highest'> = {
@@ -74,6 +78,13 @@ function environmentModes(env: Environment): EnvironmentValue[] {
   });
 }
 
+function environmentPlaces(env: Environment): EnvironmentValue[] {
+  return Object.entries(ENVIRONMENT_PLACES).flatMap(([variable, path]) => {
+    const raw = env[variable];
+    return raw === undefined || raw === '' ? [] : [{ variable, path: [...path], value: raw }];
+  });
+}
+
 export function environmentValues(env: Environment): EnvironmentValue[] {
   const limits = Object.entries(ENVIRONMENT_LIMITS).flatMap(([variable, key]): EnvironmentValue[] => {
     const raw = env[variable];
@@ -81,7 +92,7 @@ export function environmentValues(env: Environment): EnvironmentValue[] {
     if (!WHOLE_NUMBER.test(raw)) throw new ConfigurationError(`${variable}=${raw}: a whole number of minutes above 0`);
     return [{ variable, path: ['limits', key], value: Number(raw) }];
   });
-  return [...limits, ...environmentModes(env)];
+  return [...limits, ...environmentModes(env), ...environmentPlaces(env)];
 }
 
 function optionalLayer(name: 'user' | 'repository', file: string | undefined, text?: string): YamlLayer | undefined {

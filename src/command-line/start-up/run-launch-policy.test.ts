@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { loadConfiguration } from '#adapters/settings-files';
+import { standInPlacesText } from '#adapters/settings-files/machine-places.fixture.ts';
 import { runLaunchPolicy } from './run-launch-policy.ts';
 import { wiringAdapters } from './wiring-adapters.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
@@ -23,8 +24,8 @@ function scratch(): string {
 }
 
 function policyOver(tmpRoot: string, home: string) {
-  const { configuration } = loadConfiguration({ home, cwd: home, env: {} });
-  return runLaunchPolicy({ configuration, env: { SPEC_VAULT_DIR: join(home, 'vault') }, home, repository: home, tmpRoot }, ADAPTERS);
+  const { configuration } = loadConfiguration({ home, cwd: home, env: {} }, { userText: standInPlacesText(home, join(home, 'vault')) });
+  return runLaunchPolicy({ configuration, env: {}, home, repository: home, tmpRoot }, ADAPTERS);
 }
 
 function step(specId: string, cwd: string, owner = 'postmortem'): ProfileStep {
