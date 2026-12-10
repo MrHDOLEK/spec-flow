@@ -76,8 +76,8 @@ describe('machine places: SPEC_VAULT_DIR names the vault of the obsidian backend
 });
 
 describe('machine places: the run reads each place from the configuration', () => {
-  async function placesOf(env: Record<string, string>) {
-    const at = machine(`${MACHINE_BLOCK}notes:\n  folder: /places/vault\n`);
+  async function placesOf(env: Record<string, string>, machineBlock = MACHINE_BLOCK) {
+    const at = machine(`${machineBlock}notes:\n  folder: /places/vault\n`);
     const placed = { HOME: at.home, ...env };
     const wiring = await processWiring({ objects: standInObjects(), redactor: new SecretRedactor(), home: at.home, env: placed, cwd: at.repository });
     const notes = () => loadConfiguration({ home: at.home, cwd: at.repository, env: placed }).configuration.notes;
@@ -90,6 +90,7 @@ describe('machine places: the run reads each place from the configuration', () =
       notes: wiring.notesFolder,
       onDisk: ports.documents.folderOnDisk,
       secretFolders: wiring.configuration.machine?.secretFolders,
+      policySecretFolders: wiring.policy.secretFolders,
       programFolders: wiring.policy.programFolders,
     };
   }
@@ -104,8 +105,17 @@ describe('machine places: the run reads each place from the configuration', () =
       notes: '/places/vault',
       onDisk: '/places/vault',
       secretFolders: ['/places/1Password'],
+      policySecretFolders: ['/places/1Password'],
       programFolders: ['/places/bin'],
     });
+  });
+
+  it('runs with an empty secretFolders list, as on a machine with no 1Password', async () => {
+    const block = MACHINE_BLOCK.replace('secretFolders: [/places/1Password]', 'secretFolders: []');
+
+    const places = await placesOf({}, block);
+
+    expect({ secretFolders: places.secretFolders, policySecretFolders: places.policySecretFolders }).toEqual({ secretFolders: [], policySecretFolders: [] });
   });
 
   it('lets a set override variable win over the user file', async () => {
