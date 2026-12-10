@@ -192,7 +192,7 @@ async function processDeps(argv: readonly string[]): Promise<ProcessDeps> {
     { mastra: () => mastra, collector: () => collector, exit: (code) => process.exit(code) },
   );
   const { wiring } = hangup;
-  const print = (line: string) => process.stdout.write(`${printed(line)}\n`);
+  const print = (line: string) => route.printed(line, (shown) => process.stdout.write(`${printed(shown)}\n`));
   const ownerTerminal = async (): Promise<HumanChannel> => {
     if (runView) return runView;
     lines ??= await ownerLines(redactor);
@@ -236,6 +236,7 @@ async function processDeps(argv: readonly string[]): Promise<ProcessDeps> {
   };
   const shutdown = async () => {
     hangup.closeTerminal();
+    runView?.close();
     lines?.close();
     if (!mastra) return;
     const { pruneStore, shutdownWithin } = await import('#bridges/workflow-host');

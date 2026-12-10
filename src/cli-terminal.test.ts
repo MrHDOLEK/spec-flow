@@ -33,6 +33,35 @@ const ON_PSEUDO_TERMINAL = [
   'os.waitpid(pid, 0)',
   "sys.stdout.buffer.write(b''.join(chunks))",
 ].join('\n');
+const ANSWERING_PSEUDO_TERMINAL = [
+  'import fcntl, json, os, pty, select, signal, struct, sys, termios, time',
+  'pid, fd = pty.fork()',
+  'if pid == 0:',
+  "    fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack('HHHH', 24, 100, 0, 0))",
+  '    os.execv(sys.argv[3], sys.argv[3:])',
+  'signal.signal(signal.SIGALRM, lambda *_: os.kill(pid, signal.SIGTERM))',
+  'signal.alarm(int(sys.argv[1]))',
+  'answers = json.loads(sys.argv[2])',
+  'chunks = []',
+  'unanswered = b""',
+  'while True:',
+  '    ready, _, _ = select.select([fd], [], [], 0.2)',
+  '    if ready:',
+  '        try:',
+  '            data = os.read(fd, 65536)',
+  '        except OSError:',
+  '            break',
+  '        if not data:',
+  '            break',
+  '        chunks.append(data)',
+  '        unanswered += data',
+  '    if answers and answers[0][0].encode() in unanswered:',
+  '        time.sleep(0.5)',
+  '        os.write(fd, answers.pop(0)[1].encode())',
+  '        unanswered = b""',
+  'os.waitpid(pid, 0)',
+  "sys.stdout.buffer.write(b''.join(chunks))",
+].join('\n');
 const AT = new Date(2026, 11, 6, 9, 0, 0);
 const folders: string[] = [];
 
@@ -73,6 +102,24 @@ async function onTerminal(place: Place, args: string[], meanwhile?: () => void):
   return shown;
 }
 
+async function answeredOnTerminal(place: Place, args: string[], answers: readonly (readonly [string, string])[]): Promise<string> {
+  const child = spawn(python(), ['-I', '-c', ANSWERING_PSEUDO_TERMINAL, TERMINAL_SECONDS, JSON.stringify(answers), process.execPath, CLI, ...args], { cwd: place.repo, env: place.env });
+  let shown = '';
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', (chunk: string) => {
+    shown += chunk;
+  });
+  await once(child, 'close');
+  return shown;
+}
+
+function outsideViewFrames(shown: string): string {
+  return shown
+    .split(VIEW_FRAME_ON)
+    .map((part, index) => (index === 0 ? part : part.slice(Math.max(0, part.indexOf(VIEW_FRAME_OFF)))))
+    .join('');
+}
+
 function afterLastView(shown: string): string {
   return shown.slice(Math.max(0, shown.lastIndexOf(VIEW_FRAME_OFF)));
 }
@@ -93,6 +140,16 @@ function unknownKeyHome(): Place {
 }
 
 const UNKNOWN_KEY = 'aSettingThatNoPartOfTheConfigurationSchemaKnows';
+
+const HOOK_ASKS_ONE_LINE = ['# Specs', '', '## Project hook', '', '- **ID prefix:** ZZ', '- **Contract regeneration:** <ask the owner: the command that regenerates anything generated, or none>'].join('\n');
+
+const FILLED = 'project hook filled';
+
+const TERMINAL_SEQUENCE = new RegExp(`${'\u001b'}(?:\\[[0-9;?<>=]*[ -/]*[@-~]|\\][^${'\u0007'}]*${'\u0007'})`, 'g');
+
+function plainText(shown: string): string {
+  return shown.replace(TERMINAL_SEQUENCE, '');
+}
 
 const COLOUR_CODE = new RegExp(`${'\u001b'}\\[(?:\\d+;)*(?:3[1-7]|9[0-7])m`, 'g');
 
@@ -164,6 +221,18 @@ describe('cli on a terminal', () => {
 
     expect(colourCodes(colouredShown).length).toBeGreaterThan(0);
     expect(colourCodes(plainShown)).toEqual([]);
+  }, 120_000);
+
+  it('hook round on a terminal: start shows the filled line inside the run view and writes no line over it', async () => {
+    const place = scratchHome();
+    writeFileSync(join(place.repo, 'docs', 'specs', 'README.md'), `${HOOK_ASKS_ONE_LINE}\n`);
+
+    const shown = await answeredOnTerminal(place, ['start', 'ZZ-9'], [
+      ['Stop and write nothing', '\r'],
+      ['Enter keeps', '\r'],
+    ]);
+
+    expect({ shown: plainText(shown).includes(FILLED), outside: plainText(outsideViewFrames(shown)).includes(FILLED) }).toEqual({ shown: true, outside: false });
   }, 120_000);
 
   it('screen lines: on a terminal, completion and a --json call print and warn each line whole', async () => {

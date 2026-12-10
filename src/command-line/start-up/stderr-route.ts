@@ -53,6 +53,11 @@ export class StderrRoute {
     else this.#target.show(line);
   }
 
+  printed(line: string, write: (line: string) => void): void {
+    if (this.#target === undefined) write(line);
+    else this.#target.show(line);
+  }
+
   routedView(target: RouteTarget): RoutedView {
     return { opened: () => this.open(target), closed: () => this.close() };
   }

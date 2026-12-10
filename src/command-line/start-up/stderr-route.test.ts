@@ -63,6 +63,21 @@ describe('stderr route', () => {
     expect(stream.written).toEqual([]);
   });
 
+  it('stderr route: a printed line shows in the open view, and with no view open it goes to its own stream', () => {
+    const stream = seenStream();
+    const target = seenTarget();
+    const route = new StderrRoute(stream);
+    const view = route.routedView(target);
+    const printed: string[] = [];
+
+    view.opened();
+    route.printed(OWN, (line) => printed.push(line));
+    view.closed();
+    route.printed(WARNING, (line) => printed.push(line));
+
+    expect({ shown: target.shown, printed, stderr: stream.written }).toEqual({ shown: [OWN], printed: [WARNING], stderr: [] });
+  });
+
   it("stderr route: with no view open, spec-run's own line and every other write go to stderr as today", () => {
     const stream = seenStream();
     const route = new StderrRoute(stream);
