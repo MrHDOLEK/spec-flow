@@ -114,13 +114,14 @@ of `cli-rest-mcp`. If Obsidian has not run yet, the part changes nothing and say
 The run reads every place of another program from the configuration. No place of one system lives in the code. The
 run refuses before its first turn when a place is missing, in one line that names `spec-run install`. The commands
 `config`, `status`, `abandon`, `watch` and `vault` still run, so you can set the missing place. `config check` names
-the missing place and exits 1.
+the missing place and exits 1. It also names a tool root inside a repository, which the run checks first.
 
 Under the backend `obsidian`, the run also refuses in these cases. Each refusal names the variable or the key to
 change.
 
 - `notes.folder` names a folder that does not exist, also when `SPEC_VAULT_DIR` sets it.
 - The vault name differs from the base name of `notes.folder`. The vault name is `SPEC_VAULT`, else `notes.vault`.
+  A folder that is a link passes with the base name of the link or of its target. The refusal names the target's.
 
 | Key                         | Holds                                                     |
 | --------------------------- | --------------------------------------------------------- |
@@ -609,7 +610,8 @@ and exits within 30 seconds.
 path. The run then uses `spec-run` or `spec-flow` under the moved folder. Each launch denies the configuration and
 state folders at the moved place and at the default place. A run refuses `XDG_CONFIG_HOME` or `XDG_DATA_HOME` inside a
 repository or a worktree, because an actor could then change the user file or the skills. The check follows links, so a
-root or a skills folder that links into a repository also refuses.
+root or a skills folder that links into a repository also refuses, and the refusal names the linked folder. This holds
+for a `~/.config/spec-run` that a dotfiles tool links into its repository, when you set `XDG_CONFIG_HOME`.
 
 ### When it does not work
 
