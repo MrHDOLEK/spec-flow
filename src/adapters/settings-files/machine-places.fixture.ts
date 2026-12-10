@@ -1,6 +1,24 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+export const PLACE_VARIABLES = [
+  'SPEC_VAULT_DIR',
+  'SPEC_VAULT',
+  'SPEC_LOCK_DIR',
+  'SPEC_RUN_CLAUDE_HOME',
+  'SPEC_RUN_CLAUDE_PATH',
+  'SPEC_RUN_MANAGED_SETTINGS',
+  'XDG_CONFIG_HOME',
+  'XDG_STATE_HOME',
+  'XDG_CACHE_HOME',
+  'XDG_DATA_HOME',
+] as const;
+
+export function withoutPlaceVariables(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const names: readonly string[] = PLACE_VARIABLES;
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !names.includes(name)));
+}
+
 type StandInPlaces = {
   notesFolder: string;
   claudeHome: string;

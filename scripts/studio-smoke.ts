@@ -8,7 +8,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { INSTALL_ROOT } from '#lib/install-root';
 import { programGroups, type StartedProgram } from '#lib/spawned-programs';
 import { xdgFolders } from '#lib/xdg-folders';
-import { standInPlacesText } from '#adapters/settings-files/machine-places.fixture.ts';
+import { standInPlacesText, withoutPlaceVariables } from '#adapters/settings-files/machine-places.fixture.ts';
 
 const WORKFLOW = 'specRun';
 const HOST = '127.0.0.1';
@@ -104,7 +104,7 @@ async function smoke(): Promise<boolean> {
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(signal, stopped);
   try {
     const port = await freePort();
-    const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, PORT: String(port), SPEC_RUN_REPOSITORY: INSTALL_ROOT, MASTRA_TELEMETRY_DISABLED: '1' };
+    const env: NodeJS.ProcessEnv = { ...withoutPlaceVariables(process.env), HOME: home, PORT: String(port), SPEC_RUN_REPOSITORY: INSTALL_ROOT, MASTRA_TELEMETRY_DISABLED: '1' };
     const server = programs.start({ command: 'npm', args: ['run', 'studio'], cwd: INSTALL_ROOT, env });
     const outcome = await watchedServer(server, port, token, performance.now());
     process.stdout.write(`${outcome.line}\n`);
