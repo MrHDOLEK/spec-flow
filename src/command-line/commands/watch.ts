@@ -2,12 +2,13 @@ import { parsedArguments } from '#lib/command-help';
 import type { ExecutionViewFactory } from '#engine/api';
 import { fullExecutionView, homeOf, lineExecutionView, progressLogFile } from '../start-up/index.ts';
 import { SecretRedactor } from '#lib/secret-redaction';
-import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
+import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
 
 export const WATCH_LINES = 20;
 export const WATCH_POLL_MS = 250;
 export const RUN_CHECK_MS = 2000;
+const READS_WITH_NO_ROW = 3;
 const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 const NO_PROMPTS = { answer: () => {}, idleLine: () => {} };
 
@@ -19,27 +20,39 @@ const spec: CliCommandSpec = {
   arguments: [{ name: 'ID', description: 'The spec ID, such as AG-9.', required: true }],
   options: [
     { name: 'actor', type: 'string', value: 'name', description: 'Show the lines of this actor or slice only.' },
-    { name: 'until-end', type: 'boolean', description: 'Stop when the row of the actor ends or the run stops. It needs --actor.' },
+    {
+      name: 'until-end',
+      type: 'boolean',
+      description: `Stop when the run stops, or when ${READS_WITH_NO_ROW} checks in a row find no run. With --actor, also stop when the row of that actor ends.`,
+    },
   ],
   examples: [
     { command: 'spec-run watch AG-9', description: 'Follow every line of the run of AG-9.' },
+    { command: 'spec-run watch AG-9 --until-end', description: 'Follow every line of the run of AG-9 until the run stops.' },
     { command: 'spec-run watch AG-9 --actor developer --until-end', description: 'Follow the developer until its row ends.' },
   ],
 };
 
-async function runStopped(deps: CliDeps, specId: string): Promise<boolean> {
-  const latest = await deps.store().latest(specId);
-  return latest !== undefined && deps.claims().opening.statusOf(latest) !== 'running';
+type RunState = 'running' | 'stopped' | 'no row';
+
+async function runState(deps: CliDeps, specId: string): Promise<RunState> {
+  try {
+    const latest = await deps.store().latest(specId);
+    if (latest === undefined) return 'no row';
+    return deps.claims().opening.statusOf(latest) === 'running' ? 'running' : 'stopped';
+  } catch {
+    return 'no row';
+  }
 }
 
 function endWhenRunStops(deps: CliDeps, specId: string, ended: AbortController, checkMs: number): NodeJS.Timeout {
+  let readsWithNoRow = 0;
   return setInterval(() => {
-    runStopped(deps, specId).then(
-      (stopped) => {
-        if (stopped) ended.abort();
-      },
-      () => {},
-    );
+    if (ended.signal.aborted) return;
+    void runState(deps, specId).then((state) => {
+      readsWithNoRow = state === 'no row' ? readsWithNoRow + 1 : 0;
+      if (state === 'stopped' || readsWithNoRow >= READS_WITH_NO_ROW) ended.abort();
+    });
   }, checkMs);
 }
 
@@ -55,7 +68,6 @@ export async function watchProgress(
   const id = formedId(oneId(parsed.positionals, 'watch'), 'watch');
   const actor = parsed.text('actor');
   const untilEnd = parsed.flag('until-end') === true;
-  if (untilEnd && actor === undefined) throw new UsageError('watch --until-end needs --actor <name>');
   const { followProgress, lineOrigin, ProgressRows, progressLogPath } = await progressLogFile();
   const ended = new AbortController();
   const shown = (view ?? (await lineExecutionView(deps.print)))(NO_PROMPTS);
@@ -67,7 +79,7 @@ export async function watchProgress(
       if (event.kind === 'row-ended') open = false;
       if (print || event.kind !== 'line') shown.show(event);
     }
-    if (untilEnd && !open) queueMicrotask(() => !open && ended.abort());
+    if (untilEnd && actor !== undefined && !open) queueMicrotask(() => !open && ended.abort());
   };
   const runCheck = untilEnd ? endWhenRunStops(deps, id, ended, runCheckMs) : undefined;
   try {

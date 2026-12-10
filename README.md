@@ -64,8 +64,8 @@ Open Obsidian once before the install. Then clone this repository and run the in
 ```bash
 git clone git@github.com:MrHDOLEK/spec-flow.git ~/Development/spec-flow
 cd ~/Development/spec-flow
-bin/spec-run install --check     # report each part, change nothing
-bin/spec-run install             # set up each part that is missing
+bin/spec-run install --check     # report each part and each leftover process, change nothing
+bin/spec-run install             # set up each part that is missing, stop leftover processes
 ```
 
 After each `git pull`, run `spec-run install` again. It installs the packages of a changed lock file and the skills of
@@ -92,6 +92,13 @@ Then the install prints one line per part, `<part>: <state>`. A part that is not
 | `codex skill`      | copies `skill` to `~/.agents/skills/spec-flow`                                                 | the copy                                                          |
 | `managed settings` | nothing                                                                                        | an admin tier of Claude Code, which drops the run's managed rules |
 | `terminal hosts`   | nothing                                                                                        | `rex` and `hc` on `PATH`                                          |
+
+After the parts, the install looks for leftover processes of dead runs. A run records each ssh-agent that it starts in
+`~/.local/state/spec-run/ssh-agents/`. An agent is a leftover when the run that started it has ended and no open or
+suspended run holds its spec. `install --check` prints `leftover process: <pid> (<command>), run <run pid>, key <spec>`
+for each one, stops nothing and exits 1. `install` stops each one and prints `leftover process stopped: <pid>
+(<command>)`. If the run store does not load, the install prints `leftover check skipped: <reason>` and keeps its exit
+code.
 
 The part `notes` finds the vault through `SPEC_VAULT_DIR`, else through the iCloud folder of Obsidian. It makes the
 folders `Boards`, `Tickets` and `Knowledge`. It downloads the plugins Kanban and `cli-rest-mcp` at the versions in
@@ -330,7 +337,7 @@ Exit codes: 0 done, 1 failed, 2 wrong usage, 3 suspended. A wrong command, optio
 | Run a spec          | `spec-run abandon <ID>`                                                                                                             | Ends a run that is not live and marks its row `ended`                                                                              |
 | Run a process       | `spec-run run <process> <subject>`                                                                                                  | Runs one execution of a process on a subject                                                                                       |
 | Inspect             | `spec-run status [<ID>] [--history]`                                                                                                | The latest run of each spec, or of one. `--history` adds every log line                                                            |
-| Inspect             | `spec-run watch <ID> [--actor <name>] [--until-end]`                                                                                | Follows the progress log. `--until-end` needs `--actor`                                                                            |
+| Inspect             | `spec-run watch <ID> [--actor <name>] [--until-end]`                                                                                | Follows the progress log. `--until-end` stops when the run stops. With `--actor`, it also stops at the end of that actor's row     |
 | Inspect             | `spec-run access <actor> [--json]`                                                                                                  | The reads, writes, hosts and loads of one actor, with no process started                                                           |
 | Inspect             | `spec-run explain <ID>`                                                                                                             | The plan of a spec in three views, with no run started                                                                             |
 | Board and notes     | `spec-run board init \| sync \| show`                                                                                               | The board in the vault                                                                                                             |
@@ -339,7 +346,7 @@ Exit codes: 0 done, 1 failed, 2 wrong usage, 3 suspended. A wrong command, optio
 | Server and sessions | `spec-run serve`                                                                                                                    | The run server, see [The server and Studio](#the-server-and-studio)                                                                |
 | Server and sessions | `spec-run attach <ID> [--url <url>]`                                                                                                | Follows a spec that runs under `serve`, and answers its prompts                                                                    |
 | Server and sessions | `spec-run mcp`                                                                                                                      | The session server over stdio, for a Claude Code session or Codex                                                                  |
-| Set up              | `spec-run install [--check]`, `spec-run install --uninstall-nvm`                                                                    | Sets up or checks the machine                                                                                                      |
+| Set up              | `spec-run install [--check]`, `spec-run install --uninstall-nvm`                                                                    | Sets up or checks the machine, and stops the leftover processes of dead runs                                                       |
 | Set up              | `spec-run config show [<actor>] [--origin] \| check \| set <path> <value> \| edit`                                                  | Shows, checks and edits the configuration. `--origin` names the layer of each value                                                |
 | Set up              | `spec-run account add <name> \| list \| remove <name>`                                                                              | The Claude Code account homes                                                                                                      |
 | Set up              | `spec-run completion zsh \| bash \| fish`                                                                                           | Prints a shell completion script                                                                                                   |

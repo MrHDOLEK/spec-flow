@@ -1,10 +1,14 @@
+import { type ChildProcess, spawn } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect, it, onTestFinished } from 'vitest';
+import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { worktreeBusy } from './worktree-place.ts';
 
 const NO_LISTER = 'spec-run-no-such-lister';
+const SYSTEM_TAIL = '/usr/bin/tail';
 
 type Scene = { root: string; worktree: string; folders: string };
 
@@ -17,9 +21,12 @@ function scene(): Scene {
   return { root, worktree, folders: join(root, 'proc') };
 }
 
-function processFolder(folders: string, pid: string, cwd: string): void {
-  mkdirSync(join(folders, pid), { recursive: true });
-  symlinkSync(cwd, join(folders, pid, 'cwd'));
+function processFolder(folders: string, pid: string, cwd: string, command = 'zsh'): string {
+  const folder = join(folders, pid);
+  mkdirSync(join(folder, 'fd'), { recursive: true });
+  symlinkSync(cwd, join(folder, 'cwd'));
+  writeFileSync(join(folder, 'comm'), `${command}\n`);
+  return folder;
 }
 
 function lister(root: string, body: string): string {
@@ -33,7 +40,20 @@ function refusal(worktree: string, listerName: string, folders: string): { refus
   return { refused: `worktree left: ${worktree}, because ${listerName} does not work and ${folders} cannot be read, so no check shows whether a process uses it` };
 }
 
-describe('worktree busy', () => {
+async function heldOpen(file: string, cwd: string): Promise<ChildProcess> {
+  writeFileSync(file, 'held\n');
+  const holder = spawn(SYSTEM_TAIL, ['-f', file], { cwd, stdio: 'ignore' });
+  onTestFinished(async () => {
+    if (holder.exitCode !== null || holder.signalCode !== null) return;
+    const exited = new Promise((resolve) => holder.once('exit', resolve));
+    holder.kill('SIGKILL');
+    await exited;
+  });
+  await sleep(500);
+  return holder;
+}
+
+describe('worktree busy', { timeout: PROCESS_TEST_MS }, () => {
   it('worktree busy: with no lister and no process folders it refuses, never an empty list', () => {
     const { worktree, folders } = scene();
 
@@ -61,7 +81,7 @@ describe('worktree busy', () => {
 
     const use = worktreeBusy(worktree, NO_LISTER, folders);
 
-    expect(use).toEqual({ busy: [4242] });
+    expect(use).toEqual({ busy: [{ pid: 4242, command: 'zsh' }] });
   });
 
   it.each([
@@ -73,15 +93,85 @@ describe('worktree busy', () => {
 
     const use = worktreeBusy(worktree, lister(root, body), folders);
 
-    expect(use).toEqual({ busy: [4242] });
+    expect(use).toEqual({ busy: [{ pid: 4242, command: 'zsh' }] });
   });
 
   it('worktree busy: a lister that fails but prints its list is believed', () => {
     const { root, worktree, folders } = scene();
-    const printing = lister(root, `printf 'p4242\\nn${worktree}/src\\np4343\\nn${root}/elsewhere\\n'\nexit 1`);
+    const printing = lister(root, `printf 'p4242\\nczsh\\nfcwd\\nn${worktree}/src\\np4343\\ncnode\\nfcwd\\nn${root}/elsewhere\\n'\nexit 1`);
 
     const use = worktreeBusy(worktree, printing, folders);
 
-    expect(use).toEqual({ busy: [4242] });
+    expect(use).toEqual({ busy: [{ pid: 4242, command: 'zsh' }] });
+  });
+
+  it('worktree busy: a process with an open file under the worktree counts', async () => {
+    const { root, worktree } = scene();
+    const holder = await heldOpen(join(worktree, 'src', 'log.txt'), join(root, 'elsewhere'));
+
+    const use = worktreeBusy(worktree);
+
+    expect(use).toEqual({ busy: expect.arrayContaining([{ pid: holder.pid, command: 'tail' }]) });
+  });
+
+  it('worktree busy: a check started from inside the worktree does not name its own lister', () => {
+    const { worktree } = scene();
+    const started = process.cwd();
+    process.chdir(worktree);
+    onTestFinished(() => process.chdir(started));
+
+    const use = worktreeBusy(worktree);
+
+    expect(use).toEqual({ busy: [] });
+  });
+
+  it('worktree busy: a holder under the real path counts when the path given is a link to it', async () => {
+    const { root, worktree } = scene();
+    const linked = join(root, 'linked-ZZ-1');
+    symlinkSync(worktree, linked);
+    const holder = await heldOpen(join(worktree, 'src', 'log.txt'), join(root, 'elsewhere'));
+
+    const use = worktreeBusy(linked);
+
+    expect(use).toEqual({ busy: expect.arrayContaining([{ pid: holder.pid, command: 'tail' }]) });
+  });
+
+  it('worktree busy: with no lister a link in the fd folder counts', () => {
+    const { root, worktree, folders } = scene();
+    const folder = processFolder(folders, '4242', join(root, 'elsewhere'), 'tail');
+    symlinkSync(join(root, 'elsewhere'), join(folder, 'fd', '0'));
+    symlinkSync(join(worktree, 'src', 'log.txt'), join(folder, 'fd', '3'));
+    processFolder(folders, '4343', join(root, 'elsewhere'), 'node');
+
+    const use = worktreeBusy(worktree, NO_LISTER, folders);
+
+    expect(use).toEqual({ busy: [{ pid: 4242, command: 'tail' }] });
+  });
+
+  it('worktree busy: each holder carries its command', () => {
+    const { root, worktree, folders } = scene();
+    const listing = [
+      'p4242',
+      'czsh',
+      'fcwd',
+      `n${worktree}`,
+      'p4250',
+      'cnode',
+      'fcwd',
+      `n${root}/elsewhere`,
+      'f12',
+      `n${worktree}/src/a.ts`,
+      'f13',
+      `n${worktree}/src/b.ts`,
+      'p4260',
+      'cvim',
+      'f4',
+      `n${worktree}-other/notes.md`,
+    ].join('\\n');
+    const printing = lister(root, `printf '${listing}\\n'`);
+
+    const use = worktreeBusy(worktree, printing, folders);
+
+    expect(use).toEqual({ busy: [{ pid: 4242, command: 'zsh' }, { pid: 4250, command: 'node' }] });
   });
 });

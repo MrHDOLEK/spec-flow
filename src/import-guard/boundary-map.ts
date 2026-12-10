@@ -44,7 +44,7 @@ export const PURE_LIBRARIES = [
 
 export const PROCESSES = ['spec-flow', 'research', 'coding'] as const;
 
-export const MACHINE_UPKEEP = ['machine-install', 'agent-accounts', 'settings-editing', 'notes-maintenance'] as const;
+export const MACHINE_UPKEEP = ['machine-install', 'agent-accounts', 'settings-editing', 'notes-maintenance', 'leftover-processes'] as const;
 
 export const ADAPTERS = [
   'coding-agent',

@@ -7,9 +7,9 @@ const spec: CliCommandSpec = {
   group: 'Set up',
   headline: 'Set up or check the machine.',
   description:
-    'Sets up each part of the machine that is missing, such as Node through nvm, the packages and the notes vault. Open Obsidian once before the install.',
+    'Sets up each part of the machine that is missing, such as Node through nvm, the packages and the notes vault. Then it stops the leftover processes of dead runs, such as their ssh-agents. Open Obsidian once before the install.',
   options: [
-    { name: 'check', type: 'boolean', default: false, description: 'Report each part of the setup and change nothing.' },
+    { name: 'check', type: 'boolean', default: false, description: 'Report each part of the setup and each leftover process, and change nothing. Exit 1 when a part is missing or a leftover process lives.' },
     { name: 'uninstall-nvm', type: 'boolean', default: false, description: 'Remove nvm, if install put it there. The launcher runs it before Node starts.' },
   ],
   examples: [

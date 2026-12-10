@@ -128,6 +128,12 @@ Four roots give the commands the parts of the user's configuration. Each root lo
 `src/cli.ts` builds the install service `CliDeps.installMachine` on `src/machine-setup` and passes it to the command
 `install`. No command imports `src/machine-setup`.
 
+`src/machine-upkeep/leftover-processes` lists and stops the recorded child processes of dead runs. `src/cli.ts` wires it
+into `install`. The root `leftoverProcesses` in `src/command-line/start-up/leftover-processes.root.ts` loads the
+adapter `key-agent` through `import()`. The root reads the run store once the service finds a child of a dead run.
+With no store file, the root reads nothing. With no side file beside the store, the root reads a copy in the temporary
+folder. So the read adds no file to the state folder.
+
 `wiringAdapters()` in `src/command-line/start-up/wiring-adapters.ts` loads every adapter and bridge that a run needs,
 through `import()`. A process loads them once and passes them to `processFlowParts` and the process wiring.
 `turnRunners` in `turn-runners.ts` picks a runner by the `runner` key of the profile.
@@ -476,7 +482,7 @@ rule.
 | `child-environment` | no   | in `src/lib/`                                                                                                                                                                                        |
 | `install-root`      | no   | in `src/lib/`                                                                                                                                                                                        |
 | `clock`             | no   | in `src/lib/`: the port `Clock` with `now()` and `after(ms, signal?)`, and `ManualClock.openWaits()`, the stand-in's count of open waits                                                             |
-| `spawned-programs`  | no   | in `src/lib/`: the port `SpawnedPrograms`, `programGroups()` and `alive(pid)`                                                                                                                        |
+| `spawned-programs`  | no   | in `src/lib/`: the port `SpawnedPrograms`, `programGroups()`, `alive(pid)`, `startedAt(pid)` and `sameStart(first, second)`                                                                          |
 | `git-commands`      | no   | in `src/lib/`: the port `GitCommands` with `run(args, place?)`, and `SpawnedGit` on `spawned-programs`                                                                                               |
 | `folder-lock`       | no   | in `src/lib/`: the port `Locks` with `tryTake(name, policy, token)`, `release(name, token)` and `hold(name, policy, token, work)`, held by the test `locks contract`. Its caller passes `alive(pid)` |
 | `text-files`        | no   | in `src/lib/`: the port `TextFiles` with `read(path)` and `write(path, text)`, and `NodeTextFiles`                                                                                                   |

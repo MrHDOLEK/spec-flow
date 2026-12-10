@@ -305,20 +305,21 @@ describe('the join over a vault in a folder', { timeout: PROCESS_TEST_MS }, () =
   it('hosts: a run inside Rex opens one side block with the launcher, and inside Herdr labels each step', async () => {
     const s = scene();
     await opened(s);
-    const stand = hostStandIn();
+    const stand = hostStandIn(['rex', 'hc', 'herdr-app']);
     try {
       Object.assign(s.env, { PATH: `${stand.folder}:${s.env.PATH}`, REX_BLOCK: 'b7', HC_TERMINAL_ID: 't7' });
       expect((await s.cli(['start', 'ZZ-1'])).code).toBe(EXIT.done);
       const calls = stand.calls();
       const rex = calls.filter((call) => call.startsWith('rex ') && call !== 'rex block ls --json');
       expect(calls.filter((call) => call === 'rex block ls --json')).toHaveLength(1);
-      expect(rex[0]).toBe(`rex split -b b7 --split=right --label spec-run-ZZ-1 --focus=false -- ${SPEC_RUN_LAUNCHER} watch ZZ-1`);
+      expect(rex[0]).toBe(`rex split -b b7 --split=right --label spec-run-ZZ-1 --focus=false -- ${SPEC_RUN_LAUNCHER} watch ZZ-1 --until-end`);
       expect(rex.filter((call) => call.includes('--split=right'))).toHaveLength(1);
       const panels = rex.slice(1).map((call) => /--label spec-run-ZZ-1-(\S+) /.exec(call)?.[1]);
       expect([...new Set(panels)]).toEqual(['analyst', 'researcher', 'architect', 'developer', 'qa']);
       expect(rex.slice(1).every((call) => call.startsWith('rex split -b spec-run-ZZ-1 --split=below ') && call.endsWith('--until-end'))).toBe(true);
       expect(calls).toContain('hc label t7 spec=ZZ-1 actor=analyst step=work');
       expect(calls).toContain('hc label t7 spec=ZZ-1 actor=qa step=work');
+      expect(calls).toContain('herdr-app ls');
     } finally {
       rmSync(stand.folder, { recursive: true, force: true });
     }

@@ -71,7 +71,7 @@ function sideBlockLabel(specId: string): string {
 
 export function rexSideBlock(env: Environment, specId: string, watchCommand: string[]): string[] {
   const anchor = env.REX_BLOCK ? ['-b', env.REX_BLOCK] : [];
-  return ['split', ...rexSession(env), ...anchor, '--split=right', '--label', sideBlockLabel(specId), '--focus=false', '--', ...watchCommand, 'watch', specId];
+  return ['split', ...rexSession(env), ...anchor, '--split=right', '--label', sideBlockLabel(specId), '--focus=false', '--', ...watchCommand, 'watch', specId, '--until-end'];
 }
 
 const PANEL_NAME = /^(?:[a-z]+|S[0-9]+)$/;
