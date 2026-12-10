@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { toolRootRefusal } from '#adapters/settings-files';
 import { standInPlacesText } from '#adapters/settings-files/machine-places.fixture.ts';
 import { configuredSecretSource } from '#adapters/secret-store';
 import { processWiring, specFlowPorts, userSettings } from '#command-line/start-up';
@@ -79,6 +80,38 @@ describe('tool folders follow the XDG variables', { timeout: PROCESS_TEST_MS }, 
 
     await expect(wiring).rejects.toThrow(`${variable} puts the ${root} root ${inside} inside the repository ${place.cwd}: point ${variable} outside every repository and worktree`);
     expect(existsSync(join(place.state, 'spec-run'))).toBe(false);
+  });
+
+  it.each([
+    ['a data root that links into the worktree', (data: string, inside: string) => symlinkSync(inside, data)],
+    [
+      'a skills folder that links into the worktree',
+      (data: string, inside: string) => {
+        mkdirSync(join(data, 'spec-run'), { recursive: true });
+        symlinkSync(inside, join(data, 'spec-run', 'apm'));
+      },
+    ],
+  ])('the run refuses %s', async (_case, link) => {
+    const place = movedPlace();
+    writeFileSync(join(place.cwd, '.git'), 'gitdir: /elsewhere/.git/worktrees/repo\n');
+    const inside = join(place.cwd, 'tool-root');
+    mkdirSync(inside);
+    link(place.data, inside);
+    writeFileSync(join(place.config, 'spec-run', 'config.yaml'), standInPlacesText(place.home, join(place.cwd, '..', 'notes')));
+
+    const wiring = processWiring({ objects: standInObjects(), redactor: new SecretRedactor(), home: place.home, env: place.env, cwd: place.cwd });
+
+    await expect(wiring).rejects.toThrow(`XDG_DATA_HOME puts the data root ${place.data} inside the repository ${place.cwd}: point XDG_DATA_HOME outside every repository and worktree`);
+  });
+
+  it('skips a relative XDG root, which the tool ignores', () => {
+    const place = movedPlace();
+    writeFileSync(join(place.cwd, '.git'), 'gitdir: /elsewhere/.git/worktrees/repo\n');
+    const homeInside = join(place.cwd, 'home');
+
+    const refusal = toolRootRefusal({ XDG_CONFIG_HOME: 'repo/tool-root', XDG_DATA_HOME: 'repo/tool-root' }, homeInside);
+
+    expect(refusal).toBeUndefined();
   });
 });
 
