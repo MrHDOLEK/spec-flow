@@ -1,3 +1,6 @@
+import { ANY_PUBLIC_HOST } from '#engine/values';
+import { FETCH_DOMAIN } from './policy-place-names.ts';
+
 export function launchLevelChanged(requested: string, planned: string): string {
   return `the turn asks for the launch level ${requested}, and the plan of its mode gives ${planned}`;
 }
@@ -22,6 +25,20 @@ export const HOME_EXCLUDED_COMMANDS = 'the home settings name sandbox.excludedCo
 
 export function homeGitHost(host: string): string {
   return `the home settings open the git host ${host} to the sandbox; git and gh reach it only outside the sandbox`;
+}
+
+export type EveryHostEntry = 'profile-allow' | 'home-allow' | 'home-domains';
+
+const EVERY_HOST_FETCH = `WebFetch(${FETCH_DOMAIN}${ANY_PUBLIC_HOST})`;
+
+const EVERY_HOST_PLACES: Readonly<Record<EveryHostEntry, string>> = {
+  'profile-allow': `the profile's allow list: ${EVERY_HOST_FETCH}`,
+  'home-allow': `the home settings' permissions.allow: ${EVERY_HOST_FETCH}`,
+  'home-domains': `the home settings' sandbox.network.allowedDomains: ${ANY_PUBLIC_HOST}`,
+};
+
+export function everyHostEntry(entry: EveryHostEntry): string {
+  return `${EVERY_HOST_PLACES[entry]} opens the sandbox to every host; to reach the public web with WebFetch only, put ${ANY_PUBLIC_HOST} in the actor's sandbox.domains`;
 }
 
 export function wideningSettings(file: string, key: string): string {

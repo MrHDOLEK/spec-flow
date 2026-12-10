@@ -58,6 +58,14 @@ export function unreadableUrl(url: string): string {
   return `a URL the run cannot read: ${url}`;
 }
 
+export function fetchedGitHost(host: string): string {
+  return `a git host: ${host}`;
+}
+
+export function publicWebScheme(scheme: string): string {
+  return `a scheme the public web entry does not open: ${scheme}`;
+}
+
 export function remoteOutsideHosts(name: string): string {
   return `the remote ${name} does not point to a git host over https or ssh, so its hooks or helper could run outside the sandbox`;
 }

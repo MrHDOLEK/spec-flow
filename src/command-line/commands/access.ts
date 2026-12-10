@@ -31,6 +31,7 @@ function textLines(list: AccessList): string[] {
     listText('denied reads', list.denyRead),
     listText('denied writes', list.denyWrite),
     listText('domains', list.domains),
+    ...(list.webFetch === undefined ? [] : [`WebFetch: ${list.webFetch}`]),
     listText('outside the sandbox', list.outside),
     listText('browser hosts', list.browserHosts),
     ...list.servers.map((server) => `server: ${server.name} (${server.kind})${server.tools === undefined ? '' : `: ${server.tools.join(', ')}`}`),

@@ -116,4 +116,42 @@ describe('access', { timeout: PROCESS_TEST_MS }, () => {
     expect([...machine, ...profile]).toEqual([`sandbox: host (the machine setting sandbox.kind in ${userFile}:2)`, `sandbox: local (the profile's own sandbox.kind in ${userFile}:6)`]);
     expect({ sandbox: listed.sandbox, sandboxOrigin: listed.sandboxOrigin }).toEqual({ sandbox: 'host', sandboxOrigin: `the machine setting sandbox.kind in ${userFile}:2` });
   });
+
+  it('access: names the WebFetch reach of the public web entry under local and under host', async () => {
+    const scene = accessScene();
+    const userFile = join(scene.home, '.config', 'spec-run', 'config.yaml');
+    const reach = async (kind: string, domains: string) => {
+      writeFileSync(userFile, ['actors:', '  qa:', '    sandbox:', `      kind: ${kind}`, `      domains: ${domains}`, ''].join('\n'));
+      scene.out.length = 0;
+      await main(['access', 'qa'], scene.deps);
+      const lines = scene.out.filter((line) => line.startsWith('WebFetch: ') || line.startsWith('domains: '));
+      scene.out.length = 0;
+      await main(['access', 'qa', '--json'], scene.deps);
+      return { lines, json: JSON.parse(scene.out.join('\n')).webFetch };
+    };
+
+    const shown = [await reach('local', '["*", "registry.npmjs.org"]'), await reach('host', '["*"]'), await reach('local', '["registry.npmjs.org"]')];
+
+    expect(shown).toEqual([
+      {
+        lines: ['domains: registry.npmjs.org', 'WebFetch: every public web host except git hosts; the shell keeps its list'],
+        json: 'every public web host except git hosts; the shell keeps its list',
+      },
+      { lines: ['domains: none', 'WebFetch: every public web host except git hosts; the shell has no sandbox'], json: 'every public web host except git hosts; the shell has no sandbox' },
+      { lines: ['domains: registry.npmjs.org'], json: undefined },
+    ]);
+  });
+
+  it('access: names no WebFetch reach for an actor on a runner without WebFetch', async () => {
+    const scene = accessScene();
+    writeFileSync(
+      join(scene.home, '.config', 'spec-run', 'config.yaml'),
+      ['actors:', '  qa:', '    runner: mastra-agent', '    model: anthropic/claude-sonnet-4-5', '    sandbox:', '      domains: ["*"]', ''].join('\n'),
+    );
+
+    await main(['access', 'qa', '--json'], scene.deps);
+
+    const listed = JSON.parse(scene.out.join('\n'));
+    expect({ runner: listed.runner, webFetch: listed.webFetch }).toEqual({ runner: 'mastra-agent', webFetch: undefined });
+  });
 });

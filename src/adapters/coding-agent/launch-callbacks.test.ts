@@ -321,7 +321,8 @@ describe('callbacks', () => {
     ] as const;
     const kinds = refused.map(([tool, input]) => `${tool} ${decideCall(tool, input, policy).kind}`);
     expect(kinds).toEqual(refused.map(([tool]) => `${tool} refuse`));
-    expect(decideCall('WebFetch', { url: 'https://api.github.com/repos', prompt: 'x' }, policy).kind).toBe('ask');
+    expect(decideCall('WebFetch', { url: 'https://api.github.com/repos', prompt: 'x' }, policy)).toEqual({ kind: 'refuse', reason: 'a git host: api.github.com' });
+    expect(decideCall('WebFetch', { url: 'https://registry.npmjs.org/x', prompt: 'x' }, policy).kind).toBe('ask');
   });
 
   it('callback: commit: a title off the rule, a body, a trailer and --no-verify are refused, and a good title passes the check', () => {

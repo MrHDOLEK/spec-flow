@@ -250,8 +250,8 @@ Research holds these rules:
   `{tmp}` and the `ask` rules of the configuration. The research rule refuses a write and a shell call, passes an
   agent tool, and lists no read.
 - The researcher on `mastra-agent` browses the whole public web in Chromium, through the server `browser` of the
-  adapter `agent-browser` and the host entry `*`. Only research uses `*`, and an actor's `browser.hosts` refuses it.
-  ADR_0005, *The researcher's browser*, holds the rules of this browser.
+  adapter `agent-browser` and the host entry `*`. Only research uses `*` to browse, and an actor's `browser.hosts`
+  refuses it. ADR_0005, *The researcher's browser*, holds the rules of this browser.
 - The research runner check asks the coding agent's CLI check and the model agent's package check only for a runner
   that a profile uses.
 - The research runner check refuses before any row or turn in these cases. The texts live in research's `values`.
@@ -334,6 +334,8 @@ engine. So `AgentProfile` names its members `name`, `lane` and `toolServers`.
 `ActorProfile` in the spec flow's `values` keeps the configuration keys `actor`, `slice` and `mcpServers`, and
 `agentProfileOf` maps it to `AgentProfile`. The adapter `settings-files` returns `ActorProfile` from `actorProfile`
 and `AgentProfile` from `agentProfile`.
+An actor's `sandbox.domains` takes `*` for `WebFetch` only. `WebFetch` then reaches every public web host except the
+git hosts, and the shell ignores `*` ([ADR_0010](docs/ADR/ADR_0010.md)).
 
 The engine's `operators` layer holds `CheckedSequence`. It runs named items over `write-sequence` and records each
 finished item in `sequences`. It also records an item that its check skips, and an item before the start of its range

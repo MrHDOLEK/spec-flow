@@ -1,3 +1,5 @@
+import { hostName } from '#engine/rules';
+
 const GIT_HOSTS = ['github.com', 'githubusercontent.com', 'gitlab.com', 'bitbucket.org', 'codeberg.org', 'sr.ht'];
 const WILDCARD_START = /^\*\./;
 const NETWORK_SCHEMES = new Set(['https:', 'ssh:', 'git+ssh:', 'ssh+git:']);
@@ -7,8 +9,12 @@ const REMOTE_HELPER = '::';
 const REPOSITORY_PATH = /^\/?([^/\s]+)\/([^/\s]+?)(?:\.git)?(?:\/.*)?$/;
 
 export function gitHost(domain: string): boolean {
-  const host = domain.toLowerCase().replace(WILDCARD_START, '');
+  const host = hostName(domain).replace(WILDCARD_START, '');
   return GIT_HOSTS.some((git) => host === git || host.endsWith(`.${git}`));
+}
+
+export function gitHostDenies(): string[] {
+  return GIT_HOSTS.flatMap((git) => [git, `*.${git}`]);
 }
 
 export function urlForm(word: string): boolean {

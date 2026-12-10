@@ -254,6 +254,7 @@ export { assumedAnswerLine, clarifyAnswerLine, openQuestion, questionBlocks, wri
 export { DISCOVERY_ANSWER_KEY, DISCOVERY_ASKER, DISCOVERY_LIMIT, DISCOVERY_REFUSALS, discoveryMark, discoveryMarks } from './discovery-questions.ts';
 export { requiredLine, sentBack } from './step-lines.ts';
 export {
+  fetchedGitHost,
   GH_API_OWN_REPOSITORY,
   GH_AUTH_STATUS_TOKEN,
   GH_PLACEHOLDER_REPOSITORY,
@@ -274,6 +275,7 @@ export {
   markerChange,
   NIX_SHELL_RUN,
   OUTSIDE_ALONE_AND_PLAIN,
+  publicWebScheme,
   remoteOutsideHosts,
   RUN_PROGRAM,
   RUN_PROGRAM_CALL,
@@ -297,6 +299,7 @@ export {
   USER_POLICY_FOLDER,
 } from './policy-place-names.ts';
 export {
+  everyHostEntry,
   HOME_EXCLUDED_COMMANDS,
   homeGitHost,
   launchLevelChanged,

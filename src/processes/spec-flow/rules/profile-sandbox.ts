@@ -1,6 +1,8 @@
 import { join } from 'node:path';
+import { publicWebEntry } from '#engine/rules';
 import type { AgentSandbox } from '#engine/values';
 import { CLAUDE_HOME_READS, type PlannedSandbox } from '../values/index.ts';
+import { gitHostDenies } from './git-hosts.ts';
 import { homeToolReads } from './home-tool-reads.ts';
 import { OUTSIDE_COMMANDS } from './outside-commands.ts';
 
@@ -26,7 +28,8 @@ export function plannedSandbox(input: SandboxInput): PlannedSandbox {
     denyWrite: unique([...sandbox.denyWrite, ...input.policyPaths]),
     denyRead: unique([input.home, ...sandbox.denyRead, ...input.secretPaths]),
     read: unique([...sandbox.read, ...toolReads]),
-    domains: [...sandbox.domains],
+    domains: sandbox.domains.filter((domain) => !publicWebEntry(domain)),
+    deniedDomains: gitHostDenies(),
     outside: [...OUTSIDE_COMMANDS],
     unixSockets: input.sshAgentSocket ? [input.sshAgentSocket] : [],
   };

@@ -2,7 +2,7 @@ import type { CanUseTool, PermissionResult } from '@anthropic-ai/claude-agent-sd
 import { askPermission } from '#engine/operators';
 import { ownerPermissionHost, type PermissionGateRun } from '#processes/spec-flow/io';
 import { OWNER_AWAY_AT_PERMISSION, OWNER_DENIED, OWNER_INTERRUPTED_CALL } from '#processes/spec-flow/values';
-import { domainListed } from '#engine/rules';
+import { domainListed, publicWebEntry } from '#engine/rules';
 import type { OwnerAnswers } from './launch-callbacks.ts';
 import { type TurnRole, CALL_NOT_ALLOWED, callRefusalText, type PermissionOutcome } from '#engine/values';
 import type { CallHost } from '#engine/io';
@@ -30,7 +30,8 @@ export function permissionReply(outcome: PermissionOutcome, input: Record<string
 
 function networkAnswer(input: Record<string, unknown>, domains: readonly string[]): PermissionResult {
   const host = typeof input.host === 'string' ? input.host : '';
-  if (host !== '' && domainListed(host, domains)) return { behavior: 'allow', updatedInput: input };
+  const shellDomains = domains.filter((domain) => !publicWebEntry(domain));
+  if (host !== '' && domainListed(host, shellDomains)) return { behavior: 'allow', updatedInput: input };
   return { behavior: 'deny', message: `The sandbox reaches only the hosts the profile lists, and ${host || 'this host'} is not one of them. Go on without it.` };
 }
 
