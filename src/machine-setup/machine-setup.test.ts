@@ -1,10 +1,10 @@
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { findPackageJSON } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REFERENCES_FOLDER } from '#adapters/prompt-files';
-import { loadConfiguration } from '#adapters/settings-files';
+import { loadConfiguration, machinePlacesOf, missingMachinePlaces } from '#adapters/settings-files';
 import { CODEX_SKILL_FOLDER, CODEX_COPY_MARKER } from './codex-skill.ts';
 import { sdkExpectedCliVersion } from '#adapters/coding-agent';
 import type { MachineContext } from './machine-context.ts';
@@ -64,7 +64,8 @@ function stubScripts(folder: string, log: string): Record<Stub, string> {
 
 function notesFolderIn(home: string, folder: string): void {
   mkdirSync(join(home, '.config', 'spec-run'), { recursive: true });
-  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `secrets:\n  source: file\nnotes:\n  folder: ${JSON.stringify(folder)}\n`);
+  const obsidianSettings = join(home, '.config', 'obsidian');
+  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `secrets:\n  source: file\nnotes:\n  folder: ${JSON.stringify(folder)}\nmachine:\n  obsidianSettings: ${JSON.stringify(obsidianSettings)}\n`);
 }
 
 function machine(stubs: Stub[], extra: Partial<MachineContext> = {}): Machine {
@@ -84,6 +85,7 @@ function machine(stubs: Stub[], extra: Partial<MachineContext> = {}): Machine {
     env: { HOME: home, PATH: `${bin}:/usr/bin:/bin`, SPEC_RUN_MANAGED_SETTINGS: join(root, 'no-admin', 'managed-settings.json'), SPEC_RUN_CLAUDE_HOME: join(home, '.claude') },
     nodeVersion: `v${NVMRC}`,
     browserInstaller: join(bin, 'playwright-core'),
+    system: 'linux',
     print: (line) => lines.push(line),
     ...extra,
   };
@@ -203,7 +205,7 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     expect(tree(box.home)).toEqual(before);
     expect(calls(box.log).filter((line) => !line.includes(' mcp get '))).toEqual([]);
     const parts = box.lines.map((line) => line.split(':')[0]);
-    expect(parts).toEqual(['node', 'claude', 'configuration', 'secrets', 'notes', 'apm', 'browser', 'launcher', 'mcp', 'herdr template', 'codex skill', 'managed settings', 'terminal hosts']);
+    expect(parts).toEqual(['node', 'configuration', 'machine places', 'claude', 'secrets', 'notes', 'apm', 'browser', 'launcher', 'mcp', 'herdr template', 'codex skill', 'managed settings', 'terminal hosts']);
     expect(lineOf(box.lines, 'configuration')).toBe(`configuration: missing: ${join(box.home, '.config', 'spec-run', 'config.yaml')}`);
   });
 
@@ -234,7 +236,7 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     mkdirSync(join(box.home, '.config', 'spec-run'), { recursive: true });
     writeFileSync(file, '# mine\nsecrets:\n  source: file\n');
     installMachine(box.context, { check: false });
-    expect(readFileSync(file, 'utf8')).toBe('# mine\nsecrets:\n  source: file\n');
+    expect(readFileSync(file, 'utf8').startsWith('# mine\nsecrets:\n  source: file\n')).toBe(true);
     expect(lineOf(box.lines, 'configuration')).toBe(`configuration: ${file}`);
   });
 
@@ -350,7 +352,7 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, 'secrets:\n  source: carrier-pigeon\n');
     expect(installMachine(box.context, { check: true })).toBe(false);
-    expect(box.lines).toHaveLength(13);
+    expect(box.lines).toHaveLength(14);
     expect(lineOf(box.lines, 'configuration')).toMatch(/^configuration: failed: .*source/);
     expect(lineOf(box.lines, 'terminal hosts')).toMatch(/^terminal hosts: /);
   });
@@ -412,13 +414,13 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     notesFolderIn(box.home, join(box.home, 'vaults', 'Manager'));
     installMachine(box.context, { check: false });
     expect(lineOf(box.lines, 'notes')).toBe('notes: obsidian, Obsidian has not run yet: open it once, then run spec-run install again');
-    expect(existsSync(join(box.home, 'Library'))).toBe(false);
+    expect(existsSync(join(box.home, '.config', 'obsidian'))).toBe(false);
     expect(calls(box.log).filter((line) => line.startsWith('curl'))).toEqual([]);
   });
 
   it('machine setup: the vault gets its registration, the plugins at their versions, the blocked commands and the base files, and a second install downloads nothing', () => {
     const box = machine(['curl']);
-    const registry = join(box.home, 'Library', 'Application Support', 'obsidian', 'obsidian.json');
+    const registry = join(box.home, '.config', 'obsidian', 'obsidian.json');
     mkdirSync(dirname(registry), { recursive: true });
     writeFileSync(registry, JSON.stringify({ vaults: {} }));
     const vault = join(box.home, 'vaults', 'Manager');
@@ -461,5 +463,100 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     expect(line).toContain(`cli-rest-mcp missing, wanted ${VAULT_PLUGINS.find((plugin) => plugin.id === 'cli-rest-mcp')?.version}`);
     expect(line).toContain('cli-rest-mcp does not block rename, move');
     expect(existsSync(vault)).toBe(false);
+  });
+});
+
+function placesBox(system: MachineContext['system'], answers: readonly string[] | undefined) {
+  const box = machine(['op']);
+  const asked: string[] = [];
+  const queue = [...(answers ?? [])];
+  box.context.system = system;
+  box.context.env = { HOME: box.home, PATH: dirname(box.context.browserInstaller) };
+  if (answers !== undefined) {
+    box.context.ask = (question) => {
+      asked.push(question);
+      return queue.shift();
+    };
+  } else {
+    delete box.context.ask;
+  }
+  return { ...box, asked };
+}
+
+function stagedLinuxHome(home: string): { vault: string; claude: string } {
+  const vault = join(home, 'vaults', 'Manager');
+  const claude = join(home, '.local', 'bin', 'claude');
+  for (const folder of [vault, join(home, '.claude'), dirname(claude), join(home, '.config', 'obsidian')]) mkdirSync(folder, { recursive: true });
+  executable(claude, `#!/bin/sh\necho '${sdkExpectedCliVersion()} (Claude Code)'\n`);
+  writeFileSync(join(home, '.config', 'obsidian', 'obsidian.json'), JSON.stringify({ vaults: { a1: { path: vault, ts: 1 }, b2: { path: join(home, 'vaults', 'Other'), ts: 2 } } }));
+  return { vault, claude };
+}
+
+describe('machine places: a staged WSL home with the Linux Obsidian', () => {
+  it('writes every place from the table, the Obsidian registry and the found programs, so the run needs no variable', () => {
+    const box = placesBox('wsl', undefined);
+    const staged = stagedLinuxHome(box.home);
+
+    installMachine(box.context, { check: false });
+    const { configuration } = loadConfiguration({ home: box.home, cwd: '/', env: { HOME: box.home } }, { withoutRepository: true });
+
+    expect(missingMachinePlaces(configuration)).toEqual([]);
+    expect(machinePlacesOf(configuration, box.home)).toEqual({
+      notesFolder: staged.vault,
+      claudeHome: join(box.home, '.claude'),
+      claudeProgram: staged.claude,
+      obsidianSettings: join(box.home, '.config', 'obsidian'),
+      managedSettings: ['/etc/claude-code/managed-settings.json', '/etc/claude-code/managed-settings.d'],
+      secretFolders: [join(box.home, '.config', '1Password'), join(box.home, 'snap', '1password', 'current', '.config', '1Password')],
+      programFolders: ['/home/linuxbrew/.linuxbrew/bin'],
+    });
+    expect(lineOf(box.lines, 'machine places')).toBe('machine places: wsl, every place set');
+  });
+
+  it('asks in a terminal for a place with no candidate, and without a terminal leaves it open in one line', () => {
+    const asking = placesBox('wsl', [join('/', 'chosen', 'claude')]);
+    stagedLinuxHome(asking.home);
+    rmSync(join(asking.home, '.local', 'bin', 'claude'));
+    const silent = placesBox('wsl', undefined);
+    stagedLinuxHome(silent.home);
+    rmSync(join(silent.home, '.local', 'bin', 'claude'));
+
+    installMachine(asking.context, { check: false });
+    const complete = installMachine(silent.context, { check: false });
+
+    const chosen = loadConfiguration({ home: asking.home, cwd: '/', env: {} }, { withoutRepository: true }).configuration.machine?.claudeProgram;
+    const open = silent.lines.filter((line) => line.startsWith('machine places: '));
+    expect({ asked: asking.asked.length, chosen }).toEqual({ asked: 1, chosen: '/chosen/claude' });
+    expect({ complete, open }).toEqual({
+      complete: false,
+      open: [`machine places: machine.claudeProgram: found none of ${join(silent.home, '.local', 'bin', 'claude')}; run spec-run config set machine.claudeProgram <path>`],
+    });
+  });
+});
+
+describe('machine places: --check names each missing place and changes nothing', () => {
+  it('names notes.folder and the six machine keys with their proposals, exits 1 and writes nothing', () => {
+    const box = placesBox('linux', undefined);
+    const before = tree(box.home);
+
+    const complete = installMachine(box.context, { check: true });
+
+    const line = lineOf(box.lines, 'machine places');
+    expect({ complete, unchanged: tree(box.home) }).toEqual({ complete: false, unchanged: before });
+    expect(line.startsWith('machine places: linux, missing notes.folder')).toBe(true);
+    for (const key of ['claudeHome', 'claudeProgram', 'obsidianSettings', 'managedSettings', 'secretFolders', 'programFolders']) expect(line).toContain(`machine.${key}`);
+    expect(line).toContain(`machine.secretFolders proposed ${join(box.home, '.config', '1Password')}, ${join(box.home, 'snap', '1password', 'current', '.config', '1Password')}`);
+  });
+
+  it('proposes a set variable first', () => {
+    const box = placesBox('linux', undefined);
+    box.context.env.SPEC_RUN_CLAUDE_HOME = join(box.home, 'claude-elsewhere');
+    box.context.env.SPEC_VAULT_DIR = join(box.home, 'vault-elsewhere');
+
+    installMachine(box.context, { check: true });
+
+    const line = lineOf(box.lines, 'machine places');
+    expect(line).toContain(`notes.folder proposed ${join(box.home, 'vault-elsewhere')}`);
+    expect(line).toContain(`machine.claudeHome proposed ${join(box.home, 'claude-elsewhere')}`);
   });
 });

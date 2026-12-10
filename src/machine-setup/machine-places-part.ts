@@ -1,0 +1,122 @@
+import { existsSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { vaultNameOf } from '#adapters/notes-vault-plugin';
+import { environmentPlaces, homePlace, loadConfiguration, MACHINE_KEYS, missingMachinePlaces, setUserValue, userFile } from '#adapters/settings-files';
+import { xdgFolders } from '#lib/xdg-folders';
+import { type KnownPlaces, knownPlaces, type MachineKey } from './known-places.ts';
+import type { MachineContext } from './machine-context.ts';
+import { OBSIDIAN_REGISTRY_FILE, registeredVaults } from './obsidian-vault.ts';
+import { done, type PartState, type SetupPart, wanting } from './setup-part.ts';
+
+type PlaceValue = string | readonly string[];
+
+type Proposal = { key: string; value: PlaceValue | undefined; searched: readonly string[]; open: string };
+
+type Settle = (proposal: Proposal) => PlaceValue | undefined;
+
+const PART_NAME = 'machine places';
+const NOTES_FOLDER = 'notes.folder';
+const KNOWN_PLACES_FILE = ['config', 'machine-places.yaml'];
+const LIST_KEYS: readonly MachineKey[] = ['managedSettings', 'secretFolders', 'programFolders'];
+const CONFIGURATION_MARK = '{configuration}';
+const USER_MARK = '{user}';
+
+function placesOf(context: MachineContext) {
+  return { home: context.home, cwd: '/', env: context.env };
+}
+
+function userConfiguration(context: MachineContext) {
+  return loadConfiguration(placesOf(context), { withoutRepository: true, withoutEnvironment: true }).configuration;
+}
+
+function expanded(context: MachineContext, path: string): string {
+  const user = context.env.USER ?? basename(context.home);
+  const marked = path.replace(CONFIGURATION_MARK, xdgFolders(context.env, context.home).configuration).replace(USER_MARK, user);
+  return homePlace(marked, context.home);
+}
+
+function variableProposal(context: MachineContext, key: string): Proposal | undefined {
+  const set = environmentPlaces(context.env).find((place) => place.path.join('.') === key);
+  if (set === undefined) return undefined;
+  const value = Array.isArray(set.value) ? set.value.map((path: string) => homePlace(path, context.home)) : homePlace(String(set.value), context.home);
+  return { key, value, searched: [], open: '' };
+}
+
+function choice(key: string, searched: readonly string[], found: readonly string[]): Proposal {
+  if (found.length === 1) return { key, value: found[0], searched, open: '' };
+  if (found.length > 1) return { key, value: undefined, searched: found, open: `found ${found.join(', ')}` };
+  return { key, value: undefined, searched, open: `found none of ${searched.join(', ')}` };
+}
+
+function machineProposal(context: MachineContext, known: KnownPlaces, key: MachineKey): Proposal {
+  const name = `machine.${key}`;
+  const variable = variableProposal(context, name);
+  if (variable !== undefined) return variable;
+  const searched = known[key].map((path) => expanded(context, path));
+  if (LIST_KEYS.includes(key)) return { key: name, value: searched, searched, open: '' };
+  return choice(name, searched, searched.filter((path) => existsSync(path)));
+}
+
+function notesProposal(context: MachineContext, vault: string, obsidianFolders: readonly string[]): Proposal {
+  const variable = variableProposal(context, NOTES_FOLDER);
+  if (variable !== undefined) return variable;
+  const registries = obsidianFolders.map((folder) => join(folder, OBSIDIAN_REGISTRY_FILE));
+  const found = [...new Set(registries.flatMap(registeredVaults).filter((path) => basename(path) === vault))];
+  const proposal = choice(NOTES_FOLDER, registries, found);
+  return found.length === 0 ? { ...proposal, open: `found no vault ${vault} in ${registries.join(', ')}` } : proposal;
+}
+
+function obsidianFolders(proposal: Proposal | undefined, configured: string | undefined, settled: PlaceValue | undefined, home: string): readonly string[] {
+  if (configured !== undefined) return [homePlace(configured, home)];
+  if (typeof settled === 'string') return [settled];
+  return proposal?.searched ?? [];
+}
+
+function settledProposals(context: MachineContext, settle: Settle): { proposal: Proposal; value: PlaceValue | undefined }[] {
+  const configuration = userConfiguration(context);
+  const missing = missingMachinePlaces(configuration);
+  const known = knownPlaces(join(context.repository, ...KNOWN_PLACES_FILE), context.system);
+  const machine = MACHINE_KEYS.filter((key) => missing.includes(`machine.${key}`)).map((key) => {
+    const proposal = machineProposal(context, known, key);
+    return { proposal, value: settle(proposal) };
+  });
+  if (!missing.includes(NOTES_FOLDER)) return machine;
+  const obsidian = machine.find((each) => each.proposal.key === 'machine.obsidianSettings');
+  const folders = obsidianFolders(obsidian?.proposal, configuration.machine?.obsidianSettings, obsidian?.value, context.home);
+  const notes = notesProposal(context, vaultNameOf(context.env, configuration.notes.vault), folders);
+  return [{ proposal: notes, value: settle(notes) }, ...machine];
+}
+
+function valueText(value: PlaceValue): string {
+  return typeof value === 'string' ? value : value.join(', ');
+}
+
+function proposalText(proposal: Proposal): string {
+  return proposal.value === undefined ? `${proposal.key} ${proposal.open}` : `${proposal.key} proposed ${valueText(proposal.value)}`;
+}
+
+function checkedPlaces(context: MachineContext): PartState {
+  const proposals = settledProposals(context, (proposal) => proposal.value).map((each) => each.proposal);
+  if (proposals.length === 0) return done(`${context.system}, every place set`);
+  return wanting(`${context.system}, missing ${proposals.map(proposalText).join('; ')}`);
+}
+
+function answered(context: MachineContext, proposal: Proposal): PlaceValue | undefined {
+  if (proposal.value !== undefined) return proposal.value;
+  return context.ask?.(`${proposal.key}: ${proposal.open}`, proposal.searched);
+}
+
+function writtenPlaces(context: MachineContext, found: PartState): PartState {
+  if (found.ok) return found;
+  const file = userFile(xdgFolders(context.env, context.home).configuration);
+  const settle: Settle = (proposal) => {
+    const value = answered(context, proposal);
+    if (value !== undefined) setUserValue(placesOf(context), file, proposal.key, JSON.stringify(value));
+    return value;
+  };
+  const open = settledProposals(context, settle).filter((each) => each.value === undefined);
+  if (open.length === 0) return done(`${context.system}, every place set`);
+  return wanting(open.map(({ proposal }) => `${proposal.key}: ${proposal.open}; run spec-run config set ${proposal.key} <path>`).join(`\n${PART_NAME}: `));
+}
+
+export const machinePlacesPart: SetupPart = { name: PART_NAME, check: checkedPlaces, install: writtenPlaces };

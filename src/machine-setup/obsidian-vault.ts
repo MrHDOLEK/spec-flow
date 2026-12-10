@@ -1,12 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { notesFolderOf } from '#adapters/settings-files';
+import { homePlace, notesFolderOf } from '#adapters/settings-files';
 import { lastLine, type MachineContext, onPath, runTool, toolProject } from './machine-context.ts';
-import { userConfiguration } from './machine-reports.ts';
+import { machineSettings, missingPlace, userConfiguration } from './machine-reports.ts';
 import { done, type PartState, type SetupPart, wanting } from './setup-part.ts';
 
-export const OBSIDIAN_REGISTRY = ['Library', 'Application Support', 'obsidian', 'obsidian.json'];
+export const OBSIDIAN_REGISTRY_FILE = 'obsidian.json';
 export const VAULT_PLUGIN = 'cli-rest-mcp';
 export const BLOCKED_COMMANDS = ['rename', 'move'];
 
@@ -29,12 +29,12 @@ function jsonOf<T>(path: string, fallback: T): T {
   return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as T) : fallback;
 }
 
-function vaultPlace(context: MachineContext, notes: Notes): VaultPlace {
+function vaultPlace(context: MachineContext, notes: Notes, obsidianSettings: string): VaultPlace {
   const files = join(toolProject(context), 'config', 'obsidian-vault');
   return {
     folder: notesFolderOf(notes, context.home),
     files,
-    registry: join(context.home, ...OBSIDIAN_REGISTRY),
+    registry: join(homePlace(obsidianSettings, context.home), OBSIDIAN_REGISTRY_FILE),
     plugins: jsonOf<VaultPlugin[]>(join(files, 'plugins.json'), []),
   };
 }
@@ -55,9 +55,13 @@ function pluginSettingsFile(place: VaultPlace): string {
   return join(pluginFolder(place, VAULT_PLUGIN), 'data.json');
 }
 
-function registeredFolders(place: VaultPlace): string[] {
-  const { vaults } = jsonOf<{ vaults?: Record<string, { path?: string }> }>(place.registry, {});
+export function registeredVaults(registry: string): string[] {
+  const { vaults } = jsonOf<{ vaults?: Record<string, { path?: string }> }>(registry, {});
   return Object.values(vaults ?? {}).flatMap((entry) => (entry.path ? [entry.path] : []));
+}
+
+function registeredFolders(place: VaultPlace): string[] {
+  return registeredVaults(place.registry);
 }
 
 function baseFileCurrent(place: VaultPlace, base: BaseFile): boolean {
@@ -86,7 +90,9 @@ function notesState(context: MachineContext): PartState {
   const { notes } = userConfiguration(context);
   if (notes.backend === 'folder') return done(`folder${notes.folder ? ` ${notes.folder}` : ''}`);
   if (notes.folder === undefined) return wanting('obsidian, notes.folder is not set');
-  const place = vaultPlace(context, notes);
+  const { obsidianSettings } = machineSettings(context);
+  if (obsidianSettings === undefined) return missingPlace('obsidianSettings');
+  const place = vaultPlace(context, notes, obsidianSettings);
   const missing = missingParts(place);
   if (missing.length > 0) return wanting(`obsidian, vault ${place.folder}: ${missing.join('; ')}`);
   return done(`obsidian, vault ${place.folder}, ${place.plugins.map((plugin) => `${plugin.id} ${plugin.version}`).join(', ')} on`);
@@ -139,8 +145,9 @@ function copyBaseFiles(place: VaultPlace): void {
 
 function setUpVault(context: MachineContext, found: PartState): PartState {
   const { notes } = userConfiguration(context);
-  if (found.ok || notes.backend === 'folder' || notes.folder === undefined) return found;
-  const place = vaultPlace(context, notes);
+  const { obsidianSettings } = machineSettings(context);
+  if (found.ok || notes.backend === 'folder' || notes.folder === undefined || obsidianSettings === undefined) return found;
+  const place = vaultPlace(context, notes, obsidianSettings);
   if (!existsSync(place.registry)) return wanting(`obsidian, Obsidian has not run yet: open it once, then run spec-run install again`);
   for (const folder of VAULT_FOLDERS) mkdirSync(join(place.folder, ...folder), { recursive: true });
   register(place);

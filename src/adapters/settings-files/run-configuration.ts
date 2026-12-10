@@ -84,7 +84,7 @@ function environmentModes(env: Environment): EnvironmentValue[] {
   });
 }
 
-function environmentPlaces(env: Environment): EnvironmentValue[] {
+export function environmentPlaces(env: Environment): EnvironmentValue[] {
   const places = Object.entries(ENVIRONMENT_PLACES).flatMap(([variable, path]) => {
     const raw = env[variable];
     return raw === undefined || raw === '' ? [] : [{ variable, path: [...path], value: raw }];

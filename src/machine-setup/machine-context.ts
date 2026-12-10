@@ -3,6 +3,8 @@ import { accessSync, constants } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import type { Environment } from '#lib/child-environment';
 import { INSTALL_ROOT } from '#lib/install-root';
+import { machineSystem, type MachineSystem, OSRELEASE_FILE } from './machine-system.ts';
+import { terminalAnswer } from './terminal-question.ts';
 
 export const TOOL_REPOSITORY = INSTALL_ROOT;
 
@@ -12,6 +14,8 @@ export type MachineContext = {
   env: Environment;
   nodeVersion: string;
   browserInstaller: string;
+  system: MachineSystem;
+  ask?: (question: string, choices: readonly string[]) => string | undefined;
   print(line: string): void;
 };
 
@@ -49,6 +53,8 @@ export function processMachineContext(env: Environment, print: (line: string) =>
     env,
     nodeVersion: process.version,
     browserInstaller: join(repository, 'node_modules', '.bin', 'playwright-core'),
+    system: machineSystem(process.platform, OSRELEASE_FILE),
+    ...(process.stdin.isTTY ? { ask: terminalAnswer } : {}),
     print,
   };
 }
