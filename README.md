@@ -633,7 +633,7 @@ The merge rules:
 - A list or a single value in the user file replaces the default. So `actors.qa.allow` in the user file replaces the
   whole default `allow` list of qa.
 - Deny and ask lists join across all layers: `rules.deny`, `rules.ask`, `rules.denyRead`, and each actor's `deny`,
-  `ask`, `sandbox.denyRead` and `sandbox.denyWrite`.
+  `ask`, `sandbox.denyRead` and `sandbox.denyWrite`. `machine.managedSettings` joins too.
 - The repository file can lower `limits.*`, set `commits.body`, `commits.trailers` and `commits.noVerify` to `false`,
   and set `language.record`. It can lower `permissions.start` and `permissions.highest`, but never to `boundary`. Any
   other key, such as a `machine` key, stops the run with this line:
@@ -697,7 +697,7 @@ actors:
 | `environment`                                                              | the variable names that every actor sees, such as `PATH`, `HOME` and the proxy variables |
 | `rules.deny`                                                               | force pushes and `--no-verify` pushes                                                    |
 | `rules.ask`                                                                | `Bash(gh pr merge *)`                                                                    |
-| `rules.denyRead`                                                           | the secret folders, the state folder and `{notes}`                                       |
+| `rules.denyRead`                                                           | the credential folders, such as `~/.ssh` and `~/.config/op`, and `{notes}`               |
 | `accounts.<name>.home`                                                     | one account, `default`, in `machine.claudeHome`                                          |
 | `docker.host`                                                              | unset, then `DOCKER_HOST`                                                                |
 | `auto.waitFor`                                                             | `scope`, `security`, `cost`, `irreversible`                                              |
