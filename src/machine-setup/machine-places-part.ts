@@ -11,7 +11,7 @@ import { windowsLocalAppData } from './windows-folders.ts';
 
 type PlaceValue = string | readonly string[];
 
-type Proposal = { key: string; value: PlaceValue | undefined; searched: readonly string[]; open: string };
+type Proposal = { key: string; value: PlaceValue | undefined; searched: readonly string[]; open: string; remedy?: string };
 
 type Settle = (proposal: Proposal) => PlaceValue | undefined;
 
@@ -24,6 +24,7 @@ const LIST_KEYS: readonly MachineKey[] = ['managedSettings', 'secretFolders', 'p
 const CONFIGURATION_MARK = '{configuration}';
 const USER_MARK = '{user}';
 const WINDOWS_LOCAL_APP_DATA_MARK = '{windows-local-app-data}';
+const WINDOWS_FOLDER_UNFOUND = 'the 1Password folder of the Windows app was not found (cmd.exe or wslpath)';
 
 function placesOf(context: MachineContext) {
   return { home: context.home, cwd: '/', env: context.env };
@@ -39,10 +40,14 @@ function expanded(context: MachineContext, path: string): string {
   return homePlace(marked, context.home);
 }
 
-function candidatePaths(context: MachineContext, path: string): string[] {
-  if (!path.includes(WINDOWS_LOCAL_APP_DATA_MARK)) return [expanded(context, path)];
-  const folder = windowsLocalAppData(context);
-  return folder === undefined ? [] : [expanded(context, path.replace(WINDOWS_LOCAL_APP_DATA_MARK, folder))];
+function tablePaths(context: MachineContext, paths: readonly string[]): string[] | undefined {
+  const windowsFolder = paths.some((path) => path.includes(WINDOWS_LOCAL_APP_DATA_MARK)) ? windowsLocalAppData(context) : '';
+  if (windowsFolder === undefined) return undefined;
+  return paths.map((path) => expanded(context, path.replace(WINDOWS_LOCAL_APP_DATA_MARK, windowsFolder)));
+}
+
+function setPlaceCommand(key: string, value: string): string {
+  return `run spec-run config set ${key} ${value}`;
 }
 
 function variableValue(context: MachineContext, key: string, notesBackend: NotesBackend): { variable: string; value: PlaceValue } | undefined {
@@ -56,7 +61,7 @@ function variableProposal(context: MachineContext, key: string, notesBackend: No
   const set = variableValue(context, key, notesBackend);
   if (set === undefined || typeof set.value !== 'string') return undefined;
   if (existsSync(set.value)) return { key, value: set.value, searched: [], open: '' };
-  return { key, value: undefined, searched: [], open: `${set.variable} names ${set.value}, which does not exist` };
+  return { key, value: undefined, searched: [], open: `${set.variable} names ${set.value}, which does not exist`, remedy: `unset ${set.variable} or point it at an existing path` };
 }
 
 function listProposal(context: MachineContext, key: string, searched: readonly string[], notesBackend: NotesBackend): Proposal {
@@ -73,7 +78,8 @@ function choice(key: string, searched: readonly string[], found: readonly string
 
 function machineProposal(context: MachineContext, known: KnownPlaces, key: MachineKey, notesBackend: NotesBackend): Proposal {
   const name = `machine.${key}`;
-  const searched = known[key].flatMap((path) => candidatePaths(context, path));
+  const searched = tablePaths(context, known[key]);
+  if (searched === undefined) return { key: name, value: undefined, searched: [], open: WINDOWS_FOLDER_UNFOUND, remedy: setPlaceCommand(name, '<paths>') };
   if (LIST_KEYS.includes(key)) return listProposal(context, name, searched, notesBackend);
   const variable = variableProposal(context, name, notesBackend);
   if (variable !== undefined) return variable;
@@ -126,7 +132,7 @@ function checkedPlaces(context: MachineContext): PartState {
 }
 
 function answered(context: MachineContext, proposal: Proposal): PlaceValue | undefined {
-  if (proposal.value !== undefined) return proposal.value;
+  if (proposal.value !== undefined || proposal.remedy !== undefined) return proposal.value;
   const typed = context.ask?.(`${proposal.key}: ${proposal.open}`, proposal.searched);
   return typed === undefined ? undefined : expanded(context, typed);
 }
@@ -141,7 +147,7 @@ function writtenPlaces(context: MachineContext, found: PartState): PartState {
   };
   const open = settledProposals(context, settle).filter((each) => each.value === undefined);
   if (open.length === 0) return done(`${context.system}, every place set`);
-  return wanting(open.map(({ proposal }) => `${proposal.key}: ${proposal.open}; run spec-run config set ${proposal.key} <path>`).join(`\n${PART_NAME}: `));
+  return wanting(open.map(({ proposal }) => `${proposal.key}: ${proposal.open}; ${proposal.remedy ?? setPlaceCommand(proposal.key, '<path>')}`).join(`\n${PART_NAME}: `));
 }
 
 export const machinePlacesPart: SetupPart = { name: PART_NAME, check: checkedPlaces, install: writtenPlaces };

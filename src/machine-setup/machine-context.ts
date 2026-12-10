@@ -36,8 +36,8 @@ export function onPath(context: MachineContext, name: string): string | undefine
   return undefined;
 }
 
-export function runTool(context: MachineContext, path: string, args: string[], options: { cwd?: string; env?: Environment } = {}): ToolResult {
-  const result = spawnSync(path, args, { cwd: options.cwd ?? context.home, env: { ...context.env, ...options.env }, encoding: 'utf8' });
+export function runTool(context: MachineContext, path: string, args: string[], options: { cwd?: string; env?: Environment; limitMs?: number } = {}): ToolResult {
+  const result = spawnSync(path, args, { cwd: options.cwd ?? context.home, env: { ...context.env, ...options.env }, encoding: 'utf8', timeout: options.limitMs });
   return { code: result.status ?? 1, output: `${result.stdout ?? ''}${result.stderr ?? ''}${result.error ? result.error.message : ''}` };
 }
 

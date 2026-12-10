@@ -10,6 +10,7 @@ import { CODEX_SKILL_FOLDER, CODEX_COPY_MARKER } from './codex-skill.ts';
 import { sdkExpectedCliVersion } from '#adapters/coding-agent';
 import type { MachineContext } from './machine-context.ts';
 import { installMachine } from './machine-setup.ts';
+import { windowsLocalAppData } from './windows-folders.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { INSTALL_ROOT } from '#lib/install-root';
 
@@ -525,19 +526,30 @@ function placesBox(system: MachineContext['system'], answers: readonly string[] 
   return { ...box, asked };
 }
 
-function stagedLinuxHome(home: string): { vault: string; claude: string } {
+const WINDOWS_FOLDER_OPEN = 'machine places: machine.secretFolders: the 1Password folder of the Windows app was not found (cmd.exe or wslpath); run spec-run config set machine.secretFolders <paths>';
+
+function windowsShell(stubs: string, delay: string): void {
+  executable(join(stubs, 'cmd.exe'), `#!/bin/sh\necho 'UNC paths are not supported.' >&2\n${delay}[ "$*" = '/d /c echo %LOCALAPPDATA%' ] && printf 'C:\\\\Users\\\\owner\\\\AppData\\\\Local\\r\\n'\n`);
+}
+
+function stagedWslHome(box: Machine): { vault: string; claude: string; windowsFolder: string; stubs: string } {
+  const { home } = box;
+  const stubs = dirname(box.context.browserInstaller);
   const vault = join(home, 'vaults', 'Manager');
   const claude = join(home, '.local', 'bin', 'claude');
-  for (const folder of [vault, join(home, '.claude'), dirname(claude), join(home, '.config', 'obsidian')]) mkdirSync(folder, { recursive: true });
+  const windowsFolder = join(home, 'mnt', 'c', 'Users', 'owner', 'AppData', 'Local');
+  for (const folder of [vault, join(home, '.claude'), dirname(claude), join(home, '.config', 'obsidian'), windowsFolder]) mkdirSync(folder, { recursive: true });
   executable(claude, `#!/bin/sh\necho '${sdkExpectedCliVersion()} (Claude Code)'\n`);
   writeFileSync(join(home, '.config', 'obsidian', 'obsidian.json'), JSON.stringify({ vaults: { a1: { path: vault, ts: 1 }, b2: { path: join(home, 'vaults', 'Other'), ts: 2 } } }));
-  return { vault, claude };
+  windowsShell(stubs, '');
+  executable(join(stubs, 'wslpath'), `#!/bin/sh\n[ "$1 $2" = '-u C:\\Users\\owner\\AppData\\Local' ] && echo ${windowsFolder}\n`);
+  return { vault, claude, windowsFolder, stubs };
 }
 
 describe('machine places: a staged WSL home with the Linux Obsidian', () => {
-  it('writes every place from the table, the Obsidian registry and the found programs, so the run needs no variable', () => {
+  it('writes every place from the table, the Obsidian registry, the found programs and the Windows app folder, so the run needs no variable', () => {
     const box = placesBox('wsl', undefined);
-    const staged = stagedLinuxHome(box.home);
+    const staged = stagedWslHome(box);
 
     installMachine(box.context, { check: false });
     const { configuration } = loadConfiguration({ home: box.home, cwd: '/', env: { HOME: box.home } }, { withoutRepository: true });
@@ -549,35 +561,46 @@ describe('machine places: a staged WSL home with the Linux Obsidian', () => {
       claudeProgram: staged.claude,
       obsidianSettings: join(box.home, '.config', 'obsidian'),
       managedSettings: ['/etc/claude-code/managed-settings.json', '/etc/claude-code/managed-settings.d'],
-      secretFolders: [join(box.home, '.config', '1Password'), join(box.home, 'snap', '1password', 'current', '.config', '1Password')],
+      secretFolders: [join(box.home, '.config', '1Password'), join(box.home, 'snap', '1password', 'current', '.config', '1Password'), join(staged.windowsFolder, '1Password')],
       programFolders: ['/home/linuxbrew/.linuxbrew/bin'],
     });
     expect(lineOf(box.lines, 'machine places')).toBe('machine places: wsl, every place set');
   });
 
-  it('adds the 1Password data of the Windows app, which cmd.exe and wslpath find', () => {
-    const box = placesBox('wsl', undefined);
-    stagedLinuxHome(box.home);
-    const stubs = dirname(box.context.browserInstaller);
-    executable(join(stubs, 'cmd.exe'), "#!/bin/sh\necho 'UNC paths are not supported.' >&2\n[ \"$*\" = '/d /c echo %LOCALAPPDATA%' ] && printf 'C:\\\\Users\\\\owner\\\\AppData\\\\Local\\r\\n'\n");
-    executable(join(stubs, 'wslpath'), "#!/bin/sh\n[ \"$1 $2\" = '-u C:\\Users\\owner\\AppData\\Local' ] && echo /mnt/c/Users/owner/AppData/Local\n");
+  it.each([
+    ['cmd.exe is not on PATH', (staged: ReturnType<typeof stagedWslHome>) => rmSync(join(staged.stubs, 'cmd.exe'))],
+    ['the folder that wslpath names does not exist', (staged: ReturnType<typeof stagedWslHome>) => rmSync(staged.windowsFolder, { recursive: true })],
+  ])('leaves machine.secretFolders open in one line, and asks nothing, when %s', (_case, unfound) => {
+    const box = placesBox('wsl', [join('/', 'typed', '1Password')]);
+    unfound(stagedWslHome(box));
 
-    installMachine(box.context, { check: false });
+    const complete = installMachine(box.context, { check: false });
 
     const { configuration } = loadConfiguration({ home: box.home, cwd: '/', env: { HOME: box.home } }, { withoutRepository: true });
-    expect(configuration.machine?.secretFolders).toEqual([
-      join(box.home, '.config', '1Password'),
-      join(box.home, 'snap', '1password', 'current', '.config', '1Password'),
-      '/mnt/c/Users/owner/AppData/Local/1Password',
-    ]);
+    expect({ complete, asked: box.asked, secretFolders: configuration.machine?.secretFolders, open: box.lines.filter((line) => line.startsWith('machine places: ')) }).toEqual({
+      complete: false,
+      asked: [],
+      secretFolders: undefined,
+      open: [WINDOWS_FOLDER_OPEN],
+    });
+  });
+
+  it('counts a cmd.exe call past its time limit as not found', () => {
+    const box = placesBox('wsl', undefined);
+    const staged = stagedWslHome(box);
+    windowsShell(staged.stubs, '/bin/sleep 1\n');
+
+    const found = windowsLocalAppData(box.context, 100);
+
+    expect(found).toBeUndefined();
   });
 
   it('asks in a terminal for a place with no candidate, and without a terminal leaves it open in one line', () => {
     const asking = placesBox('wsl', [join('/', 'chosen', 'claude')]);
-    stagedLinuxHome(asking.home);
+    stagedWslHome(asking);
     rmSync(join(asking.home, '.local', 'bin', 'claude'));
     const silent = placesBox('wsl', undefined);
-    stagedLinuxHome(silent.home);
+    stagedWslHome(silent);
     rmSync(join(silent.home, '.local', 'bin', 'claude'));
 
     installMachine(asking.context, { check: false });
@@ -594,7 +617,7 @@ describe('machine places: a staged WSL home with the Linux Obsidian', () => {
 
   it('writes a typed answer under ~ as an absolute path', () => {
     const asking = placesBox('wsl', ['~/chosen/claude']);
-    stagedLinuxHome(asking.home);
+    stagedWslHome(asking);
     rmSync(join(asking.home, '.local', 'bin', 'claude'));
 
     installMachine(asking.context, { check: false });
@@ -631,19 +654,20 @@ describe('machine places: --check names each missing place and changes nothing',
     expect(line).toContain(`machine.claudeHome proposed ${join(box.home, 'claude-elsewhere')}`);
   });
 
-  it('leaves a place open in its own line when its set variable names a missing path, and writes nothing for it', () => {
-    const box = placesBox('wsl', undefined);
-    stagedLinuxHome(box.home);
+  it('leaves a place open in its own line that names its set variable when the variable names a missing path, asks nothing and writes nothing for it', () => {
+    const box = placesBox('wsl', [join('/', 'typed', 'Manager')]);
+    stagedWslHome(box);
     const missing = join(box.home, 'iCloud', 'Manager');
     box.context.env.SPEC_VAULT_DIR = missing;
 
     const complete = installMachine(box.context, { check: false });
 
     const { configuration } = loadConfiguration({ home: box.home, cwd: '/', env: { HOME: box.home } }, { withoutRepository: true });
-    expect({ complete, folder: configuration.notes.folder, open: box.lines.filter((line) => line.startsWith('machine places: ')) }).toEqual({
+    expect({ complete, asked: box.asked, folder: configuration.notes.folder, open: box.lines.filter((line) => line.startsWith('machine places: ')) }).toEqual({
       complete: false,
+      asked: [],
       folder: undefined,
-      open: [`machine places: notes.folder: SPEC_VAULT_DIR names ${missing}, which does not exist; run spec-run config set notes.folder <path>`],
+      open: [`machine places: notes.folder: SPEC_VAULT_DIR names ${missing}, which does not exist; unset SPEC_VAULT_DIR or point it at an existing path`],
     });
   });
 
