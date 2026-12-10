@@ -5,6 +5,7 @@ import type { RunConfiguration } from './configuration-schema.ts';
 import { homePlace } from './home-place.ts';
 import type { MergedConfiguration } from './layer-merge.ts';
 import { notesFolderOf } from './notes-folder-path.ts';
+import { realPlace } from './real-place.ts';
 
 type Machine = NonNullable<RunConfiguration['machine']>;
 
@@ -54,8 +55,9 @@ export function vaultNameRefusal(configuration: PlacedConfiguration, env: Enviro
   if (notes.backend !== VAULT_BACKEND || !notes.folder) return undefined;
   const named = env.SPEC_VAULT || notes.vault;
   const folder = homePlace(notes.folder, home);
-  const held = basename(folder);
-  if (named === held) return undefined;
+  const written = basename(folder);
+  const held = existsSync(folder) ? basename(realPlace(folder)) : written;
+  if (named === written || named === held) return undefined;
   if (env.SPEC_VAULT) return `SPEC_VAULT names the vault ${named}, and notes.folder ${folder} holds the vault ${held}: unset SPEC_VAULT or set it to ${held}`;
   return `notes.vault names the vault ${named}, and notes.folder ${folder} holds the vault ${held}: run spec-run config set notes.vault ${held}`;
 }

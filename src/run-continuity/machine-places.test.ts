@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadConfiguration } from '#adapters/settings-files';
+import { loadConfiguration, vaultNameRefusal } from '#adapters/settings-files';
 import { SecretRedactor } from '#lib/secret-redaction';
 import { processWiring, specFlowPorts } from '#command-line/start-up';
 import { standInObjects } from './run-claims.fixture.ts';
@@ -159,6 +159,37 @@ describe('machine places: under obsidian, the vault name of the run is the vault
     const wiring = processWiring({ objects: standInObjects(), redactor: new SecretRedactor(), home: at.home, env: { HOME: at.home }, cwd: at.repository });
 
     await expect(wiring).rejects.toThrow(`notes.vault names the vault Manager, and notes.folder ${vault} holds the vault Work: run spec-run config set notes.vault Work`);
+  });
+
+  it.each([
+    ['notes.folder', (link: string) => ({ folder: `  folder: ${link}\n`, env: {} })],
+    ['SPEC_VAULT_DIR', (link: string) => ({ folder: '', env: { SPEC_VAULT_DIR: link } })],
+  ])('accepts the vault Manager of notes.vault when %s is a link to the folder Manager', (_source, placed) => {
+    const at = machine('');
+    const real = join(at.home, 'Documents', 'Manager');
+    mkdirSync(real, { recursive: true });
+    const link = join(at.home, 'vault');
+    symlinkSync(real, link);
+    const { folder, env } = placed(link);
+    writeFileSync(join(at.home, '.config', 'spec-run', 'config.yaml'), `${MACHINE_BLOCK}notes:\n  backend: obsidian\n  vault: Manager\n${folder}`);
+    const placedEnv = { HOME: at.home, ...env };
+
+    const refusal = vaultNameRefusal(loadConfiguration({ home: at.home, cwd: at.repository, env: placedEnv }).configuration, placedEnv, at.home);
+
+    expect(refusal).toBeUndefined();
+  });
+
+  it('names the vault of the real folder when notes.vault matches neither name of a linked notes.folder', () => {
+    const at = machine('');
+    const real = join(at.home, 'Documents', 'Manager');
+    mkdirSync(real, { recursive: true });
+    const link = join(at.home, 'vault');
+    symlinkSync(real, link);
+    writeFileSync(join(at.home, '.config', 'spec-run', 'config.yaml'), `${MACHINE_BLOCK}notes:\n  backend: obsidian\n  vault: Work\n  folder: ${link}\n`);
+
+    const refusal = vaultNameRefusal(loadConfiguration({ home: at.home, cwd: at.repository, env: { HOME: at.home } }).configuration, { HOME: at.home }, at.home);
+
+    expect(refusal).toBe(`notes.vault names the vault Work, and notes.folder ${link} holds the vault Manager: run spec-run config set notes.vault Manager`);
   });
 });
 
