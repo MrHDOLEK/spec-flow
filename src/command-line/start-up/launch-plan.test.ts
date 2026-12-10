@@ -312,3 +312,45 @@ describe('machine places: secret folders on each system', () => {
     expect(denied.secret.filter((path) => path.includes('1password') || path.includes('1Password'))).toEqual([]);
   });
 });
+
+const CARRIED_SKILLS = ['drawio', 'iso-24495-1', 'iso-24495-2', 'iso-24495-3', 'iso-24495-4', 'iso-24495-5', 'iso-24495-code', 'iso-24495-text-audit', 'spec-flow', 'writing-commits-and-prs'];
+
+const LAUNCH_ROLES: Record<string, 'actor' | 'critic' | 'close'> = { critic: 'critic', close: 'close' };
+
+function carriedSkillsIn(home: string): void {
+  for (const skill of CARRIED_SKILLS) {
+    const folder = join(home, '.local', 'share', 'spec-run', 'apm', '.claude', 'skills', skill);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'SKILL.md'), `---\nname: ${skill}\n---\n`);
+  }
+}
+
+function launchWithNoPlugin(actor: string) {
+  const place = policyPlace();
+  carriedSkillsIn(place.home);
+  const env = { HOME: place.home, SPEC_RUN_CLAUDE_HOME: claudeHome([]) };
+  const configuration = loadConfiguration({ home: place.home, cwd: '/', env }, { userText: placesText(place.home) }).configuration;
+  const built = runLaunchPolicy({ configuration, env, home: place.home, repository: REPOSITORY }, ADAPTERS);
+  const policy: RunLaunchPolicy = { ...built, places: () => ({ '{tmp}': place.tmp, '{worktree}': place.worktree, '{git}': join(place.repository, '.git'), '{repository}': place.repository, '{notes}': place.notes }) };
+  const role = LAUNCH_ROLES[actor] ?? 'actor';
+  const owner = role === 'critic' ? 'developer' : actor;
+  const step = { specId: 'ZZ-1', owner, noteActor: owner, role, cwd: place.worktree };
+  const profile = policy.planner.profile(policy, step);
+  return { profile, plan: policy.planner.plan(policy, step, { profile }), servers: policy.servers };
+}
+
+describe('carried skills: each actor launches with every skill of its profile over a Claude home with no plugin', () => {
+  it.each(Object.keys(userConfiguration('').actors))('%s', (actor) => {
+    const { profile, plan, servers } = launchWithNoPlugin(actor);
+
+    const refused = 'refused' in plan ? plan.refused : undefined;
+    const skills = 'refused' in plan ? [] : planOptions(plan, createSdkMcpServer({ name: FLOW_SERVER_NAME, tools: [] }), servers).skills;
+
+    expect({ refused, plugins: profile.plugins, skills, uncarried: profile.skills.filter((skill) => !CARRIED_SKILLS.includes(skill)) }).toEqual({
+      refused: undefined,
+      plugins: [],
+      skills: profile.skills,
+      uncarried: [],
+    });
+  });
+});

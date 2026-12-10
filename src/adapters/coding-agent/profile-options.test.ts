@@ -66,7 +66,7 @@ describe('profile', () => {
     expect(built.tools).not.toContain('Agent');
     expect(built.strictMcpConfig).toBe(true);
     expect(Object.keys(built.mcpServers ?? {})).toEqual([FLOW_SERVER_NAME]);
-    expect(built.skills).toEqual(['spec-flow', 'iso-24495-plain-language:iso-24495-3', 'drawio:drawio']);
+    expect(built.skills).toEqual(['spec-flow', 'iso-24495-3', 'drawio']);
     expect(JSON.stringify({ ...built, mcpServers: undefined })).not.toMatch(/bypassPermissions|allowDangerouslySkipPermissions/);
   });
 
@@ -108,9 +108,9 @@ describe('profile', () => {
     expect(built.settings).toMatchObject({ disableAllHooks: true });
     expect((built.settings as { enabledPlugins: Record<string, boolean> }).enabledPlugins).toEqual({
       'superpowers@claude-plugins-official': false,
-      'context7@claude-plugins-official': true,
-      'drawio@drawio': true,
-      'iso-24495-plain-language@iso-24495': true,
+      'context7@claude-plugins-official': false,
+      'drawio@drawio': false,
+      'iso-24495-plain-language@iso-24495': false,
     });
     expect(built.plugins).toBeUndefined();
   });
@@ -143,7 +143,8 @@ describe('profile', () => {
 
   it('profile: a plugin or a server the run cannot find stops the start with its name', () => {
     const home = claudeHome([{ name: 'context7@claude-plugins-official', enabled: true }]);
-    expect(launchedProfileOptions(launch('architect', home))).toEqual({ refused: expect.stringContaining('drawio@drawio') });
+    const plugged = { ...launch('architect', home).profile, plugins: ['context7@claude-plugins-official', 'drawio@drawio'] };
+    expect(launchedProfileOptions({ ...launch('architect', home), profile: plugged })).toEqual({ refused: expect.stringContaining('drawio@drawio') });
     const profile = { ...launch('qa', home).profile, toolServers: [FLOW_SERVER_NAME, 'grafana'] };
     expect(launchedProfileOptions({ ...launch('qa', home), profile })).toEqual({ refused: expect.stringContaining('grafana') });
     const served = launchedProfileOptions({ ...launch('qa', home), profile, servers: { grafana: { type: 'http', url: 'https://grafana.example/mcp' } } });

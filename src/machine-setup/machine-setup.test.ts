@@ -3,6 +3,7 @@ import { findPackageJSON } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { REFERENCES_FOLDER } from '#adapters/prompt-files';
 import { loadConfiguration, machinePlacesOf, missingMachinePlaces } from '#adapters/settings-files';
 import { CODEX_SKILL_FOLDER, CODEX_COPY_MARKER } from './codex-skill.ts';
@@ -113,6 +114,10 @@ function lineOf(lines: string[], part: string): string {
 
 type Manifest = { version: string; dependencies?: Record<string, string> };
 
+type ApmSource = { path?: string; git?: string; ref?: string; skills?: string[] };
+
+const PINNED_COMMIT = /^[0-9a-f]{40}$/;
+
 function foundPath(path: string | undefined): string {
   if (path === undefined) throw new Error('the package does not resolve; run npm ci');
   return path;
@@ -127,7 +132,7 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     const box = machine(['apm']);
     installMachine(box.context, { check: false });
     const folder = join(box.home, '.local', 'share', 'spec-run', 'apm');
-    expect(calls(box.log)).toContain(`apm cwd=${REPOSITORY} install --root ${folder} --target claude`);
+    expect(calls(box.log)).toContain(`apm cwd=${REPOSITORY} install --only apm --root ${folder} --target claude`);
     expect(existsSync(join(folder, 'apm.lock.yaml'))).toBe(true);
     expect(lineOf(box.lines, 'apm')).toBe(`apm: installed in ${folder}`);
   });
@@ -190,12 +195,32 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     expect(resolved).toEqual({ repository: declared, agentBrowser: declared });
   });
 
-  it("machine setup: the manifest lists the repository's skills by path, and no plugin", () => {
-    const manifest = readFileSync(join(REPOSITORY, 'apm.yml'), 'utf8');
-    expect(manifest).toContain('path: ./actor-skills/writing-commits-and-prs');
-    for (const [, path] of manifest.matchAll(/path: (\S+)/g)) expect(existsSync(join(REPOSITORY, path ?? ''))).toBe(true);
-    expect(manifest).not.toMatch(/plugin/i);
-    expect(manifest).not.toContain('spec-flow');
+  it("machine setup: the manifest lists the repository's skills by path and the skill sources at a pinned commit, as skills only", () => {
+    const manifest = parse(readFileSync(join(REPOSITORY, 'apm.yml'), 'utf8')) as { dependencies: { apm: ApmSource[] } };
+    const sources = manifest.dependencies.apm;
+
+    const local = sources.flatMap((source) => (source.git === undefined ? [source.path ?? ''] : []));
+    const remote = sources.flatMap((source) => (source.git === undefined ? [] : [{ git: source.git, pinned: PINNED_COMMIT.test(source.ref ?? ''), skills: source.skills }]));
+    expect({ local, missing: local.filter((path) => !existsSync(join(REPOSITORY, path))) }).toEqual({ local: ['./actor-skills/writing-commits-and-prs'], missing: [] });
+    expect(remote).toEqual([
+      { git: 'https://github.com/GaZmagik/iso-24495.git', pinned: true, skills: ['*'] },
+      { git: 'https://github.com/jgraph/drawio-mcp.git', pinned: true, skills: ['*'] },
+    ]);
+  });
+
+  it('machine setup: the install changes no file under ~/.claude, and carries spec-flow in its own skills folder', () => {
+    const box = machine(['apm', 'claude', 'op', 'rex', 'hc', 'curl', 'playwright-core']);
+    mkdirSync(join(box.home, '.claude', 'skills', 'spec-flow'), { recursive: true });
+    writeFileSync(join(box.home, '.claude', 'settings.json'), '{}\n');
+    writeFileSync(join(box.home, '.claude', 'skills', 'spec-flow', 'SKILL.md'), 'personal\n');
+    const before = tree(join(box.home, '.claude'));
+
+    installMachine(box.context, { check: false });
+
+    const carried = join(box.home, '.local', 'share', 'spec-run', 'apm', '.claude', 'skills', 'spec-flow');
+    expect(tree(join(box.home, '.claude'))).toEqual(before);
+    expect(readFileSync(join(carried, 'SKILL.md'), 'utf8')).toBe(readFileSync(join(REPOSITORY, 'skill', 'SKILL.md'), 'utf8'));
+    expect(readFileSync(join(carried, 'references', 'shell.md'), 'utf8')).toBe(readFileSync(join(REPOSITORY, REFERENCES_FOLDER, 'shell.md'), 'utf8'));
   });
 
   it('machine setup: --check reports each part on a scratch HOME and changes nothing', () => {
@@ -205,7 +230,7 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     expect(tree(box.home)).toEqual(before);
     expect(calls(box.log).filter((line) => !line.includes(' mcp get '))).toEqual([]);
     const parts = box.lines.map((line) => line.split(':')[0]);
-    expect(parts).toEqual(['node', 'configuration', 'machine places', 'claude', 'secrets', 'notes', 'apm', 'browser', 'launcher', 'mcp', 'herdr template', 'codex skill', 'managed settings', 'terminal hosts']);
+    expect(parts).toEqual(['node', 'configuration', 'machine places', 'claude', 'secrets', 'notes', 'apm', 'spec-flow skill', 'browser', 'launcher', 'mcp', 'herdr template', 'codex skill', 'managed settings', 'terminal hosts']);
     expect(lineOf(box.lines, 'configuration')).toBe(`configuration: missing: ${join(box.home, '.config', 'spec-run', 'config.yaml')}`);
   });
 
@@ -352,7 +377,7 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, 'secrets:\n  source: carrier-pigeon\n');
     expect(installMachine(box.context, { check: true })).toBe(false);
-    expect(box.lines).toHaveLength(14);
+    expect(box.lines).toHaveLength(15);
     expect(lineOf(box.lines, 'configuration')).toMatch(/^configuration: failed: .*source/);
     expect(lineOf(box.lines, 'terminal hosts')).toMatch(/^terminal hosts: /);
   });
