@@ -189,6 +189,36 @@ describe('words', () => {
   });
 });
 
+describe('tell roles', () => {
+  it('tell roles: tell developer 2 reaches S2 only', async () => {
+    const slices = place(['S1', 'S2'], ['analyst', 'developer', 'S1', 'S2']);
+
+    const reply = await ownerCommand('tell developer 2 fix X', slices.run);
+
+    expect({ reply, told: slices.told }).toEqual({ reply: ['told S2, waiting for its next tool call'], told: ['S2: fix X'] });
+  });
+
+  it('tell roles: tell critic of architect reaches the critic, and a lens critic its own session', async () => {
+    const critics = place(['architect-critic', 'architect-boundary-scale'], ['architect', 'architect-critic', 'architect-boundary-scale']);
+
+    await ownerCommand('tell critic of architect fix X', critics.run);
+    await ownerCommand('tell critic of architect: scale count the files', critics.run);
+
+    expect(critics.told).toEqual(['architect-critic: fix X', 'architect-boundary-scale: count the files']);
+  });
+
+  it('tell roles: tell developer with no number still reaches each slice at work, and a role with no words gives the usage', async () => {
+    const slices = place(['S1', 'S2'], ['analyst', 'developer', 'S1', 'S2']);
+
+    const replies = [await ownerCommand('tell developer fix X', slices.run), await ownerCommand('tell developer 2', slices.run)];
+
+    expect({ replies, told: slices.told }).toEqual({
+      replies: [['told S1, S2, waiting for their next tool call'], ['/tell needs words: /tell [<actor>] <words>']],
+      told: ['S1: fix X', 'S2: fix X'],
+    });
+  });
+});
+
 function place(working: string[], known: string[] = ['analyst', 'researcher', 'developer', 'S7', 'S8'], finished: string[] = []) {
   const told: string[] = [];
   const run: RunPlace = {
@@ -196,11 +226,12 @@ function place(working: string[], known: string[] = ['analyst', 'researcher', 'd
     working: () => working,
     known: () => known,
     finished: () => finished,
-    slicesAtWork: () => [],
+    slicesAtWork: (actor) => (actor === 'developer' ? working.filter((owner) => /^S\d+$/.test(owner)) : []),
     tell: async (owner, words) => {
       told.push(`${owner}: ${words}`);
       return { asker: owner, words, hash: 'h' };
     },
+    rename: async () => [],
   };
   return { run, told };
 }

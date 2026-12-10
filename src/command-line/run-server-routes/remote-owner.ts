@@ -70,6 +70,7 @@ export class RemoteOwnerTerminal implements HumanChannel, RemoteHumanChannel {
   #idle: ((line: string) => void) | undefined;
   #controls: HumanControls | undefined;
   #mode: ModeName | undefined;
+  #title: string | undefined;
   #closed = false;
   #count = 0;
 
@@ -160,6 +161,11 @@ export class RemoteOwnerTerminal implements HumanChannel, RemoteHumanChannel {
     return [...this.#done].flatMap(([agentKey, at]) => (now - at < DONE_REPLAY_MS ? [agentKey] : []));
   }
 
+  showTitle(text: string): void {
+    this.#title = text;
+    this.#emit({ kind: 'title', text });
+  }
+
   interrupt(owner: string): string {
     return this.#closed || !this.#controls ? NO_CONTROLS : this.#controls.interrupt(owner);
   }
@@ -190,6 +196,7 @@ export class RemoteOwnerTerminal implements HumanChannel, RemoteHumanChannel {
     for (const agentKey of this.#panes) listener({ kind: 'pane-opened', agentKey });
     for (const agentKey of this.#recentDone()) listener({ kind: 'done', agentKey });
     if (this.#sideTurn !== undefined) listener({ kind: 'side-turn', busy: this.#sideTurn });
+    if (this.#title !== undefined) listener({ kind: 'title', text: this.#title });
     for (const prompt of this.openPrompts()) listener({ kind: 'prompt', prompt });
     this.#followers.add(listener);
     return () => {

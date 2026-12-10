@@ -216,6 +216,8 @@ export {
 } from './spec-flow-plan.ts';
 export type { PendingPrompt, RunEvent, RunSnapshot, WrittenLine } from './run-snapshot.ts';
 export { newSnapshot, runFields, runIdOf, runStatePlaces, SPEC_RUN_TABLE, statusLine } from './run-snapshot.ts';
+export { paneTitle, runNameOf, runTitle, SECRET_NAME_REASON, TITLE_SEPARATOR } from './run-names.ts';
+export { paneRole, storedKeyOf } from './pane-roles.ts';
 export { refusalText, runExists } from './run-claim-texts.ts';
 export { backendChanged, notesFolderChanged, vaultChanged } from './notes-place-texts.ts';
 export { HUNG_UP, INTERRUPTED } from './run-end-texts.ts';
@@ -248,7 +250,7 @@ export {
   OWNER_AWAY,
   QUESTION_WITHDRAWN,
 } from './owner-ask-texts.ts';
-export { COMMAND_MARK, finishedTold, HELP_LINES, nameTheTold, OWNER_COMMANDS, TELL_USAGE, TOLD_COMMAND, toldEachReply, toldOneReply, unknownCommandText } from './owner-command-texts.ts';
+export { COMMAND_MARK, finishedTold, HELP_LINES, nameRefused, nameTheTold, OWNER_COMMANDS, RENAME_USAGE, renamedReply, RUN_ENDING_REASON, runNameLine, TELL_USAGE, TOLD_COMMAND, toldEachReply, toldOneReply, unknownCommandText } from './owner-command-texts.ts';
 export type { DeskSettings } from './desk-settings.ts';
 export { DESK_SETTINGS } from './desk-settings.ts';
 export type { DeskOperationName } from './desk-texts.ts';

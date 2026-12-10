@@ -379,3 +379,56 @@ describe('state signs', () => {
     expect(screen.statuses).toEqual([]);
   });
 });
+
+describe('title view', () => {
+  it('title view: the channel passes the redacted title to the terminal', () => {
+    const screen = new ScreenStandIn();
+    const redactor = new SecretRedactor();
+    redactor.remember('DUMMY', 'dummyvalue0123456789abcdef');
+    const terminal = new ViewChannel({ view: terminalView({ lineOrigin, terminal: screen, promptLine: false, redactor }) });
+
+    terminal.showTitle('ZZ-4 · dummyvalue0123456789abcdef');
+
+    expect(screen.titles).toEqual(['ZZ-4 · [secret: DUMMY]']);
+    terminal.close();
+  });
+
+  it('title view: a title event, as attach gets it, sets the title and adds no line to the scrollback', async () => {
+    const screen = new ScreenStandIn();
+    const view = terminalView({ lineOrigin, terminal: screen, promptLine: false, redactor: new SecretRedactor() })({ answer: () => {}, idleLine: () => {} });
+
+    view.show({ kind: 'line', line: 'before the title' });
+    view.show({ kind: 'title', text: 'ZZ-4 · fix login' });
+    view.show({ kind: 'line', line: 'after the title' });
+    await shows(screen, 'after the title');
+    view.close();
+
+    expect(screen.titles).toEqual(['ZZ-4 · fix login', '']);
+    expect(screen.written).not.toContain('fix login');
+  });
+
+  it('title view: a view that set a title sets an empty title at its close, and a view that set none sets none', () => {
+    const titled = new ScreenStandIn();
+    const untitled = new ScreenStandIn();
+    const first = new ViewChannel({ view: terminalView({ lineOrigin, terminal: titled, promptLine: false, redactor: new SecretRedactor() }) });
+    const second = new ViewChannel({ view: terminalView({ lineOrigin, terminal: untitled, promptLine: false, redactor: new SecretRedactor() }) });
+
+    first.showTitle('ZZ-4');
+    first.close();
+    first.showTitle('ZZ-4 · too late');
+    second.print('started');
+    second.close();
+
+    expect([titled.titles, untitled.titles]).toEqual([['ZZ-4', ''], []]);
+  });
+
+  it('title view: the line view ignores a title event', () => {
+    const printed: string[] = [];
+    const view = lineView((line) => printed.push(line))({ answer: () => {}, idleLine: () => {} });
+
+    view.show({ kind: 'title', text: 'ZZ-4 · fix login' });
+    view.close();
+
+    expect(printed).toEqual([]);
+  });
+});

@@ -222,7 +222,7 @@ function wiredProcess(options: WiringOptions, adapters: WiringAdapters): Process
     checkModelInput: configuration.secrets.checkModelInput,
     accounts,
     mastraAgent,
-    hosts: (warn) => terminalPanels.terminalHosts(env, { warn }),
+    hosts: (warn) => terminalPanels.terminalHosts(env, { warn, renames: viewShown }),
     sshAgents: new keyAgent.ActorSshAgents({ stateFolder: state }),
     specParts: (specId) => ({ terminal, processes, sshAgents: new keyAgent.ActorSshAgents({ stateFolder: state, specId }) }),
     sshKey: (name) => secrets.sshKey(name),

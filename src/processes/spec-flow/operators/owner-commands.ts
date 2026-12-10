@@ -7,6 +7,7 @@ import {
   HELP_LINES,
   nameTheTold,
   OWNER_COMMANDS,
+  storedKeyOf,
   TELL_USAGE,
   toldEachReply,
   toldOneReply,
@@ -21,6 +22,7 @@ export type RunPlace = {
   finished(): string[];
   slicesAtWork(actor: string): string[];
   tell(owner: string, words: string): Promise<ToldWords>;
+  rename(words: string): Promise<string[]>;
 };
 
 export type OwnerCommandLine = { readonly name: string; readonly line: string };
@@ -86,7 +88,8 @@ export async function toldWhole(place: RunPlace, line: string): Promise<string[]
 
 async function tell(rest: string, place: RunPlace): Promise<string[]> {
   if (rest === '') return [TELL_USAGE];
-  const [first, after] = splitFirst(rest);
+  const stored = storedKeyOf(rest);
+  const [first, after] = stored === undefined ? splitFirst(rest) : [stored.key, stored.rest];
   const named = place.known().includes(first) || place.working().includes(first);
   if (!named) return toldWhole(place, rest);
   if (after === '' && !finishedNow(place, first)) return [TELL_USAGE];
@@ -99,5 +102,6 @@ export async function ownerCommand(line: string, place: RunPlace): Promise<strin
   if (word === 'status') return place.statusLines();
   if (word === 'help') return HELP_LINES;
   if (word === 'tell') return tell(rest, place);
+  if (word === 'rename') return place.rename(rest);
   return [unknownCommandText(word)];
 }

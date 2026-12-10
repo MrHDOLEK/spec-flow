@@ -291,6 +291,10 @@ export class LocalRunMachine implements RunMachine, LaunchRun {
     this.#activity.started(owner, this.#pids());
   }
 
+  async nameShown(text: string): Promise<void> {
+    await this.#hosts.runNamed?.(text);
+  }
+
   async stepShown(opening: boolean, place: StepShown, agent: AgentShown): Promise<boolean> {
     if (opening) await this.#hosts.runOpened(this.#control.specId);
     await this.#hosts.stepStarted(place);
@@ -309,15 +313,11 @@ export class LocalRunMachine implements RunMachine, LaunchRun {
   }
 
   async endChildren(): Promise<void> {
-    await Promise.allSettled([...this.browsers].map((browser) => browser.close()));
-    await this.processes.endAll();
-    await this.sshAgents.stopAll();
+    await Promise.all([this.#hosts.runClosed?.(), this.#endChildSteps()]);
   }
 
   async release(): Promise<void> {
-    await this.processes.endAll();
-    await this.sshAgents.stopAll();
-    this.policy.removeTmp(this.#control.specId);
+    await Promise.all([this.#hosts.runClosed?.(), this.#releaseSteps()]);
   }
 
   working(): string[] {
@@ -336,6 +336,18 @@ export class LocalRunMachine implements RunMachine, LaunchRun {
         ...(left === undefined ? {} : { stallSecondsLeft: Math.round(left / 1000) }),
       };
     });
+  }
+
+  async #endChildSteps(): Promise<void> {
+    await Promise.allSettled([...this.browsers].map((browser) => browser.close()));
+    await this.processes.endAll();
+    await this.sshAgents.stopAll();
+  }
+
+  async #releaseSteps(): Promise<void> {
+    await this.processes.endAll();
+    await this.sshAgents.stopAll();
+    this.policy.removeTmp(this.#control.specId);
   }
 
   #stallLeft(): Map<string, number> {

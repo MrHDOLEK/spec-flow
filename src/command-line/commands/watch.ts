@@ -1,8 +1,8 @@
 import { parsedArguments } from '#lib/command-help';
 import type { ExecutionViewFactory } from '#engine/api';
+import { paneTitle, type RunSnapshot, runTitle, SHOWN_KINDS } from '#processes/spec-flow/api';
 import { fullExecutionView, homeOf, lineExecutionView, progressLogFile, VIEW_STAGE } from '../start-up/index.ts';
 import { SecretRedactor } from '#lib/secret-redaction';
-import { SHOWN_KINDS } from '#processes/spec-flow/api';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
 
@@ -29,6 +29,7 @@ const spec: CliCommandSpec = {
       type: 'boolean',
       description: `Stop when the run stops, or when ${READS_WITH_NO_ROW} checks in a row find no run. With --actor, also stop when the row of that actor ends.`,
     },
+    { name: 'title', type: 'string', value: 'role', description: 'Set the terminal title to this role, the spec ID and the run name.' },
   ],
   examples: [
     { command: 'spec-run watch AG-9', description: 'Follow every line of the run of AG-9.' },
@@ -37,27 +38,39 @@ const spec: CliCommandSpec = {
   ],
 };
 
-type RunState = 'running' | 'stopped' | 'no row';
+type RowCheck = (latest: RunSnapshot | undefined) => void;
 
-async function runState(deps: CliDeps, specId: string): Promise<RunState> {
+async function latestRow(deps: CliDeps, specId: string): Promise<RunSnapshot | undefined> {
   try {
-    const latest = await deps.store().latest(specId);
-    if (latest === undefined) return 'no row';
-    return deps.claims().opening.statusOf(latest) === 'running' ? 'running' : 'stopped';
+    return await deps.store().latest(specId);
   } catch {
-    return 'no row';
+    return undefined;
   }
 }
 
-function endWhenRunStops(deps: CliDeps, specId: string, ended: AbortController, checkMs: number): NodeJS.Timeout {
-  let readsWithNoRow = 0;
+function checkRow(deps: CliDeps, specId: string, checks: readonly RowCheck[], checkMs: number): NodeJS.Timeout {
   return setInterval(() => {
-    if (ended.signal.aborted) return;
-    void runState(deps, specId).then((state) => {
-      readsWithNoRow = state === 'no row' ? readsWithNoRow + 1 : 0;
-      if (state === 'stopped' || readsWithNoRow >= READS_WITH_NO_ROW) ended.abort();
+    void latestRow(deps, specId).then((latest) => {
+      for (const check of checks) check(latest);
     });
   }, checkMs);
+}
+
+function runStopped(deps: CliDeps, latest: RunSnapshot): boolean {
+  try {
+    return deps.claims().opening.statusOf(latest) !== 'running';
+  } catch {
+    return false;
+  }
+}
+
+function endWhenRunStops(deps: CliDeps, ended: AbortController): RowCheck {
+  let readsWithNoRow = 0;
+  return (latest) => {
+    if (ended.signal.aborted) return;
+    readsWithNoRow = latest === undefined ? readsWithNoRow + 1 : 0;
+    if ((latest !== undefined && runStopped(deps, latest)) || readsWithNoRow >= READS_WITH_NO_ROW) ended.abort();
+  };
 }
 
 export async function watchProgress(
@@ -71,6 +84,7 @@ export async function watchProgress(
   const parsed = parsedArguments(spec, args);
   const id = formedId(oneId(parsed.positionals, 'watch'), 'watch');
   const actor = parsed.text('actor');
+  const role = parsed.text('title');
   const untilEnd = parsed.flag('until-end') === true;
   const { followProgress, lineOrigin, ProgressRows, progressLogPath } = await progressLogFile();
   const ended = new AbortController();
@@ -90,7 +104,15 @@ export async function watchProgress(
     }
     if (untilEnd && actor !== undefined && !open) queueMicrotask(() => !open && ended.abort());
   };
-  const runCheck = untilEnd ? endWhenRunStops(deps, id, ended, runCheckMs) : undefined;
+  const titleOf = (runName: string | undefined) => (role === undefined ? runTitle(id, runName) : paneTitle(role, id, runName));
+  let shownName = (await latestRow(deps, id))?.runName;
+  shown.show({ kind: 'title', text: titleOf(shownName) });
+  const followTitle: RowCheck = (latest) => {
+    if (latest === undefined || latest.runName === shownName) return;
+    shownName = latest.runName;
+    shown.show({ kind: 'title', text: titleOf(shownName) });
+  };
+  const runCheck = checkRow(deps, id, untilEnd ? [followTitle, endWhenRunStops(deps, ended)] : [followTitle], runCheckMs);
   try {
     await followProgress({
       path: progressLogPath(homeOf(deps.env), id),

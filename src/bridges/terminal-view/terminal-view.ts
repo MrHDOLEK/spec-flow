@@ -108,6 +108,7 @@ class TerminalView implements ExecutionView {
   #mode: ModeName | undefined;
   #lastLabel: string | undefined;
   #replying = false;
+  #titled = false;
   #closed = false;
 
   constructor(prompts: ViewPrompts, options: TerminalViewOptions) {
@@ -169,6 +170,7 @@ class TerminalView implements ExecutionView {
     else if (event.kind === 'done') this.#doneAt.set(event.agentKey, this.#now());
     else if (event.kind === 'pane-opened') this.#panes.add(event.agentKey);
     else if (event.kind === 'side-turn') this.#replying = event.busy;
+    else if (event.kind === 'title') this.#title(event.text);
     else if (isTranscript(event) && !this.#panes.has(event.agentKey)) {
       this.#transcribed.add(event.agentKey);
       this.#transcript.take(event);
@@ -195,8 +197,14 @@ class TerminalView implements ExecutionView {
     this.#dialog.hide();
     this.#tui.removeChild(this.#live);
     this.#tui.renderNow();
+    if (this.#titled) this.#tui.terminal.setTitle('');
     this.#tui.stop();
     this.#options.closed?.();
+  }
+
+  #title(text: string): void {
+    this.#titled = true;
+    this.#tui.terminal.setTitle(this.#redactor.redact(text));
   }
 
   #now(): number {

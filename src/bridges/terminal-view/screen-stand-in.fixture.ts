@@ -13,6 +13,7 @@ export const TAB = '\t';
 export class ScreenStandIn implements Terminal {
   written = '';
   readonly statuses: ProgramStatus[] = [];
+  readonly titles: string[] = [];
   #input: (data: string) => void = () => {};
   readonly columns: number;
   readonly rows = 30;
@@ -38,7 +39,9 @@ export class ScreenStandIn implements Terminal {
   clearLine(): void {}
   clearFromCursor(): void {}
   clearScreen(): void {}
-  setTitle(): void {}
+  setTitle(title: string): void {
+    this.titles.push(title);
+  }
   setProgress(): void {}
   setProgramStatus(status: ProgramStatus): void {
     this.statuses.push(status);

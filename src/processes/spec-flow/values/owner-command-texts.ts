@@ -1,3 +1,5 @@
+import { RUN_NAME_LIMIT } from './run-names.ts';
+
 export type OwnerCommandRow = {
   readonly name: string;
   readonly usage: string;
@@ -23,6 +25,22 @@ export const HELP_LINES = [
 ];
 
 export const TELL_USAGE = '/tell needs words: /tell [<actor>] <words>';
+
+export const RENAME_USAGE = `rename <words>: a name of 1 to ${RUN_NAME_LIMIT} characters for this run`;
+
+export function runNameLine(runName: string | undefined): string {
+  return `run name: ${runName ?? 'none'}`;
+}
+
+export function renamedReply(title: string): string {
+  return `renamed: ${title}`;
+}
+
+export const RUN_ENDING_REASON = 'the run is ending';
+
+export function nameRefused(reason: string): string {
+  return `name refused: ${reason}`;
+}
 
 export function toldOneReply(name: string): string {
   return `told ${name}, waiting for its next tool call`;

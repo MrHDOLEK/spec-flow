@@ -39,4 +39,5 @@ export type ViewEvent =
   | { kind: 'mode'; mode: ModeName }
   | { kind: 'done'; agentKey: string }
   | { kind: 'pane-opened'; agentKey: string }
-  | { kind: 'side-turn'; busy: boolean };
+  | { kind: 'side-turn'; busy: boolean }
+  | { kind: 'title'; text: string };

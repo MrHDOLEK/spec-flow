@@ -11,7 +11,7 @@ function shownPane(hosts: TerminalHosts): Promise<boolean> {
   const deps = { adapters: ADAPTERS, policy: { home: '/nowhere', claudeHome: '/nowhere' }, redactor: new SecretRedactor(), hosts: () => hosts } as unknown as LocalRunDeps;
   const control = { specId: 'ZZ-4', now: () => new Date(), notice: () => {} } as unknown as LocalRunControl;
   const place = { specId: 'ZZ-4', actor: 'analyst', step: 'work' };
-  return new LocalRunMachine(deps, control, specFlow).stepShown(true, place, place);
+  return new LocalRunMachine(deps, control, specFlow).stepShown(true, place, { ...place, label: 'analyst' });
 }
 
 describe('quiet pane', () => {

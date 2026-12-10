@@ -51,16 +51,21 @@ import {
   type LanguageSettings,
   logLines,
   modeSwitchLine,
+  nameRefused,
   notWorkingText,
   OWNER_WORDS_DETAIL,
   paneOpenedText,
   TOLD_WAITING,
   type PendingPrompt,
+  paneRole,
   permissionDetail,
   plainBody,
   plainLine,
   type PromptOwner,
   QUEUE_FULL,
+  RENAME_USAGE,
+  renamedReply,
+  RUN_ENDING_REASON,
   REQUEST_KIND,
   RUN_EVENT_BYTES,
   RUN_EVENT_KINDS,
@@ -68,7 +73,11 @@ import {
   RUN_OWNER,
   type RunEvent,
   runFields,
+  runNameLine,
+  runNameOf,
   type RunSnapshot,
+  runTitle,
+  SECRET_NAME_REASON,
   SPEC_LOG,
   type SpecPlace,
   STOP,
@@ -180,6 +189,7 @@ export class RunControl<Machine extends RunMachine = RunMachine> implements RunP
   #first: Suspension | undefined;
   #suspending: Promise<void> | undefined;
   #hangingUp = false;
+  #ending = false;
   #hostsOpened = false;
   #hostCalls: Promise<void> = Promise.resolve();
   readonly #openSessions = new Set<string>();
@@ -244,6 +254,7 @@ export class RunControl<Machine extends RunMachine = RunMachine> implements RunP
       done: (agentKey) => deps.terminal.showDone?.(agentKey),
       ownerOf: (owner) => this.viewOwner(owner),
     });
+    this.#showTitle();
   }
 
   get policy(): LaunchPolicy {
@@ -271,6 +282,7 @@ export class RunControl<Machine extends RunMachine = RunMachine> implements RunP
   }
 
   release(): Promise<void> {
+    this.#ending = true;
     return this.machine.release();
   }
 
@@ -633,16 +645,39 @@ export class RunControl<Machine extends RunMachine = RunMachine> implements RunP
   #showStep(owner: string): Promise<void> {
     const session = this.snapshot.sessions[owner];
     const place = { specId: this.specId, actor: session?.noteActor ?? owner, step: this.snapshot.step };
-    const agent = session?.role === TURN_ROLE.slice ? { ...place, slice: owner } : place;
+    const shown = { ...place, label: paneRole(owner, session) };
+    const agent = session?.role === TURN_ROLE.slice ? { ...shown, slice: owner } : shown;
     const opening = !this.#hostsOpened;
     this.#hostsOpened = true;
-    this.#hostCalls = this.#hostCalls.then(async () => {
+    const stepCall = this.#hostCalls.then(async () => {
       if (!(await this.machine.stepShown(opening, place, agent))) return;
-      const shown = this.viewOwner(owner);
-      this.#deps.terminal.showPaneOpened?.(shown);
-      this.#print(paneOpenedText(this.specId, shown));
+      const paneOwner = this.viewOwner(owner);
+      this.#deps.terminal.showPaneOpened?.(paneOwner);
+      this.#print(paneOpenedText(this.specId, paneOwner));
     });
-    return this.#hostCalls;
+    this.#hostCalls = stepCall.catch(() => undefined);
+    return stepCall;
+  }
+
+  #showTitle(): void {
+    const text = runTitle(this.specId, this.snapshot.runName);
+    this.#deps.terminal.showTitle?.(text);
+    const shown = this.#hostCalls.then(() => this.machine.nameShown(text));
+    this.#hostCalls = shown.catch((error: unknown) => {
+      this.notice(`title not shown: ${errorText(error)}`);
+    });
+  }
+
+  async rename(words: string): Promise<string[]> {
+    if (this.#ending || this.#hangingUp) return [nameRefused(RUN_ENDING_REASON)];
+    if (words.trim() === '') return [runNameLine(this.snapshot.runName), RENAME_USAGE];
+    const check = runNameOf(words);
+    if ('refusal' in check) return [nameRefused(check.refusal), RENAME_USAGE];
+    if (this.redactor.redact(check.name) !== check.name) return [nameRefused(SECRET_NAME_REASON), RENAME_USAGE];
+    this.apply({ kind: 'fields-set', fields: { runName: check.name } });
+    await this.save();
+    if (!this.#ending && !this.#hangingUp) this.#showTitle();
+    return [renamedReply(runTitle(this.specId, check.name))];
   }
 
   stopAgents(): void {

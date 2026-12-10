@@ -22,9 +22,11 @@ export const HELD_ACTOR = 'researcher';
 
 export type DeskStandIn = { hold: string; log: string; realDesk?: string };
 
-export type ScriptedOptions = { signs?: boolean; desk?: DeskStandIn };
+export type ScriptedOptions = { signs?: boolean; desk?: DeskStandIn; holdSeconds?: number };
 
-function standInProgram(version: string, signs: boolean, desk: DeskStandIn | undefined): string {
+const MS_PER_SECOND = 1000;
+
+function standInProgram(version: string, signs: boolean, desk: DeskStandIn | undefined, holdMs: number): string {
   return String.raw`#!/usr/bin/env node
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
@@ -32,6 +34,7 @@ import { createInterface } from 'node:readline';
 const VERSION = ${JSON.stringify(version)};
 const SERVER = ${JSON.stringify(FLOW_SERVER_NAME)};
 const SIGNS = ${JSON.stringify(signs)};
+const HOLD_MS = ${JSON.stringify(holdMs)};
 const SIGNS_QUESTION = ${JSON.stringify(SIGNS_QUESTION)};
 const SIGNS_COMMAND = ${JSON.stringify(SIGNS_COMMAND)};
 const DESK = ${JSON.stringify(desk ?? null)};
@@ -158,6 +161,7 @@ const played = (prompt) => SCRIPT.find((entry) => (typeof entry.says === 'string
 const turn = async (message) => {
   write({ type: 'system', subtype: 'init', session_id: session, cwd: process.cwd(), tools: [], mcp_servers: [], model: 'scripted', permissionMode: 'default', apiKeySource: 'none', slash_commands: [], output_style: 'default', uuid: 'scripted-init' });
   const prompt = promptOf(message);
+  if (HOLD_MS > 0 && !deskLaunch) await new Promise((done) => setTimeout(done, HOLD_MS));
   const entry = deskLaunch ? { play: () => deskTurn(prompt) } : played(prompt);
   const text = entry ? await entry.play() : (await feedback(await actorOf()), '');
   write({ type: 'assistant', message: { id: 'scripted-text', role: 'assistant', model: 'scripted', content: [{ type: 'text', text }], usage: { input_tokens: 1, output_tokens: 1 } }, parent_tool_use_id: null, session_id: session, uuid: 'scripted-text' });
@@ -202,7 +206,7 @@ lines.on('close', () => (realDesk ? realDesk.stdin.end() : process.exit(0)));
 export function scriptedClaude(folder: string, options: ScriptedOptions = {}): string {
   mkdirSync(folder, { recursive: true });
   const program = join(folder, STAND_IN_NAME);
-  writeFileSync(program, standInProgram(sdkExpectedCliVersion(), options.signs === true, options.desk));
+  writeFileSync(program, standInProgram(sdkExpectedCliVersion(), options.signs === true, options.desk, (options.holdSeconds ?? 0) * MS_PER_SECOND));
   chmodSync(program, 0o755);
   return program;
 }

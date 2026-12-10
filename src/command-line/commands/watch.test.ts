@@ -14,6 +14,8 @@ import { installPath } from '#lib/install-root';
 import { memoryRunStore } from '#processes/spec-flow/storage/run-store.fixture.ts';
 import { freshSnapshot } from '../../run-continuity/run-snapshots.fixture.ts';
 import { standInClaims } from '../../run-continuity/run-claims.fixture.ts';
+import type { ExecutionViewFactory } from '#engine/api';
+import type { RunStore } from '#processes/spec-flow/api';
 
 const folders: string[] = [];
 const WATCH_WINDOW_MS = 2000;
@@ -168,7 +170,7 @@ describe('watch', { timeout: PROCESS_TEST_MS }, () => {
     await expect(ended).resolves.toBe(EXIT.done);
   });
 
-  it('watch: --until-end ends after three reads with no row', async () => {
+  it('watch: --until-end ends after the title read and three checks with no row', async () => {
     let reads = 0;
     const store = {
       latest: async () => {
@@ -181,10 +183,10 @@ describe('watch', { timeout: PROCESS_TEST_MS }, () => {
     const ended = watchedFor(deps, ['ZZ-4', '--until-end']);
 
     await expect(ended).resolves.toBe(EXIT.done);
-    expect(reads).toBe(3);
+    expect(reads).toBe(4);
   });
 
-  it('watch: --until-end ends after three failed reads', async () => {
+  it('watch: --until-end ends after the title read and three failed checks', async () => {
     let reads = 0;
     const store = {
       latest: async () => {
@@ -197,7 +199,7 @@ describe('watch', { timeout: PROCESS_TEST_MS }, () => {
     const ended = watchedFor(deps, ['ZZ-4', '--until-end']);
 
     await expect(ended).resolves.toBe(EXIT.done);
-    expect(reads).toBe(3);
+    expect(reads).toBe(4);
   });
 
   it('watch: --until-end without --actor goes on past the end line of one agent', async () => {
@@ -214,4 +216,119 @@ describe('watch', { timeout: PROCESS_TEST_MS }, () => {
 
     await expect(ended).resolves.toBe('still watching');
   });
+
+  it('watch title: at its start the watch sets the pane title of its role, or the run title with no --title', async () => {
+    const watched = await titleWatch({ runName: 'fix login' });
+    const plain = await titleWatch({ runName: 'fix login', title: undefined });
+
+    await until(() => watched.titles.length > 0 && plain.titles.length > 0);
+    await watched.stop();
+    await plain.stop();
+
+    expect([watched.titles[0], plain.titles[0]]).toEqual(['developer 2 · ZZ-4 · fix login', 'ZZ-4 · fix login']);
+  });
+
+  it('watch title: a new run name in the row sets the title again, without --until-end', async () => {
+    const watched = await titleWatch({});
+    await until(() => watched.titles.length > 0);
+
+    await watched.store.save({ ...watched.row, runName: 'other name' });
+
+    await until(() => watched.titles.length > 1);
+    await watched.stop();
+    expect(watched.titles).toEqual(['developer 2 · ZZ-4', 'developer 2 · ZZ-4 · other name']);
+  });
+
+  it('watch title: with --until-end the title follows the row, and the run stop still ends the watch', async () => {
+    const watched = await titleWatch({ runName: 'fix login', untilEnd: true });
+    await until(() => watched.titles.length > 0);
+    await watched.store.save({ ...watched.row, runName: 'other name' });
+    await until(() => watched.titles.length > 1);
+
+    await watched.store.save({ ...watched.row, runName: 'other name', status: 'suspended' });
+
+    expect(await Promise.race([watched.watching, new Promise((still) => setTimeout(() => still('still watching'), 2000))])).toBe(EXIT.done);
+    await watched.stop();
+    expect(watched.titles).toEqual(['developer 2 · ZZ-4 · fix login', 'developer 2 · ZZ-4 · other name']);
+  });
+
+  it('watch title: a failed row read leaves the title and stops no watch', async () => {
+    const watched = await titleWatch({ runName: 'fix login' });
+    await until(() => watched.titles.length > 0);
+    watched.failing.reads = true;
+    await watched.store.save({ ...watched.row, runName: 'other name' });
+    await new Promise((wait) => setTimeout(wait, 100));
+    const whileFailing = [...watched.titles];
+
+    watched.failing.reads = false;
+
+    await until(() => watched.titles.length > 1);
+    await watched.stop();
+    expect({ whileFailing, after: watched.titles }).toEqual({
+      whileFailing: ['developer 2 · ZZ-4 · fix login'],
+      after: ['developer 2 · ZZ-4 · fix login', 'developer 2 · ZZ-4 · other name'],
+    });
+  });
 });
+
+type TitleWatch = {
+  titles: string[];
+  store: RunStore;
+  row: ReturnType<typeof freshSnapshot>;
+  failing: { reads: boolean };
+  watching: Promise<number>;
+  stop(): Promise<void>;
+};
+
+async function titleWatch(options: { runName?: string; title?: string | undefined; untilEnd?: boolean }): Promise<TitleWatch> {
+  const home = mkdtempSync(join(tmpdir(), 'spec-run-watch-'));
+  folders.push(home);
+  const printer = new ProgressPrinter({ logPath: progressLogPath(home, 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
+  printer.event({ at: new Date(2026, 11, 10, 9, 0, 0), subject: 'ZZ-4', stage: 'developer', lane: 'S2', step: 'slice', what: 'started: session s-2' });
+  const saved = memoryRunStore();
+  const row = { ...freshSnapshot('ZZ-4', false), ...(options.runName === undefined ? {} : { runName: options.runName }) };
+  await saved.save(row);
+  const failing = { reads: false };
+  const store: RunStore = {
+    latest: async (key) => {
+      if (failing.reads) throw new Error('the row store is gone');
+      return saved.latest(key);
+    },
+    save: (state) => saved.save(state),
+    every: () => saved.every(),
+  };
+  const titles: string[] = [];
+  const view: ExecutionViewFactory = () => ({
+    show: (event) => {
+      if (event.kind === 'title') titles.push(event.text);
+    },
+    close: () => {},
+  });
+  const deps = { env: { HOME: home }, store: () => store, claims: () => standInClaims(tmpdir()), print: () => {}, warn: () => {} } as unknown as CliDeps;
+  const args = [
+    'ZZ-4',
+    ...('title' in options && options.title === undefined ? [] : ['--title', options.title ?? 'developer 2']),
+    ...(options.untilEnd ? ['--actor', 'S2', '--until-end'] : []),
+  ];
+  const stopping = new AbortController();
+  const watching = watchProgress(deps, args, stopping.signal, 10, async () => view);
+  return {
+    titles,
+    store,
+    row,
+    failing,
+    watching,
+    stop: async () => {
+      stopping.abort();
+      await watching;
+    },
+  };
+}
+
+async function until(done: () => boolean): Promise<void> {
+  const deadline = Date.now() + 2000;
+  while (!done()) {
+    if (Date.now() > deadline) expect(done(), 'waited 2 s').toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}

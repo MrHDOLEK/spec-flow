@@ -18,6 +18,16 @@ import { SecretRedactor } from '#lib/secret-redaction';
 import { type Clock, SystemClock } from '#lib/clock';
 import { memoryRunStore } from '#processes/spec-flow/storage/run-store.fixture.ts';
 import { freshSnapshot } from './run-snapshots.fixture.ts';
+import { NO_KEYED_PARTS } from '#engine/api';
+import { type LaunchPolicy, type RunMachine, scopedRunControl } from '#processes/spec-flow/api';
+import { specFlow } from '#processes/spec-flow/dsl';
+import { HELP_LINES, RENAME_USAGE } from '#processes/spec-flow/values';
+import type { AgentShown } from '#processes/spec-flow/values';
+import type { RunStore } from '#processes/spec-flow/storage';
+import { openRun } from '#processes/spec-flow/api';
+import { localRunWiring, type LocalWiring } from '#command-line/start-up';
+import { ScriptedTerminal, scriptedLaunch } from './actor-script.fixture.ts';
+import { launchedRunners } from './launched-runners.fixture.ts';
 
 const folders: string[] = [];
 
@@ -520,6 +530,323 @@ describe('run control', () => {
     expect(control.interrupt('S1')).toBe('interrupting S1');
     expect(stopped).toEqual(['analyst-critic', 'S1']);
     expect(progress.events.filter((event) => event.what.includes('owner interrupted'))).toEqual([]);
+  });
+});
+
+class NamedMachine implements RunMachine {
+  readonly calls: string[] = [];
+  stepGate: Promise<void> = Promise.resolve();
+  failNames = false;
+  failSteps = false;
+  readonly policy: LaunchPolicy;
+
+  constructor(policy: LaunchPolicy) {
+    this.policy = policy;
+  }
+
+  stallPaused(): void {}
+  stallResumed(): void {}
+  activityStarted(): void {}
+  async stepShown(_opening: boolean, _place: unknown, agent: AgentShown): Promise<boolean> {
+    await this.stepGate;
+    if (this.failSteps) throw new Error('the pane is gone');
+    this.calls.push(`step ${agent.label}`);
+    return false;
+  }
+  async nameShown(text: string): Promise<void> {
+    if (this.failNames) throw new Error('the host is gone');
+    this.calls.push(`name ${text}`);
+  }
+  activityLines(head: string): string[] {
+    return [head];
+  }
+  refuseSpawns(): void {}
+  async endChildren(): Promise<void> {}
+  liveness(): [] {
+    return [];
+  }
+  working(): string[] {
+    return [];
+  }
+  contextRead(): void {}
+  inPhase<T>(_name: string, work: () => Promise<T>): Promise<T> {
+    return work();
+  }
+  observe(): void {}
+  async release(): Promise<void> {}
+}
+
+type Named = {
+  control: ReturnType<typeof scopedRunControl<NamedMachine>>;
+  machine: NamedMachine;
+  titles: string[];
+  printed: string[];
+  idle: { line?: (line: string) => void };
+  redactor: SecretRedactor;
+  record: FakeFlowRecord;
+  progress: SeenProgress;
+};
+
+function named(snapshot: RunSnapshot, store: RunStore = memoryRunStore(), failNames = false): Named {
+  const folder = mkdtempSync(join(tmpdir(), 'spec-run-rename-'));
+  folders.push(folder);
+  const record = fakeFlowRecord(snapshot.specId);
+  folders.push(record.folder.folder);
+  const deps = standInRunDeps(folder);
+  const machine = new NamedMachine(deps.policy);
+  machine.failNames = failNames;
+  const progress = new SeenProgress();
+  const titles: string[] = [];
+  const printed: string[] = [];
+  const idle: { line?: (line: string) => void } = {};
+  const redactor = new SecretRedactor();
+  const terminal = {
+    present: true,
+    choose: async () => ({ id: '', key: 'A', words: '' }),
+    allowOrDeny: async () => 'allow' as const,
+    close: () => {},
+    listen: (line: (line: string) => void) => {
+      idle.line = line;
+    },
+    print: (line: string) => printed.push(line),
+    showTitle: (text: string) => titles.push(text),
+  };
+  const control = scopedRunControl<NamedMachine>(
+    {
+      record,
+      terminal,
+      permissionMinutes: 10,
+      today: () => '2026-12-10',
+      progress,
+      languages: deps.languages,
+      redactor,
+      clock: new SystemClock(),
+      ownPid: process.pid,
+      alive: () => true,
+      definition: specFlow,
+      keyedParts: NO_KEYED_PARTS,
+      save: (saved) => store.save(saved),
+      machine: () => machine,
+    },
+    snapshot,
+  );
+  return { control, machine, titles, printed, idle, redactor, record, progress };
+}
+
+describe('owner rename', () => {
+  it('owner rename: rename fix login stores runName and replies the new title', async () => {
+    const store = memoryRunStore();
+    const { control, machine, titles } = named(freshSnapshot('SF-9', false), store);
+
+    const reply = await control.rename('fix login');
+
+    await until(() => machine.calls.includes('name SF-9 · fix login'));
+    expect(reply).toEqual(['renamed: SF-9 · fix login']);
+    expect((await store.latest('SF-9'))?.runName).toBe('fix login');
+    expect(titles).toEqual(['SF-9', 'SF-9 · fix login']);
+  });
+
+  it('owner rename: the open sends the title SF-9 to the terminal and the machine with no name', async () => {
+    const { machine, titles } = named(freshSnapshot('SF-9', false));
+
+    await until(() => machine.calls.length > 0);
+
+    expect({ titles, calls: machine.calls }).toEqual({ titles: ['SF-9'], calls: ['name SF-9'] });
+  });
+
+  it('owner rename: the first title after a suspend and a resume holds the run name', async () => {
+    const store = memoryRunStore();
+    await named(freshSnapshot('SF-9', false), store).control.rename('fix login');
+    const stored = await store.latest('SF-9');
+
+    const resumed = named({ ...(stored ?? freshSnapshot('SF-9', false)), status: 'suspended' }, store);
+
+    await until(() => resumed.machine.calls.length > 0);
+    expect({ title: resumed.titles[0], call: resumed.machine.calls[0] }).toEqual({ title: 'SF-9 · fix login', call: 'name SF-9 · fix login' });
+  });
+
+  it('owner rename: rename with no words replies the current name and the usage', async () => {
+    const { control } = named(freshSnapshot('SF-9', false));
+
+    const before = await control.rename('  ');
+    await control.rename('fix login');
+    const after = await control.rename('');
+
+    expect([before, after]).toEqual([
+      ['run name: none', RENAME_USAGE],
+      ['run name: fix login', RENAME_USAGE],
+    ]);
+  });
+
+  it('owner rename: a refused name replies the reason and the usage, and the row keeps no name', async () => {
+    const store = memoryRunStore();
+    const { control, titles } = named(freshSnapshot('SF-9', false), store);
+
+    const replies = [await control.rename('x'.repeat(41)), await control.rename('a · b'), await control.rename('fix\u0007login')];
+
+    expect(replies).toEqual([
+      ['name refused: longer than 40 characters', RENAME_USAGE],
+      ['name refused: holds ·', RENAME_USAGE],
+      ['name refused: holds a control or format character', RENAME_USAGE],
+    ]);
+    expect({ row: await store.latest('SF-9'), name: control.snapshot.runName, titles }).toEqual({ row: undefined, name: undefined, titles: ['SF-9'] });
+  });
+
+  it('owner rename: a name that the redactor changes is refused, and no reply line repeats any part of it', async () => {
+    const { control, redactor } = named(freshSnapshot('SF-9', false));
+    redactor.remember('LOGIN_TOKEN', 'tok-4711-geheim');
+
+    const reply = await control.rename('fix tok-4711-geheim');
+
+    expect(reply).toEqual(['name refused: holds a secret value', RENAME_USAGE]);
+    expect(reply.join('\n')).not.toMatch(/fix|tok-4711|geheim/);
+    expect(control.snapshot.runName).toBeUndefined();
+  });
+
+  it('owner rename: the host call of a rename waits for the host call of the step before it', async () => {
+    const { control, machine, record } = named(freshSnapshot('SF-9', false));
+    await record.folder.openNote('developer');
+    let openGate = (): void => {};
+    machine.stepGate = new Promise((resolve) => {
+      openGate = resolve;
+    });
+    control.apply({ kind: 'entry-set', field: 'sessions', key: 'S2', entry: { role: 'slice', noteActor: 'developer', sessionId: '' } });
+    control.sessionStarted('S2', 'session-2');
+
+    await control.rename('fix login');
+    const beforeGate = [...machine.calls];
+    openGate();
+    await control.sessionSettled('S2');
+
+    await until(() => machine.calls.length === 3);
+    expect({ beforeGate, calls: machine.calls }).toEqual({ beforeGate: ['name SF-9'], calls: ['name SF-9', 'step developer 2', 'name SF-9 · fix login'] });
+  });
+
+  it('owner rename: a rename after the release has started or a hang-up has begun is refused, and the row keeps its name', async () => {
+    const released = named(freshSnapshot('SF-9', false));
+    const hungUp = named(freshSnapshot('SF-8', false));
+    await released.control.release();
+    await hungUp.control.hangUpChildren();
+
+    const replies = [await released.control.rename('late name'), await hungUp.control.rename('late name')];
+
+    expect(replies).toEqual([['name refused: the run is ending'], ['name refused: the run is ending']]);
+    expect([released.control.snapshot.runName, hungUp.control.snapshot.runName, released.titles, hungUp.titles]).toEqual([undefined, undefined, ['SF-9'], ['SF-8']]);
+  });
+
+  it('owner rename: a rename whose save ends after the release has started keeps its stored name and sends no title', async () => {
+    const saved = memoryRunStore();
+    let openGate = (): void => {};
+    const gate = new Promise<void>((resolve) => {
+      openGate = resolve;
+    });
+    const store: RunStore = {
+      latest: (key) => saved.latest(key),
+      every: () => saved.every(),
+      save: async (row) => {
+        await gate;
+        await saved.save(row);
+      },
+    };
+    const { control, machine, titles } = named(freshSnapshot('SF-9', false), store);
+    await until(() => machine.calls.length > 0);
+
+    const renaming = control.rename('fix login');
+    await control.release();
+    openGate();
+    await renaming;
+    await control.settled();
+
+    expect({ row: (await saved.latest('SF-9'))?.runName, titles, calls: machine.calls }).toEqual({ row: 'fix login', titles: ['SF-9'], calls: ['name SF-9'] });
+  });
+
+  it('owner rename: a failed host call of a step leaves the next title call to the machine, with no progress line', async () => {
+    const { control, machine, record, progress } = named(freshSnapshot('SF-9', false));
+    await record.folder.openNote('developer');
+    await until(() => machine.calls.length > 0);
+    machine.failSteps = true;
+    control.apply({ kind: 'entry-set', field: 'sessions', key: 'S2', entry: { role: 'slice', noteActor: 'developer', sessionId: '' } });
+    control.sessionStarted('S2', 'session-2');
+    const settled = await control.sessionSettled('S2').then(
+      () => 'settled',
+      (error: unknown) => String(error),
+    );
+
+    await control.rename('fix login');
+
+    await until(() => machine.calls.length === 2);
+    expect({ settled, calls: machine.calls }).toEqual({ settled: 'Error: the pane is gone', calls: ['name SF-9', 'name SF-9 · fix login'] });
+    expect(progress.events.filter((event) => event.what.startsWith('title not shown'))).toEqual([]);
+  });
+
+  it('owner rename: a failed host call of a title writes one progress line, and the next step still reaches the machine', async () => {
+    const { control, machine, record, progress } = named(freshSnapshot('SF-9', false), memoryRunStore(), true);
+    await record.folder.openNote('developer');
+    control.apply({ kind: 'entry-set', field: 'sessions', key: 'S2', entry: { role: 'slice', noteActor: 'developer', sessionId: '' } });
+
+    control.sessionStarted('S2', 'session-2');
+    const settled = await control.sessionSettled('S2').then(
+      () => 'settled',
+      (error: unknown) => String(error),
+    );
+
+    expect({ settled, calls: machine.calls }).toEqual({ settled: 'settled', calls: ['step developer 2'] });
+    expect(progress.events.filter((event) => event.what.startsWith('title not shown')).map((event) => event.what)).toEqual(['title not shown: the host is gone']);
+  });
+
+  it('owner rename: an open that fails after the run control is built releases the machine, so runClosed puts the titles back', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'spec-run-open-'));
+    folders.push(folder);
+    const record = fakeFlowRecord('ZZ-4');
+    folders.push(record.folder.folder);
+    const deps = standInRunDeps(folder);
+    const saved = memoryRunStore();
+    const closed: string[] = [];
+    const wiring: LocalWiring = {
+      store: { latest: (key) => saved.latest(key), every: () => saved.every(), save: async () => Promise.reject(new Error('the row store is full')) },
+      claims: deps.claims,
+      stateFolder: folder,
+      terminal: new ScriptedTerminal(),
+      processes: new ActorProcesses(),
+      launchLog: new LaunchLog(join(folder, 'launch.log'), new SecretRedactor()),
+      env: {},
+      claudePath: '',
+      actorServer: () => ({}) as McpServerConfig,
+      permissionMinutes: 10,
+      stallMinutes: 30,
+      taskMinutes: 60,
+      notesBackend: 'obsidian',
+      notesFolder: '/notes/Manager',
+      vaultName: 'Manager',
+      languages: deps.languages,
+      progress: () => deps.progress,
+      hosts: () => ({ runOpened: async () => {}, stepStarted: async () => {}, runClosed: async () => void closed.push('closed') }),
+      sshAgents: deps.sshAgents,
+      sshKey: deps.sshKey,
+      policy: deps.policy,
+      adapters: deps.adapters,
+      redactor: new SecretRedactor(),
+      today: () => '2026-12-10',
+      record: async () => record,
+      runners: launchedRunners(scriptedLaunch(record, [])),
+      worktrees: () => ({ ensure: async (slice) => join(folder, slice), removeJoined: async (slices) => ({ removed: slices, kept: [] }) }),
+      specText: async () => record.specText(),
+    };
+
+    const opening = openRun(localRunWiring(wiring), { specId: 'ZZ-4', kind: 'start' });
+
+    await expect(opening).rejects.toThrow('the row store is full');
+    expect(closed).toEqual(['closed']);
+  });
+
+  it('owner rename: the word rename from the terminal goes to the run with the rest of the line, and help lists its line', async () => {
+    const { printed, idle } = named(freshSnapshot('SF-9', false));
+
+    idle.line?.('rename   fix login');
+    idle.line?.('help');
+
+    await until(() => printed.length === 1 + HELP_LINES.length);
+    expect(printed).toEqual(expect.arrayContaining(['renamed: SF-9 · fix login', 'rename <words>: a name for this run, shown in the title of each pane']));
   });
 });
 

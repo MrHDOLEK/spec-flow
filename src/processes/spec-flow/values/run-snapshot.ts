@@ -55,6 +55,7 @@ export type RunSnapshot = {
   notesBackend?: DocumentsBackendKind;
   notesFolder?: string;
   vaultName?: string;
+  runName?: string;
 };
 
 export type RunEvent = StateEvent<RunSnapshot>;

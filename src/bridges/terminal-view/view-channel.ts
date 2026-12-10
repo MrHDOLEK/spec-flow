@@ -46,6 +46,10 @@ export class ViewChannel implements HumanChannel {
     this.show({ kind: 'mode', mode });
   }
 
+  showTitle(text: string): void {
+    this.show({ kind: 'title', text });
+  }
+
   showState(state: ProgramState): void {
     if (!this.#closed) this.#opened().showState?.(state);
   }

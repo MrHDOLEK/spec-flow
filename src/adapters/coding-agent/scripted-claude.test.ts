@@ -168,6 +168,17 @@ describe('scripted claude', { timeout: PROCESS_TEST_MS }, () => {
     expect(bashes).toEqual([[], [{ kind: 'bash', command: SIGNS_COMMAND }], [], []]);
   });
 
+  it('scripted claude: the hold option holds each turn for its seconds', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'spec-run-hold-'));
+    folders.push(root);
+    const held = scriptedClaude(join(root, 'held'), { holdSeconds: 1 });
+    const startedAt = Date.now();
+
+    await playedStep(held, 'analyst');
+
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(1000);
+  });
+
   it('scripted runner writes the notes', () => {
     const place = standInPlace();
     specRun(place, ['board', 'init']);

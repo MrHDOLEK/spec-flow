@@ -197,10 +197,11 @@ async function openClaimed<Machine extends RunMachine, Parts, Tracing>(wiring: R
     specText: () => wiring.specText(facts),
   });
   if (desk !== undefined) await seatDesk(scope, control, desk);
-  if (request.kind === 'start') {
-    await engine.baseline();
-  } else {
-    await control.save();
+  try {
+    await (request.kind === 'start' ? engine.baseline() : control.save());
+  } catch (error) {
+    await control.release().catch(() => undefined);
+    throw error;
   }
   const run: OpenedRun<Machine, Tracing> = { request, hostKey, control, engine, release: () => scope.close(), hungUp: () => Promise.resolve(), ended: () => {} };
   const hooks = wiring.onOpen?.(run);

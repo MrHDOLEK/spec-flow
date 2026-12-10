@@ -855,3 +855,29 @@ describe('auto-until-architect, served', () => {
     expect(answering).toEqual(['analyst true', 'researcher true', 'researcher true', 'architect false', 'developer false', 'qa false']);
   });
 });
+
+describe('title view', () => {
+  it('title view: the remote owner terminal sends each title to its followers and replays the last one after the mode', () => {
+    const terminal = new RemoteOwnerTerminal({ specId: 'ZZ-1', questionMinutes: 5 });
+    const early: ViewEvent[] = [];
+    const late: ViewEvent[] = [];
+    terminal.follow((event) => void early.push(event));
+
+    terminal.showMode('ask');
+    terminal.showTitle('ZZ-1');
+    terminal.showTitle('ZZ-1 · fix login');
+    terminal.follow((event) => void late.push(event));
+
+    expect([early, late]).toEqual([
+      [
+        { kind: 'mode', mode: 'ask' },
+        { kind: 'title', text: 'ZZ-1' },
+        { kind: 'title', text: 'ZZ-1 · fix login' },
+      ],
+      [
+        { kind: 'mode', mode: 'ask' },
+        { kind: 'title', text: 'ZZ-1 · fix login' },
+      ],
+    ]);
+  });
+});

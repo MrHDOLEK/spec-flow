@@ -324,6 +324,21 @@ describe('stored names', () => {
     ]);
   });
 
+  it('the key runName that SF-8 adds to a run row, stored under that name and read back', async () => {
+    const url = `file:${join(scratchFolder(), 'spec-run.db')}`;
+    const stores = databaseStores(url);
+    const store = runStoreOf(stores);
+    await store.save({ ...freshSnapshot('ZZ-1', false, 'ZZ-1-run'), runName: 'fix login' });
+    const client = createClient({ url });
+
+    const stored = await client.execute('SELECT data FROM spec_run_snapshots');
+    const read = await store.latest('ZZ-1');
+    client.close();
+    stores.close();
+
+    expect({ stored: (JSON.parse(String(stored.rows[0]?.data)) as { runName?: unknown }).runName, read: read?.runName }).toEqual({ stored: 'fix login', read: 'fix login' });
+  });
+
   it('the JSON keys of a stored run row of the corpus read back, and its status line names them', async () => {
     const row = corpusRow();
     const stores = databaseStores(`file:${join(scratchFolder(), 'spec-run.db')}`);

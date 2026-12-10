@@ -54,6 +54,7 @@ const VIEW_EVENTS: readonly { readonly event: ViewEvent; readonly stored: string
   { event: { kind: 'done', agentKey: 'S1' }, stored: '{"kind":"done","owner":"S1"}' },
   { event: { kind: 'pane-opened', agentKey: 'analyst' }, stored: '{"kind":"pane-opened","owner":"analyst"}' },
   { event: { kind: 'side-turn', busy: true }, stored: '{"kind":"side-turn","busy":true}' },
+  { event: { kind: 'title', text: 'ZZ-1 · fix login' }, stored: '{"kind":"title","text":"ZZ-1 · fix login"}' },
 ];
 
 const HOSTED_ROW: HostedRow = {

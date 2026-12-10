@@ -16,6 +16,7 @@ export interface HumanChannel {
   showDone?(agentKey: string): void;
   showPaneOpened?(agentKey: string): void;
   showSideTurn?(busy: boolean): void;
+  showTitle?(text: string): void;
   close(): void;
   listen?(idle: IdleLine): void;
   print?(line: string): void;
