@@ -555,6 +555,23 @@ describe('machine places: a staged WSL home with the Linux Obsidian', () => {
     expect(lineOf(box.lines, 'machine places')).toBe('machine places: wsl, every place set');
   });
 
+  it('adds the 1Password data of the Windows app, which cmd.exe and wslpath find', () => {
+    const box = placesBox('wsl', undefined);
+    stagedLinuxHome(box.home);
+    const stubs = dirname(box.context.browserInstaller);
+    executable(join(stubs, 'cmd.exe'), "#!/bin/sh\necho 'UNC paths are not supported.' >&2\n[ \"$*\" = '/d /c echo %LOCALAPPDATA%' ] && printf 'C:\\\\Users\\\\owner\\\\AppData\\\\Local\\r\\n'\n");
+    executable(join(stubs, 'wslpath'), "#!/bin/sh\n[ \"$1 $2\" = '-u C:\\Users\\owner\\AppData\\Local' ] && echo /mnt/c/Users/owner/AppData/Local\n");
+
+    installMachine(box.context, { check: false });
+
+    const { configuration } = loadConfiguration({ home: box.home, cwd: '/', env: { HOME: box.home } }, { withoutRepository: true });
+    expect(configuration.machine?.secretFolders).toEqual([
+      join(box.home, '.config', '1Password'),
+      join(box.home, 'snap', '1password', 'current', '.config', '1Password'),
+      '/mnt/c/Users/owner/AppData/Local/1Password',
+    ]);
+  });
+
   it('asks in a terminal for a place with no candidate, and without a terminal leaves it open in one line', () => {
     const asking = placesBox('wsl', [join('/', 'chosen', 'claude')]);
     stagedLinuxHome(asking.home);

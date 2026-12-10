@@ -30,4 +30,5 @@ wsl:
   secretFolders:
     - "{configuration}/1Password"
     - "~/snap/1password/current/.config/1Password"
+    - "{windows-local-app-data}/1Password"
   programFolders: ["/home/linuxbrew/.linuxbrew/bin"]

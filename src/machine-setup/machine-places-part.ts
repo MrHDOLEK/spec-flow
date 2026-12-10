@@ -7,6 +7,7 @@ import { type KnownPlaces, knownPlaces, type MachineKey } from './known-places.t
 import type { MachineContext } from './machine-context.ts';
 import { OBSIDIAN_REGISTRY_FILE, registeredVaults } from './obsidian-vault.ts';
 import { done, type PartState, type SetupPart, wanting } from './setup-part.ts';
+import { windowsLocalAppData } from './windows-folders.ts';
 
 type PlaceValue = string | readonly string[];
 
@@ -22,6 +23,7 @@ const KNOWN_PLACES_FILE = ['config', 'machine-places.yaml'];
 const LIST_KEYS: readonly MachineKey[] = ['managedSettings', 'secretFolders', 'programFolders'];
 const CONFIGURATION_MARK = '{configuration}';
 const USER_MARK = '{user}';
+const WINDOWS_LOCAL_APP_DATA_MARK = '{windows-local-app-data}';
 
 function placesOf(context: MachineContext) {
   return { home: context.home, cwd: '/', env: context.env };
@@ -35,6 +37,12 @@ function expanded(context: MachineContext, path: string): string {
   const user = context.env.USER ?? basename(context.home);
   const marked = path.replace(CONFIGURATION_MARK, xdgFolders(context.env, context.home).configuration).replace(USER_MARK, user);
   return homePlace(marked, context.home);
+}
+
+function candidatePaths(context: MachineContext, path: string): string[] {
+  if (!path.includes(WINDOWS_LOCAL_APP_DATA_MARK)) return [expanded(context, path)];
+  const folder = windowsLocalAppData(context);
+  return folder === undefined ? [] : [expanded(context, path.replace(WINDOWS_LOCAL_APP_DATA_MARK, folder))];
 }
 
 function variableProposal(context: MachineContext, key: string, notesBackend: NotesBackend): Proposal | undefined {
@@ -54,7 +62,7 @@ function machineProposal(context: MachineContext, known: KnownPlaces, key: Machi
   const name = `machine.${key}`;
   const variable = variableProposal(context, name, notesBackend);
   if (variable !== undefined) return variable;
-  const searched = known[key].map((path) => expanded(context, path));
+  const searched = known[key].flatMap((path) => candidatePaths(context, path));
   if (LIST_KEYS.includes(key)) return { key: name, value: searched, searched, open: '' };
   return choice(name, searched, searched.filter((path) => existsSync(path)));
 }
