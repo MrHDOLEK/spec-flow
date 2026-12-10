@@ -9,7 +9,7 @@ branch: SF-8
 repo: spec-flow-SF-8
 vault: Tickets/SF-11-fill-the-project-hook-at-the-start
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-11
 tags: [spec/SF-11, step/qa, branch/SF-8, status/blocked]
 ---
 <!-- spec-card -->
@@ -63,3 +63,4 @@ The hook round is one question round. It proposes a value for each `<ask the own
 - 2026-12-10 13:11 — developer done: task 7, rounds 5 and 6 settled, full verification 8 green
 - 2026-12-10 13:15 — qa: gate row 5 green and row 1 green again on this Mac in scratch places; a board with cards kept its bytes
 - 2026-12-10 16:16 — final review: waiting on the owner
+- 2026-12-11 00:02 — final review: waiting on the owner

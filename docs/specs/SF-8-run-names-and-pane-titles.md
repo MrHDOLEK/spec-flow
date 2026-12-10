@@ -10,7 +10,7 @@ branch: SF-8
 repo: spec-flow-SF-8
 vault: Tickets/SF-8-run-names-and-pane-titles
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-11
 tags: [spec/SF-8, step/qa, branch/SF-8, status/blocked]
 ---
 <!-- spec-card -->
@@ -185,3 +185,4 @@ Each line of the summary's `## What` against the table:
 - 2026-12-10 10:47 — owner: SF-7 continues on the SF-8 branch with SF-8. SF-7's gate rows run here in the shared qa. Every command names the ID, such as `/spec SF-8`
 - 2026-12-10 10:54 — developer done: 2493757, tasks 1-13 built over 6 rounds, verification exit 0 at 0d8bd90 (2421 tests); row 5 before 4a, task 14 after the gate rows
 - 2026-12-10 16:16 — final review: waiting on the owner
+- 2026-12-11 00:02 — final review: waiting on the owner

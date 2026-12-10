@@ -2,15 +2,15 @@
 id: SF-12
 title: Machine places from install and the configuration
 step: qa
-status: doing
+status: blocked
 mode: subagents
 auto: true
 branch: SF-8
 repo: spec-flow-SF-8
 vault: Tickets/SF-12-machine-places-from-install-and-the-configuration
 created: 2026-12-10
-updated: 2026-12-10
-tags: [spec/SF-12, step/qa, branch/SF-8, status/doing]
+updated: 2026-12-11
+tags: [spec/SF-12, step/qa, branch/SF-8, status/blocked]
 ---
 <!-- spec-card -->
 <!-- markdownlint-disable-file MD013 MD025 -->
@@ -113,3 +113,4 @@ Each task names its decision. Its proof runs with the hook's single-test command
 - 2026-12-10 16:16 — final review: waiting on the owner
 - 2026-12-10 22:48 — final review: owner chose developer for blocks K1 K2 and security S1-S4, tasks 16-22
 - 2026-12-10 23:51 — developer done: final review tasks 16-22, rounds 6-8, green at ef41efd
+- 2026-12-11 00:02 — final review: waiting on the owner
