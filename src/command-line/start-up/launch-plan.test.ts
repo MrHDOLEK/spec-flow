@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { decideCall } from '#processes/spec-flow/rules';
 import { COMMIT_CHECK, policyPlace, SYSTEM_CALL_FACTS } from '#adapters/call-target-facts/call-policy.fixture.ts';
 import { startCommitRules } from '#adapters/call-target-facts';
@@ -301,17 +302,21 @@ describe('launch plan: moved configuration and state folders stay denied', () =>
 });
 
 describe('machine places: secret folders on each system', () => {
-  const SECRET_FOLDERS: Record<string, readonly string[]> = {
-    macOS: ['~/Library/Group Containers/2BUA8C4S2C.com.1password'],
-    Linux: ['~/.config/1Password', '~/snap/1password/current/.config/1Password'],
-  };
+  const TABLE_MARKS: Record<string, string> = { '{configuration}': '~/.config', '{windows-local-app-data}': '~/windows/AppData/Local' };
+  const PLACES_TABLE = parse(readFileSync(join(REPOSITORY, 'config', 'machine-places.yaml'), 'utf8')) as Record<string, { secretFolders: string[] }>;
 
-  it.each(Object.entries(SECRET_FOLDERS))('denies the 1Password data of %s that machine.secretFolders names', (_system, folders) => {
+  function tableSecretFolders(system: string): string[] {
+    return (PLACES_TABLE[system]?.secretFolders ?? []).map((path) => Object.entries(TABLE_MARKS).reduce((placed, [mark, folder]) => placed.replace(mark, folder), path));
+  }
+
+  it.each(['macos', 'linux', 'wsl'])('denies the 1Password data of %s that the install table names', (system) => {
     const place = policyPlace();
+    const folders = tableSecretFolders(system);
 
     const denied = deniedPaths({}, place, folders);
 
-    expect(denied.secret).toEqual(expect.arrayContaining(folders.map((folder) => join(place.home, folder.slice(2)))));
+    const expected = folders.map((folder) => join(place.home, folder.slice(2)));
+    expect({ named: expected.some((path) => /1password/i.test(path)), undenied: expected.filter((path) => !denied.secret.includes(path)) }).toEqual({ named: true, undenied: [] });
   });
 
   it('keeps no 1Password folder of one system in the defaults', () => {
