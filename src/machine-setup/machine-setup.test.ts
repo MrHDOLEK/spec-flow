@@ -738,6 +738,19 @@ describe('machine places: --check names each missing place and changes nothing',
     expect(lineOf(box.lines, 'machine places')).toBe(`machine places: wsl, missing notes.folder SPEC_VAULT_DIR names ${missing}, which does not exist`);
   });
 
+  it('checks only the notes folder of a set variable over a full user file, as the run does', () => {
+    const box = placesBox('wsl', undefined);
+    stagedWslHome(box);
+    installMachine(box.context, { check: false });
+    box.context.env.SPEC_RUN_CLAUDE_HOME = join(box.home, 'missing-claude');
+    box.context.env.SPEC_RUN_CLAUDE_PATH = join(box.home, 'missing-claude', 'claude');
+    box.lines.length = 0;
+
+    installMachine(box.context, { check: true });
+
+    expect(lineOf(box.lines, 'machine places')).toBe('machine places: wsl, every place set');
+  });
+
   it('proposes the table paths and the paths of a set list variable', () => {
     const box = placesBox('linux', undefined);
     box.context.env.SPEC_RUN_MANAGED_SETTINGS = join(box.home, 'admin', 'managed-settings.json');
