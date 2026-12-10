@@ -6,12 +6,24 @@ export type SettingsPlace = { readonly home: string; readonly cwd: string; reado
 type LoadChoices = { readonly userText?: string; readonly withoutRepository?: boolean; readonly withoutEnvironment?: boolean };
 
 export async function userSettings(place: SettingsPlace) {
-  const { ConfigurationError, NotesSettingsError, editUserFile, loadConfiguration, machinePlacesRefusal, missingMachinePlaces, missingNotesFolderRefusal, setUserValue, userFile, vaultNameRefusal } = await import(
-    '#adapters/settings-files'
-  );
+  const {
+    ConfigurationError,
+    NotesSettingsError,
+    editUserFile,
+    loadConfiguration,
+    machinePlacesRefusal,
+    missingMachinePlaces,
+    missingNotesFolderRefusal,
+    setUserValue,
+    toolRootRefusal,
+    userFile,
+    vaultNameRefusal,
+  } = await import('#adapters/settings-files');
   const places = { home: place.home, cwd: place.cwd, env: place.env };
   const file = userFile(xdgFolders(place.env, place.home).configuration);
   const placesRefusal = (): string | undefined => {
+    const outsideRoot = toolRootRefusal(place.env, place.home);
+    if (outsideRoot !== undefined) return outsideRoot;
     const loaded = loadConfiguration(places);
     const missing = missingMachinePlaces(loaded.configuration);
     if (missing.length > 0) return machinePlacesRefusal(missing);

@@ -1,7 +1,7 @@
-import { existsSync, realpathSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import type { Environment } from '#lib/child-environment';
 import { xdgFolders } from '#lib/xdg-folders';
+import { realPlace } from './real-place.ts';
 import { repositoryRoot } from './run-configuration.ts';
 
 const TOOL_FOLDER = 'spec-run';
@@ -12,28 +12,28 @@ const STEERING_ROOTS = [
   { variable: 'XDG_DATA_HOME', root: 'data', folders: [[TOOL_FOLDER], [TOOL_FOLDER, SKILLS_FOLDER]] },
 ] as const;
 
-function realPlace(path: string): string {
-  let existing = path;
-  while (!existsSync(existing)) {
-    const parent = dirname(existing);
-    if (parent === existing) return path;
-    existing = parent;
-  }
-  return join(realpathSync(existing), relative(existing, path));
-}
+type SteeringRoot = (typeof STEERING_ROOTS)[number];
 
-function holdingRepository(folder: string): string | undefined {
-  return repositoryRoot(folder) ?? repositoryRoot(realPlace(folder));
+function folderRefusal({ variable, root }: SteeringRoot, rootFolder: string, folder: string): string | undefined {
+  const outside = `point ${variable} outside every repository and worktree`;
+  const written = repositoryRoot(folder);
+  if (written !== undefined) return `${variable} puts the ${root} root ${rootFolder} inside the repository ${written}: ${outside}`;
+  const real = realPlace(folder);
+  const linked = repositoryRoot(real);
+  if (linked !== undefined) return `the ${root} folder ${folder} leads through a link to ${real} inside the repository ${linked}: move it out of the repository, or ${outside}`;
+  return undefined;
 }
 
 export function toolRootRefusal(env: Environment, home: string): string | undefined {
   const roots = xdgFolders(env, home);
-  for (const { variable, root, folders } of STEERING_ROOTS) {
-    const value = env[variable];
+  for (const steering of STEERING_ROOTS) {
+    const value = env[steering.variable];
     if (value === undefined || !isAbsolute(value)) continue;
-    const folder = roots[root];
-    const repository = folders.map((parts) => holdingRepository(join(folder, ...parts))).find((found) => found !== undefined);
-    if (repository !== undefined) return `${variable} puts the ${root} root ${folder} inside the repository ${repository}: point ${variable} outside every repository and worktree`;
+    const rootFolder = roots[steering.root];
+    for (const parts of steering.folders) {
+      const refusal = folderRefusal(steering, rootFolder, join(rootFolder, ...parts));
+      if (refusal !== undefined) return refusal;
+    }
   }
   return undefined;
 }

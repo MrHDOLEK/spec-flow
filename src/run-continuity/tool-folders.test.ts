@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { skillsFolderOf } from '#adapters/coding-agent';
 import { toolRootRefusal } from '#adapters/settings-files';
 import { standInPlacesText } from '#adapters/settings-files/machine-places.fixture.ts';
 import { configuredSecretSource } from '#adapters/secret-store';
@@ -83,15 +84,22 @@ describe('tool folders follow the XDG variables', { timeout: PROCESS_TEST_MS }, 
   });
 
   it.each([
-    ['a data root that links into the worktree', (data: string, inside: string) => symlinkSync(inside, data)],
-    [
-      'a skills folder that links into the worktree',
-      (data: string, inside: string) => {
-        mkdirSync(join(data, 'spec-run'), { recursive: true });
-        symlinkSync(inside, join(data, 'spec-run', 'apm'));
+    {
+      linked: 'a data root that links into the worktree',
+      folder: (data: string) => join(data, 'spec-run'),
+      real: (inside: string) => join(inside, 'spec-run'),
+      link: (data: string, inside: string) => symlinkSync(inside, data),
+    },
+    {
+      linked: 'the skills folder of the launch that links into the worktree',
+      folder: (data: string) => skillsFolderOf(data),
+      real: (inside: string) => inside,
+      link: (data: string, inside: string) => {
+        mkdirSync(dirname(skillsFolderOf(data)), { recursive: true });
+        symlinkSync(inside, skillsFolderOf(data));
       },
-    ],
-  ])('the run refuses %s', async (_case, link) => {
+    },
+  ])('the run refuses $linked and names the linked folder', async ({ folder, real, link }) => {
     const place = movedPlace();
     writeFileSync(join(place.cwd, '.git'), 'gitdir: /elsewhere/.git/worktrees/repo\n');
     const inside = join(place.cwd, 'tool-root');
@@ -101,7 +109,39 @@ describe('tool folders follow the XDG variables', { timeout: PROCESS_TEST_MS }, 
 
     const wiring = processWiring({ objects: standInObjects(), redactor: new SecretRedactor(), home: place.home, env: place.env, cwd: place.cwd });
 
-    await expect(wiring).rejects.toThrow(`XDG_DATA_HOME puts the data root ${place.data} inside the repository ${place.cwd}: point XDG_DATA_HOME outside every repository and worktree`);
+    await expect(wiring).rejects.toThrow(
+      `the data folder ${folder(place.data)} leads through a link to ${real(inside)} inside the repository ${place.cwd}: move it out of the repository, or point XDG_DATA_HOME outside every repository and worktree`,
+    );
+  });
+
+  it('refuses a configuration folder that a dotfiles tool links into its repository, with XDG_CONFIG_HOME at its default', () => {
+    const place = movedPlace();
+    const dotfiles = join(place.home, 'dotfiles');
+    const stowed = join(dotfiles, 'spec-run', '.config', 'spec-run');
+    mkdirSync(join(dotfiles, '.git'), { recursive: true });
+    mkdirSync(stowed, { recursive: true });
+    const defaultRoot = join(place.home, '.config');
+    mkdirSync(defaultRoot);
+    symlinkSync(stowed, join(defaultRoot, 'spec-run'));
+
+    const refusal = toolRootRefusal({ HOME: place.home, XDG_CONFIG_HOME: defaultRoot }, place.home);
+
+    expect(refusal).toBe(
+      `the configuration folder ${join(defaultRoot, 'spec-run')} leads through a link to ${stowed} inside the repository ${dotfiles}: move it out of the repository, or point XDG_CONFIG_HOME outside every repository and worktree`,
+    );
+  });
+
+  it('the places refusal of config check names a tool root inside a worktree first, as the run does', async () => {
+    const place = movedPlace();
+    writeFileSync(join(place.cwd, '.git'), 'gitdir: /elsewhere/.git/worktrees/repo\n');
+    const inside = join(place.cwd, 'tool-root');
+    mkdirSync(join(inside, 'spec-run'), { recursive: true });
+    const env = { ...place.env, XDG_CONFIG_HOME: inside };
+    const settings = await userSettings({ home: place.home, cwd: place.cwd, env });
+
+    const refusal = settings.placesRefusal();
+
+    expect(refusal).toBe(`XDG_CONFIG_HOME puts the configuration root ${inside} inside the repository ${place.cwd}: point XDG_CONFIG_HOME outside every repository and worktree`);
   });
 
   it('skips a relative XDG root, which the tool ignores', () => {
