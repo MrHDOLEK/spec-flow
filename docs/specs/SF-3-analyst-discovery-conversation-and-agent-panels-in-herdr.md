@@ -1,81 +1,72 @@
 ---
 id: SF-3
 title: Analyst discovery conversation and agent panels in Herdr
-step: developer
-status: blocked
+step: done
+status: done
 mode: run
 worktree: dedicated
 branch: SF-3
 repo: spec-flow
 vault: Tickets/SF-3-analyst-discovery-conversation-and-agent-panels-in-herdr
 created: 2026-12-09
-updated: 2026-12-09
-tags: [spec/SF-3, step/developer, branch/SF-3, status/blocked]
+updated: 2026-12-10
+tags: [spec/SF-3, step/done, branch/docs-ak-close-sf-3-and-sf-5, status/done]
 ---
 <!-- spec-card -->
-<!-- markdownlint-disable-file MD013 MD025 -->
+<!-- markdownlint-disable-file MD013 MD025 MD033 -->
 
 # SF-3 — Analyst discovery conversation and agent panels in Herdr
 
 ## Summary
 
-The analyst draws out a rough need through open questions in `ask_owner`, up to 10 per spec, and `spec-run new "<need>"` starts that conversation at once.
-In Herdr, each agent gets a visible pane, and the run gives the focus back after each placement.
+A rough need got one round of closed questions, so its why, done and out stayed vague, and in Herdr the agents ran out of sight.
+The analyst now draws out the need through discovery questions in `ask_owner`, up to 10 per spec, and `spec-run new "<need>"` starts that conversation at once.
+In Herdr, each agent gets a pane in the run's tab, and the focus never moves.
 
-## Plan
+## Shipped
 
-**Delivers:** no plan item; the spec file is the plan · **Built by:** orchestrator over 3 agents, one per slice A, B and C at once ("The run over 3 agents, one per slice, at once", owner, 2026-12-09) · **Extra file:** contract, [SF-3 contract](SF-3-analyst-discovery-conversation-and-agent-panels-in-herdr.contract.md) · **ADR:** [ADR_0007](../ADR/ADR_0007.md) proposed
-**Mechanism:** the analyst's note holds the discovery count: one `discovery answered: <ID>` log line per answer, counted by `ask_owner` over the whole note, kept when the run store goes. Herdr owns each agent pane: the labels `herdr.space` and `herdr.tab` place it in the run's tab, and it closes when `spec-run watch --until-end` exits with the agent's row.
+- `35d5be2` - SF-3 Analyst discovery conversation and agent panels in Herdr (#9)
+- The owner merged [pull request #9](https://github.com/MrHDOLEK/spec-flow/pull/9) into `main` on 2026-12-09 at 23:07, before this close. It squashes the branch `SF-3` up to `3d7e190`.
+- CI: pipeline 48416778936 success, holds `35d5be2` (the push of `fe45c4b`) · 48416694171, the push of `35d5be2`, cancelled · pull request run 48410292437 success · pushed by the owner's merge, 2026-12-09 23:07
 
-Slices and the files each owns:
+qa ran rows 5 to 13 on `3d7e190` with vitest outside nix-shell: exit 0, 78 passed, 0 failed. The CI tests job runs them in nix-shell, green in the runs above. `<sf3>` was `/Users/mrhdolek/Development/spec-flow-SF-3/bin/spec-run`, and `<vault>` the folder of the vault `Manager`.
 
-| Slice                  | Tasks | Owns                                                                                                                                                                                                                                                                               |
-| ---------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A `discovery-question` | 1–6   | `src/core/process-engine/values/human-questions.ts`, spec flow `values`, `api/actor-operations.ts`, `operators/ask-owner.ts`, `operators/run-control.ts`, `src/bridges/terminal-view/`, `src/command-line/run-server-routes/`, the research and coding hosts, `prompts/`, `skill/` |
-| B `new-starts-run`     | 8–9   | `src/command-line/commands/new.ts`, `spec-flow-parts.ts`, `src/cli.ts`, the `newSpec` stubs in the command tests, `README.md`                                                                                                                                                      |
-| C `herdr-panes`        | 10–11 | `src/adapters/terminal-panels/`, one new test in `src/run-continuity/run-control.test.ts`                                                                                                                                                                                          |
+| Behaviour                                                                 | Where                                                                    | Command                                                                                                                                                                           | Result                                                                   |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `new` starts the run, and typed discovery answers land in the note        | owner: Herdr pane, scratch repo, `<sf3> new "<need>"`, two typed answers | `grep -c ' — discovery answered: ' "<vault>/Tickets/<folder>/01-analyst.md"` prints 2 or more                                                                                     | ⏭ not run — "Pozamykaj bo sa zmerdzowane", owner, 2026-12-10             |
+| the run is on the branch `<ID>`                                           | owner: same run                                                          | `git -C <scratch> branch --show-current` prints `<ID>`                                                                                                                            | ⏭ not run — "Pozamykaj bo sa zmerdzowane", owner, 2026-12-10             |
+| each running agent has a pane in the run's tab, and the focus never moves | owner: a second pane of the same tab, started before row 1               | `zsh herdr-gate.zsh <run's HC_TERMINAL_ID> 600`, the block of the contract's section 5, prints `green`                                                                            | ⏭ not run — "Pozamykaj bo sa zmerdzowane", owner, 2026-12-10             |
+| Rex panels as today                                                       | owner: Rex pane, scratch repo                                            | `<sf3> new "<need>"` opens the side block and a panel below it                                                                                                                    | ⏭ not run — "Pozamykaj bo sa zmerdzowane", owner, 2026-12-10             |
+| `--no-start` only opens the spec                                          | this Mac, test                                                           | `nix-shell --run "npm test -- -t 'new --no-start only opens the spec'"`                                                                                                           | ✅ passed (`new.test.ts:64`), qa                                         |
+| other actors and phases are refused                                       | this Mac, test (stand-in: the real tool server)                          | `nix-shell --run "npm test -- -t 'ask_owner refuses a discovery question outside the analyst'"`                                                                                   | ✅ passed (`discovery-questions.test.ts:75`), qa                         |
+| the mix rules hold                                                        | this Mac, test                                                           | `nix-shell --run "npm test -- -t 'ask_owner refuses recommended on a discovery question'"`                                                                                        | ✅ passed (`discovery-questions.test.ts:51`), qa                         |
+| under `auto` a discovery question is refused, and a floor question waits  | this Mac, test (stand-in: the policy)                                    | `nix-shell --run "npm test -- -t 'under auto a discovery question is refused unless the floor holds it'"`                                                                         | ✅ passed (`discovery-questions.test.ts:171`), qa                        |
+| the 11th discovery question is refused                                    | this Mac, test (stand-in: a note with 10 marks)                          | `nix-shell --run "npm test -- -t 'ask_owner refuses the eleventh discovery question'"`                                                                                            | ✅ passed (`discovery-questions.test.ts:112`), qa                        |
+| a suspended discovery question is asked again at the resume               | this Mac, test                                                           | `nix-shell --run "npm test -- -t 'a row with a discovery question resumes'"`                                                                                                      | ✅ passed (`discovery-questions.test.ts:197`), qa                        |
+| two agents at once are placed one after the other                         | this Mac, test (stand-in: the machine)                                   | `nix-shell --run "npm test -- -t 'run control places agent panes one after the other'"`                                                                                           | ✅ passed (`run-control.test.ts:369`), qa                                |
+| no window or no `hc`: one warning, the agent runs in the background       | this Mac, test (stand-in: failing programs)                              | `nix-shell --run "npm test -- -t 'hosts: without a Herdr window the panel runs in the background with one warning per run'"`, `-t 'hosts: without hc on PATH the run warns once'` | ✅ both passed (`terminal-hosts.test.ts:229`, `:245`), qa                |
+| stored rows resume, and closed questions stay as today                    | this Mac                                                                 | `nix-shell --run "npm test -- -t 'stored names'"`, `-t 'resumes the owner copies'`, `-t 'replay 13d'`                                                                             | ✅ stored names 22, resumes the owner copies 3, replay 13d 25 passed, qa |
+| a discovery answer leaves the live owner round open                       | this Mac, test                                                           | `nix-shell --run "npm test -- -t 'a discovery answer logs its own line and keeps the live round open'"`                                                                           | ✅ passed (`discovery-questions.test.ts:136`), qa                        |
+| the whole change passes the checks                                        | this Mac                                                                 | the verification command of the project hook                                                                                                                                      | ✅ the owner's run in nix-shell on `3d7e190` ended `exit 0` (X4)         |
 
-**S1, slice A `discovery-question`: tasks 1–6**
+## Decisions
 
-**S2, slice B `new-starts-run`: tasks 8–9**
+- D1 How does the run show an agent's pane in Herdr? → the labels `herdr.space` and `herdr.tab`, and the focus never moves · [ADR_0007](../ADR/ADR_0007.md)
+- D2 How does the note mark a discovery answer? → its own log line `discovery answered: <ID>`, counted over the whole analyst note · [ADR_0007](../ADR/ADR_0007.md)
+- D3 What is a question with no options called? → a discovery question · [ADR_0007](../ADR/ADR_0007.md)
+- D4 Where does the brainstorming text come from? → superpowers 7.0.2, adapted, with its whole MIT license in `prompts/brainstorming-license.md` · [ADR_0007](../ADR/ADR_0007.md)
+- Q2 How many discovery questions? → at most 10 per spec · [ADR_0007](../ADR/ADR_0007.md)
+- P1 Who builds? → the run over 3 agents, one per slice, at once
+- X2 What does plain `new` do over a hook with placeholder lines? → exit 1, with the opened text and the refusal
 
-**S3, slice C `herdr-panes`: tasks 10–11**
+## Open
 
-The developer's `## Work` names each slice's files, the files it must not touch, its guardrails and the proof of each task.
+- Gate rows 1 to 4 did not run: discovery answers in a Herdr run, the run's branch, the pane probe and Rex panels. The owner closed without them. The probe is section 5 of the contract, in `git show 58e8018:docs/specs/SF-3-analyst-discovery-conversation-and-agent-panels-in-herdr.contract.md` → no spec yet
+- Seen by qa: plain `new` prints `next: spec-run start <ID>` and then starts that run itself (`src/processes/spec-flow/values/spec-opening-texts.ts:134`, shared with `spec_new`) → no spec yet
+- Seen by the reviewer (note 7): no test covers a `resume --auto` whose policy hands a waiting discovery question to an agent → no spec yet
+- Accepted untested by the owner (P2): six or more panes in one tab, and an older binary that resumes a row waiting on a discovery question → [ADR_0007](../ADR/ADR_0007.md), *Consequences*
 
-- [x] 1. A — Schema and engine types accept a discovery question; refuse `recommended` without options and options without `recommended` (Done 3) — D3 · proved by `ask_owner refuses recommended on a discovery question`
-- [x] 2. A — Only the analyst in its work phase asks one; the 11th of the spec is refused, counted from the marks of the whole note (Done 2, 5) — D2 · proved by `ask_owner refuses a discovery question outside the analyst's work`, `ask_owner refuses the eleventh discovery question`
-- [x] 3. A — The operator writes the `other` answer line and the mark, keeps the live round open, refuses a discovery question that the policy hands to an agent, and lets a floor question wait (Done 1, 4, 14) — D2 · proved by `a discovery answer logs its own line and keeps the live round open`, `under auto a discovery question is refused unless the floor holds it`
-- [ ] 4. A — The line channel, the view dialog and `attach` ask for words at once (Done 6) — D3 · proved by `line channel asks words at once for a discovery question`, `dialog asks words at once for a discovery question`, `attach takes words for a discovery question` (the route and the mark); "at once" for attach by the dialog test, because attach shows prompts through `RequestDialog` (`src/command-line/commands/attach.ts:12`)
-- [x] 5. A — A stored row that waits on a discovery question decodes and resumes (Done 7, 13) — D2 · proved by `a row with a discovery question resumes`, `stored names`, `resumes the owner copies`
-- [x] 6. A — The analyst's brief gets *Discovery*, adapted from `brainstorming-source/SKILL.txt`; `prompts/base.md`, `prompts/references/actor-operations.md`, `skill/` and the tool description name discovery questions; `skill/SKILL.md:222` names the work-phase exception and points to ADR_0007; `prompts/brainstorming-license.md` holds the whole `LICENSE.txt` — D3, D4 · proved by `profile briefs`, `operations`, `markdownlint-cli2`
-- [x] 7. Orchestrator — after slice A is in, delete `brainstorming-source/` — D4 · proved by `git status --porcelain brainstorming-source` printing nothing
-- [x] 8. B — `FlowParts.newSpec` returns the ID; `new` runs the spec with the run view unless `--no-start` (Done 8, 9) — ADR_0007 · proved by `new starts the run of the spec it opened`, `new --no-start only opens the spec`, `new: a project hook with ask-the-owner lines opens the spec, then refuses the run with their list and exits 1` (X2, owner, 2026-12-09); "with the run view" (`'new'` in `RUN_VIEW_COMMANDS`, `src/cli.ts:147`) by gate row 1 only
-- [x] 9. B — `README.md`: `new` starts the run, Herdr panes, the notice line — ADR_0007 · proved by `vale AGENTS.md README.md`, `markdownlint-cli2`
-- [x] 10. C — The Herdr panel call gets the labels of the run's tab; a missing window, `hc` or `herdr-app` falls back with one warning per run; Rex stays (Done 10, 12, 15) — D1 · proved by `hosts: inside Herdr each agent's pane opens in the run's tab and moves no focus`, `hosts: without a Herdr window the panel runs in the background with one warning per run`, `hosts: without hc on PATH the run warns once`, `hosts: inside Rex the run opens one side block that runs spec-run watch`
-- [x] 11. C — The run places the panes of two agents that start at once one after the other (Done 11) — D1 · proved by `run control places agent panes one after the other`
-
-Each test runs as `nix-shell --run "npm test -- -t '<name>'"`. `<sf3>` is `/Users/mrhdolek/Development/spec-flow-SF-3/bin/spec-run`, because `~/.local/bin/spec-run` points to the `spec-flow` checkout. `<vault>` is `$HOME/Library/Mobile Documents/iCloud~md~obsidian/Documents/Manager`. The owner starts rows 1 to 4 in one scratch repository on its default branch. Done 11 reads, after D1: the panes open one at a time, and the focus never leaves the owner's pane.
-
-| Behaviour                                                                 | Where                                                                    | Command                                                                                                                                                                           | Result |
-| ------------------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| `new` starts the run, and typed discovery answers land in the note        | owner: Herdr pane, scratch repo, `<sf3> new "<need>"`, two typed answers | `grep -c ' — discovery answered: ' "<vault>/Tickets/<folder>/01-analyst.md"` prints 2 or more                                                                                     | —      |
-| the run is on the branch `<ID>`                                           | owner: same run                                                          | `git -C <scratch> branch --show-current` prints `<ID>`                                                                                                                            | —      |
-| each running agent has a pane in the run's tab, and the focus never moves | owner: a second pane of the same tab, started before row 1               | `zsh herdr-gate.zsh <run's HC_TERMINAL_ID> 600`, the block of the contract's section 5, prints `green`                                                                            | —      |
-| Rex panels as today                                                       | owner: Rex pane, scratch repo                                            | `<sf3> new "<need>"` opens the side block and a panel below it                                                                                                                    | —      |
-| `--no-start` only opens the spec                                          | this Mac, test                                                           | `nix-shell --run "npm test -- -t 'new --no-start only opens the spec'"`                                                                                                           | —      |
-| other actors and phases are refused                                       | this Mac, test (stand-in: the real tool server)                          | `nix-shell --run "npm test -- -t 'ask_owner refuses a discovery question outside the analyst'"`                                                                                   | —      |
-| the mix rules hold                                                        | this Mac, test                                                           | `nix-shell --run "npm test -- -t 'ask_owner refuses recommended on a discovery question'"`                                                                                        | —      |
-| under `auto` a discovery question is refused, and a floor question waits  | this Mac, test (stand-in: the policy)                                    | `nix-shell --run "npm test -- -t 'under auto a discovery question is refused unless the floor holds it'"`                                                                         | —      |
-| the 11th discovery question is refused                                    | this Mac, test (stand-in: a note with 10 marks)                          | `nix-shell --run "npm test -- -t 'ask_owner refuses the eleventh discovery question'"`                                                                                            | —      |
-| a suspended discovery question is asked again at the resume               | this Mac, test                                                           | `nix-shell --run "npm test -- -t 'a row with a discovery question resumes'"`                                                                                                      | —      |
-| two agents at once are placed one after the other                         | this Mac, test (stand-in: the machine)                                   | `nix-shell --run "npm test -- -t 'run control places agent panes one after the other'"`                                                                                           | —      |
-| no window or no `hc`: one warning, the agent runs in the background       | this Mac, test (stand-in: failing programs)                              | `nix-shell --run "npm test -- -t 'hosts: without a Herdr window the panel runs in the background with one warning per run'"`, `-t 'hosts: without hc on PATH the run warns once'` | —      |
-| stored rows resume, and closed questions stay as today                    | this Mac                                                                 | `nix-shell --run "npm test -- -t 'stored names'"`, `-t 'resumes the owner copies'`, `-t 'replay 13d'`                                                                             | —      |
-| a discovery answer leaves the live owner round open                       | this Mac, test                                                           | `nix-shell --run "npm test -- -t 'a discovery answer logs its own line and keeps the live round open'"`                                                                           | —      |
-| the whole change passes the checks                                        | this Mac                                                                 | the verification command of the project hook                                                                                                                                      | —      |
-
-Accepted untested (owner, P2, 2026-12-09): the layout of 6 or more panes in one tab, and an older binary that cannot resume a row waiting on a discovery question.
+Working notes: `git show 58e8018:docs/specs/SF-3-analyst-discovery-conversation-and-agent-panels-in-herdr.md` · vault `Tickets/SF-3-analyst-discovery-conversation-and-agent-panels-in-herdr/`
 
 ## Log
 
@@ -88,3 +79,7 @@ Accepted untested (owner, P2, 2026-12-09): the layout of 6 or more panes in one 
 - 2026-12-09 21:33 — stalled: none
 - 2026-12-09 22:01 — resumed after stalled
 - 2026-12-09 22:19 — blocks: Task 4's proof `attach takes words for a discovery question` still fails on `listen EPERM`: the owner chose X1=B (sandbox.network.allowLocalBinding: true), but this session's sandbox does not have it yet. Set it, then resume; the developer runs the proof, a reverted mutation and the full verification. Other round-1 findings are settled.
+- 2026-12-09 22:33 — resumed after blocks
+- 2026-12-09 22:53 — developer done: ### What shipped
+- 2026-12-09 23:03 — gate-step: rows 1-4 waiting on the owner: <sf3> new "<need>" in a Herdr pane with zsh herdr-gate.zsh <HC_TERMINAL_ID> 600 beside it (rows 1-3: grep -c ' — discovery answered: ' on 01-analyst.md, git branch --show-current), and <sf3> new "<need>" in a Rex pane (row 4)
+- 2026-12-10 08:04 — closed
