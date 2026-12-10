@@ -132,13 +132,17 @@ The part `machine places` fills each missing key in this order:
 2. The install table `config/machine-places.yaml`, for macOS, Linux or WSL. A list key takes every path of the table
    and every path of its set variable.
    On WSL, `machine.secretFolders` also takes the 1Password data of the Windows app in `%LOCALAPPDATA%`. The install
-   finds that folder through `cmd.exe` and `wslpath`, each within 15 seconds. If a call fails or the folder does not
-   exist, the key stays open.
+   finds that folder through `cmd.exe` and `wslpath`, each within 15 seconds. It takes `cmd.exe` from `PATH`, else
+   from `/mnt/c/Windows/System32/cmd.exe`. If a call fails or the folder does not exist, the key stays open, and every
+   run refuses until you set it. Its line prints the whole `config set` command, with the table paths and the pattern
+   of the Windows path.
 3. For `notes.folder`, the vault in Obsidian's `obsidian.json` whose name is `notes.vault`.
 
 A key with one place that exists gets that place. A key with none, or with several, asks you in a terminal. Without a
 terminal, the install writes the sure keys, prints one line per open key and exits 1. Set an open key with
-`spec-run config set <key> <path>`. `install --check` names each missing key and its proposal, and changes nothing.
+`spec-run config set <key> <path>`. For a list key, give the whole list in single quotes, such as
+`spec-run config set machine.programFolders '["/usr/local/bin", "/opt/tools/bin"]'`. `install --check` names each
+missing key and its proposal, and changes nothing.
 
 ### Choose where the notes live
 
