@@ -4,7 +4,7 @@ import { notesFolderOf } from './notes-folder-path.ts';
 
 type Machine = NonNullable<RunConfiguration['machine']>;
 
-export type MachinePlaces = {
+type MachinePlaces = {
   readonly notesFolder: string;
   readonly claudeHome: string;
   readonly claudeProgram: string;
@@ -16,9 +16,9 @@ export type MachinePlaces = {
 
 export const MACHINE_KEYS = ['claudeHome', 'claudeProgram', 'obsidianSettings', 'managedSettings', 'secretFolders', 'programFolders'] as const;
 
-export const INSTALL_COMMAND = 'spec-run install';
+const INSTALL_COMMAND = 'spec-run install';
 
-export class MachinePlacesMissing extends Error {}
+class MachinePlacesMissing extends Error {}
 
 type PlacedConfiguration = Pick<RunConfiguration, 'notes' | 'machine'>;
 

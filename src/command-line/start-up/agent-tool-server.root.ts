@@ -4,7 +4,6 @@ import { type AgentOperations, executionStoreOf } from '#engine/api';
 import {
   ACTOR_MARKER_NAME,
   type RunStore,
-  runStatePlaces,
   SESSION_SERVER_INSTRUCTIONS,
   SESSION_SERVER_NAME,
   type SessionContext,

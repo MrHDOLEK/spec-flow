@@ -65,7 +65,6 @@ export { LOG_LINE, datedLine, filledLines, finished, isActor, lineText, logLines
 export { CONSTRAINTS_LINE, SUMMARY_PART_LINES } from './summary-parts.ts';
 export type { Spec, WorktreeWord } from './spec-file-text.ts';
 export { DEDICATED_LINE, INDEX_MARKER, SPEC_CARD, dedicatedBranchOf, fieldOf, fileText, frontmatterHas, linesOf, mapFrontmatter, withFlags } from './spec-file-text.ts';
-export { DEFAULT_VAULT_NAME } from './vault-name.ts';
 export type { CriticLevel } from './note-texts.ts';
 export {
   AUTO_ANSWER_MARK,

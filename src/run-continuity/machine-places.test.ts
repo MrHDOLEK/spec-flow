@@ -4,9 +4,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadConfiguration } from '#adapters/settings-files';
 import { SecretRedactor } from '#lib/secret-redaction';
-import { standInObjects } from '../../run-continuity/run-claims.fixture.ts';
-import { processWiring } from './process-wiring.root.ts';
-import { specFlowPorts } from './spec-flow-parts.ts';
+import { processWiring, specFlowPorts } from '#command-line/start-up';
+import { standInObjects } from './run-claims.fixture.ts';
 
 type Machine = { home: string; repository: string };
 

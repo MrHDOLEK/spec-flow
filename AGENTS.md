@@ -204,12 +204,13 @@ parts hold it:
   `showPaneOpened` and `showSideTurn`. Each kind is a stored name.
 
 The engine value `StatePlaces` names the state folder, the run store and the trace file. `statePlaces` of the engine's
-`values` joins them under a home. `runStatePlaces` of the spec flow's `values` passes it the names `spec-run` and
-`spec-run.db`. These files call `runStatePlaces` with a home:
+`values` joins them under a state root. `runStatePlaces` of the spec flow's `values` passes it the names `spec-run` and
+`spec-run.db`. The state root is `xdgFolders(env, home).state`:
 
-- `src/command-line/start-up/process-wiring.root.ts` and `src/command-line/start-up/studio.root.ts`
-- `src/command-line/start-up/agent-tool-server.root.ts` and `src/command-line/start-up/process-run.root.ts`
-- `src/run-continuity/sweep-refusal.ts` and `scripts/close-kill-sweep.ts`
+- The start-up calls `runStateOf` in `src/command-line/start-up/run-state.ts`, which reads the root from the
+  environment.
+- `src/run-continuity/sweep-refusal.ts`, `scripts/close-kill-sweep.ts` and `scripts/run-names-gate.ts` call
+  `runStatePlaces` with the root themselves.
 
 The spec flow keeps its run rows in the engine's `ExecutionStore`:
 
