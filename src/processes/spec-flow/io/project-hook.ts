@@ -10,6 +10,7 @@ import {
   filledHookText,
   hookAsksText,
   hookFilledLine,
+  hookLeftText,
   hookPath,
   hookPlaceholders,
   hookQuestions,
@@ -46,7 +47,7 @@ export function fillProjectHook(ports: SpecFlowPorts, answers: HookAnswers): Hoo
   const filled = filledHookText(text, answers);
   ports.files.write(path, filled);
   const left = hookPlaceholders(filled).length;
-  return { line: hookFilledLine(path, hookPlaceholders(text).length - left, left), refusal: left === 0 ? undefined : hookAsksText(path, left) };
+  return { line: hookFilledLine(path, hookPlaceholders(text).length - left, left), refusal: left === 0 ? undefined : hookLeftText(path, left) };
 }
 
 export function writeProjectHook(ports: SpecFlowPorts): string | undefined {

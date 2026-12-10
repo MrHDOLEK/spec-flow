@@ -119,7 +119,7 @@ describe('board', () => {
 
     expect(filled).toEqual({
       line: `project hook filled: ${hook}, 1 lines, and 1 lines still ask the owner`,
-      refusal: `the project hook ${hook} still asks the owner in 1 lines. Run spec-run board init on a terminal to fill them`,
+      refusal: `the project hook ${hook} still asks the owner in 1 lines. Run the same command again on a terminal to answer them`,
     });
   });
 });

@@ -281,7 +281,7 @@ describe('the join over a vault in a folder', { timeout: PROCESS_TEST_MS }, () =
       started: {
         code: EXIT.failed,
         out: [`project hook filled: ${hook}, 1 lines, and 1 lines still ask the owner`],
-        err: [`ZZ-1: not started: the project hook ${hook} still asks the owner in 1 lines. Run spec-run board init on a terminal to fill them`],
+        err: [`ZZ-1: not started: the project hook ${hook} still asks the owner in 1 lines. Run the same command again on a terminal to answer them`],
       },
       launches: [],
       status: ['ZZ-1: no run'],

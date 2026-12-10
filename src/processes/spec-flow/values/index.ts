@@ -131,6 +131,7 @@ export {
   filledHookText,
   hookAsksText,
   hookFilledLine,
+  hookLeftText,
   hookLineChoice,
   hookLineText,
   hookPath,

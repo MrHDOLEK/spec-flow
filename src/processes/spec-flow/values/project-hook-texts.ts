@@ -271,8 +271,16 @@ export function hookWordsUnusedText(words: string): string {
   return `spec-run used none of your words "${words}". To type a line, choose change and then the line`;
 }
 
+function hookStillAsks(path: string, count: number): string {
+  return `the project hook ${path} still asks the owner in ${count} lines`;
+}
+
 export function hookAsksText(path: string, count: number): string {
-  return `the project hook ${path} still asks the owner in ${count} lines. Run spec-run board init on a terminal to fill them`;
+  return `${hookStillAsks(path, count)}. Run spec-run board init on a terminal to fill them`;
+}
+
+export function hookLeftText(path: string, count: number): string {
+  return `${hookStillAsks(path, count)}. Run the same command again on a terminal to answer them`;
 }
 
 export function hookStoppedText(path: string): string {
