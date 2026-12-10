@@ -3,13 +3,33 @@ import { basename, join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { SpecFlowPorts } from '#processes/spec-flow/io';
 import { BOARD, type Spec } from '#processes/spec-flow/values';
-import { type ScratchFlow, scratchFlow } from '../flow-record/scratch-flow.fixture.ts';
+import { type ScratchFlow, scratchFlow, SMALL_BOARD } from '../flow-record/scratch-flow.fixture.ts';
+import { FOLDER_VAULT_SWITCHES } from '#adapters/notes-folder/folder-vault.fixture.ts';
 import { resolveSpec } from '#adapters/spec-files';
 import { specNew } from '#processes/spec-flow/api';
 import { boardInit, boardInitMissing, boardRebuild, fillProjectHook, moveCard } from '#processes/spec-flow/io';
 
 const SPEC_TEXT =
   '---\nid: ZZ-1\ntitle: A test\nstep: developer\nstatus: doing\nbranch: main\nrepo: x\nupdated: 2000-01-01\ntags: []\n---\n<!-- spec-card -->\n\n## Log\n';
+
+const CARDS_BOARD = SMALL_BOARD.replace('## Backlog\n', '## Backlog\n\n- [ ] [[Tickets/AG-8-other/_index|AG-8 · other repository]]\n');
+
+const BOARD_AGAIN = 'check the vault and run the same command again; if the file is missing or empty, run spec-run board init';
+
+function answeredReads(flow: ScratchFlow, answers: readonly string[], commands: string[]): SpecFlowPorts {
+  const queued = [...answers];
+  return {
+    ...flow.ports,
+    documents: {
+      ...flow.ports.documents,
+      run: async (command, params) => {
+        commands.push(command);
+        const answer = command === 'read' ? queued.shift() : undefined;
+        return answer ?? flow.ports.documents.run(command, params);
+      },
+    },
+  };
+}
 
 describe('flow: the board', () => {
   let flow: ScratchFlow;
@@ -130,27 +150,76 @@ describe('board', () => {
     });
   });
 
-  it('board: init of the missing parts refuses in one line when the vault does not answer, and writes nothing', async () => {
-    const flow = scratchFlow();
+  it.each([
+    { answer: 'no answer', board: CARDS_BOARD, readError: false, answers: [''], refusal: `vault Manager gave no answer for Boards/Pipeline.md: ${BOARD_AGAIN}` },
+    { answer: 'an error text', board: CARDS_BOARD, readError: true, answers: [], refusal: `vault Manager answered "Error: the vault is busy" for Boards/Pipeline.md: ${BOARD_AGAIN}` },
+    { answer: 'an error text, then no answer', board: CARDS_BOARD, readError: false, answers: ['Error: request timed out', ''], refusal: `vault Manager answered "Error: request timed out" for Boards/Pipeline.md: ${BOARD_AGAIN}` },
+    {
+      answer: 'a board with cards and no Backlog column',
+      board: CARDS_BOARD.replace('## Backlog', '## Inbox'),
+      readError: false,
+      answers: [],
+      refusal: 'Boards/Pipeline.md in vault Manager has no ## Backlog: add the column and run the same command again, or move the file away and run spec-run board init',
+    },
+  ])('board: init of the missing parts refuses in one line on $answer, keeps the board and sends only reads', async ({ board, readError, answers, refusal }) => {
+    const flow = scratchFlow({ board });
+    if (readError) writeFileSync(join(flow.vaultFolder, FOLDER_VAULT_SWITCHES.readError), '');
     const commands: string[] = [];
-    const silent: SpecFlowPorts = {
+
+    const refused = await boardInitMissing(answeredReads(flow, answers, commands));
+
+    expect({ refused, commands, board: readFileSync(join(flow.vaultFolder, BOARD), 'utf8'), hook: existsSync(join(flow.specRoot, 'README.md')) }).toEqual({
+      refused: { lines: [], refusal },
+      commands: ['read'],
+      board,
+      hook: false,
+    });
+  });
+
+  it('board: init of the missing parts refuses when the new board does not read back, with no line and no hook', async () => {
+    const flow = scratchFlow();
+    rmSync(join(flow.vaultFolder, BOARD));
+    writeFileSync(join(flow.vaultFolder, FOLDER_VAULT_SWITCHES.dropCreate), BOARD);
+
+    const refused = await boardInitMissing(flow.ports);
+
+    expect({ refused, board: existsSync(join(flow.vaultFolder, BOARD)), hook: existsSync(join(flow.specRoot, 'README.md')) }).toEqual({
+      refused: { lines: [], refusal: `vault Manager does not show the new board Boards/Pipeline.md: ${BOARD_AGAIN}` },
+      board: false,
+      hook: false,
+    });
+  });
+
+  it('board: init of the missing parts reads and writes the board under the board lock', async () => {
+    const flow = scratchFlow();
+    rmSync(join(flow.vaultFolder, BOARD));
+    let held = false;
+    const seen: string[] = [];
+    const ports: SpecFlowPorts = {
       ...flow.ports,
+      locks: {
+        ...flow.ports.locks,
+        board: async <T>(work: () => Promise<T>): Promise<T> => {
+          held = true;
+          try {
+            return await work();
+          } finally {
+            held = false;
+          }
+        },
+      },
       documents: {
         ...flow.ports.documents,
-        run: async (command) => {
-          commands.push(command);
-          return '';
+        run: async (command, params) => {
+          seen.push(`${command} ${held ? 'locked' : 'open'}`);
+          return flow.ports.documents.run(command, params);
         },
       },
     };
 
-    const refused = await boardInitMissing(silent);
+    await boardInitMissing(ports);
 
-    expect({ refused, commands, hook: existsSync(join(flow.specRoot, 'README.md')) }).toEqual({
-      refused: { lines: [], refusal: 'vault Manager did not answer: open Obsidian, then run the same command again' },
-      commands: ['read'],
-      hook: false,
-    });
+    expect(seen).toEqual(['read locked', 'read locked', 'create locked']);
   });
 
   it('project hook: a fill that leaves a line asking counts the lines it filled and returns the refusal', async () => {

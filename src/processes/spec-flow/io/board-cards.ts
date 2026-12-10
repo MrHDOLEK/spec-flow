@@ -1,5 +1,6 @@
+import { notFound } from '#engine/io';
 import type { SpecFlowPorts } from './spec-flow-ports.ts';
-import { BACKLOG_MARKER, BOARD, type CardOwner, boardUnanswered } from '../values/index.ts';
+import { BACKLOG_MARKER, BOARD, type CardOwner, boardUnread, boardUnwritten } from '../values/index.ts';
 import { boardScaffoldPipeline, boardSyncPipeline, cardMovePipeline } from './board-sync.pipeline.ts';
 import { placeholderNotice, writeProjectHook } from './project-hook.ts';
 
@@ -25,10 +26,7 @@ export async function boardInit(ports: SpecFlowPorts, options: BoardInitOptions 
   return doneLines([board, hook, options.hookNotice ? placeholderNotice(ports) : undefined]).join('\n');
 }
 
-async function boardHeld(ports: SpecFlowPorts): Promise<boolean | undefined> {
-  const answer = await ports.documents.run('read', { path: BOARD });
-  return answer === '' ? undefined : BACKLOG_MARKER.test(answer);
-}
+type BoardStep = { readonly line: string | undefined; readonly refusal: string | undefined };
 
 function boardRead(ports: SpecFlowPorts): Promise<boolean> {
   return ports.documents.read(BOARD, BACKLOG_MARKER).then(
@@ -37,13 +35,18 @@ function boardRead(ports: SpecFlowPorts): Promise<boolean> {
   );
 }
 
+async function missingBoard(ports: SpecFlowPorts): Promise<BoardStep> {
+  const answer = await ports.documents.run('read', { path: BOARD });
+  if (BACKLOG_MARKER.test(answer)) return { line: undefined, refusal: undefined };
+  if (!notFound(answer)) return { line: undefined, refusal: boardUnread(ports.vaultName, answer) };
+  const line = await scaffoldedBoard(ports);
+  return (await boardRead(ports)) ? { line, refusal: undefined } : { line: undefined, refusal: boardUnwritten(ports.vaultName) };
+}
+
 export async function boardInitMissing(ports: SpecFlowPorts): Promise<MissingParts> {
-  const refused: MissingParts = { lines: [], refusal: boardUnanswered(ports.vaultName) };
-  const held = await boardHeld(ports);
-  if (held === undefined) return refused;
-  const board = held ? undefined : await scaffoldedBoard(ports);
-  if (board !== undefined && !(await boardRead(ports))) return refused;
-  return { lines: doneLines([board, writeProjectHook(ports)]), refusal: undefined };
+  const board = await ports.locks.board(() => missingBoard(ports));
+  if (board.refusal !== undefined) return { lines: [], refusal: board.refusal };
+  return { lines: doneLines([board.line, writeProjectHook(ports)]), refusal: undefined };
 }
 
 export async function boardRebuild(ports: SpecFlowPorts): Promise<string> {

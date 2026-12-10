@@ -352,6 +352,23 @@ describe('the join over a vault in a folder', { timeout: PROCESS_TEST_MS }, () =
     });
   });
 
+  it("start: a missing hook is written into the spec's own worktree, and the main checkout keeps its hook", async () => {
+    const s = scene();
+    await opened(s, '--worktree');
+    const worktreeHook = join(s.root, 'repo-ZZ-1', 'docs', 'specs', 'README.md');
+    const mainHook = readFileSync(join(s.repo, 'docs', 'specs', 'README.md'), 'utf8');
+    rmSync(worktreeHook);
+
+    const started = await s.cli(['start', 'ZZ-1']);
+
+    expect({ out: started.out.map((line) => line.slice(0, line.indexOf(','))), written: existsSync(worktreeHook), launches: s.launches.length, main: readFileSync(join(s.repo, 'docs', 'specs', 'README.md'), 'utf8') }).toEqual({
+      out: [`project hook written: ${worktreeHook}`],
+      written: true,
+      launches: 0,
+      main: mainHook,
+    });
+  });
+
   it("run: a run line whose detail holds a literal backslash before n stays one line and the run's own", async () => {
     const s = scene();
     await opened(s);

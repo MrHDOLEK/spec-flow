@@ -1,3 +1,4 @@
+import { BOARD } from './board-lock.ts';
 import { fieldOf } from './spec-file-text.ts';
 
 export const BACKLOG_MARKER = /^## Backlog$/m;
@@ -19,8 +20,18 @@ export function boardScaffolded(vaultName: string): string {
   return `board scaffolded in vault ${vaultName}`;
 }
 
-export function boardUnanswered(vaultName: string): string {
-  return `vault ${vaultName} did not answer: open Obsidian, then run the same command again`;
+const BOARD_AGAIN = 'check the vault and run the same command again; if the file is missing or empty, run spec-run board init';
+
+const BOARD_HEADING = /^## /m;
+
+export function boardUnread(vaultName: string, answer: string): string {
+  if (answer === '') return `vault ${vaultName} gave no answer for ${BOARD}: ${BOARD_AGAIN}`;
+  if (BOARD_HEADING.test(answer)) return `${BOARD} in vault ${vaultName} has no ## Backlog: add the column and run the same command again, or move the file away and run spec-run board init`;
+  return `vault ${vaultName} answered "${answer.split('\n')[0]}" for ${BOARD}: ${BOARD_AGAIN}`;
+}
+
+export function boardUnwritten(vaultName: string): string {
+  return `vault ${vaultName} does not show the new board ${BOARD}: ${BOARD_AGAIN}`;
 }
 
 export function squeeze(lines: string[]): string[] {
