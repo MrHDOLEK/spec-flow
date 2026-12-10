@@ -70,3 +70,26 @@ describe('machine places: a missing place refuses before any turn', () => {
     expect(existsSync(join(place.home, '.local', 'state', 'spec-run', 'spec-run.db'))).toBe(false);
   }, 60_000);
 });
+
+describe('machine places: a missing place stops no command that repairs or reads the configuration', () => {
+  const userFile = (home: string): string => join(home, '.config', 'spec-run', 'config.yaml');
+
+  it.each([
+    [['config', 'set', 'limits.critics', '3'], (home: string) => `config set: ${userFile(home)}`],
+    [['config', 'check'], (home: string) => `, ${userFile(home)}`],
+    [['status'], () => 'no runs'],
+  ])('%j runs through the real wiring while the user file lacks machine.claudeHome', (args, printed) => {
+    const place = scratchHome();
+    const notes = join(place.home, '..', 'notes');
+    const lacking = standInMachineText(place.home).split('\n').filter((line) => !line.includes('claudeHome')).join('\n');
+    writeFileSync(userFile(place.home), `notes:\n  backend: folder\n  folder: ${notes}\n${lacking}`);
+
+    const ran = spawnSync(process.execPath, [CLI, ...args], { cwd: place.repo, env: place.env, encoding: 'utf8', timeout: 60_000 });
+
+    expect({ status: ran.status, stderr: ran.stderr.split('\n').filter(Boolean), stdout: ran.stdout.split('\n').filter(Boolean) }).toEqual({
+      status: 0,
+      stderr: [],
+      stdout: [expect.stringContaining(printed(place.home))],
+    });
+  }, 60_000);
+});

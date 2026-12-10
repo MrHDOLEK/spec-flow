@@ -162,8 +162,18 @@ function unheld(printer: ProgressSink): ProgressSink {
   return { event: (event) => printer.event(event), hold: () => {}, release: () => {} };
 }
 
-function wiredProcess(options: WiringOptions, adapters: WiringAdapters): ProcessWiring {
-  const { agentAccounts, agentBrowser, codingAgent, executionStoreDatabase, keyAgent, progressLogFile, secretStore, settingsFiles, specFiles, terminalPanels, terminalView } = adapters;
+export type StoredRuns = Pick<ProcessWiring, 'store' | 'stores' | 'storeUrl' | 'claims' | 'stateFolder'>;
+
+function storedRuns(options: Pick<WiringOptions, 'objects' | 'redactor' | 'env' | 'home'>, { executionStoreDatabase }: Pick<WiringAdapters, 'executionStoreDatabase'>): StoredRuns {
+  const env = options.env ?? process.env;
+  const places = runStateOf(env, options.home ?? homeOf(env));
+  const stateFolder = executionStoreDatabase.preparedStateFolder(places.folder);
+  const stores = new executionStoreDatabase.DatabaseExecutionStores({ url: places.storeUrl, redactor: options.redactor, clock: options.objects.clock });
+  return { store: executionStoreOf(specFlow, stores), stores, storeUrl: places.storeUrl, claims: runClaims(options.objects, stateFolder), stateFolder };
+}
+
+function wiredProcess(options: WiringOptions, adapters: WiringAdapters, stored: () => StoredRuns = () => storedRuns(options, adapters)): ProcessWiring {
+  const { agentAccounts, agentBrowser, codingAgent, keyAgent, progressLogFile, secretStore, settingsFiles, specFiles, terminalPanels, terminalView } = adapters;
   const env = options.env ?? process.env;
   const home = options.home ?? homeOf(env);
   const stale = options.stale;
@@ -172,10 +182,7 @@ function wiredProcess(options: WiringOptions, adapters: WiringAdapters): Process
   const cwd = options.cwd ?? process.cwd();
   const { configuration } = settingsFiles.loadConfiguration({ home, cwd, env });
   const machine = settingsFiles.machinePlacesOf(configuration, home);
-  const { objects } = options;
-  const places = runStateOf(env, home);
-  const state = executionStoreDatabase.preparedStateFolder(places.folder);
-  const stores = new executionStoreDatabase.DatabaseExecutionStores({ url: places.storeUrl, redactor, clock: objects.clock });
+  const { store, stores, storeUrl, claims, stateFolder: state } = stored();
   const repository = repositoryPath(env);
   const secrets = rememberedSecrets(secretStore.lazySecretSource({ env, home, kind: () => configuration.secrets.source }), redactor);
   const exit = options.hangupExit;
@@ -198,10 +205,10 @@ function wiredProcess(options: WiringOptions, adapters: WiringAdapters): Process
   return {
     configuration,
     printers,
-    store: executionStoreOf(specFlow, stores),
+    store,
     stores,
-    storeUrl: places.storeUrl,
-    claims: runClaims(objects, state),
+    storeUrl,
+    claims,
     secretNames: secretStore.secretNames(configuration),
     stateFolder: state,
     terminal,
@@ -265,11 +272,13 @@ export async function processWiring(options: WiringOptions): Promise<ProcessWiri
 
 export type HangupPlace = { mastra(): HostedMastra | undefined; collector(): CollectorExporter | undefined; exit(code: number): void };
 
-export type HangupWiring = { wiring(): ProcessWiring; hangingUp(): boolean; closeTerminal(): void };
+export type HangupWiring = { wiring(): ProcessWiring; stored(): StoredRuns; hangingUp(): boolean; closeTerminal(): void };
 
 export async function processHangupWiring(options: Omit<WiringOptions, 'hangupExit' | 'hangupDecided'>, place: HangupPlace): Promise<HangupWiring> {
   const adapters = options.adapters ?? (await wiringAdapters());
   let wired: ProcessWiring | undefined;
+  let kept: StoredRuns | undefined;
+  const stored = () => (kept ??= storedRuns(options, adapters));
   let hangingUp = false;
   let exitAfterTelemetry: Promise<HangupExit> | undefined;
   const hangupDecided: HangupDecided = (outcome) => {
@@ -282,7 +291,8 @@ export async function processHangupWiring(options: Omit<WiringOptions, 'hangupEx
     exitAfterTelemetry.then((exit) => exit(code)).catch(() => place.exit(code));
   };
   return {
-    wiring: () => (wired ??= wiredProcess({ ...options, hangupExit, hangupDecided }, adapters)),
+    wiring: () => (wired ??= wiredProcess({ ...options, hangupExit, hangupDecided }, adapters, stored)),
+    stored,
     hangingUp: () => hangingUp,
     closeTerminal: () => wired?.terminal.close(),
   };

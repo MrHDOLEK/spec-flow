@@ -153,7 +153,7 @@ export async function main(argv: string[], deps: CliDeps, screens: Screens = pro
 
 type ProcessDeps = { deps: CliDeps; shutdown(): Promise<void>; hangingUp(): boolean };
 
-const RUN_VIEW_COMMANDS: ReadonlySet<string | undefined> = new Set(['new', 'start', 'resume']);
+const SPEC_RUN_COMMANDS: ReadonlySet<string | undefined> = new Set(['new', 'start', 'resume']);
 
 async function processDeps(argv: readonly string[]): Promise<ProcessDeps> {
   const { ANSWERED_RUN_TEXTS, noColorOf, ownerLines, processFlowParts, processHangupWiring, repositoryPath, RunPrinters, runTerminal, StaleLines, StderrRoute, VIEW_STAGE, wiringAdapters } = await import('#command-line/start-up');
@@ -173,11 +173,11 @@ async function processDeps(argv: readonly string[]): Promise<ProcessDeps> {
   const meter = new SpanMeter(SPEC_TRACE_KEY);
   const adapters = await wiringAdapters();
   const flow = await processFlowParts(process.env, { stale, redactor }, adapters);
-  const viewed = RUN_VIEW_COMMANDS.has(command);
+  const runsSpec = SPEC_RUN_COMMANDS.has(command);
   let mastra: Mastra | undefined;
   let collector: CollectorExporter | undefined;
   let lines: HumanChannel | undefined;
-  const runView = viewed ? await runTerminal(redactor, { ...ANSWERED_RUN_TEXTS, noColor: noColorOf(process.env), route, logged: (line) => printers.loggedInEach(VIEW_STAGE, line) }) : undefined;
+  const runView = runsSpec ? await runTerminal(redactor, { ...ANSWERED_RUN_TEXTS, noColor: noColorOf(process.env), route, logged: (line) => printers.loggedInEach(VIEW_STAGE, line) }) : undefined;
   const hangup = await processHangupWiring(
     {
       objects,
@@ -192,6 +192,7 @@ async function processDeps(argv: readonly string[]): Promise<ProcessDeps> {
     { mastra: () => mastra, collector: () => collector, exit: (code) => process.exit(code) },
   );
   const { wiring } = hangup;
+  const runs = () => (runsSpec ? wiring() : hangup.stored());
   const print = (line: string) => route.printed(line, (shown) => process.stdout.write(`${printed(shown)}\n`));
   const ownerTerminal = async (): Promise<HumanChannel> => {
     if (runView) return runView;
@@ -199,8 +200,8 @@ async function processDeps(argv: readonly string[]): Promise<ProcessDeps> {
     return lines;
   };
   const deps: CliDeps = {
-    store: () => wiring().store,
-    claims: () => wiring().claims,
+    store: () => runs().store,
+    claims: () => runs().claims,
     flow,
     env: process.env,
     cwd: process.cwd(),
