@@ -33,9 +33,9 @@ export function launchPlan(policy: PlanPolicy, step: ProfileStep, input: PlanInp
   const repositoryRefusal = repositorySettingsRefusal({ files: facts.repositorySettings, profile });
   if (repositoryRefusal !== undefined) return { refused: repositoryRefusal };
   const claudeFiles = claudeSecretFiles(policy.claudeHome, policy.home);
-  const guarded = [...new Set([...policyPaths(places, policy.configurationFolder, policy.toolFolder), policy.skillsFolder, ...facts.hookPlaces, policy.commits.check, ...claudeFiles])];
+  const guarded = [...new Set([...policyPaths(places, policy.configurationFolder, policy.toolFolder), ...policy.toolFolders, policy.skillsFolder, ...facts.hookPlaces, policy.commits.check, ...claudeFiles])];
   const movedDenies = movedConfigurationPaths([...profile.sandbox.denyRead, ...policy.secretFolders], policy.home, policy.configurationRoot);
-  const secretPaths = [...new Set([...profile.sandbox.denyRead, ...movedDenies, ...policy.secretFolders, policy.configurationFolder, policy.stateFolder, ...claudeFiles])];
+  const secretPaths = [...new Set([...profile.sandbox.denyRead, ...movedDenies, ...policy.secretFolders, policy.configurationFolder, policy.stateFolder, ...policy.toolFolders, ...claudeFiles])];
   const servesBrowser = profile.toolServers.includes(BROWSER_SERVER_NAME);
   const options = plannedOptions({
     profile,

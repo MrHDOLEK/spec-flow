@@ -76,7 +76,7 @@ Each task names its decision. Its proof runs with the hook's single-test command
 - [x] 17. final review: a run never uses a notes folder that does not exist (K2). The run and `install --check` read the variables over the user file. They refuse a missing folder and name the variable that set it. Proof: a test with `SPEC_VAULT_DIR` on a missing path and a full user file.
 - [x] 18. final review: `<claudeHome>/.credentials.json` and `<claudeHome>/.claude.json` are secret paths of each account home (S1). Proof: a `decideCall` case refuses `Read` of each.
 - [x] 19. final review: the run refuses an XDG root inside a repository or a worktree (S2, ADR_0006:40). So an actor cannot write the user file or the skills folder. Proof: a test with `XDG_CONFIG_HOME` inside the worktree.
-- [ ] 20. final review: the launch denies the default folders and the XDG folders of the tool (S3). Proof: a test with `XDG_STATE_HOME` set expects `Read(~/.local/state/spec-run/**)` among the denies.
+- [x] 20. final review: the launch denies the default folders and the XDG folders of the tool (S3). Proof: a test with `XDG_STATE_HOME` set expects `Read(~/.local/state/spec-run/**)` among the denies.
 - [ ] 21. final review: under `obsidian`, a run refuses a `SPEC_VAULT` that differs from the base name of `notes.folder` (S4). Proof: a test with `SPEC_VAULT=Other`.
 - [ ] 22. final review: the docs. ADR_0011 and `AGENTS.md:203` name the view event kind `title` and `HumanChannel.showTitle`. `AGENTS.md` names the two helper files of `src/command-line/commands`. ADR_0012 and the summary state K1 to S4. Proof: `vale AGENTS.md README.md` and `markdownlint-cli2`.
 

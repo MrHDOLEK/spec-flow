@@ -38,6 +38,9 @@ export function runLaunchPolicy(input: PolicyInput, adapters: WiringAdapters): R
   const { callTargetFacts, codingAgent, scratchFolders, settingsFiles, versionHistory } = adapters;
   const roots = xdgFolders(env, home);
   const machine = settingsFiles.machinePlacesOf(configuration, home);
+  const configurationFolder = dirname(settingsFiles.userFile(roots.configuration));
+  const stateFolder = runStateOf(env, home).folder;
+  const defaultFolders = [dirname(settingsFiles.userFile(xdgFolders({}, home).configuration)), runStateOf({}, home).folder];
   const tmpFolders = new scratchFolders.RunTmpFolders(input.tmpRoot ?? scratchFolders.systemTmpRoot());
   return {
     profile: (choice: ProfileChoice) => settingsFiles.agentProfile(configuration, knownActor(settingsFiles, choice.actor), choice.slice),
@@ -48,8 +51,9 @@ export function runLaunchPolicy(input: PolicyInput, adapters: WiringAdapters): R
     toolFolder: input.repository,
     skillsFolder: codingAgent.skillsFolderOf(roots.data),
     configurationRoot: roots.configuration,
-    configurationFolder: dirname(settingsFiles.userFile(roots.configuration)),
-    stateFolder: runStateOf(env, home).folder,
+    configurationFolder,
+    stateFolder,
+    toolFolders: [...new Set([configurationFolder, stateFolder, ...defaultFolders])],
     secretFolders: machine.secretFolders,
     programFolders: machine.programFolders,
     secretSource: configuration.secrets.source,

@@ -19,6 +19,7 @@ export type PlanPolicy = {
   configurationRoot: string;
   configurationFolder: string;
   stateFolder: string;
+  toolFolders: readonly string[];
   secretFolders: readonly string[];
   programFolders: readonly string[];
   secretSource: SecretSourceKind;

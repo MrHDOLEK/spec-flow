@@ -50,6 +50,7 @@ function plannedLaunch({ profile, configuration, planner = launchPlanner(ADAPTER
     configurationRoot: join(place.home, '.config'),
     configurationFolder: join(place.home, '.config', 'spec-run'),
     stateFolder: join(place.home, '.local', 'state', 'spec-run'),
+    toolFolders: [],
     secretFolders: [],
     programFolders: [],
     secretSource: '1password',
@@ -275,7 +276,7 @@ function deniedPaths(env: Record<string, string>, place: ReturnType<typeof polic
   const step = { specId: 'ZZ-1', owner: 'developer', noteActor: 'developer', role: 'actor' as const, cwd: place.worktree };
   const plan = policy.planner.plan(policy, step, { profile: policy.planner.profile(policy, step) });
   if ('refused' in plan) throw new Error(plan.refused);
-  return { secret: plan.callPolicy.secretPaths, guarded: plan.callPolicy.policyPaths };
+  return { secret: plan.callPolicy.secretPaths, guarded: plan.callPolicy.policyPaths, denies: plan.options.denies };
 }
 
 describe('launch plan: moved configuration and state folders stay denied', () => {
@@ -288,6 +289,16 @@ describe('launch plan: moved configuration and state folders stay denied', () =>
 
     expect(denied.secret).toEqual(expect.arrayContaining([join(config, 'spec-run'), join(state, 'spec-run'), join(config, 'op'), join(config, 'gh'), join(place.home, '.config', 'op')]));
     expect(denied.guarded).toContain(join(config, 'spec-run'));
+  });
+
+  it('denies the default configuration and state folders of the tool when the XDG roots move them', () => {
+    const place = policyPlace();
+    const moved = mkdtempSync(join(tmpdir(), 'spec-run-moved-'));
+
+    const denied = deniedPaths({ XDG_CONFIG_HOME: join(moved, 'c'), XDG_STATE_HOME: join(moved, 's') }, place);
+
+    const everything = (folder: string) => `Read(/${join(folder, '**')})`;
+    expect(denied.denies).toEqual(expect.arrayContaining([everything(join(place.home, '.local', 'state', 'spec-run')), everything(join(place.home, '.config', 'spec-run'))]));
   });
 
   it('denies a secret folder under ~/.config also under the moved configuration root', () => {

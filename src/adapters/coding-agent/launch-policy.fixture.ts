@@ -72,6 +72,7 @@ export function launchPolicy(place: PolicyPlace, profile: () => AgentProfile = d
     configurationRoot: join(place.home, '.config'),
     configurationFolder: join(place.home, '.config', 'spec-run'),
     stateFolder: join(place.home, '.local', 'state', 'spec-run'),
+    toolFolders: [],
     secretFolders: [],
     programFolders: [],
     secretSource: '1password',
