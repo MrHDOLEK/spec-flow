@@ -11,6 +11,7 @@ import { memoryRunStore } from '#processes/spec-flow/storage/run-store.fixture.t
 import { freshSnapshot } from '../../run-continuity/run-snapshots.fixture.ts';
 import type { RunStore } from '#processes/spec-flow/storage';
 import { standInClaims } from '../../run-continuity/run-claims.fixture.ts';
+import { standInMachineText } from '#adapters/settings-files/machine-places.fixture.ts';
 
 type Scene = { home: string; repo: string; userFile: string; repoFile: string; out: string[]; err: string[]; store: RunStore; deps: CliDeps };
 
@@ -52,6 +53,11 @@ function writeUser(s: Scene, text: string): void {
   writeFileSync(s.userFile, text);
 }
 
+function placedText(s: Scene, backend = 'folder'): string {
+  mkdirSync(join(s.home, 'notes'), { recursive: true });
+  return `notes:\n  backend: ${backend}\n  folder: ~/notes\n  vault: notes\n${standInMachineText(s.home)}`;
+}
+
 function places(s: Scene) {
   return { home: s.home, cwd: s.deps.cwd, env: s.deps.env };
 }
@@ -59,6 +65,7 @@ function places(s: Scene) {
 describe('config', { timeout: PROCESS_TEST_MS }, () => {
   it('config: the defaults pass the schema and carry the managed rules into every actor', async () => {
     const s = scene();
+    writeUser(s, placedText(s));
     expect(await main(['config', 'check'], s.deps)).toBe(EXIT.done);
     const { configuration } = loadConfiguration(places(s));
     const developer = actorProfile(configuration, 'developer');
@@ -88,6 +95,7 @@ describe('config', { timeout: PROCESS_TEST_MS }, () => {
 
   it('config: a repository file that widens fails with its line', async () => {
     const s = scene();
+    writeUser(s, placedText(s));
     writeFileSync(s.repoFile, '# narrow only\nactors:\n  developer:\n    allow:\n      - Bash(curl *)\n');
     expect(await main(['config', 'check'], s.deps)).toBe(EXIT.failed);
     expect(s.err).toEqual([`${s.repoFile}:4 actors.developer.allow: repository files may only narrow`]);
@@ -254,7 +262,7 @@ describe('config', { timeout: PROCESS_TEST_MS }, () => {
 
   it('config: set and edit of the notes refuse while a run on them is open or suspended, and check names a run whose backend changed', async () => {
     const s = scene();
-    const folderFile = 'notes:\n  backend: folder\n  folder: ~/notes\n';
+    const folderFile = placedText(s);
     writeUser(s, folderFile);
     await s.store.save({ ...freshSnapshot('ZZ-6', false), status: 'suspended', stop: 'clarify', notesBackend: 'folder' });
     expect(await main(['config', 'set', 'notes.backend', 'obsidian'], s.deps)).toBe(EXIT.failed);
@@ -265,7 +273,7 @@ describe('config', { timeout: PROCESS_TEST_MS }, () => {
     expect(await main(['config', 'edit'], s.deps)).toBe(EXIT.failed);
     expect(readFileSync(s.userFile, 'utf8')).toBe(folderFile);
     expect(await main(['config', 'check'], s.deps)).toBe(EXIT.done);
-    writeUser(s, 'notes:\n  backend: obsidian\n');
+    writeUser(s, placedText(s, 'obsidian'));
     expect(await main(['config', 'check'], s.deps)).toBe(EXIT.failed);
     expect(s.err).toEqual([
       'config set notes.backend: refused, the notes backend is in use by an open or suspended run: ZZ-6',

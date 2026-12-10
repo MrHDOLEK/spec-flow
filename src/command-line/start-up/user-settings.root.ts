@@ -6,12 +6,21 @@ export type SettingsPlace = { readonly home: string; readonly cwd: string; reado
 type LoadChoices = { readonly userText?: string; readonly withoutRepository?: boolean; readonly withoutEnvironment?: boolean };
 
 export async function userSettings(place: SettingsPlace) {
-  const { ConfigurationError, NotesSettingsError, editUserFile, loadConfiguration, setUserValue, userFile } = await import('#adapters/settings-files');
+  const { ConfigurationError, NotesSettingsError, editUserFile, loadConfiguration, machinePlacesRefusal, missingMachinePlaces, missingNotesFolderRefusal, setUserValue, userFile, vaultNameRefusal } = await import(
+    '#adapters/settings-files'
+  );
   const places = { home: place.home, cwd: place.cwd, env: place.env };
   const file = userFile(xdgFolders(place.env, place.home).configuration);
+  const placesRefusal = (): string | undefined => {
+    const loaded = loadConfiguration(places);
+    const missing = missingMachinePlaces(loaded.configuration);
+    if (missing.length > 0) return machinePlacesRefusal(missing);
+    return missingNotesFolderRefusal(loaded, place.home) ?? vaultNameRefusal(loaded.configuration, place.env, place.home);
+  };
   return {
     file,
     loaded: (choices: LoadChoices = {}) => loadConfiguration(places, choices),
+    placesRefusal,
     setValue: (path: string, value: string) => setUserValue(places, file, path, value),
     edit: (change: (copy: string) => void) => editUserFile(places, file, change),
     refusal: (message: string): Error => new ConfigurationError(message),

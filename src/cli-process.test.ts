@@ -74,22 +74,34 @@ describe('machine places: a missing place refuses before any turn', () => {
 describe('machine places: a missing place stops no command that repairs or reads the configuration', () => {
   const userFile = (home: string): string => join(home, '.config', 'spec-run', 'config.yaml');
 
-  it.each([
-    [['config', 'set', 'limits.critics', '3'], (home: string) => `config set: ${userFile(home)}`],
-    [['config', 'check'], (home: string) => `, ${userFile(home)}`],
-    [['status'], () => 'no runs'],
-  ])('%j runs through the real wiring while the user file lacks machine.claudeHome', (args, printed) => {
+  function lackingHome(): { home: string; repo: string; env: NodeJS.ProcessEnv } {
     const place = scratchHome();
     const notes = join(place.home, '..', 'notes');
     const lacking = standInMachineText(place.home).split('\n').filter((line) => !line.includes('claudeHome')).join('\n');
     writeFileSync(userFile(place.home), `notes:\n  backend: folder\n  folder: ${notes}\n${lacking}`);
+    return place;
+  }
+
+  it.each([
+    [['config', 'set', 'limits.critics', '3'], (home: string) => ({ status: 0, stderr: [], stdout: [`config set: ${userFile(home)}`] })],
+    [['status'], () => ({ status: 0, stderr: [], stdout: [expect.stringContaining('no runs')] })],
+    [['abandon', 'ZZ-9'], () => ({ status: 1, stderr: ['ZZ-9: no open run'], stdout: [] })],
+  ])('%j reaches its own answer through the real wiring while the user file lacks machine.claudeHome', (args, answer) => {
+    const place = lackingHome();
 
     const ran = spawnSync(process.execPath, [CLI, ...args], { cwd: place.repo, env: place.env, encoding: 'utf8', timeout: 60_000 });
 
-    expect({ status: ran.status, stderr: ran.stderr.split('\n').filter(Boolean), stdout: ran.stdout.split('\n').filter(Boolean) }).toEqual({
-      status: 0,
-      stderr: [],
-      stdout: [expect.stringContaining(printed(place.home))],
+    expect({ status: ran.status, stderr: ran.stderr.split('\n').filter(Boolean), stdout: ran.stdout.split('\n').filter(Boolean) }).toEqual(answer(place.home));
+  }, 60_000);
+
+  it('config check names the missing place and exits 1', () => {
+    const place = lackingHome();
+
+    const ran = spawnSync(process.execPath, [CLI, 'config', 'check'], { cwd: place.repo, env: place.env, encoding: 'utf8', timeout: 60_000 });
+
+    expect({ status: ran.status, stderr: ran.stderr.split('\n').filter(Boolean) }).toEqual({
+      status: 1,
+      stderr: ['config check: the configuration lacks machine.claudeHome: run spec-run install'],
     });
   }, 60_000);
 });

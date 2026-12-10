@@ -44,7 +44,9 @@ async function check(deps: CliDeps, settings: UserSettings): Promise<number> {
   const held = await Promise.all((await liveExecutions(store, deps.claims()).keys()).map((key) => store.latest(key)));
   const changed = held.flatMap((row) => (row?.notesBackend !== undefined && row.notesBackend !== backend ? [row] : []));
   for (const row of changed) deps.warn(`config check: notes.backend is ${backend}, and the open or suspended run ${row.specId} uses ${row.notesBackend}`);
-  if (changed.length > 0) return EXIT.failed;
+  const placesRefused = settings.placesRefusal();
+  if (placesRefused !== undefined) deps.warn(`config check: ${placesRefused}`);
+  if (changed.length > 0 || placesRefused !== undefined) return EXIT.failed;
   deps.print(`config: ok: ${[files.defaults, files.user, files.repository].filter(Boolean).join(', ')}`);
   return EXIT.done;
 }
@@ -110,7 +112,7 @@ const spec: CliCommandSpec = {
     {
       name: 'check',
       headline: 'Check the configuration and the notes backend of the open runs.',
-      description: 'Loads every layer and names the files. It fails when an open or suspended run uses another notes backend.',
+      description: 'Loads every layer and names the files. It fails when a machine place is missing, or when an open or suspended run uses another notes backend.',
       examples: [{ command: 'spec-run config check', description: 'Check the configuration.' }],
     },
     {
