@@ -136,6 +136,20 @@ describe('cli on a terminal', () => {
     expect(stripTerminalSequences(watch)).toContain('09:00 analyst started');
   }, 120_000);
 
+  it('view roles on a terminal: watch names a slice by its developer number and a critique by the actor it criticises', async () => {
+    const place = scratchHome();
+    const log = progressLogPath(place.home, 'ZZ-9');
+    mkdirSync(dirname(log), { recursive: true });
+    const critic = progressLine({ at: AT, specId: 'ZZ-9', actor: 'architect', step: 'critique', what: 'started: session s-2' });
+    const slice = progressLine({ at: AT, specId: 'ZZ-9', actor: 'developer', slice: 'S2', step: 'work', what: 'started: session s-3' });
+    writeFileSync(log, `${critic}\n${slice}\n`);
+
+    const watch = await onTerminal(place, ['watch', 'ZZ-9', '--until-end']);
+
+    const shown = stripTerminalSequences(watch);
+    expect([shown.includes('09:00 critic of architect started'), shown.includes('09:00 developer 2 started')]).toEqual([true, true]);
+  }, 120_000);
+
   it('no colour: under NO_COLOR the watch view on a terminal draws no colour, and without it the view draws colour', async () => {
     const plain = scratchHome();
     const coloured = scratchHome();
