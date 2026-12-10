@@ -13,16 +13,17 @@ import { runStoreOf } from '#processes/spec-flow/dsl';
 import type { RunStore } from '#processes/spec-flow/storage';
 import { CLOSE_ITEM, CLOSE_SEQUENCE, type RunSnapshot, runStatePlaces } from '#processes/spec-flow/values';
 import { sweepRefusal } from '../src/run-continuity/sweep-refusal.ts';
+import { xdgFolders } from '#lib/xdg-folders';
 
 const CLOSE_ORDER: readonly string[] = Object.values(CLOSE_ITEM);
 const OWNER_HOME = userInfo().homedir;
-const STAND_IN_HOME = '/private/tmp/sf1-standin-home';
+const STAND_IN_HOME = join(tmpdir(), 'sf1-standin-home');
 const QA_SCRATCH = join(OWNER_HOME, 'Development', 'sf1-qa-scratch');
 const CLI = installPath('src', 'cli.ts');
 const POLL_MS = 1;
 const KILL_DEADLINE_MS = 120_000;
 const SHOWN_LOG_LINES = 5;
-const OWNER_KEY_NAMES: readonly string[] = ['SPEC_VAULT_KEY', 'SPEC_VAULT', 'SPEC_VAULT_DIR'];
+const OWNER_KEY_NAMES: readonly string[] = ['SPEC_VAULT_KEY', 'SPEC_VAULT', 'SPEC_VAULT_DIR', 'XDG_CONFIG_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME'];
 const OWNER_KEY_PREFIX = 'OP_';
 
 type SweepPlace = { specId: string; home: string; repo: string; folder: string; env: NodeJS.ProcessEnv };
@@ -56,10 +57,10 @@ function withoutOwnerKeys(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 }
 
 function sweepPlace(specId: string, home: string, repo: string): SweepPlace {
-  const env = { ...withoutOwnerKeys(process.env), HOME: home, SPEC_LOCK_DIR: process.env.SPEC_LOCK_DIR ?? join(OWNER_HOME, '.cache', 'spec-flow') };
+  const env = { ...withoutOwnerKeys(process.env), HOME: home, SPEC_LOCK_DIR: process.env.SPEC_LOCK_DIR ?? join(xdgFolders(process.env, OWNER_HOME).cache, 'spec-flow') };
   const refusal = sweepRefusal({ home, repo, env }, { home: OWNER_HOME, env: process.env });
   if (refusal !== undefined) throw new Error(`close-kill-sweep: refused: ${refusal}`);
-  mkdirSync(runStatePlaces(home).folder, { recursive: true });
+  mkdirSync(runStatePlaces(xdgFolders({}, home).state).folder, { recursive: true });
   const folder = mkdtempSync(join(tmpdir(), 'close-kill-sweep-'));
   return { specId, home, repo, folder, env: { ...env, SPEC_RUN_CLAUDE_PATH: scriptedClaude(join(folder, 'bin')) } };
 }
@@ -132,7 +133,7 @@ class CloseKillSweep {
 
   constructor(place: SweepPlace) {
     this.#place = place;
-    this.#stores = new DatabaseExecutionStores({ url: runStatePlaces(place.home).storeUrl, redactor: new SecretRedactor(), clock: new SystemClock() });
+    this.#stores = new DatabaseExecutionStores({ url: runStatePlaces(xdgFolders({}, place.home).state).storeUrl, redactor: new SecretRedactor(), clock: new SystemClock() });
     this.#store = runStoreOf(this.#stores);
   }
 

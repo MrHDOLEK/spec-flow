@@ -31,7 +31,7 @@ With SF-12, `spec-run install` writes each place into the configuration, and the
 Each task names its decision. Its proof runs with the hook's single-test command, `nix-shell --run "npm test -- -t '<name>'"`.
 
 - [x] 1. The library `src/lib/xdg-folders`: `xdgFolders(env, home)` gives the configuration, state, cache and data roots. An empty value gives the default, and a relative value is ignored. Add its place to `src/import-guard/boundary-map.ts` and its row to AGENTS.md *Libraries* in the same commit · DP3 · proved by `xdg folders`
-- [ ] 2. Every tool folder comes from the library. This covers these places:
+- [x] 2. Every tool folder comes from the library. This covers these places:
   - `userFile` (`src/adapters/settings-files/run-configuration.ts:43-44`) and its five callers, and `secret-source.ts:35-36`
   - `statePlaces` with a state root (`src/core/process-engine/values/state-places.ts:12-19`), the six callers of `runStatePlaces`, and the four adapters that build the state folder
   - `lockFolderOf` (`note-lock.ts:26-27`) and the data folder (`actor-environment.ts:8`, `apm-install.ts:10`)

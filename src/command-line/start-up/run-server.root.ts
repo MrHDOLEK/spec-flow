@@ -39,7 +39,7 @@ export type RunServerOptions = {
   wiring: LocalWiring;
   served: HostedRuns;
   redactor: Redactor;
-  home: string;
+  stateFolder: string;
   telemetry: HostServeOptions['telemetry'];
   secrets: HostServeOptions['secrets'];
   pollMs?: number;
@@ -77,14 +77,14 @@ export async function startRunServer(options: RunServerOptions): Promise<RunServ
   const { followProgress, progressLogPath } = await import('#adapters/progress-log-file');
   const { specRunHost, storedRunRow } = await import('#processes/spec-flow/api');
   const { localRunWiring } = await import('./local-run-wiring.ts');
-  const { served, store, home } = options;
+  const { served, store, stateFolder } = options;
   const workflows = await specRunWorkflows();
   const routes = runRouteTable({
     executions: served,
     rows: () => storedRows(served, { every: () => store.every(), rowOf: (snapshot) => storedRunRow(snapshot, options.wiring.claims.opening.statusOf(snapshot)) }),
     redactor: options.redactor,
     holdsSecret: markdownHoldsSecret,
-    followLines: (key, print, signal) => followProgress({ path: progressLogPath(home, key), print, signal, lines: HISTORY_LINES, pollMs: options.pollMs ?? PROGRESS_POLL_MS }),
+    followLines: (key, print, signal) => followProgress({ path: progressLogPath(stateFolder, key), print, signal, lines: HISTORY_LINES, pollMs: options.pollMs ?? PROGRESS_POLL_MS }),
   });
   const server = await serveHost({
     token: options.token,

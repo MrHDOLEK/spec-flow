@@ -33,7 +33,7 @@ const launchPlanner = launchPlannerOf<BrowserConfig>({
     planned.servesBrowser
       ? browserServer({
           hosts: planned.profile.browser.hosts,
-          profileFolder: browserProfileFolder(policy.home, step.specId),
+          profileFolder: browserProfileFolder(join(policy.home, '.local', 'state', 'spec-run'), step.specId),
           evaluate: listsEvaluate([...planned.profile.tools, ...planned.profile.allow]),
         })
       : undefined,

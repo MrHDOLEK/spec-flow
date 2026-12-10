@@ -16,6 +16,7 @@ import { specFlow } from '#processes/spec-flow/dsl';
 import { EXIT } from '../views/index.ts';
 import { configuredNotesBackend } from './notes-backends.ts';
 import { homeOf } from './home-folder.ts';
+import { runStateOf } from './run-state.ts';
 import { flowOnBackend, specFlowPorts } from './spec-flow-parts.ts';
 import { type ClaimObjects, runClaims } from './run-claims.ts';
 
@@ -92,7 +93,7 @@ export async function serveAgentTools(options: ToolServeOptions): Promise<number
     return EXIT.failed;
   }
   const cwd = process.cwd();
-  const operations = await specFlowOperations({ objects: options.objects, env, places: runStatePlaces(homeOf(env)), cwd, commands: await sessionProcessCommands(env, cwd) });
+  const operations = await specFlowOperations({ objects: options.objects, env, places: runStateOf(env, homeOf(env)), cwd, commands: await sessionProcessCommands(env, cwd) });
   const { serveToolsOverStdio } = await import('#bridges/agent-tool-server');
   await serveToolsOverStdio(operations, options.input ?? process.stdin);
   return EXIT.done;

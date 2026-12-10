@@ -1,13 +1,14 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { TOOL_APM_FOLDER } from '#adapters/coding-agent';
+import { skillsFolderOf } from '#adapters/coding-agent';
+import { xdgFolders } from '#lib/xdg-folders';
 import { lastLine, type MachineContext, onPath, runTool, toolProject } from './machine-context.ts';
 import { done, type PartState, type SetupPart, wanting } from './setup-part.ts';
 
 const APM_MISSING = 'not on PATH; install APM, then run spec-run install again';
 
 function folder(context: MachineContext): string {
-  return join(context.home, TOOL_APM_FOLDER);
+  return skillsFolderOf(xdgFolders(context.env, context.home).data);
 }
 
 function installed(context: MachineContext): PartState {

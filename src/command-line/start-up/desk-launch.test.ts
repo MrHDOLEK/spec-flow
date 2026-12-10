@@ -122,7 +122,7 @@ async function openedRun(scene: DeskScene): Promise<{ desk: OpenedDesk; run: Des
 }
 
 function logLines(home: string): string[] {
-  const path = progressLogPath(home, SPEC);
+  const path = progressLogPath(join(home, '.local', 'state', 'spec-run'), SPEC);
   return existsSync(path) ? readFileSync(path, 'utf8').trim().split('\n') : [];
 }
 
@@ -197,7 +197,7 @@ describe('desk launch', { timeout: PROCESS_TEST_MS }, () => {
 
   it('desk launch: the host line is printed once through the run channel and logged once, with no progress event', async () => {
     const scene = deskScene({ userText: HOST_TEXT });
-    const printer = new ADAPTERS.progressLogFile.ProgressPrinter({ logPath: progressLogPath(scene.home, SPEC), print: (line) => scene.printed.push(`progress ${line}`), redactor: new SecretRedactor() });
+    const printer = new ADAPTERS.progressLogFile.ProgressPrinter({ logPath: progressLogPath(join(scene.home, '.local', 'state', 'spec-run'), SPEC), print: (line) => scene.printed.push(`progress ${line}`), redactor: new SecretRedactor() });
     scene.printers.kept(SPEC, printer);
     const { run } = await openedRun(scene);
 
@@ -210,7 +210,7 @@ describe('desk launch', { timeout: PROCESS_TEST_MS }, () => {
 
   it("desk launch: the desk logs the context and the cost of each of its turns as desk lines, and passes the cost to the run's estimate", async () => {
     const scene = deskScene();
-    const printer = new ADAPTERS.progressLogFile.ProgressPrinter({ logPath: progressLogPath(scene.home, SPEC), print: (line) => scene.printed.push(`progress ${line}`), redactor: new SecretRedactor() });
+    const printer = new ADAPTERS.progressLogFile.ProgressPrinter({ logPath: progressLogPath(join(scene.home, '.local', 'state', 'spec-run'), SPEC), print: (line) => scene.printed.push(`progress ${line}`), redactor: new SecretRedactor() });
     scene.printers.kept(SPEC, printer);
     const { run } = await openedRun(scene);
     const result: StreamEvent = { type: 'result', total_cost_usd: 0.12, result: 'the desk read your line' };

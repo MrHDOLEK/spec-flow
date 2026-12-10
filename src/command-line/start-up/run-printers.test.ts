@@ -32,7 +32,7 @@ describe('run printers', { timeout: PROCESS_TEST_MS }, () => {
     const printed: string[] = [];
     const wiring = await processWiring({ objects: processObjects(), redactor: new SecretRedactor(), home, env: { HOME: home }, cwd, print: (line) => printed.push(line), printers });
     wiring.progress('ZZ-4');
-    const log = progressLogPath(home, 'ZZ-4');
+    const log = progressLogPath(join(home, '.local', 'state', 'spec-run'), 'ZZ-4');
 
     printers.logged('ZZ-4', 'desk', 'sandbox: host (the machine setting sandbox.kind)');
     printers.logged('ZZ-5', 'desk', 'a spec with no printer');

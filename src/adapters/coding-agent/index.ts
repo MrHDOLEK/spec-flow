@@ -1,4 +1,4 @@
-export { actorEnvironment, CLAUDE_HOME_NAME, claudeHomeOf, skillsFolderOf, TOOL_APM_FOLDER } from './actor-environment.ts';
+export { actorEnvironment, CLAUDE_HOME_NAME, claudeHomeOf, skillsFolderOf } from './actor-environment.ts';
 export { ActorProcesses } from './actor-processes.ts';
 export type { StreamEvent } from './actor-stream.ts';
 export { toolCalls } from './actor-stream.ts';

@@ -16,6 +16,7 @@ import { command as start } from './start.ts';
 import { memoryRunStore } from '#processes/spec-flow/storage/run-store.fixture.ts';
 import { freshSnapshot } from '../../run-continuity/run-snapshots.fixture.ts';
 import { standInClaims } from '../../run-continuity/run-claims.fixture.ts';
+import { xdgFolders } from '#lib/xdg-folders';
 
 const SERVE_TOKEN = 'dummy-start-token-3b7d20';
 
@@ -108,7 +109,7 @@ function servedStartDeps(): CliDeps {
   folders.push(home);
   mkdirSync(join(home, '.config', 'spec-run'), { recursive: true });
   writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), 'secrets:\n  source: file\n');
-  writeFileSync(configureFilePath(home), `${SERVE_TOKEN_NAME}=${SERVE_TOKEN}\n`, { mode: 0o600 });
+  writeFileSync(configureFilePath(xdgFolders({}, home).configuration), `${SERVE_TOKEN_NAME}=${SERVE_TOKEN}\n`, { mode: 0o600 });
   const unused = () => {
     throw new Error('a served start does not use this');
   };

@@ -13,6 +13,7 @@ import { CLOSE_ITEM, CLOSE_SEQUENCE, runStatePlaces } from '#processes/spec-flow
 import { freshSnapshot } from './run-snapshots.fixture.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { sweepRefusal } from './sweep-refusal.ts';
+import { xdgFolders } from '#lib/xdg-folders';
 
 const SWEEP = installPath('scripts', 'close-kill-sweep.ts');
 const folders: string[] = [];
@@ -28,14 +29,14 @@ function scratchHome(): string {
 }
 
 function withNotesFolder(home: string, folder: string): string {
-  mkdirSync(dirname(userFile(home)), { recursive: true });
-  writeFileSync(userFile(home), `notes:\n  backend: folder\n  folder: ${folder}\n`);
+  mkdirSync(dirname(userFile(xdgFolders({}, home).configuration)), { recursive: true });
+  writeFileSync(userFile(xdgFolders({}, home).configuration), `notes:\n  backend: folder\n  folder: ${folder}\n`);
   return home;
 }
 
 async function homeWithRow(done: readonly string[]): Promise<string> {
   const home = withNotesFolder(scratchHome(), '~/notes');
-  const places = runStatePlaces(home);
+  const places = runStatePlaces(xdgFolders({}, home).state);
   mkdirSync(places.folder, { recursive: true });
   const stores = new DatabaseExecutionStores({ url: places.storeUrl, redactor: new SecretRedactor(), clock: new SystemClock() });
   try {

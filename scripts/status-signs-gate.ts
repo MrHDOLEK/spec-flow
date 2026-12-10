@@ -5,9 +5,10 @@ import { basename, dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { claudeHome } from '#adapters/coding-agent/claude-home.fixture.ts';
 import { SIGNS_COMMAND, scriptedClaude } from '#adapters/coding-agent/scripted-claude.fixture.ts';
-import { ACTOR_NAMES, actorProfile, loadConfiguration } from '#adapters/settings-files';
+import { ACTOR_NAMES, actorProfile, loadConfiguration, userFile } from '#adapters/settings-files';
 import { COMMIT_IDENTITY } from '#lib/git-commands/commit-identity.fixture.ts';
 import { installPath } from '#lib/install-root';
+import { xdgFolders } from '#lib/xdg-folders';
 
 const CLI = installPath('src', 'cli.ts');
 const GATE_FOLDER = 'spec-run-signs-gate';
@@ -68,8 +69,8 @@ function configurationText(notes: string): string {
 }
 
 function madePlace(place: GatePlace): void {
-  for (const folder of [join(place.home, '.config', 'spec-run'), join(place.repo, 'docs', 'specs'), place.notes]) mkdirSync(folder, { recursive: true });
-  writeFileSync(join(place.home, '.config', 'spec-run', 'config.yaml'), configurationText(place.notes));
+  for (const folder of [dirname(userFile(xdgFolders({}, place.home).configuration)), join(place.repo, 'docs', 'specs'), place.notes]) mkdirSync(folder, { recursive: true });
+  writeFileSync(userFile(xdgFolders({}, place.home).configuration), configurationText(place.notes));
   writeFileSync(join(place.repo, 'docs', 'specs', 'README.md'), HOOK);
   git(place.repo, ['init', '-q', '-b', 'main']);
   git(place.repo, ['add', 'docs/specs/README.md']);

@@ -9,6 +9,7 @@ import type { ActorName, RunConfiguration } from './configuration-schema.ts';
 import { type EnvironmentValue, type MergedConfiguration, mergeLayers } from './layer-merge.ts';
 import { ConfigurationError, readLayer, type YamlLayer } from './yaml-layer.ts';
 import { INSTALL_ROOT, installPath } from '#lib/install-root';
+import { xdgFolders } from '#lib/xdg-folders';
 
 export const DEFAULTS_FILE = installPath('config', 'defaults.yaml');
 export const TOOL_REPOSITORY = INSTALL_ROOT;
@@ -40,8 +41,8 @@ const ENVIRONMENT_MODES: Record<string, 'start' | 'highest'> = {
   SPEC_RUN_PERMISSIONS_HIGHEST: 'highest',
 };
 
-export function userFile(home: string): string {
-  return join(home, '.config', 'spec-run', 'config.yaml');
+export function userFile(configurationRoot: string): string {
+  return join(configurationRoot, 'spec-run', 'config.yaml');
 }
 
 function repositoryRoot(cwd: string): string | undefined {
@@ -59,7 +60,7 @@ export function configurationFiles(places: ConfigurationPlaces): ConfigurationFi
   const repository = root === undefined ? undefined : join(root, REPOSITORY_FILE_NAME);
   return {
     defaults: places.defaultsFile ?? DEFAULTS_FILE,
-    user: userFile(places.home),
+    user: userFile(xdgFolders(places.env, places.home).configuration),
     repository: repository !== undefined && existsSync(repository) ? repository : undefined,
   };
 }

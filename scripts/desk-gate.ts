@@ -7,9 +7,10 @@ import { claudeHome } from '#adapters/coding-agent/claude-home.fixture.ts';
 import { DESK_REPLY, DESK_SLOW_WORD, type DeskStandIn, HELD_ACTOR, LONG_AGENT_LINE, scriptedClaude } from '#adapters/coding-agent/scripted-claude.fixture.ts';
 import { sdkExpectedCliVersion } from '#adapters/coding-agent';
 import { progressLogPath } from '#adapters/progress-log-file';
-import { ACTOR_NAMES, actorProfile, loadConfiguration } from '#adapters/settings-files';
+import { ACTOR_NAMES, actorProfile, loadConfiguration, userFile } from '#adapters/settings-files';
 import { COMMIT_IDENTITY } from '#lib/git-commands/commit-identity.fixture.ts';
 import { installPath } from '#lib/install-root';
+import { xdgFolders } from '#lib/xdg-folders';
 import { ownerCommandTable } from '#processes/spec-flow/api';
 import { ACTORS, DESK_NOT_AVAILABLE, DESK_STOPPED, LINE_TOO_LONG, notePath } from '#processes/spec-flow/values';
 
@@ -173,8 +174,8 @@ function configurationText(notes: string, desk: DeskBlock | undefined, accountHo
 }
 
 function madePlace(place: GatePlace, desk: DeskBlock | undefined, accountHome?: string): void {
-  for (const folder of [join(place.home, '.config', 'spec-run'), join(place.repo, 'docs', 'specs'), place.notes]) mkdirSync(folder, { recursive: true });
-  writeFileSync(join(place.home, '.config', 'spec-run', 'config.yaml'), configurationText(place.notes, desk, accountHome));
+  for (const folder of [dirname(userFile(xdgFolders({}, place.home).configuration)), join(place.repo, 'docs', 'specs'), place.notes]) mkdirSync(folder, { recursive: true });
+  writeFileSync(userFile(xdgFolders({}, place.home).configuration), configurationText(place.notes, desk, accountHome));
   writeFileSync(join(place.repo, 'docs', 'specs', 'README.md'), HOOK);
   git(place.repo, ['init', '-q', '-b', 'main']);
   git(place.repo, ['add', 'docs/specs/README.md']);
@@ -359,7 +360,7 @@ function standInAccount(root: string): string {
 }
 
 function loggedLines(place: GatePlace, part: string): string[] {
-  return textOf(progressLogPath(place.home, place.specId))
+  return textOf(progressLogPath(join(xdgFolders({}, place.home).state, 'spec-run'), place.specId))
     .split('\n')
     .filter((line) => line.includes(LOGGED) && line.includes(part));
 }
@@ -464,12 +465,12 @@ const CASES: Record<string, (accountHome: string | undefined, standInOnly: boole
     const place = prepared({ on: true, account: 'owner', model: REAL_MODEL }, choice, standInOnly || accountHome === undefined ? standInAccount : () => accountHome);
     const env = runEnvironment(place, standIn(place));
     startedPlace(place, env);
-    const logPath = progressLogPath(place.home, place.specId);
+    const logPath = progressLogPath(join(xdgFolders({}, place.home).state, 'spec-run'), place.specId);
     const asked = [PLAIN_LINE, ...REAL_LINES].flatMap((line, index) => [typedLine(line), { file: logPath, match: DESK_TURN_END, lines: index + 1 }]);
     const shown = await onTerminal(place, env, heldThen(asked, place));
     const seconds = shown.times.slice(2, 2 + asked.length).flatMap((at, index, all) => (index % 2 === 1 ? [Math.round(at - (all[index - 1] ?? at))] : []));
     process.stdout.write(`desk-gate: seconds from Enter to each reply: ${seconds.join(', ')}\n`);
-    for (const line of textOf(progressLogPath(place.home, place.specId)).split('\n').filter((row) => row.includes(' desk ') && row.includes('context:'))) process.stdout.write(`desk-gate: ${line}\n`);
+    for (const line of textOf(progressLogPath(join(xdgFolders({}, place.home).state, 'spec-run'), place.specId)).split('\n').filter((row) => row.includes(' desk ') && row.includes('context:'))) process.stdout.write(`desk-gate: ${line}\n`);
     return verdict({
       'the desk replied': replyUnderAnyText(shown.screen),
       'each line ended one desk turn': loggedLines(place, 'ended:').filter((line) => line.includes(DESK_TURN_END)).length === asked.length / 2,

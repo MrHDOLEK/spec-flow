@@ -107,7 +107,7 @@ describe('stderr route', () => {
   it("stderr route: the run printers keep a routed line in the open spec's progress log as a log: line of stage view", () => {
     const home = mkdtempSync(join(tmpdir(), 'spec-run-route-'));
     folders.push(home);
-    const path = progressLogPath(home, 'ZZ-4');
+    const path = progressLogPath(join(home, '.local', 'state', 'spec-run'), 'ZZ-4');
     const printers = new RunPrinters();
     printers.kept('ZZ-4', new ProgressPrinter({ logPath: path, print: () => {}, redactor: new SecretRedactor() }));
     const stream = seenStream();

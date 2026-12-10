@@ -11,6 +11,7 @@ import { standInObjects } from './run-claims.fixture.ts';
 import { LineChannel, ViewChannel } from '#bridges/terminal-view';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { SecretRedactor } from '#lib/secret-redaction';
+import { xdgFolders } from '#lib/xdg-folders';
 
 const folders: string[] = [];
 const standIns: PluginStandIn[] = [];
@@ -45,7 +46,7 @@ describe('run wiring', { timeout: PROCESS_TEST_MS }, () => {
   it('secrets: the run reads the vault key from the secret source the configuration names, not from its environment', async () => {
     const p = place();
     userFile(p.home, 'secrets:\n  source: file\n');
-    writeFileSync(configureFilePath(p.home), `${VAULT_KEY_NAME}=${STAND_IN_KEY}\n`, { mode: 0o600 });
+    writeFileSync(configureFilePath(xdgFolders({}, p.home).configuration), `${VAULT_KEY_NAME}=${STAND_IN_KEY}\n`, { mode: 0o600 });
     const standIn = await startPluginStandIn(p.vault);
     standIns.push(standIn);
     const env = { HOME: p.home, PATH: `${p.bin}:/usr/bin:/bin`, [VAULT_KEY_NAME]: 'a-key-from-the-environment' };
@@ -91,7 +92,7 @@ describe('run wiring', { timeout: PROCESS_TEST_MS }, () => {
     userFile(p.home, 'secrets:\n  source: file\n');
     mkdirSync(join(p.home, '.ssh'), { recursive: true });
     writeFileSync(join(p.home, '.ssh', 'actor_key'), 'stand-in key text\n', { mode: 0o600 });
-    writeFileSync(configureFilePath(p.home), 'ACTOR_SSH_KEY=~/.ssh/actor_key\n', { mode: 0o600 });
+    writeFileSync(configureFilePath(xdgFolders({}, p.home).configuration), 'ACTOR_SSH_KEY=~/.ssh/actor_key\n', { mode: 0o600 });
     const wiring = await processWiring({ objects: standInObjects(), redactor: new SecretRedactor(), home: p.home, env: { HOME: p.home, PATH: `${p.bin}:/usr/bin:/bin` }, cwd: p.cwd });
     try {
       expect(await wiring.sshKey('ACTOR_SSH_KEY')).toBe('stand-in key text\n');

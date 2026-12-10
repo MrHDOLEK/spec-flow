@@ -1,4 +1,5 @@
 import type { Environment } from '#lib/child-environment';
+import { xdgFolders } from '#lib/xdg-folders';
 import type { PathPlaces } from '#engine/api';
 import { type ProfileChoice, type ProfileStep, stepPlacesOf } from '#processes/spec-flow/api';
 import { launchPlanner, type RunLaunchPolicy } from './launch-planner.ts';
@@ -43,7 +44,7 @@ export function runLaunchPolicy(input: PolicyInput, adapters: WiringAdapters): R
     home,
     claudeHome: codingAgent.claudeHomeOf(env, home),
     toolFolder: input.repository,
-    skillsFolder: codingAgent.skillsFolderOf(home),
+    skillsFolder: codingAgent.skillsFolderOf(xdgFolders(env, home).data),
     secretSource: configuration.secrets.source,
     commits: callTargetFacts.startCommitRules(configuration.commits),
     permissionMinutes: configuration.limits.permissionMinutes,

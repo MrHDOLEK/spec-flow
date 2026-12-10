@@ -1,7 +1,7 @@
 import type { EngineResult, ProcessEntryParts } from '#engine/api';
 import type { SecretRedactor } from '#lib/secret-redaction';
-import { runStatePlaces } from '#processes/spec-flow/api';
 import { homeOf } from './home-folder.ts';
+import { runStateOf } from './run-state.ts';
 import { installHangup } from './process-signals.ts';
 import { processEntry, type ProcessTable } from './process-table.ts';
 import { runTerminal } from './process-wiring.root.ts';
@@ -18,7 +18,7 @@ export async function runProcess(name: string, subject: string, place: ProcessRu
   const entry = await processEntry(name, { env: place.env, redactor: place.redactor }, table);
   const { DatabaseExecutionStores, preparedStateFolder } = await import('#adapters/execution-store-database');
   const { objects, redactor } = place;
-  const places = runStatePlaces(homeOf(place.env));
+  const places = runStateOf(place.env, homeOf(place.env));
   const human = await runTerminal(redactor);
   const stop = new AbortController();
   const uninstall = installHangup(async (signal) => stop.abort(signal));

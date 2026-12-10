@@ -1,5 +1,6 @@
 import type { Language } from '#engine/api';
 import type { DocumentsBackend, DocumentsBackendKind } from '#processes/spec-flow/api';
+import { runStateOf } from './run-state.ts';
 
 export const FOLDER_READ_TRIES = 2;
 export const FOLDER_RETRY_MS = 100;
@@ -47,7 +48,7 @@ export async function notesFrom(settings: NotesSettings, language: Language, pla
   const { folderBackend } = await import('#adapters/notes-folder');
   const { lockFolderOf } = await import('#adapters/note-write-lock');
   const folder = notesFolderOf(settings, places.home);
-  const index = new NotesIndex({ file: notesIndexFile(places.home), root: folder, language, stale: places.stale ?? staleToError });
+  const index = new NotesIndex({ file: notesIndexFile(runStateOf(places.env, places.home).folder), root: folder, language, stale: places.stale ?? staleToError });
   const lock = { folder: lockFolderOf(places.env, places.home), vault: vaultNameOf(places.env) };
   const backend = folderBackend({ root: folder, lock, changes: index, search: index });
   return { backend, settings, vaultName, folder, index };

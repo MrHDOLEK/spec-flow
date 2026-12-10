@@ -174,7 +174,7 @@ function colourCodes(shown: string): string[] {
 }
 
 function startedLog(place: Place): string {
-  const log = progressLogPath(place.home, 'ZZ-9');
+  const log = progressLogPath(join(place.home, '.local', 'state', 'spec-run'), 'ZZ-9');
   mkdirSync(dirname(log), { recursive: true });
   writeFileSync(log, `${progressLine({ at: AT, specId: 'ZZ-9', actor: 'analyst', step: 'work', what: 'started: session s-1' })}\n`);
   return log;
@@ -184,7 +184,7 @@ describe('cli on a terminal', () => {
   it('view: on a terminal, status, config, vault keep their own output, watch shows the inline view, and start prints its result after it', async () => {
     const place = scratchHome();
     const started = readyRepository(scratchHome());
-    const log = progressLogPath(place.home, 'ZZ-9');
+    const log = progressLogPath(join(place.home, '.local', 'state', 'spec-run'), 'ZZ-9');
     mkdirSync(dirname(log), { recursive: true });
     writeFileSync(log, `${progressLine({ at: AT, specId: 'ZZ-9', actor: 'analyst', step: 'work', what: 'started: session s-1' })}\n`);
     const ended = progressLine({ at: AT, specId: 'ZZ-9', actor: 'analyst', step: 'work', what: 'ended: cost $0.50' });
@@ -209,7 +209,7 @@ describe('cli on a terminal', () => {
 
   it('view roles on a terminal: watch names a slice by its developer number and a critique by the actor it criticises', async () => {
     const place = scratchHome();
-    const log = progressLogPath(place.home, 'ZZ-9');
+    const log = progressLogPath(join(place.home, '.local', 'state', 'spec-run'), 'ZZ-9');
     mkdirSync(dirname(log), { recursive: true });
     const critic = progressLine({ at: AT, specId: 'ZZ-9', actor: 'architect', step: 'critique', what: 'started: session s-2' });
     const slice = progressLine({ at: AT, specId: 'ZZ-9', actor: 'developer', slice: 'S2', step: 'work', what: 'started: session s-3' });

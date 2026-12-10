@@ -14,6 +14,7 @@ import { processObjects } from './process-objects.ts';
 import { runProcess } from './process-run.root.ts';
 import { processTable } from './process-table.ts';
 import { unisolatedSandbox } from '#adapters/model-agent/unisolated-sandbox.fixture.ts';
+import { xdgFolders } from '#lib/xdg-folders';
 
 type Note = { readonly key: string };
 
@@ -43,7 +44,7 @@ function runPlace(env: NodeJS.ProcessEnv, print: (line: string) => void = () => 
 }
 
 async function storedRows(home: string, query: string): Promise<readonly unknown[][]> {
-  const client = createClient({ url: runStatePlaces(home).storeUrl });
+  const client = createClient({ url: runStatePlaces(xdgFolders({}, home).state).storeUrl });
   try {
     const { rows } = await client.execute(query);
     return rows.map((row) => Object.values(row));

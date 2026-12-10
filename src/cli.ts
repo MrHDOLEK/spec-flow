@@ -252,7 +252,7 @@ async function installedMachine(options: { check: boolean }, print: (line: strin
   const { installMachine } = await import('./machine-setup/machine-setup.ts');
   const home = homeOf(process.env);
   const installed = await installMachine(processMachineContext(process.env, print, home), options);
-  const leftoversClear = await leftoverProcesses({ home, check: options.check, objects, print });
+  const leftoversClear = await leftoverProcesses({ home, env: process.env, check: options.check, objects, print });
   return installed && leftoversClear;
 }
 

@@ -3,6 +3,7 @@ export { NO_VAULT_KEY, flowOnBackend, processVaultCommands, specFlowPorts, vault
 export type { ConfiguredNotes } from './notes-backends.ts';
 export { notesFrom } from './notes-backends.ts';
 export { homeOf } from './home-folder.ts';
+export { runStateOf } from './run-state.ts';
 export { INSIDE_A_RUN, serveAgentTools, sessionProcessCommands, sessionVaultCommands, specFlowOperations } from './agent-tool-server.root.ts';
 export { fullExecutionView, lineExecutionView, noColorOf } from './execution-views.ts';
 export { ANSWERED_RUN_TEXTS, FOLLOWED_RUN_TEXTS } from './run-view-texts.ts';

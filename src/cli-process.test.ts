@@ -42,7 +42,7 @@ describe('cli process', () => {
     const place = scratchHome();
     const ran = spawnSync(process.execPath, [CLI, 'start', 'ZZ-9'], { cwd: place.repo, env: place.env, encoding: 'utf8', timeout: 60_000 });
     expect(ran.status).not.toBe(0);
-    const url = runStatePlaces(place.home).storeUrl;
+    const url = runStatePlaces(join(place.home, '.local', 'state')).storeUrl;
     const reader = hostMastra(url, { specRun: planWorkflow(physicalPlan(specFlow), SPEC_RUN_STEPS) }, { secretNames: FIXED_SECRET_NAMES, observabilityFile: observabilityFileBeside(url) });
     try {
       const store = await reader.getStorage()?.getStore('observability');

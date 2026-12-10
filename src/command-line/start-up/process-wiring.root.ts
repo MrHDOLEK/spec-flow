@@ -5,7 +5,7 @@ import { type FlowParts, processVaultCommands, vaultFlowParts } from './spec-flo
 import { installHangup } from './process-signals.ts';
 import { specFlowKeyedParts } from './keyed-parts.ts';
 import type { HostedMastra } from './spec-run-workflow.ts';
-import { HistorySliceWorktrees, runHangup, type RunStore, runStatePlaces } from '#processes/spec-flow/api';
+import { HistorySliceWorktrees, runHangup, type RunStore } from '#processes/spec-flow/api';
 import { specFlow } from '#processes/spec-flow/dsl';
 import { executionStoreOf, type HumanChannel, type MeterSink, type ProgressSink } from '#engine/api';
 import type { HangupDecided, HangupExit } from '#engine/runtime';
@@ -17,6 +17,7 @@ import { turnRunners } from './turn-runners.ts';
 import type { LocalOpenedRun, LocalWiring } from './local-run-wiring.ts';
 import { type WiringAdapters, wiringAdapters } from './wiring-adapters.ts';
 import { homeOf } from './home-folder.ts';
+import { runStateOf } from './run-state.ts';
 import { RunPrinters } from './run-printers.ts';
 import { deskParts } from './desk-launch.ts';
 import { type ViewTexts, viewTexts } from './execution-views.ts';
@@ -171,7 +172,7 @@ function wiredProcess(options: WiringOptions, adapters: WiringAdapters): Process
   const cwd = options.cwd ?? process.cwd();
   const { configuration } = settingsFiles.loadConfiguration({ home, cwd, env });
   const { objects } = options;
-  const places = runStatePlaces(home);
+  const places = runStateOf(env, home);
   const state = executionStoreDatabase.preparedStateFolder(places.folder);
   const stores = new executionStoreDatabase.DatabaseExecutionStores({ url: places.storeUrl, redactor, clock: objects.clock });
   const repository = repositoryPath(env);
@@ -189,7 +190,7 @@ function wiredProcess(options: WiringOptions, adapters: WiringAdapters): Process
   const accounts = agentAccounts.claudeAccounts(configuration.accounts, { home, defaultHome: policy.claudeHome });
   const mastraAgent = {
     stateFolder: state,
-    browserProfile: agentBrowser.browserProfilesRoot(home),
+    browserProfile: agentBrowser.browserProfilesRoot(state),
     dockerHost: configuration.docker.host,
     ...(configuration.secrets.checkModelInput ? { checkModelInput: true } : {}),
   };
@@ -217,7 +218,7 @@ function wiredProcess(options: WiringOptions, adapters: WiringAdapters): Process
     languages: configuration.language,
     permissions: configuration.permissions,
     progress: (specId) => {
-      const printer = printers.kept(specId, new progressLogFile.ProgressPrinter({ logPath: progressLogFile.progressLogPath(home, specId), print: (line) => print(line, specId), redactor }));
+      const printer = printers.kept(specId, new progressLogFile.ProgressPrinter({ logPath: progressLogFile.progressLogPath(state, specId), print: (line) => print(line, specId), redactor }));
       return viewShown ? unheld(printer) : printer;
     },
     rows,

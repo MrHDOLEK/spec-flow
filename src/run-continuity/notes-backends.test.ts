@@ -102,7 +102,7 @@ describe('notes backends', { timeout: PROCESS_TEST_MS }, () => {
     expect(await backend.run('create', { path: 'Boards/Pipeline.md', content: '## Backlog' })).toBe('Created: Boards/Pipeline.md');
     expect((await sessionVaultCommands(s.env, async () => '', undefined, s.repo)).kind).toBe('folder');
     expect(await backend.run('search', { query: 'Backlog', path: 'Boards' })).toBe('Boards/Pipeline.md');
-    expect(existsSync(notesIndexFile(s.home))).toBe(true);
+    expect(existsSync(notesIndexFile(join(s.home, '.local', 'state', 'spec-run')))).toBe(true);
   });
 
   it('folder vault: a notes.folder that ends in a slash serves every command', async () => {

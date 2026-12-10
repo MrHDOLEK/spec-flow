@@ -85,8 +85,8 @@ type IndexedRows = { readonly client: Client; readonly indexed: Map<string, stri
 
 type IndexChanges = { readonly client: Client; readonly statements: InStatement[]; readonly count: number };
 
-export function notesIndexFile(home: string): string {
-  return join(home, '.local', 'state', 'spec-run', NOTES_INDEX_FILE);
+export function notesIndexFile(stateFolder: string): string {
+  return join(stateFolder, NOTES_INDEX_FILE);
 }
 
 function visibleEntries(folder: string): string[] {

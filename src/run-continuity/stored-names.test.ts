@@ -64,6 +64,7 @@ import { DatabaseExecutionStores } from '#adapters/execution-store-database';
 import { claimExecution } from '#engine/api';
 import { SystemClock } from '#lib/clock';
 import { launchedRunners } from './launched-runners.fixture.ts';
+import { xdgFolders } from '#lib/xdg-folders';
 
 const { specRun } = await specRunWorkflows();
 
@@ -253,8 +254,8 @@ async function suspendedAndResumedRun(): Promise<FakeFlowRecord> {
 
 describe('stored names', () => {
   it('the database files: spec-run.db and observability.duckdb in the state folder, and <ID>.progress.log beside them', () => {
-    const places = runStatePlaces(STAND_IN_HOME);
-    const files = [places.store, places.storeUrl, places.observability, progressLogPath(STAND_IN_HOME, 'ZZ-1')];
+    const places = runStatePlaces(xdgFolders({}, STAND_IN_HOME).state);
+    const files = [places.store, places.storeUrl, places.observability, progressLogPath(places.folder, 'ZZ-1')];
 
     expect(files).toEqual([
       '/stand-in-home/.local/state/spec-run/spec-run.db',
@@ -600,7 +601,7 @@ describe('stored names', () => {
         'credentials.ghLogin',
       ],
     });
-    expect([userFile(STAND_IN_HOME), REPOSITORY_FILE_NAME]).toEqual(['/stand-in-home/.config/spec-run/config.yaml', '.spec-run.yaml']);
+    expect([userFile(xdgFolders({}, STAND_IN_HOME).configuration), REPOSITORY_FILE_NAME]).toEqual(['/stand-in-home/.config/spec-run/config.yaml', '.spec-run.yaml']);
     expect(variables.map(({ variable, path }) => `${variable} ${path.join('.')}`)).toEqual([
       'SPEC_RUN_STALL_MINUTES limits.stallMinutes',
       'SPEC_RUN_TASK_MINUTES limits.taskMinutes',

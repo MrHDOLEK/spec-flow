@@ -28,6 +28,7 @@ import { SystemClock } from '#lib/clock';
 import { SecretRedactor } from '#lib/secret-redaction';
 import { runStoreOf } from '#processes/spec-flow/dsl';
 import { runStatePlaces } from '#processes/spec-flow/values';
+import { xdgFolders } from '#lib/xdg-folders';
 
 const CLI = installPath('src', 'cli.ts');
 const TICKET = 'Tickets/ZZ-1-print-the-date';
@@ -70,7 +71,7 @@ async function opened(s: VaultScene, ...flags: string[]): Promise<void> {
 }
 
 async function served(s: VaultScene) {
-  return agentToolServer(await specFlowOperations({ objects: processObjects(), env: s.env, places: runStatePlaces(s.home), cwd: s.repo, commands: s.commands }));
+  return agentToolServer(await specFlowOperations({ objects: processObjects(), env: s.env, places: runStatePlaces(xdgFolders({}, s.home).state), cwd: s.repo, commands: s.commands }));
 }
 
 const clients = new WeakMap<object, Promise<Client>>();
@@ -151,7 +152,7 @@ describe('mcp', { timeout: PROCESS_TEST_MS }, () => {
     const standIn = await startPluginStandIn(s.vault);
     try {
       const commands = await sessionVaultCommands(stub.env, vaultKeyReader(secretSource({ kind: '1password', env: stub.env, referenceFile: keyFilePath() })), standIn.url);
-      const server = agentToolServer(await specFlowOperations({ objects: processObjects(), env: stub.env, places: runStatePlaces(stub.home), cwd: s.repo, commands }));
+      const server = agentToolServer(await specFlowOperations({ objects: processObjects(), env: stub.env, places: runStatePlaces(xdgFolders({}, stub.home).state), cwd: s.repo, commands }));
       expect(opCalls(stub)).toEqual([]);
       expect(await call(server, 'board_show', {})).toContain('## Backlog');
       expect(opCalls(stub)).toEqual(['read op://Homelab/obsidian-cli-rest-mcp/SPEC_VAULT_KEY']);
@@ -173,11 +174,11 @@ describe('mcp', { timeout: PROCESS_TEST_MS }, () => {
     await opened(s);
     mkdirSync(join(stub.home, '.config', 'spec-run'), { recursive: true });
     writeFileSync(join(stub.home, '.config', 'spec-run', 'config.yaml'), 'secrets:\n  source: file\n');
-    writeFileSync(configureFilePath(stub.home), `${VAULT_KEY_NAME}=${STAND_IN_KEY}\n`, { mode: 0o600 });
+    writeFileSync(configureFilePath(xdgFolders({}, stub.home).configuration), `${VAULT_KEY_NAME}=${STAND_IN_KEY}\n`, { mode: 0o600 });
     const standIn = await startPluginStandIn(s.vault);
     try {
       const commands = await sessionProcessCommands(stub.env, s.repo, standIn.url);
-      const server = agentToolServer(await specFlowOperations({ objects: processObjects(), env: stub.env, places: runStatePlaces(stub.home), cwd: s.repo, commands }));
+      const server = agentToolServer(await specFlowOperations({ objects: processObjects(), env: stub.env, places: runStatePlaces(xdgFolders({}, stub.home).state), cwd: s.repo, commands }));
       expect(await call(server, 'board_show', {})).toContain('## Backlog');
       expect(opCalls(stub)).toEqual([]);
     } finally {
@@ -191,7 +192,7 @@ describe('mcp', { timeout: PROCESS_TEST_MS }, () => {
     await opened(s);
     const server = await served(s);
     await s.cli(['new', '--no-start', 'ZZ-2', 'Another', 'spec']);
-    const places = runStatePlaces(s.home);
+    const places = runStatePlaces(xdgFolders({}, s.home).state);
     preparedStateFolder(places.folder);
     const stores = new DatabaseExecutionStores({ url: places.storeUrl, redactor: new SecretRedactor(), clock: new SystemClock() });
     await runStoreOf(stores).save({ ...freshSnapshot('ZZ-1', false), status: 'suspended', stop: 'clarify', actor: 'analyst' });

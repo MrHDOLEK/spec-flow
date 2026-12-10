@@ -1,7 +1,7 @@
 import { parsedArguments } from '#lib/command-help';
 import type { ExecutionViewFactory } from '#engine/api';
 import { paneTitle, type RunSnapshot, runTitle } from '#processes/spec-flow/api';
-import { FOLLOWED_RUN_TEXTS, fullExecutionView, homeOf, lineExecutionView, noColorOf, progressLogFile, VIEW_STAGE } from '../start-up/index.ts';
+import { FOLLOWED_RUN_TEXTS, fullExecutionView, homeOf, lineExecutionView, noColorOf, progressLogFile, runStateOf, VIEW_STAGE } from '../start-up/index.ts';
 import { SecretRedactor } from '#lib/secret-redaction';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
@@ -125,7 +125,7 @@ export async function watchProgress(
   const runCheck = checkRow(deps, id, untilEnd ? [followTitle, endWhenRunStops(deps, ended)] : [followTitle], runCheckMs, watching);
   try {
     await followProgress({
-      path: progressLogPath(homeOf(deps.env), id),
+      path: progressLogPath(runStateOf(deps.env, homeOf(deps.env)).folder, id),
       print: (line) => take(line, true),
       earlier: (line) => take(line, false),
       ...(actor === undefined ? {} : { keep: (line: string) => lineOrigin(line)?.agentKey === actor }),
@@ -147,9 +147,9 @@ export const command: CliCommand = {
     const listener = () => stop.abort();
     for (const signal of STOP_SIGNALS) process.once(signal, listener);
     const route = deps.route;
-    const home = homeOf(deps.env);
+    const stateFolder = runStateOf(deps.env, homeOf(deps.env)).folder;
     const view: WatchView = (specId) =>
-      process.stdout.isTTY ? fullExecutionView({ promptLine: false, redactor: new SecretRedactor(), ...FOLLOWED_RUN_TEXTS, noColor: noColorOf(deps.env), route: route && { route, home, specId } }) : lineExecutionView(deps.print);
+      process.stdout.isTTY ? fullExecutionView({ promptLine: false, redactor: new SecretRedactor(), ...FOLLOWED_RUN_TEXTS, noColor: noColorOf(deps.env), route: route && { route, stateFolder, specId } }) : lineExecutionView(deps.print);
     try {
       return await watchProgress(deps, args, stop.signal, WATCH_POLL_MS, view, RUN_CHECK_MS);
     } finally {

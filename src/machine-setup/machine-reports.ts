@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { compareCliVersion, installedCliPath, parseCliVersion, sdkExpectedCliVersion } from '#adapters/coding-agent';
 import { loadConfiguration } from '#adapters/settings-files';
 import { configureFilePath } from '#adapters/secret-store';
+import { xdgFolders } from '#lib/xdg-folders';
 import { type MachineContext, onPath, runTool, toolProject } from './machine-context.ts';
 import { done, type PartState, type SetupPart, wanting } from './setup-part.ts';
 
@@ -42,7 +43,7 @@ export function userConfiguration(context: MachineContext) {
 }
 
 function fileSecrets(context: MachineContext): PartState {
-  const file = configureFilePath(context.home);
+  const file = configureFilePath(xdgFolders(context.env, context.home).configuration);
   if (!existsSync(file)) return wanting(`file, ${file} missing: write NAME=value lines into it, then run chmod 600 on it`);
   if (statSync(file).mode & READABLE_BY_OTHERS) return wanting(`file, ${file} may be read by others: run chmod 600 on it`);
   return done(`file, ${file}`);

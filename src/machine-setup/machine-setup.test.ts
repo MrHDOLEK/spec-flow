@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { REFERENCES_FOLDER } from '#adapters/prompt-files';
 import { loadConfiguration } from '#adapters/settings-files';
 import { CODEX_SKILL_FOLDER, CODEX_COPY_MARKER } from './codex-skill.ts';
-import { sdkExpectedCliVersion, TOOL_APM_FOLDER } from '#adapters/coding-agent';
+import { sdkExpectedCliVersion } from '#adapters/coding-agent';
 import { type MachineContext, processMachineContext } from './machine-context.ts';
 import { installMachine } from './machine-setup.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
@@ -120,7 +120,7 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
   it("machine setup: apm installs the tool's manifest into the run's own folder", () => {
     const box = machine(['apm']);
     installMachine(box.context, { check: false });
-    const folder = join(box.home, TOOL_APM_FOLDER);
+    const folder = join(box.home, '.local', 'share', 'spec-run', 'apm');
     expect(calls(box.log)).toContain(`apm cwd=${REPOSITORY} install --root ${folder} --target claude`);
     expect(existsSync(join(folder, 'apm.lock.yaml'))).toBe(true);
     expect(lineOf(box.lines, 'apm')).toBe(`apm: installed in ${folder}`);
@@ -130,7 +130,7 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     const box = machine(['apm']);
     expect(installMachine(box.context, { check: true })).toBe(false);
     expect(calls(box.log)).toEqual([]);
-    expect(lineOf(box.lines, 'apm')).toBe(`apm: missing: ${join(box.home, TOOL_APM_FOLDER)}`);
+    expect(lineOf(box.lines, 'apm')).toBe(`apm: missing: ${join(box.home, '.local', 'share', 'spec-run', 'apm')}`);
   });
 
   it('machine setup: apm not on PATH is named, and the install goes on', () => {
