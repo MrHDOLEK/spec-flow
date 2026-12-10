@@ -33,6 +33,7 @@ const CHOOSER = 'Interrupt which actor?';
 const DESK_TURN_END = ' desk -: log: ended:';
 const STATUS_SIGN = 'API-price estimate so far';
 const CUT_ROW = /\.\.\.\s*$/;
+const STATUS_AND_HINT_JOIN = ' · ';
 const WARNING_TEXT = 'desk gate injected warning';
 const LOGGED = 'log: ';
 const LONG_LINE_KIB = 9;
@@ -66,11 +67,19 @@ def ready(entry):
     if 'text' in entry and ANSI.sub(b'', shown).count(entry['text'].encode()) < entry.get('count', 1):
         return False
     return time.monotonic() - since >= entry.get('delay', 0)
+def drained():
+    global shown
+    while select.select([fd], [], [], 0)[0]:
+        data = os.read(fd, 65536)
+        if not data:
+            return
+        shown += data
 def typed(text):
     data = text.encode()
     for start in range(0, len(data), 256):
         os.write(fd, data[start:start + 256])
         time.sleep(0.01)
+        drained()
 while True:
     if step < len(steps) and ready(steps[step]):
         entry = steps[step]
@@ -413,7 +422,7 @@ const CASES: Record<string, (accountHome: string | undefined, standInOnly: boole
       (_place, shown) => {
         const rows = shown.screen.split(/\r?\n|\r/);
         const words = LONG_AGENT_LINE.split(' ');
-        const near = rows.filter((row) => words.some((word) => word.length > 6 && row.includes(word)));
+        const near = rows.filter((row) => !row.includes(STATUS_AND_HINT_JOIN) && words.some((word) => word.length > 6 && row.includes(word)));
         return verdict({ 'every word shows': words.every((word) => shown.screen.includes(word)), 'no cut row near the line': near.every((row) => !CUT_ROW.test(row)) });
       },
       NARROW,
