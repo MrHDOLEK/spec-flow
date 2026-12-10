@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import type { LiveExecutions } from '#engine/api';
@@ -11,8 +11,13 @@ import { liveExecutions } from './live-executions.ts';
 import { type ClaimObjects, runClaims } from './run-claims.ts';
 
 type StorePlaces = ReturnType<typeof runStatePlaces>;
+type StoreFiles = ReadonlyMap<string, Buffer>;
+type StoreFileReader = (path: string) => Buffer | undefined;
 
-const SIDE_FILE_ENDINGS = ['-wal', '-shm', '-journal'];
+const COPIED_ENDINGS = ['', '-wal', '-journal'];
+const COPY_TRIES = 5;
+const STEADY_PAUSE_MS = 20;
+const MISSING_FILE = 'ENOENT';
 const FILE_URL_PREFIX = 'file:';
 
 export type LeftoverPlace = {
@@ -20,6 +25,7 @@ export type LeftoverPlace = {
   readonly check: boolean;
   readonly objects: ClaimObjects;
   readonly print: (line: string) => void;
+  readonly readStoreFile?: StoreFileReader;
 };
 
 function leftoverLine(child: RecordedChild): string {
@@ -34,8 +40,35 @@ function notStoppedLine(child: RecordedChild): string {
   return `leftover process not stopped: ${child.pid} (${child.command})`;
 }
 
-function hasSideFiles(store: string): boolean {
-  return SIDE_FILE_ENDINGS.some((ending) => existsSync(`${store}${ending}`));
+function fileBytes(path: string): Buffer | undefined {
+  try {
+    return readFileSync(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === MISSING_FILE) return undefined;
+    throw error;
+  }
+}
+
+function storeFiles(store: string, readFile: StoreFileReader): StoreFiles {
+  const files = new Map<string, Buffer>();
+  for (const ending of COPIED_ENDINGS) {
+    const bytes = readFile(`${store}${ending}`);
+    if (bytes !== undefined) files.set(ending, bytes);
+  }
+  return files;
+}
+
+function sameFiles(first: StoreFiles, second: StoreFiles): boolean {
+  return first.size === second.size && [...first].every(([ending, bytes]) => second.get(ending)?.equals(bytes) === true);
+}
+
+async function steadyStoreFiles(store: string, readFile: StoreFileReader, clock: ClaimObjects['clock']): Promise<StoreFiles> {
+  for (let attempt = 0; attempt < COPY_TRIES; attempt += 1) {
+    if (attempt > 0) await clock.after(STEADY_PAUSE_MS);
+    const first = storeFiles(store, readFile);
+    if (sameFiles(first, storeFiles(store, readFile))) return first;
+  }
+  throw new Error(`the store changed during each of ${COPY_TRIES} reads: ${store}`);
 }
 
 async function liveKeysIn(storeUrl: string, places: StorePlaces, objects: ClaimObjects): Promise<readonly string[]> {
@@ -48,23 +81,22 @@ async function liveKeysIn(storeUrl: string, places: StorePlaces, objects: ClaimO
   }
 }
 
-async function liveKeysInCopy(places: StorePlaces, objects: ClaimObjects): Promise<readonly string[]> {
+async function liveKeysInCopy(places: StorePlaces, objects: ClaimObjects, readFile: StoreFileReader): Promise<readonly string[]> {
   const copyFolder = mkdtempSync(join(tmpdir(), 'spec-run-store-copy-'));
   try {
     const copy = join(copyFolder, basename(places.store));
-    copyFileSync(places.store, copy);
+    for (const [ending, bytes] of await steadyStoreFiles(places.store, readFile, objects.clock)) writeFileSync(`${copy}${ending}`, bytes);
     return await liveKeysIn(`${FILE_URL_PREFIX}${copy}`, places, objects);
   } finally {
     rmSync(copyFolder, { recursive: true, force: true });
   }
 }
 
-function storedLiveKeys(places: StorePlaces, objects: ClaimObjects): LiveExecutions {
+function storedLiveKeys(places: StorePlaces, objects: ClaimObjects, readFile: StoreFileReader): LiveExecutions {
   return {
     keys: async () => {
       if (!existsSync(places.store)) return [];
-      if (hasSideFiles(places.store)) return liveKeysIn(places.storeUrl, places, objects);
-      return liveKeysInCopy(places, objects);
+      return liveKeysInCopy(places, objects, readFile);
     },
   };
 }
@@ -75,7 +107,7 @@ export async function leftoverProcesses(place: LeftoverPlace): Promise<boolean> 
   const children = new RecordedSshAgents({ stateFolder: places.folder });
   let found: RecordedChild[];
   try {
-    found = await leftoverChildren(children, storedLiveKeys(places, place.objects));
+    found = await leftoverChildren(children, storedLiveKeys(places, place.objects, place.readStoreFile ?? fileBytes));
   } catch (error) {
     place.print(`leftover check skipped: ${errorText(error)}`);
     return true;

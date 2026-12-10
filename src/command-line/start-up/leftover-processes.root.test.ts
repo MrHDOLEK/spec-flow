@@ -1,7 +1,9 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { createClient } from '@libsql/client';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { ActorSshAgents } from '#adapters/key-agent';
@@ -19,8 +21,35 @@ import { processObjects } from './process-objects.ts';
 const KEY = '-----BEGIN OPENSSH PRIVATE KEY-----\ndummy-key-leftover-7d3c\n-----END OPENSSH PRIVATE KEY-----\n';
 const SPEC = 'ZZ-9';
 
+const STORE_FILE_ENDINGS = ['', '-wal', '-shm'];
+const COLLECT_ROUNDS = 3;
+const WRITER_OPEN = 'transaction open';
+const KILLED_WRITER = `
+const { createClient } = require('@libsql/client');
+(async () => {
+  const client = createClient({ url: process.argv[1] });
+  const transaction = await client.transaction('write');
+  await transaction.execute('PRAGMA cache_size = 1');
+  await transaction.execute('DELETE FROM spec_run_snapshots');
+  await transaction.execute('CREATE TABLE filler (bytes BLOB)');
+  await transaction.execute('WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 64) INSERT INTO filler SELECT randomblob(4000) FROM n');
+  process.stdout.write('${WRITER_OPEN}\\n');
+  setInterval(() => undefined, 60000);
+})();
+`;
+
 type Report = { readonly clear: boolean; readonly lines: readonly string[] };
 type LeftAgent = { readonly pid: number; readonly socket: string };
+
+setFlagsFromString('--expose-gc');
+const collectGarbage = runInNewContext('gc') as () => void;
+
+async function closeDroppedConnections(): Promise<void> {
+  for (let round = 0; round < COLLECT_ROUNDS; round += 1) {
+    collectGarbage();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
 
 function alive(pid: number): boolean {
   try {
@@ -87,10 +116,18 @@ function filePrints(folder: string): string[] {
   return fileNames(folder).map((path) => `${path} ${checksum(path)}`);
 }
 
-async function report(home: string, check: boolean): Promise<Report> {
+async function report(home: string, check: boolean, readStoreFile?: (path: string) => Buffer | undefined): Promise<Report> {
   const lines: string[] = [];
-  const clear = await leftoverProcesses({ home, check, objects: processObjects(), print: (line) => lines.push(line) });
+  const clear = await leftoverProcesses({ home, check, objects: processObjects(), print: (line) => lines.push(line), readStoreFile });
   return { clear, lines };
+}
+
+async function killedWriter(storeUrl: string): Promise<void> {
+  const writer = spawn(process.execPath, ['-e', KILLED_WRITER, storeUrl], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const exited = new Promise((resolve) => writer.once('exit', resolve));
+  await Promise.race([new Promise((resolve) => writer.stdout.once('data', resolve)), exited]);
+  writer.kill('SIGKILL');
+  await exited;
 }
 
 describe('leftover report', { timeout: PROCESS_TEST_MS }, () => {
@@ -182,21 +219,64 @@ describe('leftover report', { timeout: PROCESS_TEST_MS }, () => {
     const home = homeIn(stand);
     const owner = await deadPid();
     await leftAgents(stand, home, owner, ['developer']);
-    const holder = createClient({ url: runStatePlaces(home).storeUrl });
+    const writerHome = join(stand.root, 'writer-home');
+    const writer = runStatePlaces(writerHome);
+    mkdirSync(writer.folder, { recursive: true });
+    const holder = createClient({ url: writer.storeUrl });
     onTestFinished(() => holder.close());
     await holder.execute('PRAGMA journal_mode=WAL');
-    await saveLiveRow(home, owner);
-    const store = runStatePlaces(home).store;
-    const before = { files: fileNames(home), store: checksum(store) };
+    await holder.execute('SELECT count(*) FROM sqlite_master');
+    await saveLiveRow(writerHome, owner);
+    for (const ending of STORE_FILE_ENDINGS) copyFileSync(`${writer.store}${ending}`, `${runStatePlaces(home).store}${ending}`);
+    const before = filePrints(home);
 
     const checked = await report(home, true);
+    await closeDroppedConnections();
 
-    expect({ ...checked, sideFiles: before.files.filter((path) => /spec-run\.db-(wal|shm)$/.test(path)).length, files: fileNames(home), store: checksum(store) }).toEqual({
+    expect({ ...checked, sideFiles: before.filter((print) => /spec-run\.db-(wal|shm) /.test(print)).length, files: filePrints(home) }).toEqual({
       clear: true,
       lines: [],
       sideFiles: 2,
-      ...before,
+      files: before,
     });
+  });
+
+  it('leftover report: a store with a hot journal reads as before its open transaction', async () => {
+    const stand = sshAgentStandIn();
+    const home = homeIn(stand);
+    const owner = await deadPid();
+    await leftAgents(stand, home, owner, ['developer']);
+    await saveLiveRow(home, owner);
+    await killedWriter(runStatePlaces(home).storeUrl);
+    const before = filePrints(home);
+
+    const checked = await report(home, true);
+    await closeDroppedConnections();
+
+    expect({ ...checked, journals: before.filter((print) => /spec-run\.db-journal /.test(print)).length, files: filePrints(home) }).toEqual({
+      clear: true,
+      lines: [],
+      journals: 1,
+      files: before,
+    });
+  });
+
+  it('leftover report: a store that changes during each read prints leftover check skipped', async () => {
+    const stand = sshAgentStandIn();
+    const home = homeIn(stand);
+    const owner = await deadPid();
+    await leftAgents(stand, home, owner, ['developer']);
+    await saveLiveRow(home, owner);
+    const store = runStatePlaces(home).store;
+    let reads = 0;
+    const changingStore = (path: string): Buffer | undefined => {
+      reads += 1;
+      return path === store ? Buffer.concat([readFileSync(path), Buffer.from([reads])]) : undefined;
+    };
+
+    const installed = await report(home, false, changingStore);
+
+    expect({ clear: installed.clear, lines: installed.lines.map((line) => line.startsWith('leftover check skipped: ')) }).toEqual({ clear: true, lines: [true] });
   });
 
   it('leftover report: a store that does not load prints leftover check skipped', async () => {
