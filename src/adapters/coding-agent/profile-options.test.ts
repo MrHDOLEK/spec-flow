@@ -199,6 +199,8 @@ describe('profile', () => {
     expect(claudeSecretFiles('/Users/someone/.claude-mastra', HOME)).toEqual([
       '/Users/someone/.claude-mastra/settings.json',
       '/Users/someone/.claude-mastra/settings.local.json',
+      '/Users/someone/.claude-mastra/.credentials.json',
+      '/Users/someone/.claude-mastra/.claude.json',
       `${HOME}/.claude.json`,
     ]);
   });

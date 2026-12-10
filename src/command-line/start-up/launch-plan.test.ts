@@ -90,6 +90,14 @@ describe('profile: launch plan', () => {
     }
   });
 
+  it("profile: launch plan: the account home's .credentials.json and .claude.json are secret to Read", () => {
+    const { home, plan } = plannedClose();
+
+    const verdicts = ['.credentials.json', '.claude.json'].map((name) => `${name} ${decideCall('Read', { file_path: join(home, name) }, plan.callPolicy).kind}`);
+
+    expect(verdicts).toEqual(['.credentials.json refuse', '.claude.json refuse']);
+  });
+
   it('profile: launch plan: the global git hooks folder is a policy path, written nowhere in the sandbox', () => {
     const hooks = (place: ReturnType<typeof policyPlace>) => join(place.tmp, 'global-hooks');
     let folder = '';

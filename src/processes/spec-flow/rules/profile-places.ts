@@ -1,7 +1,7 @@
 import { join, relative } from 'node:path';
 import { PATH_TOOLS, parseRule } from './permission-rules.ts';
 import { type AgentProfile, type AgentSandbox, type PathPlaces, PATH_TOKENS } from '#engine/values';
-import { CLAUDE_SETTINGS_FILES, CLAUDE_STATE_FILE, GIT_LINK, GIT_PARTS_THAT_RUN_CODE, HOME_CONFIGURATION_ROOT, NESTED_GIT_FOLDERS, POLICY_FILES_IN_A_REPOSITORY } from '../values/index.ts';
+import { CLAUDE_HOME_SECRET_FILES, CLAUDE_SETTINGS_FILES, CLAUDE_STATE_FILE, GIT_LINK, GIT_PARTS_THAT_RUN_CODE, HOME_CONFIGURATION_ROOT, NESTED_GIT_FOLDERS, POLICY_FILES_IN_A_REPOSITORY } from '../values/index.ts';
 
 export function placed(path: string, places: PathPlaces, home: string): string {
   let text = path;
@@ -68,5 +68,5 @@ export function movedConfigurationPaths(paths: readonly string[], home: string, 
 }
 
 export function claudeSecretFiles(claudeHome: string, home: string): string[] {
-  return [...CLAUDE_SETTINGS_FILES.map((name) => join(claudeHome, name)), join(home, CLAUDE_STATE_FILE)];
+  return [...[...CLAUDE_SETTINGS_FILES, ...CLAUDE_HOME_SECRET_FILES].map((name) => join(claudeHome, name)), join(home, CLAUDE_STATE_FILE)];
 }

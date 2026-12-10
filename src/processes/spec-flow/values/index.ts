@@ -342,6 +342,7 @@ export { reachedLimitOf, reportedEnd, stoppedTurnEnd } from './actor-turn-ends.t
 export type { ClaudeHomeFacts, ConfiguredServer, LaunchFacts, PlanPolicy, ProfilePolicy, ProfileStep, SecretSourceKind, SettingsFileFacts } from './launch-policy.ts';
 export {
   CLAUDE_HOME_READS,
+  CLAUDE_HOME_SECRET_FILES,
   CLAUDE_SETTINGS_FILES,
   CLAUDE_STATE_FILE,
   FETCH_DOMAIN,
