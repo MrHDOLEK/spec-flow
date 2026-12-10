@@ -171,6 +171,7 @@ function wiredProcess(options: WiringOptions, adapters: WiringAdapters): Process
   const parts = options.parts ?? flowPartsOf(env, stale ? { stale, redactor } : { redactor }, adapters);
   const cwd = options.cwd ?? process.cwd();
   const { configuration } = settingsFiles.loadConfiguration({ home, cwd, env });
+  const machine = settingsFiles.machinePlacesOf(configuration, home);
   const { objects } = options;
   const places = runStateOf(env, home);
   const state = executionStoreDatabase.preparedStateFolder(places.folder);
@@ -186,7 +187,7 @@ function wiredProcess(options: WiringOptions, adapters: WiringAdapters): Process
   const policy = runLaunchPolicy({ configuration, env, home, repository }, adapters);
   const files = new specFiles.DiskRepositoryFiles();
   const printers = options.printers ?? new RunPrinters();
-  const claudePath = settingsFiles.machinePlacesOf(configuration, home).claudeProgram;
+  const claudePath = machine.claudeProgram;
   const accounts = agentAccounts.claudeAccounts(configuration.accounts, { home, defaultHome: policy.claudeHome });
   const mastraAgent = {
     stateFolder: state,

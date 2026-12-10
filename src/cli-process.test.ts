@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -52,5 +52,21 @@ describe('cli process', () => {
     } finally {
       await reader.shutdown();
     }
+  }, 60_000);
+});
+
+describe('machine places: a missing place refuses before any turn', () => {
+  const MISSING = 'spec-run: the configuration lacks machine.claudeHome, machine.claudeProgram, machine.obsidianSettings, machine.managedSettings, machine.secretFolders, machine.programFolders: run spec-run install';
+
+  it.each([['start', 'ZZ-9'], ['resume', 'ZZ-9'], ['access', 'developer'], ['serve']])('%s refuses in one line that names spec-run install, and opens no run store', (...args) => {
+    const place = scratchHome();
+    const notes = join(place.home, '..', 'notes');
+    writeFileSync(join(place.home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${notes}\n`);
+    const { SPEC_RUN_CLAUDE_PATH: _left, ...env } = place.env;
+
+    const ran = spawnSync(process.execPath, [CLI, ...args], { cwd: place.repo, env, encoding: 'utf8', timeout: 60_000 });
+
+    expect({ status: ran.status, lines: ran.stderr.split('\n').filter(Boolean) }).toEqual({ status: 1, lines: [MISSING] });
+    expect(existsSync(join(place.home, '.local', 'state', 'spec-run', 'spec-run.db'))).toBe(false);
   }, 60_000);
 });
