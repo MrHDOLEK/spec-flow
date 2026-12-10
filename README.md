@@ -192,7 +192,9 @@ spec-run account list
 In each repository that uses the flow, run `spec-run board init`. It makes the board in the vault. It also writes
 the project hook `docs/specs/README.md`. On a terminal, it then asks the owner the lines of the hook. When the board
 or the hook is missing, `spec-run new`, `start` and `resume` run the same steps first. They print one line for each
-part they make. [INSTALL.md](skill/INSTALL.md), step 5, says what the hook holds. `spec-run start` refuses while a line
+part they make. They never write over a board that exists. If the vault answers with neither a board nor a missing
+file, they refuse in one line and write nothing. `start --server` makes the missing board and hook before it reaches the server, and asks no lines of the hook.
+[INSTALL.md](skill/INSTALL.md), step 5, says what the hook holds. `spec-run start` refuses while a line
 `<ask the owner: …>` stays in the hook.
 
 If you change this repository itself, switch on its commit guard once in each clone. The machine's git hook

@@ -3,7 +3,7 @@ import type { RunRequest } from '#processes/spec-flow/api';
 import { ARCHIVE_FACT, archivePlaceRefusal, hookRunRefusal, isSpecId, SPEC_KIT } from '#processes/spec-flow/api';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
-import { boardAndHookReady } from './board-and-hook-ready.ts';
+import { boardAndHookReady, boardReady } from './board-and-hook-ready.ts';
 import { resultLines } from '../views/index.ts';
 import { specFlow } from '#processes/spec-flow/dsl';
 
@@ -98,6 +98,10 @@ const spec: CliCommandSpec = {
   ],
 };
 
+async function servedBoardReady(specId: string, deps: CliDeps): Promise<string | undefined> {
+  return (await deps.flow.specKnown(specId)) ? boardReady(deps, specId) : undefined;
+}
+
 async function start(args: string[], deps: CliDeps): Promise<number> {
   const parsed = parsedArguments(spec, args);
   const specId = oneId(parsed.positionals, 'start');
@@ -105,6 +109,11 @@ async function start(args: string[], deps: CliDeps): Promise<number> {
   const server = parsed.text('server');
   if (server === undefined) return runSpecCommand({ specId, kind: 'start', ...choice, acceptLines: false }, deps);
   formedId(specId, 'start');
+  const refused = await servedBoardReady(specId, deps);
+  if (refused !== undefined) {
+    deps.warn(hookRunRefusal(specId, 'start', refused));
+    return EXIT.failed;
+  }
   const { attachTo } = await import('./attach.ts');
   return attachTo({ specId, url: server, start: { subject: specId, kind: 'start', ...choice } }, deps);
 }

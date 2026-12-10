@@ -115,7 +115,7 @@ function servedStartDeps(): CliDeps {
   return {
     store: unused,
     claims: unused,
-    flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused, projectHook: async () => undefined, boardInitMissing: async () => ({ lines: [], refusal: undefined }) },
+    flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: async (specId) => specId === 'ZZ-1', projectHook: async () => undefined, boardInitMissing: async () => ({ lines: [], refusal: undefined }) },
     runSpec: unused,
     runProcess: unused,
     ownerTerminal: async () => {
@@ -174,6 +174,28 @@ describe('start and resume', () => {
     const code = await piped(() => start.run(['ZZ-1', '--server', server.url, '--autonomy', AUTONOMY.untilArchitect], servedStartDeps()));
 
     expect({ code, bodies: server.bodies }).toEqual({ code: EXIT.done, bodies: [{ inputData: { specId: 'ZZ-1', kind: 'start', autonomy: AUTONOMY.untilArchitect } }] });
+  });
+
+  it('cli: start --server makes the missing board on the client before it reaches the server, and prints each part it makes', async () => {
+    const server = await startRecordingServer();
+    const served = servedStartDeps();
+    const out: string[] = [];
+    const deps: CliDeps = { ...served, print: (line) => out.push(line), flow: { ...served.flow, boardInitMissing: async () => ({ lines: ['board scaffolded in vault Manager'], refusal: undefined }) } };
+
+    const code = await piped(() => start.run(['ZZ-1', '--server', server.url], deps));
+
+    expect({ code, first: out[0], bodies: server.bodies.length }).toEqual({ code: EXIT.done, first: 'board scaffolded in vault Manager', bodies: 1 });
+  });
+
+  it('cli: start --server refuses in one line when the board step refuses, and sends nothing to the server', async () => {
+    const server = await startRecordingServer();
+    const served = servedStartDeps();
+    const err: string[] = [];
+    const deps: CliDeps = { ...served, warn: (line) => err.push(line), flow: { ...served.flow, boardInitMissing: async () => ({ lines: [], refusal: 'vault Manager gave no answer for Boards/Pipeline.md' }) } };
+
+    const code = await piped(() => start.run(['ZZ-1', '--server', server.url], deps));
+
+    expect({ code, err, bodies: server.bodies }).toEqual({ code: EXIT.failed, err: ['ZZ-1: not started: vault Manager gave no answer for Boards/Pipeline.md'], bodies: [] });
   });
 });
 
