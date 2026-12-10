@@ -36,10 +36,10 @@ describe('progress', () => {
   });
 
 
-  it('progress: one line per event in the terminal and in the progress log under HOME', () => {
-    const home = scratchHome();
-    const path = progressLogPath(home, 'ZZ-4');
-    expect(path).toBe(join(home, '.local', 'state', 'spec-run', 'ZZ-4.progress.log'));
+  it('progress: one line per event in the terminal and in the progress log of the state folder', () => {
+    const folder = join(scratchHome(), '.local', 'state', 'spec-run');
+    const path = progressLogPath(folder, 'ZZ-4');
+    expect(path).toBe(join(folder, 'ZZ-4.progress.log'));
     const printed: string[] = [];
     const printer = new ProgressPrinter({ logPath: path, print: (line) => printed.push(line), redactor: new SecretRedactor() });
     printer.event(event('started: session s-1'));
@@ -88,7 +88,7 @@ describe('progress', () => {
     const home = scratchHome();
     writeFileSync(join(home, '.local'), 'a file where a folder belongs');
     const printed: string[] = [];
-    const printer = new ProgressPrinter({ logPath: progressLogPath(home, 'ZZ-4'), print: (line) => printed.push(line), redactor: new SecretRedactor() });
+    const printer = new ProgressPrinter({ logPath: progressLogPath(join(home, '.local', 'state', 'spec-run'), 'ZZ-4'), print: (line) => printed.push(line), redactor: new SecretRedactor() });
     printer.event(event('one'));
     printer.event(event('two'));
     expect(printed.filter((line) => line.startsWith('progress log not written'))).toHaveLength(1);

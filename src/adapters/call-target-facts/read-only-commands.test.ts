@@ -104,3 +104,27 @@ describe('callback: read-only list', () => {
     expect(decideCall('Bash', { command: '/usr/bin/git add x' }, policy).kind).toBe('pass');
   });
 });
+
+describe('read-only commands: a configured program folder counts as a system folder', () => {
+  const programs = '/home/linuxbrew/.linuxbrew/bin';
+
+  it('reads a command in a configured program folder as its twin in a fixed system folder', () => {
+    const verdicts = {
+      configured: bashReadOnly(`${programs}/rg TODO src`, [programs]),
+      unconfigured: bashReadOnly(`${programs}/rg TODO src`),
+      homebrew: bashReadOnly('/opt/homebrew/bin/rg TODO src'),
+      twin: bashReadOnly('/usr/bin/grep TODO src'),
+    };
+
+    expect(verdicts).toEqual({ configured: true, unconfigured: false, homebrew: false, twin: true });
+  });
+
+  it('passes the call in a launch whose policy names the folder, and asks without it', () => {
+    const place = policyPlace();
+    const command = { command: `${programs}/rg TODO src` };
+
+    const verdicts = [decideCall('Bash', command, callPolicy(place, { programFolders: [programs] })), decideCall('Bash', command, callPolicy(place))];
+
+    expect(verdicts.map((verdict) => verdict.kind)).toEqual(['pass', 'ask']);
+  });
+});

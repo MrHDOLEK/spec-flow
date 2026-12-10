@@ -52,13 +52,13 @@ function hostOf(input: Record<string, unknown>): string | undefined {
 
 export type CandidateUse = 'deny' | 'allow';
 
-export function segmentCandidates(segment: Segment, use: CandidateUse = 'deny'): string[] {
+export function segmentCandidates(segment: Segment, use: CandidateUse = 'deny', programFolders: readonly string[] = []): string[] {
   const command = commandWords(segment);
   const raw = segment.words.map((word) => word.text);
   if (use === 'allow' && command !== undefined && programChangingAssignments(segment, command)) return [raw.join(' ')];
   const stripped = command?.words ?? raw;
   const first = stripped[0] ?? '';
-  const name = use === 'deny' ? basename(first) : systemName(first);
+  const name = use === 'deny' ? basename(first) : systemName(first, programFolders);
   const named = stripped.length > 0 && name !== undefined ? [name, ...stripped.slice(1)] : stripped;
   return [...new Set([raw.join(' '), stripped.join(' '), named.join(' ')])].filter((text) => text !== '');
 }
@@ -121,13 +121,14 @@ function writingRedirects(segment: Segment): string[] {
     .map((redirect) => `${redirect.op} ${redirect.target?.text ?? ''}`.trim());
 }
 
-function segmentAllowed(segment: Segment, rules: readonly string[]): boolean {
-  if (listReadOnly({ segments: [segment] })) return true;
+function segmentAllowed(segment: Segment, rules: readonly string[], programFolders: readonly string[]): boolean {
+  if (listReadOnly({ segments: [segment] }, programFolders)) return true;
   const inner = commandWords(segment)?.inner ?? segment.words.flatMap((word) => word.substitutions);
   const redirects = writingRedirects(segment);
   const writes = redirects.length > 0;
-  const candidates = writes ? segmentCandidates(segment, 'allow').map((text) => [text, ...redirects].join(' ')) : segmentCandidates(segment, 'allow');
-  const innerAllowed = inner.every((list) => list.segments.every((part) => segmentAllowed(part, rules)));
+  const allowCandidates = segmentCandidates(segment, 'allow', programFolders);
+  const candidates = writes ? allowCandidates.map((text) => [text, ...redirects].join(' ')) : allowCandidates;
+  const innerAllowed = inner.every((list) => list.segments.every((part) => segmentAllowed(part, rules, programFolders)));
   if (!writes && commandWords(segment)?.words.length === 0) return innerAllowed;
   const ruled = rules.some((rule) => {
     const parsed = parseRule(rule);
@@ -139,9 +140,9 @@ function segmentAllowed(segment: Segment, rules: readonly string[]): boolean {
   return ruled && innerAllowed;
 }
 
-export function bashAllowed(command: string, rules: readonly string[]): boolean {
+export function bashAllowed(command: string, rules: readonly string[], programFolders: readonly string[] = []): boolean {
   const list = readShell(command);
   if (list === undefined || list.segments.length === 0) return false;
   if (rules.some((rule) => parseRule(rule).tool === 'Bash' && parseRule(rule).content === undefined)) return true;
-  return list.segments.every((segment) => segmentAllowed(segment, rules));
+  return list.segments.every((segment) => segmentAllowed(segment, rules, programFolders));
 }

@@ -6,17 +6,19 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { claudeHome } from '#adapters/coding-agent/claude-home.fixture.ts';
+import { standInMachineText } from '#adapters/settings-files/machine-places.fixture.ts';
 import { scriptedClaude } from '#adapters/coding-agent/scripted-claude.fixture.ts';
 import { DatabaseExecutionStores } from '#adapters/execution-store-database';
 import { SERVE_TOKEN_NAME } from '#adapters/run-server-client';
 import { configureFilePath } from '#adapters/secret-store';
-import { ACTOR_NAMES, actorProfile, loadConfiguration } from '#adapters/settings-files';
+import { ACTOR_NAMES, actorProfile, loadConfiguration, userFile } from '#adapters/settings-files';
 import { SystemClock } from '#lib/clock';
 import { COMMIT_IDENTITY } from '#lib/git-commands/commit-identity.fixture.ts';
 import { installPath } from '#lib/install-root';
 import { SecretRedactor } from '#lib/secret-redaction';
 import { runStoreOf } from '#processes/spec-flow/dsl';
 import { runStatePlaces } from '#processes/spec-flow/values';
+import { xdgFolders } from '#lib/xdg-folders';
 
 const CLI = installPath('src', 'cli.ts');
 const GATE_FOLDER = 'spec-run-names-gate';
@@ -88,14 +90,14 @@ function git(repo: string, args: string[]): void {
   if (answer.status !== 0) throw new Error(`run-names-gate: git ${args.join(' ')}: ${answer.stderr}`);
 }
 
-function configurationText(notes: string, servePort: number | undefined): string {
+function configurationText(home: string, notes: string, servePort: number | undefined): string {
   const serve = servePort === undefined ? [] : ['serve:', `  host: ${SERVE_HOST}`, `  port: ${servePort}`];
-  return ['notes:', '  backend: folder', `  folder: ${notes}`, 'secrets:', '  source: file', '  checkModelInput: false', 'limits:', '  permissionMinutes: 1', 'desk:', '  on: false', ...serve, ''].join('\n');
+  return ['notes:', '  backend: folder', `  folder: ${notes}`, 'secrets:', '  source: file', '  checkModelInput: false', 'limits:', '  permissionMinutes: 1', 'desk:', '  on: false', ...serve, ''].join('\n') + standInMachineText(home);
 }
 
 function madePlace(place: GatePlace, servePort: number | undefined): void {
-  for (const folder of [join(place.home, '.config', 'spec-run'), join(place.repo, 'docs', 'specs'), place.notes]) mkdirSync(folder, { recursive: true });
-  writeFileSync(join(place.home, '.config', 'spec-run', 'config.yaml'), configurationText(place.notes, servePort));
+  for (const folder of [dirname(userFile(xdgFolders({}, place.home).configuration)), join(place.repo, 'docs', 'specs'), place.notes]) mkdirSync(folder, { recursive: true });
+  writeFileSync(userFile(xdgFolders({}, place.home).configuration), configurationText(place.home, place.notes, servePort));
   writeFileSync(join(place.repo, 'docs', 'specs', 'README.md'), HOOK);
   git(place.repo, ['init', '-q', '-b', 'main']);
   git(place.repo, ['add', 'docs/specs/README.md']);
@@ -186,7 +188,7 @@ function resumed(specId: string, holdSeconds: number): number {
 
 async function shownRow(specId: string): Promise<number> {
   const place = existingPlace(specId);
-  const stores = new DatabaseExecutionStores({ url: runStatePlaces(place.home).storeUrl, redactor: new SecretRedactor(), clock: new SystemClock() });
+  const stores = new DatabaseExecutionStores({ url: runStatePlaces(xdgFolders({}, place.home).state).storeUrl, redactor: new SecretRedactor(), clock: new SystemClock() });
   const row = await runStoreOf(stores)
     .latest(specId)
     .finally(() => stores.close());
@@ -222,7 +224,7 @@ function attachLine(place: GatePlace, env: NodeJS.ProcessEnv, url: string): stri
 async function served(holdSeconds: number): Promise<number> {
   const port = await freePort();
   const { place, env } = openedPlace(holdSeconds, port);
-  writeFileSync(configureFilePath(place.home), `${SERVE_TOKEN_NAME}=${randomBytes(TOKEN_BYTES).toString('hex')}\n`, { mode: PRIVATE_FILE });
+  writeFileSync(configureFilePath(xdgFolders({}, place.home).configuration), `${SERVE_TOKEN_NAME}=${randomBytes(TOKEN_BYTES).toString('hex')}\n`, { mode: PRIVATE_FILE });
   process.stderr.write(`run-names-gate: in a second pane, run this attach line:\n${attachLine(place, env, `http://${SERVE_HOST}:${port}`)}\n`);
   return shownRun(place, env, ['serve']);
 }

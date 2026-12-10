@@ -68,8 +68,8 @@ export const SPEC_RUN_TABLE = 'spec_run_snapshots';
 
 const SPEC_RUN_STATE: StateNames = { folder: 'spec-run', store: 'spec-run.db' };
 
-export function runStatePlaces(home: string): StatePlaces {
-  return statePlaces(home, SPEC_RUN_STATE);
+export function runStatePlaces(stateRoot: string): StatePlaces {
+  return statePlaces(stateRoot, SPEC_RUN_STATE);
 }
 
 export function runIdOf(specId: string, at: number, pid: number): string {

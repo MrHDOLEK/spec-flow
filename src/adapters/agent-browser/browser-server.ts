@@ -13,7 +13,7 @@ import { BROWSER_TOOL_PREFIX, BROWSER_URL_REFUSALS } from '#processes/spec-flow/
 import { guardBrowserContext } from './route-guard.ts';
 
 export const EVALUATE_TOOL = 'browser_evaluate';
-const PROFILES_FOLDER = ['.local', 'state', 'spec-run', 'browser-profiles'];
+const PROFILES_FOLDER = 'browser-profiles';
 const PRIVATE_FOLDER = 0o700;
 const SERVER_VERSION = '1.0.0';
 
@@ -27,12 +27,12 @@ type PageResponse = Awaited<ReturnType<Parameters<Parameters<PageContext['route'
 
 type LoadedBrowser = { tools: Map<string, BrowserTool>; guarded(): Promise<void>; close(): Promise<void> };
 
-export function browserProfilesRoot(home: string): string {
-  return join(home, ...PROFILES_FOLDER);
+export function browserProfilesRoot(stateFolder: string): string {
+  return join(stateFolder, PROFILES_FOLDER);
 }
 
-export function browserProfileFolder(home: string, specId: string): string {
-  return join(browserProfilesRoot(home), `${specId}-${process.pid}-${randomUUID().slice(0, 8)}`);
+export function browserProfileFolder(stateFolder: string, specId: string): string {
+  return join(browserProfilesRoot(stateFolder), `${specId}-${process.pid}-${randomUUID().slice(0, 8)}`);
 }
 
 export function listsEvaluate(rules: readonly string[]): boolean {

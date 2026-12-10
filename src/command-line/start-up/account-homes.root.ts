@@ -1,11 +1,11 @@
-import { join } from 'node:path';
 import type { SettingsPlace } from './user-settings.root.ts';
 
 export async function accountHomes(place: SettingsPlace) {
-  const { CLAUDE_HOME_NAME } = await import('#adapters/coding-agent');
-  const { accountHome, accountNames, addAccountHome, CLAUDE_FOLDER, claudeAccounts, removeAccountHome } = await import('#adapters/agent-accounts');
+  const { claudeHomeOf, loadConfiguration } = await import('#adapters/settings-files');
+  const { accountHome, accountNames, addAccountHome, claudeAccounts, removeAccountHome } = await import('#adapters/agent-accounts');
   type AccountSettings = Parameters<typeof accountNames>[0];
-  const places = { home: place.home, defaultHome: place.env[CLAUDE_HOME_NAME] || join(place.home, CLAUDE_FOLDER) };
+  const { configuration } = loadConfiguration({ home: place.home, cwd: place.cwd, env: place.env });
+  const places = { home: place.home, defaultHome: claudeHomeOf(configuration, place.home) };
   return {
     names: (settings: AccountSettings) => accountNames(settings),
     chosen: (settings: AccountSettings, name: string) => claudeAccounts(settings, places)(name),

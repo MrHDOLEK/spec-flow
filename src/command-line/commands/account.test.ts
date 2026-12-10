@@ -34,7 +34,7 @@ function scene() {
     },
     serveSession: unused,
     installMachine: unused,
-    env: { HOME: home },
+    env: { HOME: home, SPEC_RUN_CLAUDE_HOME: claude },
     cwd: root,
     print: (line) => out.push(line),
     warn: (line) => err.push(line),

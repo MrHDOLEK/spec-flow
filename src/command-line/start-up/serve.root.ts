@@ -67,7 +67,7 @@ export async function serveRuns(parts: ServeParts): Promise<number> {
           wiring,
           served,
           redactor: wiring.redactor,
-          home,
+          stateFolder: wiring.stateFolder,
           telemetry: configuration.telemetry,
           secrets,
         }),

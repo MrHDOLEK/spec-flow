@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { stripTerminalSequences } from '@earendil-works/pi-tui';
 import { afterEach, describe, expect, it } from 'vitest';
+import { standInMachineText } from '#adapters/settings-files/machine-places.fixture.ts';
 import { sdkExpectedCliVersion } from '#adapters/coding-agent';
 import { progressLine, progressLogPath } from '#adapters/progress-log-file';
 import { EMPTY_BOARD } from '#processes/spec-flow/values';
@@ -80,7 +81,7 @@ function scratchHome(): Place {
   const bin = join(root, 'bin');
   for (const folder of [join(home, '.config', 'spec-run'), join(repo, 'docs', 'specs'), join(root, 'notes'), bin]) mkdirSync(folder, { recursive: true });
   writeFileSync(join(repo, 'docs', 'specs', 'ZZ-9-print-the-date.md'), '---\nid: ZZ-9\nmode: session\n---\n');
-  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${join(root, 'notes')}\n`);
+  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${join(root, 'notes')}\n${standInMachineText(home)}`);
   writeFileSync(join(bin, 'claude'), `#!/bin/sh\necho '${sdkExpectedCliVersion()} (Claude Code)'\n`);
   chmodSync(join(bin, 'claude'), 0o755);
   return { home, repo, env: { HOME: home, PATH: '/usr/bin:/bin', SPEC_RUN_CLAUDE_PATH: join(bin, 'claude') } };
@@ -174,7 +175,7 @@ function colourCodes(shown: string): string[] {
 }
 
 function startedLog(place: Place): string {
-  const log = progressLogPath(place.home, 'ZZ-9');
+  const log = progressLogPath(join(place.home, '.local', 'state', 'spec-run'), 'ZZ-9');
   mkdirSync(dirname(log), { recursive: true });
   writeFileSync(log, `${progressLine({ at: AT, specId: 'ZZ-9', actor: 'analyst', step: 'work', what: 'started: session s-1' })}\n`);
   return log;
@@ -184,7 +185,7 @@ describe('cli on a terminal', () => {
   it('view: on a terminal, status, config, vault keep their own output, watch shows the inline view, and start prints its result after it', async () => {
     const place = scratchHome();
     const started = readyRepository(scratchHome());
-    const log = progressLogPath(place.home, 'ZZ-9');
+    const log = progressLogPath(join(place.home, '.local', 'state', 'spec-run'), 'ZZ-9');
     mkdirSync(dirname(log), { recursive: true });
     writeFileSync(log, `${progressLine({ at: AT, specId: 'ZZ-9', actor: 'analyst', step: 'work', what: 'started: session s-1' })}\n`);
     const ended = progressLine({ at: AT, specId: 'ZZ-9', actor: 'analyst', step: 'work', what: 'ended: cost $0.50' });
@@ -209,7 +210,7 @@ describe('cli on a terminal', () => {
 
   it('view roles on a terminal: watch names a slice by its developer number and a critique by the actor it criticises', async () => {
     const place = scratchHome();
-    const log = progressLogPath(place.home, 'ZZ-9');
+    const log = progressLogPath(join(place.home, '.local', 'state', 'spec-run'), 'ZZ-9');
     mkdirSync(dirname(log), { recursive: true });
     const critic = progressLine({ at: AT, specId: 'ZZ-9', actor: 'architect', step: 'critique', what: 'started: session s-2' });
     const slice = progressLine({ at: AT, specId: 'ZZ-9', actor: 'developer', slice: 'S2', step: 'work', what: 'started: session s-3' });

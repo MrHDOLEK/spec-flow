@@ -51,7 +51,7 @@ describe('watch', { timeout: PROCESS_TEST_MS }, () => {
       writeFileSync(script, `#!/bin/sh\necho ${name} "$@" >> "${calls}"\nexit 1\n`);
       chmodSync(script, 0o755);
     }
-    const printer = new ProgressPrinter({ logPath: progressLogPath(home, 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
+    const printer = new ProgressPrinter({ logPath: progressLogPath(join(home, '.local', 'state', 'spec-run'), 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
     printer.event({ at: new Date(2026, 11, 5, 9, 0, 0), subject: 'ZZ-4', stage: 'analyst', step: 'work', what: 'started' });
     const cli = installPath('src', 'cli.ts');
     const child = spawn(process.execPath, [cli, 'watch', 'ZZ-4'], {
@@ -74,7 +74,7 @@ describe('watch', { timeout: PROCESS_TEST_MS }, () => {
   it('watch: spec-run watch prints the progress log of the ID and follows it', async () => {
     const home = mkdtempSync(join(tmpdir(), 'spec-run-watch-'));
     folders.push(home);
-    const printer = new ProgressPrinter({ logPath: progressLogPath(home, 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
+    const printer = new ProgressPrinter({ logPath: progressLogPath(join(home, '.local', 'state', 'spec-run'), 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
     printer.event({ at: new Date(2026, 11, 5, 9, 0, 0), subject: 'ZZ-4', stage: 'analyst', step: 'work', what: 'started' });
     const printed: string[] = [];
     const deps = { env: { HOME: home }, print: (line: string) => printed.push(line), warn: () => {} } as unknown as CliDeps;
@@ -93,7 +93,7 @@ describe('watch', { timeout: PROCESS_TEST_MS }, () => {
     const home = mkdtempSync(join(tmpdir(), 'spec-run-watch-'));
     folders.push(home);
     const at = new Date(2026, 11, 5, 9, 0, 0);
-    const printer = new ProgressPrinter({ logPath: progressLogPath(home, 'ZZ-4'), print: () => {}, redactor: new SecretRedactor(), now: () => at });
+    const printer = new ProgressPrinter({ logPath: progressLogPath(join(home, '.local', 'state', 'spec-run'), 'ZZ-4'), print: () => {}, redactor: new SecretRedactor(), now: () => at });
     printer.event({ at, subject: 'ZZ-4', stage: 'analyst', step: 'work', what: 'started' });
     printer.logged('view', '(node:7) Warning: a library line');
     printer.event({ at, subject: 'ZZ-4', stage: 'analyst', step: 'work', what: 'log: work written' });
@@ -108,13 +108,13 @@ describe('watch', { timeout: PROCESS_TEST_MS }, () => {
     await watching;
 
     expect(printed).toEqual(['2026-12-05 09:00:00 analyst work: started', '2026-12-05 09:00:00 analyst work: log: work written']);
-    expect(readFileSync(progressLogPath(home, 'ZZ-4'), 'utf8')).toContain('view -: log: (node:7) Warning: a library line');
+    expect(readFileSync(progressLogPath(join(home, '.local', 'state', 'spec-run'), 'ZZ-4'), 'utf8')).toContain('view -: log: (node:7) Warning: a library line');
   });
 
   it('watch: a panel per agent shows its text and result lines, and closes at its end', async () => {
     const home = mkdtempSync(join(tmpdir(), 'spec-run-watch-'));
     folders.push(home);
-    const printer = new ProgressPrinter({ logPath: progressLogPath(home, 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
+    const printer = new ProgressPrinter({ logPath: progressLogPath(join(home, '.local', 'state', 'spec-run'), 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
     const at = new Date(2026, 11, 6, 9, 0, 0);
     const say = (slice: string | undefined, what: string) =>
       printer.event({ at, subject: 'ZZ-4', stage: slice ? 'developer' : 'analyst', ...(slice ? { lane: slice } : {}), step: 'work', what });
@@ -144,7 +144,7 @@ describe('watch', { timeout: PROCESS_TEST_MS }, () => {
   it('watch: a panel per agent closes when the run stops without an end line', async () => {
     const home = mkdtempSync(join(tmpdir(), 'spec-run-watch-'));
     folders.push(home);
-    const printer = new ProgressPrinter({ logPath: progressLogPath(home, 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
+    const printer = new ProgressPrinter({ logPath: progressLogPath(join(home, '.local', 'state', 'spec-run'), 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
     printer.event({ at: new Date(2026, 11, 6, 9, 0, 0), subject: 'ZZ-4', stage: 'developer', lane: 'S12', step: 'slice', what: 'started: session s-2' });
     const store = memoryRunStore();
     await store.save({ ...freshSnapshot('ZZ-4', false), status: 'suspended' });
@@ -159,7 +159,7 @@ describe('watch', { timeout: PROCESS_TEST_MS }, () => {
 
   it('watch: --until-end without --actor ends when the run suspends', async () => {
     const home = watchHome();
-    const printer = new ProgressPrinter({ logPath: progressLogPath(home, 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
+    const printer = new ProgressPrinter({ logPath: progressLogPath(join(home, '.local', 'state', 'spec-run'), 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
     printer.event({ at: new Date(2026, 11, 10, 9, 0, 0), subject: 'ZZ-4', stage: 'analyst', step: 'work', what: 'started: session s-1' });
     const store = memoryRunStore();
     await store.save({ ...freshSnapshot('ZZ-4', false), status: 'suspended' });
@@ -223,7 +223,7 @@ describe('watch', { timeout: PROCESS_TEST_MS }, () => {
 
   it('watch: --until-end without --actor goes on past the end line of one agent', async () => {
     const home = watchHome();
-    const printer = new ProgressPrinter({ logPath: progressLogPath(home, 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
+    const printer = new ProgressPrinter({ logPath: progressLogPath(join(home, '.local', 'state', 'spec-run'), 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
     const say = (what: string) => printer.event({ at: new Date(2026, 11, 10, 9, 0, 0), subject: 'ZZ-4', stage: 'analyst', step: 'work', what });
     say('started: session s-1');
     for (const what of streamProgress({ type: 'result', result: 'Analysis done.', total_cost_usd: 0.5 })) say(what);
@@ -331,7 +331,7 @@ type TitleWatch = {
 async function titleWatch(options: { runName?: string; title?: string | undefined; untilEnd?: boolean }): Promise<TitleWatch> {
   const home = mkdtempSync(join(tmpdir(), 'spec-run-watch-'));
   folders.push(home);
-  const printer = new ProgressPrinter({ logPath: progressLogPath(home, 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
+  const printer = new ProgressPrinter({ logPath: progressLogPath(join(home, '.local', 'state', 'spec-run'), 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
   printer.event({ at: new Date(2026, 11, 10, 9, 0, 0), subject: 'ZZ-4', stage: 'developer', lane: 'S2', step: 'slice', what: 'started: session s-2' });
   const saved = memoryRunStore();
   const row = { ...freshSnapshot('ZZ-4', false), ...(options.runName === undefined ? {} : { runName: options.runName }) };

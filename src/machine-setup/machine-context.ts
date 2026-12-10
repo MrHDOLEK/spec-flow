@@ -1,23 +1,16 @@
 import { spawnSync } from 'node:child_process';
 import { accessSync, constants } from 'node:fs';
-import { userInfo } from 'node:os';
 import { delimiter, join } from 'node:path';
 import type { Environment } from '#lib/child-environment';
 import { INSTALL_ROOT } from '#lib/install-root';
+import { machineSystem, type MachineSystem, OSRELEASE_FILE } from './machine-system.ts';
+import { terminalAnswer } from './terminal-question.ts';
 
 export const TOOL_REPOSITORY = INSTALL_ROOT;
 
-const MANAGED_PREFERENCES = '/Library/Managed Preferences';
-const MANAGED_PLIST = 'com.anthropic.claudecode.plist';
+export type WindowsCalls = { fixedShell: string; limitMs: number };
 
-export function adminSettingsPaths(user: string): string[] {
-  return [
-    '/Library/Application Support/ClaudeCode/managed-settings.json',
-    '/Library/Application Support/ClaudeCode/managed-settings.d',
-    join(MANAGED_PREFERENCES, MANAGED_PLIST),
-    join(MANAGED_PREFERENCES, user, MANAGED_PLIST),
-  ];
-}
+const WINDOWS_CALLS: WindowsCalls = { fixedShell: '/mnt/c/Windows/System32/cmd.exe', limitMs: 15_000 };
 
 export type MachineContext = {
   home: string;
@@ -25,7 +18,9 @@ export type MachineContext = {
   env: Environment;
   nodeVersion: string;
   browserInstaller: string;
-  managedSettingsPaths: string[];
+  system: MachineSystem;
+  windowsCalls: WindowsCalls;
+  ask?: (question: string, choices: readonly string[]) => string | undefined;
   print(line: string): void;
 };
 
@@ -35,19 +30,25 @@ export function toolProject(context: MachineContext): string {
   return context.repository;
 }
 
-export function onPath(context: MachineContext, name: string): string | undefined {
-  for (const folder of (context.env.PATH ?? '').split(delimiter).filter(Boolean)) {
-    const candidate = join(folder, name);
-    try {
-      accessSync(candidate, constants.X_OK);
-      return candidate;
-    } catch {}
+export function runnable(path: string): boolean {
+  try {
+    accessSync(path, constants.X_OK);
+    return true;
+  } catch {
+    return false;
   }
-  return undefined;
 }
 
-export function runTool(context: MachineContext, path: string, args: string[], options: { cwd?: string; env?: Environment } = {}): ToolResult {
-  const result = spawnSync(path, args, { cwd: options.cwd ?? context.home, env: { ...context.env, ...options.env }, encoding: 'utf8' });
+export function onPath(context: MachineContext, name: string): string | undefined {
+  return (context.env.PATH ?? '')
+    .split(delimiter)
+    .filter(Boolean)
+    .map((folder) => join(folder, name))
+    .find(runnable);
+}
+
+export function runTool(context: MachineContext, path: string, args: string[], options: { cwd?: string; env?: Environment; limitMs?: number } = {}): ToolResult {
+  const result = spawnSync(path, args, { cwd: options.cwd ?? context.home, env: { ...context.env, ...options.env }, encoding: 'utf8', timeout: options.limitMs });
   return { code: result.status ?? 1, output: `${result.stdout ?? ''}${result.stderr ?? ''}${result.error ? result.error.message : ''}` };
 }
 
@@ -63,7 +64,9 @@ export function processMachineContext(env: Environment, print: (line: string) =>
     env,
     nodeVersion: process.version,
     browserInstaller: join(repository, 'node_modules', '.bin', 'playwright-core'),
-    managedSettingsPaths: [...adminSettingsPaths(env.USER ?? userInfo().username), ...(env.SPEC_RUN_MANAGED_SETTINGS ?? '').split(delimiter).filter(Boolean)],
+    system: machineSystem(process.platform, OSRELEASE_FILE),
+    windowsCalls: WINDOWS_CALLS,
+    ...(process.stdin.isTTY ? { ask: terminalAnswer } : {}),
     print,
   };
 }

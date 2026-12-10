@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { standInMachineText } from '#adapters/settings-files/machine-places.fixture.ts';
 import { SecretRedactor } from '#lib/secret-redaction';
 import { progressLogPath } from '#adapters/progress-log-file';
 import { processObjects } from './process-objects.ts';
@@ -21,7 +22,7 @@ function scratchHome(): { home: string; cwd: string } {
   const home = join(root, 'home');
   const cwd = join(root, 'repo');
   for (const folder of [join(home, '.config', 'spec-run'), cwd]) mkdirSync(folder, { recursive: true });
-  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${join(root, 'notes')}\n`);
+  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${join(root, 'notes')}\n${standInMachineText(home)}`);
   return { home, cwd };
 }
 
@@ -32,7 +33,7 @@ describe('run printers', { timeout: PROCESS_TEST_MS }, () => {
     const printed: string[] = [];
     const wiring = await processWiring({ objects: processObjects(), redactor: new SecretRedactor(), home, env: { HOME: home }, cwd, print: (line) => printed.push(line), printers });
     wiring.progress('ZZ-4');
-    const log = progressLogPath(home, 'ZZ-4');
+    const log = progressLogPath(join(home, '.local', 'state', 'spec-run'), 'ZZ-4');
 
     printers.logged('ZZ-4', 'desk', 'sandbox: host (the machine setting sandbox.kind)');
     printers.logged('ZZ-5', 'desk', 'a spec with no printer');

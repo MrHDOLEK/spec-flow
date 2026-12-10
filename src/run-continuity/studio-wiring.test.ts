@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { standInMachineText } from '#adapters/settings-files/machine-places.fixture.ts';
 import { vaultScene } from './vault-scene.fixture.ts';
 import type { MeterSink } from '#engine/io';
 import { studioWiring } from '#command-line/start-up';
@@ -12,7 +13,7 @@ describe('studio wiring', { timeout: PROCESS_TEST_MS }, () => {
     const s = vaultScene();
     try {
       mkdirSync(join(s.home, '.config', 'spec-run'), { recursive: true });
-      writeFileSync(join(s.home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${s.vault}\n`);
+      writeFileSync(join(s.home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${s.vault}\n${standInMachineText(s.home)}`);
       expect((await s.cli(['board', 'init'])).code).toBe(0);
       expect((await s.cli(['new', '--no-start', 'ZZ-1', 'Print', 'the', 'date'])).code).toBe(0);
       const env = { ...s.env, PATH: '/usr/bin:/bin' };

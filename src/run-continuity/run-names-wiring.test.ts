@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import { afterEach, describe, expect, it } from 'vitest';
+import { standInUserFile } from '#adapters/settings-files/machine-places.fixture.ts';
 import { ExecutionScope } from '#engine/runtime';
 import { SecretRedactor } from '#lib/secret-redaction';
 import { ActorProcesses, LaunchLog } from '#adapters/coding-agent';
@@ -134,6 +135,7 @@ describe('host names wiring', { timeout: PROCESS_TEST_MS }, () => {
     const stand = hostStandIn(['herdr-app'], 0, herdrAnswers(':'));
     folders.push(stand.folder);
     const home = folder();
+    standInUserFile(home);
     const cwd = join(home, 'repo');
     mkdirSync(cwd);
     const redactor = new SecretRedactor();

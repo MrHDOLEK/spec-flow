@@ -3,8 +3,8 @@ import { join } from 'node:path';
 
 const TAIL_BYTES = 8 * 1024;
 
-export function progressLogPath(home: string, specId: string): string {
-  return join(home, '.local', 'state', 'spec-run', `${specId}.progress.log`);
+export function progressLogPath(stateFolder: string, specId: string): string {
+  return join(stateFolder, `${specId}.progress.log`);
 }
 
 export function lastProgressLine(path: string): string | undefined {

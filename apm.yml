@@ -1,9 +1,18 @@
 name: spec-run-actors
 version: 1.0.0
-description: The skills the run's actors load from this repository, installed into a folder the run owns
+description: The skills the run's actors load, installed into a folder the run owns
 targets: [claude]
 dependencies:
   apm:
     - path: ./actor-skills/writing-commits-and-prs
+      targets: [claude]
+    - git: https://github.com/GaZmagik/iso-24495.git
+      ref: 221f51124cba772f46829e4d1bb66727b548fd5e
+      skills: ["*"]
+      targets: [claude]
+    - git: https://github.com/jgraph/drawio-mcp.git
+      path: plugins/claude-code
+      ref: 3a74f709e48d1dc1eb0e3ef6ae2f46c1d8d988a0
+      skills: ["*"]
       targets: [claude]
   mcp: []

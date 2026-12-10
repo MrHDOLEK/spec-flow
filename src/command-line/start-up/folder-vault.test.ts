@@ -149,7 +149,7 @@ describe('folder vault', () => {
       },
     };
     const env = { HOME: root, SPEC_LOCK_DIR: lock.folder };
-    const ports = await flowOnBackend(await specFlowPorts({ commands: counted, cwd: root, env }), counted, 0);
+    const ports = await flowOnBackend(await specFlowPorts({ commands: counted, cwd: root, env, notes: () => ({ backend: 'obsidian', vault: 'Manager' }) }), counted, 0);
     expect(await ports.documents.read(NOTE, /^## Log$/m)).toContain('— opened');
     expect(reads).toBe(2);
     reads = 0;

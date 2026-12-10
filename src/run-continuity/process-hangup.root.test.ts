@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { Mastra } from '@mastra/core';
 import { createStep, createWorkflow } from '@mastra/core/workflows';
 import { afterEach, describe, expect, it } from 'vitest';
+import { standInUserFile } from '#adapters/settings-files/machine-places.fixture.ts';
 import { z } from 'zod';
 import { SystemClock } from '#lib/clock';
 import { SecretRedactor } from '#lib/secret-redaction';
@@ -85,6 +86,7 @@ describe('process hang-up wiring', { timeout: PROCESS_TEST_MS }, () => {
     const running = run.start({ inputData: { specId: 'ZZ-1' } }).catch(() => undefined);
     await stepRunning;
     const home = mkdtempSync(join(tmpdir(), 'spec-run-cli-hangup-'));
+    standInUserFile(home);
     cleanups.push(() => rmSync(home, { recursive: true, force: true }));
     const opened = {
       control: {

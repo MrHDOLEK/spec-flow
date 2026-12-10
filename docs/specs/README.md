@@ -20,7 +20,8 @@ lives in the Obsidian vault `Manager`, not here. The process is the skill `skill
 
 - **Single test:** `nix-shell --run "npm test -- -t '<name>'"`.
 - **Gate places:** this Mac, with Obsidian open on the vault `Manager` and the vault plugin `cli-rest-mcp` on
-  `127.0.0.1:27124`. The owner starts every row that needs Touch ID, a subscription run or a machine change.
+  `127.0.0.1:27124`. The owner's WSL machine, with the Linux Obsidian, holds the rows that need Linux. The owner starts
+  every row that needs Touch ID, a subscription run, a machine change or the WSL machine.
 - **Commit:** the global git hooks of the machine. The message rule is the skill `writing-commits-and-prs`.
 - **CI:** `.github/workflows/verification.yml` runs the tests, the architecture checks and the linters on each pull
   request and on each push to `main`. Dependabot scans the npm and GitHub Actions dependencies. A push to `main`

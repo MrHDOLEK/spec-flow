@@ -38,7 +38,8 @@
         "src/lib/layered-settings/**",
         "src/lib/error-text/**",
         "src/lib/version-order/**",
-        "src/lib/secret-redaction/**"
+        "src/lib/secret-redaction/**",
+        "src/lib/xdg-folders/**"
       ]
     },
     {

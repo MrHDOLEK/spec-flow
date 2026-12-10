@@ -45,10 +45,6 @@ export function sdkExpectedCliVersion(): string {
   return manifest.claudeCodeVersion ?? '';
 }
 
-export function installedCliPath(home: string): string {
-  return join(home, '.local', 'bin', 'claude');
-}
-
 export async function checkInstalledCli(
   executable: string,
   expected: string = sdkExpectedCliVersion(),

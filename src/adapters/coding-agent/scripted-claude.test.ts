@@ -4,6 +4,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { standInMachineText } from '#adapters/settings-files/machine-places.fixture.ts';
 import { claudeHome } from './claude-home.fixture.ts';
 import { installPath } from '#lib/install-root';
 import { ACTORS, deskSystemPrompt, notePath } from '#processes/spec-flow/values';
@@ -41,7 +42,7 @@ function standInPlace(): StandInPlace {
   const repo = join(root, 'repo');
   const notes = join(root, 'notes');
   for (const folder of [join(home, '.config', 'spec-run'), join(repo, 'docs', 'specs'), notes]) mkdirSync(folder, { recursive: true });
-  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${notes}\n`);
+  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${notes}\n${standInMachineText(home)}`);
   writeFileSync(join(repo, 'docs', 'specs', 'README.md'), HOOK);
   git(repo, ['init', '-q', '-b', 'main']);
   git(repo, ['add', '-A']);

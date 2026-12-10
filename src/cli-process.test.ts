@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -11,6 +11,7 @@ import { SPEC_RUN_STEPS } from '#processes/spec-flow/api';
 import { specFlow } from '#processes/spec-flow/dsl';
 import { observabilityFileBeside } from '#engine/values';
 import { EMPTY_BOARD, runStatePlaces } from '#processes/spec-flow/values';
+import { standInMachineText } from '#adapters/settings-files/machine-places.fixture.ts';
 
 const CLI = join(import.meta.dirname, 'cli.ts');
 const folders: string[] = [];
@@ -31,7 +32,7 @@ function scratchHome(): { home: string; repo: string; env: NodeJS.ProcessEnv } {
   writeFileSync(join(root, 'notes', 'Boards', 'Pipeline.md'), EMPTY_BOARD);
   writeFileSync(join(repo, 'docs', 'specs', 'README.md'), `${FILLED_HOOK}\n`);
   writeFileSync(join(repo, 'docs', 'specs', 'ZZ-9-print-the-date.md'), '---\nid: ZZ-9\nmode: session\n---\n');
-  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${join(root, 'notes')}\n`);
+  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${join(root, 'notes')}\n${standInMachineText(home)}`);
   writeFileSync(join(bin, 'claude'), `#!/bin/sh\necho '${sdkExpectedCliVersion()} (Claude Code)'\n`);
   chmodSync(join(bin, 'claude'), 0o755);
   return { home, repo, env: { HOME: home, PATH: '/usr/bin:/bin', SPEC_RUN_CLAUDE_PATH: join(bin, 'claude') } };
@@ -42,7 +43,7 @@ describe('cli process', () => {
     const place = scratchHome();
     const ran = spawnSync(process.execPath, [CLI, 'start', 'ZZ-9'], { cwd: place.repo, env: place.env, encoding: 'utf8', timeout: 60_000 });
     expect(ran.status).not.toBe(0);
-    const url = runStatePlaces(place.home).storeUrl;
+    const url = runStatePlaces(join(place.home, '.local', 'state')).storeUrl;
     const reader = hostMastra(url, { specRun: planWorkflow(physicalPlan(specFlow), SPEC_RUN_STEPS) }, { secretNames: FIXED_SECRET_NAMES, observabilityFile: observabilityFileBeside(url) });
     try {
       const store = await reader.getStorage()?.getStore('observability');
@@ -51,5 +52,21 @@ describe('cli process', () => {
     } finally {
       await reader.shutdown();
     }
+  }, 60_000);
+});
+
+describe('machine places: a missing place refuses before any turn', () => {
+  const MISSING = 'spec-run: the configuration lacks machine.claudeHome, machine.claudeProgram, machine.obsidianSettings, machine.managedSettings, machine.secretFolders, machine.programFolders: run spec-run install';
+
+  it.each([['start', 'ZZ-9'], ['resume', 'ZZ-9'], ['access', 'developer'], ['serve']])('%s refuses in one line that names spec-run install, and opens no run store', (...args) => {
+    const place = scratchHome();
+    const notes = join(place.home, '..', 'notes');
+    writeFileSync(join(place.home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${notes}\n`);
+    const { SPEC_RUN_CLAUDE_PATH: _left, ...env } = place.env;
+
+    const ran = spawnSync(process.execPath, [CLI, ...args], { cwd: place.repo, env, encoding: 'utf8', timeout: 60_000 });
+
+    expect({ status: ran.status, lines: ran.stderr.split('\n').filter(Boolean) }).toEqual({ status: 1, lines: [MISSING] });
+    expect(existsSync(join(place.home, '.local', 'state', 'spec-run', 'spec-run.db'))).toBe(false);
   }, 60_000);
 });

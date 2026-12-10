@@ -35,8 +35,8 @@ function launch(actor: (typeof ACTOR_NAMES)[number], home: string, extra: Partia
     profile,
     home: HOME,
     claudeHome: home,
-    policyPaths: policyPaths(PLACES, HOME, TOOL_FOLDER),
-    secretPaths: profile.sandbox.denyRead,
+    policyPaths: policyPaths(PLACES, join(HOME, '.config', 'spec-run'), TOOL_FOLDER),
+    secretPaths: [...profile.sandbox.denyRead, join(HOME, '.config', 'spec-run'), join(HOME, '.local', 'state', 'spec-run')],
     flowServer: FLOW_SERVER,
     browserServer: createSdkMcpServer({ name: BROWSER_SERVER_NAME, tools: [] }),
     servers: {},
@@ -66,7 +66,7 @@ describe('profile', () => {
     expect(built.tools).not.toContain('Agent');
     expect(built.strictMcpConfig).toBe(true);
     expect(Object.keys(built.mcpServers ?? {})).toEqual([FLOW_SERVER_NAME]);
-    expect(built.skills).toEqual(['spec-flow', 'iso-24495-plain-language:iso-24495-3', 'drawio:drawio']);
+    expect(built.skills).toEqual(['spec-flow', 'iso-24495-3', 'drawio']);
     expect(JSON.stringify({ ...built, mcpServers: undefined })).not.toMatch(/bypassPermissions|allowDangerouslySkipPermissions/);
   });
 
@@ -108,9 +108,9 @@ describe('profile', () => {
     expect(built.settings).toMatchObject({ disableAllHooks: true });
     expect((built.settings as { enabledPlugins: Record<string, boolean> }).enabledPlugins).toEqual({
       'superpowers@claude-plugins-official': false,
-      'context7@claude-plugins-official': true,
-      'drawio@drawio': true,
-      'iso-24495-plain-language@iso-24495': true,
+      'context7@claude-plugins-official': false,
+      'drawio@drawio': false,
+      'iso-24495-plain-language@iso-24495': false,
     });
     expect(built.plugins).toBeUndefined();
   });
@@ -143,7 +143,8 @@ describe('profile', () => {
 
   it('profile: a plugin or a server the run cannot find stops the start with its name', () => {
     const home = claudeHome([{ name: 'context7@claude-plugins-official', enabled: true }]);
-    expect(launchedProfileOptions(launch('architect', home))).toEqual({ refused: expect.stringContaining('drawio@drawio') });
+    const plugged = { ...launch('architect', home).profile, plugins: ['context7@claude-plugins-official', 'drawio@drawio'] };
+    expect(launchedProfileOptions({ ...launch('architect', home), profile: plugged })).toEqual({ refused: expect.stringContaining('drawio@drawio') });
     const profile = { ...launch('qa', home).profile, toolServers: [FLOW_SERVER_NAME, 'grafana'] };
     expect(launchedProfileOptions({ ...launch('qa', home), profile })).toEqual({ refused: expect.stringContaining('grafana') });
     const served = launchedProfileOptions({ ...launch('qa', home), profile, servers: { grafana: { type: 'http', url: 'https://grafana.example/mcp' } } });
@@ -183,7 +184,7 @@ describe('profile', () => {
   });
 
   it('profile: the git folder parts that run code, the worktree .git file, the commit check and the Claude settings are policy paths', () => {
-    const guarded = policyPaths(PLACES, HOME, TOOL_FOLDER);
+    const guarded = policyPaths(PLACES, join(HOME, '.config', 'spec-run'), TOOL_FOLDER);
     expect(guarded).toEqual(
       expect.arrayContaining([
         '/work/repo/.git/config',
@@ -194,7 +195,7 @@ describe('profile', () => {
       ]),
     );
     const main = { ...PLACES, '{worktree}': '/work/repo' };
-    expect(policyPaths(main, HOME, TOOL_FOLDER)).not.toContain('/work/repo/.git');
+    expect(policyPaths(main, join(HOME, '.config', 'spec-run'), TOOL_FOLDER)).not.toContain('/work/repo/.git');
     expect(claudeSecretFiles('/Users/someone/.claude-mastra', HOME)).toEqual([
       '/Users/someone/.claude-mastra/settings.json',
       '/Users/someone/.claude-mastra/settings.local.json',
@@ -206,13 +207,13 @@ describe('profile', () => {
     const home = claudeHome(DEFAULT_PLUGINS);
     const base = launch('analyst', home);
     const profile = { ...base.profile, sandbox: { ...base.profile.sandbox, read: [...base.profile.sandbox.read, `${HOME}/.config`] } };
-    expect(launchedProfileOptions({ ...base, profile })).toEqual({ refused: `the profile reads ${HOME}/.config, which holds the secret path ${HOME}/.config/spec-run` });
+    expect(launchedProfileOptions({ ...base, profile })).toEqual({ refused: `the profile reads ${HOME}/.config, which holds the secret path ${HOME}/.config/gh` });
   });
 
   it('profile: the secret list holds the common credential files, and the callback refuses them', () => {
     const denyRead = agentProfile(defaults(), 'analyst').sandbox.denyRead;
     expect(denyRead).toEqual(
-      expect.arrayContaining(['~/.claude.json', '~/.npmrc', '~/.netrc', '~/.aws', '~/.docker', '~/.kube', '~/.gnupg', '~/.config/op', '~/Library/Group Containers/2BUA8C4S2C.com.1password']),
+      expect.arrayContaining(['~/.claude.json', '~/.npmrc', '~/.netrc', '~/.aws', '~/.docker', '~/.kube', '~/.gnupg', '~/.config/op']),
     );
     const profile = placedProfile(agentProfile(defaults(), 'analyst'), PLACES, HOME);
     const policy = {
@@ -223,11 +224,12 @@ describe('profile', () => {
       ask: profile.ask,
       readPlaces: profile.sandbox.read,
       secretPaths: profile.sandbox.denyRead,
-      policyPaths: policyPaths(PLACES, HOME, TOOL_FOLDER),
+      policyPaths: policyPaths(PLACES, join(HOME, '.config', 'spec-run'), TOOL_FOLDER),
       domains: profile.sandbox.domains,
       commits: { check: '/no/check', script: undefined, body: false, trailers: false, noVerify: false },
       urlTargets: 'ask' as const,
       facts: SYSTEM_CALL_FACTS,
+      programFolders: [],
     };
     for (const command of ['cat ~/.claude.json', `cat ${HOME}/.claude.json`, 'cat ~/.npmrc ~/.netrc ~/.aws/credentials', 'ls ~/.gnupg']) {
       expect(decideCall('Bash', { command }, policy).kind).toBe('refuse');

@@ -204,12 +204,13 @@ parts hold it:
   `showPaneOpened` and `showSideTurn`. Each kind is a stored name.
 
 The engine value `StatePlaces` names the state folder, the run store and the trace file. `statePlaces` of the engine's
-`values` joins them under a home. `runStatePlaces` of the spec flow's `values` passes it the names `spec-run` and
-`spec-run.db`. These files call `runStatePlaces` with a home:
+`values` joins them under a state root. `runStatePlaces` of the spec flow's `values` passes it the names `spec-run` and
+`spec-run.db`. The state root is `xdgFolders(env, home).state`:
 
-- `src/command-line/start-up/process-wiring.root.ts` and `src/command-line/start-up/studio.root.ts`
-- `src/command-line/start-up/agent-tool-server.root.ts` and `src/command-line/start-up/process-run.root.ts`
-- `src/run-continuity/sweep-refusal.ts` and `scripts/close-kill-sweep.ts`
+- The start-up calls `runStateOf` in `src/command-line/start-up/run-state.ts`, which reads the root from the
+  environment.
+- `src/run-continuity/sweep-refusal.ts`, `scripts/close-kill-sweep.ts` and `scripts/run-names-gate.ts` call
+  `runStatePlaces` with the root themselves.
 
 The spec flow keeps its run rows in the engine's `ExecutionStore`:
 
@@ -483,7 +484,7 @@ The engine's `runtime` layer holds the claim and the open executions:
 
 ## Libraries
 
-The map holds 22 libraries, and all of them exist in `src/lib/`. Each library holds one concept. The reviewer holds this
+The map holds 23 libraries, and all of them exist in `src/lib/`. Each library holds one concept. The reviewer holds this
 rule.
 
 | Library             | Pure | Where it is, or who builds it                                                                                                                                                                        |
@@ -498,6 +499,7 @@ rule.
 | `error-text`        | yes  | in `src/lib/`                                                                                                                                                                                        |
 | `version-order`     | yes  | in `src/lib/`: `versionText(text)`, `parseVersion(text)`, `compareVersions(have: Version, want: Version): VersionDifference \| undefined`                                                            |
 | `secret-redaction`  | yes  | in `src/lib/`                                                                                                                                                                                        |
+| `xdg-folders`       | yes  | in `src/lib/`: `xdgFolders(env, home)` gives the configuration, state, cache and data roots. An empty variable gives the default, and a relative one counts as unset                                 |
 | `command-contract`  | no   | in `src/lib/`                                                                                                                                                                                        |
 | `command-help`      | no   | in `src/lib/`                                                                                                                                                                                        |
 | `scope-registry`    | no   | in `src/lib/`                                                                                                                                                                                        |

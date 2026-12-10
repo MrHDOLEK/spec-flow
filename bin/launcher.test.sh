@@ -114,9 +114,20 @@ launch env SPEC_RUN_ACTOR=developer "$launcher" install --check
 check logged "node $project/src/cli.ts install --check"
 
 fresh
-name="with no nvm and no Homebrew: the Homebrew command is printed and nothing runs"
+name="with no nvm and no brew: one line names nvm's install page, and nothing runs"
 launch "$launcher" install
-check sh -c 'test "$1" = 1 && grep -q "Homebrew" "$2" && grep -qF "install.sh" "$2" && ! grep -q curl "$3" && test -z "$4"' _ "$(code)" "$tmp/err" "$log" "$(home_files)"
+check sh -c 'test "$1" = 1 && test "$(wc -l < "$2")" -eq 1 && grep -qF "https://github.com/nvm-sh/nvm#installing-and-updating" "$2" && ! grep -q curl "$3" && test -z "$4"' _ "$(code)" "$tmp/err" "$log" "$(home_files)"
+
+fresh; with_brew
+name="with XDG_STATE_HOME set to an absolute folder, the nvm marker goes under it"
+launch env XDG_STATE_HOME="$tmp/home/state" "$launcher" install
+check test -f "$tmp/home/state/spec-run/nvm-installed-by-spec-run"
+check test ! -e "$tmp/home/.local/state/spec-run/nvm-installed-by-spec-run"
+
+fresh; with_brew
+name="with XDG_STATE_HOME set to a relative folder, the nvm marker stays under the home"
+launch env XDG_STATE_HOME=state "$launcher" install
+check test -f "$tmp/home/.local/state/spec-run/nvm-installed-by-spec-run"
 
 fresh; with_brew; mkdir -p "$tmp/home/.local/state/spec-run"; : > "$tmp/home/.local/state/spec-run/nvm-installed-by-spec-run"
 name="install --uninstall-nvm with the marker runs brew uninstall nvm and removes the marker"

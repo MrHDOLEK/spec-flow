@@ -65,7 +65,6 @@ export { LOG_LINE, datedLine, filledLines, finished, isActor, lineText, logLines
 export { CONSTRAINTS_LINE, SUMMARY_PART_LINES } from './summary-parts.ts';
 export type { Spec, WorktreeWord } from './spec-file-text.ts';
 export { DEDICATED_LINE, INDEX_MARKER, SPEC_CARD, dedicatedBranchOf, fieldOf, fileText, frontmatterHas, linesOf, mapFrontmatter, withFlags } from './spec-file-text.ts';
-export { DEFAULT_VAULT_NAME } from './vault-name.ts';
 export type { CriticLevel } from './note-texts.ts';
 export {
   AUTO_ANSWER_MARK,
@@ -348,10 +347,10 @@ export {
   FETCH_DOMAIN,
   GIT_LINK,
   GIT_PARTS_THAT_RUN_CODE,
+  HOME_CONFIGURATION_ROOT,
   NESTED_GIT_FOLDERS,
   POLICY_FILES_IN_A_REPOSITORY,
   SETTINGS_WIDENING_KEYS,
-  USER_POLICY_FOLDER,
 } from './policy-place-names.ts';
 export {
   everyHostEntry,
@@ -360,6 +359,7 @@ export {
   launchLevelChanged,
   localServerWithFileKeys,
   missingPlugins,
+  missingSkills,
   pluginHooksWithFileKeys,
   profileGitHost,
   secretReadPlace,

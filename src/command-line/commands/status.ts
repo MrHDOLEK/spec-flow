@@ -1,6 +1,6 @@
 import { parsedArguments } from '#lib/command-help';
 import { ACTORS, logLines, type RunSnapshot, SPEC_LOG, statusLine } from '#processes/spec-flow/api';
-import { progressLogFile } from '../start-up/index.ts';
+import { progressLogFile, runStateOf } from '../start-up/index.ts';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT, UsageError } from './cli-command.ts';
 import { formedId } from './spec-id-argument.ts';
 
@@ -19,7 +19,7 @@ async function status(deps: CliDeps, positionals: string[], history: boolean): P
   for (const snapshot of shown) {
     deps.print(statusLine(snapshot, claims.opening.shownStatus(snapshot)));
     if (!deps.env.HOME) continue;
-    const path = progressLogPath(deps.env.HOME, snapshot.specId);
+    const path = progressLogPath(runStateOf(deps.env, deps.env.HOME).folder, snapshot.specId);
     const last = lastProgressLine(path);
     if (last) deps.print(`  last: ${last}`);
     const rows = new ProgressRows();

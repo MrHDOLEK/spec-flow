@@ -2,10 +2,10 @@ import type { MachineContext } from './machine-context.ts';
 
 export type PartState = { ok: boolean; text: string };
 
-export type SetupPart = {
+export type SetupPart<Found extends PartState = PartState> = {
   name: string;
-  check(context: MachineContext): PartState;
-  install?(context: MachineContext, found: PartState): PartState;
+  check(context: MachineContext): Found;
+  install?(context: MachineContext, found: Found): PartState;
 };
 
 export function done(text: string): PartState {

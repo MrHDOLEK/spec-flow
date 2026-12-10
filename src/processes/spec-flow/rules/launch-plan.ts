@@ -6,7 +6,7 @@ import { fileSourceRefusal, repositorySettingsRefusal } from './launch-guards.ts
 import { skillRule } from './permission-rules.ts';
 import { plannedOptions } from './planned-options.ts';
 import { profileChoice, urlTargetsOf } from './profile-choice.ts';
-import { claudeSecretFiles, placedProfile, policyPaths } from './profile-places.ts';
+import { claudeSecretFiles, movedConfigurationPaths, placedProfile, policyPaths } from './profile-places.ts';
 
 export type PlanInput = {
   profile: AgentProfile;
@@ -33,14 +33,16 @@ export function launchPlan(policy: PlanPolicy, step: ProfileStep, input: PlanInp
   const repositoryRefusal = repositorySettingsRefusal({ files: facts.repositorySettings, profile });
   if (repositoryRefusal !== undefined) return { refused: repositoryRefusal };
   const claudeFiles = claudeSecretFiles(policy.claudeHome, policy.home);
-  const guarded = [...new Set([...policyPaths(places, policy.home, policy.toolFolder), policy.skillsFolder, ...facts.hookPlaces, policy.commits.check, ...claudeFiles])];
-  const secretPaths = [...new Set([...profile.sandbox.denyRead, ...claudeFiles])];
+  const guarded = [...new Set([...policyPaths(places, policy.configurationFolder, policy.toolFolder), policy.skillsFolder, ...facts.hookPlaces, policy.commits.check, ...claudeFiles])];
+  const movedDenies = movedConfigurationPaths([...profile.sandbox.denyRead, ...policy.secretFolders], policy.home, policy.configurationRoot);
+  const secretPaths = [...new Set([...profile.sandbox.denyRead, ...movedDenies, ...policy.secretFolders, policy.configurationFolder, policy.stateFolder, ...claudeFiles])];
   const servesBrowser = profile.toolServers.includes(BROWSER_SERVER_NAME);
   const options = plannedOptions({
     profile,
     home: policy.home,
     claudeHome: policy.claudeHome,
     claudeFacts: facts.claudeHome,
+    heldSkills: facts.heldSkills,
     policyPaths: guarded,
     secretPaths,
     servers: policy.servers,
@@ -65,6 +67,7 @@ export function launchPlan(policy: PlanPolicy, step: ProfileStep, input: PlanInp
     commits: policy.commits,
     urlTargets: urlTargetsOf(profileChoice(step).actor),
     facts: policy.facts,
+    programFolders: policy.programFolders,
     ...(profile.sandbox.kind === 'host' ? { host: hostWrites(profile, places) } : {}),
   };
   return { profile, options, additionalDirectories: [policy.skillsFolder], sshAgentSocket, servesBrowser, callPolicy, calls: callJudge(callPolicy) };

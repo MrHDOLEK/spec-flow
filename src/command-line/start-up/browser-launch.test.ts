@@ -24,7 +24,7 @@ describe('browser', () => {
     expect([goto('file:///etc/hosts'), goto('http://localhost:4111/'), goto('http://localhost:5173/')]).toEqual(['refuse', 'refuse', 'pass']);
     expect(decideCall('mcp__browser__browser_tabs', { action: 'new', url: 'https://example.org/' }, plan.callPolicy).kind).toBe('refuse');
     const folder = plan.browser?.profileFolder ?? '';
-    expect(folder.startsWith(browserProfilesRoot(place.home))).toBe(true);
+    expect(folder.startsWith(browserProfilesRoot(join(place.home, '.local', 'state', 'spec-run')))).toBe(true);
     expect((options.sandbox?.filesystem?.allowWrite ?? []).filter((path) => folder.startsWith(path))).toEqual([]);
   });
 });

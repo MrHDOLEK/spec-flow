@@ -42,11 +42,12 @@ function policy(profile: AgentProfile, at: Place, actor: string): CallPolicy {
     ask: profile.ask,
     readPlaces: profile.sandbox.read,
     secretPaths: profile.sandbox.denyRead,
-    policyPaths: policyPaths(at, at.home, REPOSITORY),
+    policyPaths: policyPaths(at, join(at.home, '.config', 'spec-run'), REPOSITORY),
     domains: profile.sandbox.domains,
     commits: startCommitRules({ check: COMMIT_CHECK, body: false, trailers: false, noVerify: false }),
     urlTargets: urlTargetsOf(actor),
     facts: SYSTEM_CALL_FACTS,
+    programFolders: [],
   };
 }
 

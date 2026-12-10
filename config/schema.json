@@ -74,6 +74,45 @@
       },
       "additionalProperties": false
     },
+    "machine": {
+      "type": "object",
+      "properties": {
+        "claudeHome": {
+          "type": "string",
+          "minLength": 1
+        },
+        "claudeProgram": {
+          "type": "string",
+          "minLength": 1
+        },
+        "obsidianSettings": {
+          "type": "string",
+          "minLength": 1
+        },
+        "managedSettings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "secretFolders": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "programFolders": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "sandbox": {
       "type": "object",
       "properties": {

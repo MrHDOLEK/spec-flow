@@ -28,7 +28,7 @@ import {
 import type { DocumentCommands } from '#engine/api';
 import { SpawnedGit } from '#lib/git-commands';
 import { programGroups } from '#lib/spawned-programs';
-import { configuredNotesBackend, FOLDER_READ_TRIES, FOLDER_RETRY_MS, type NotesConfiguration } from './notes-backends.ts';
+import { configuredNotesBackend, FOLDER_READ_TRIES, FOLDER_RETRY_MS, type NotesConfiguration, type NotesSettings } from './notes-backends.ts';
 import { homeOf } from './home-folder.ts';
 
 async function specFiles() {
@@ -70,6 +70,7 @@ export type SpecFlowPortsOptions = {
   clock?: TextClock;
   retryMs?: number;
   lockWaitMs?: number;
+  notes: () => NotesSettings;
 };
 
 export async function specFlowPorts(options: SpecFlowPortsOptions): Promise<SpecFlowPorts> {
@@ -80,8 +81,9 @@ export async function specFlowPorts(options: SpecFlowPortsOptions): Promise<Spec
   const { DiskRepositoryFiles, diskSpecFiles } = await import('#adapters/spec-files');
   const { KnowledgeSource, vaultKnowledgeRecord } = await import('#adapters/vault-knowledge');
   const { MarkdownNoteRules, NOTES_LINT_FILE } = await import('#adapters/note-lint');
-  const { notesLintSettings } = await import('#adapters/settings-files');
-  const vaultName = vaultNameOf(env);
+  const { notesFolderOf, notesLintSettings } = await import('#adapters/settings-files');
+  const notes = options.notes();
+  const vaultName = vaultNameOf(env, notes.vault);
   const boardLock = {
     path: boardLockPath(lockFolderOf(env, homeOf(env)), vaultName),
     tries: 240,
@@ -91,7 +93,7 @@ export async function specFlowPorts(options: SpecFlowPortsOptions): Promise<Spec
   const git = new GuardedGit(new SpawnedGit(programGroups(), env), env);
   const documents = guardedVault({
     commands: options.commands,
-    folderOnDisk: env.SPEC_VAULT_DIR || undefined,
+    folderOnDisk: notes.folder ? notesFolderOf(notes, homeOf(env)) : undefined,
     ...(options.retryMs === undefined ? {} : { retryMs: options.retryMs }),
   });
   return {
@@ -142,6 +144,7 @@ export function vaultFlowParts(options: SpecFlowPortsOptions): FlowParts {
       ...(options.clock === undefined ? {} : { clock: options.clock }),
       ...(options.retryMs === undefined ? {} : { retryMs: options.retryMs }),
       ...(options.lockWaitMs === undefined ? {} : { lockWaitMs: options.lockWaitMs }),
+      notes: options.notes,
     }).then((ports) => flowOnBackend(ports, options.commands, options.retryMs));
     return base;
   };

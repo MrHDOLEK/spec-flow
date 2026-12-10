@@ -226,6 +226,26 @@ describe('workflow', () => {
     expect(resumed.status === 'success' ? resumed.result : undefined).toEqual({ status: 'success' });
   });
 
+  it('vault transfer: on the folder backend, the refusal of a moved notes folder names notes.folder alone', async () => {
+    const store = memoryRunStore();
+    let blocked = false;
+    const { wired } = wiring(fakeFlowRecord('ZZ-8'), store, async (act) => {
+      if (act.step.noteActor === 'architect' && act.step.step === 'work' && !blocked) {
+        blocked = true;
+        await act.stop({ stop: 'blocks', detail: 'the plan needs a decision' });
+        return ended();
+      }
+      return undefined;
+    });
+    wired.notesBackend = 'folder';
+    await startWorkflow({ specId: 'ZZ-8' });
+    wired.notesFolder = '/notes/Other';
+
+    const refused = await startWorkflow({ specId: 'ZZ-8', kind: 'resume' });
+
+    expect(refusalOf(refused)).toBe('ZZ-8: the run was suspended with its notes in /notes/Manager, and they are now in /notes/Other. Set notes.folder back');
+  });
+
   it('run: a second run of one spec fails with a run for the ID exists', async () => {
     const store = memoryRunStore();
     const { folder, wired } = wiring(fakeFlowRecord('ZZ-1'), store);

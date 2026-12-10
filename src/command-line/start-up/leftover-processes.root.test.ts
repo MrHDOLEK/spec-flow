@@ -17,6 +17,7 @@ import { newSnapshot } from '#processes/spec-flow/values';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { leftoverProcesses } from './leftover-processes.root.ts';
 import { processObjects } from './process-objects.ts';
+import { xdgFolders } from '#lib/xdg-folders';
 
 const KEY = '-----BEGIN OPENSSH PRIVATE KEY-----\ndummy-key-leftover-7d3c\n-----END OPENSSH PRIVATE KEY-----\n';
 const SPEC = 'ZZ-9';
@@ -77,7 +78,7 @@ function homeIn(stand: SshAgentStandIn): string {
 }
 
 async function leftAgents(stand: SshAgentStandIn, home: string, owner: number, actors: readonly string[]): Promise<LeftAgent[]> {
-  const agents = new ActorSshAgents({ stateFolder: runStatePlaces(home).folder, tools: stand.tools, runPid: owner, specId: SPEC });
+  const agents = new ActorSshAgents({ stateFolder: runStatePlaces(xdgFolders({}, home).state).folder, tools: stand.tools, runPid: owner, specId: SPEC });
   const left: LeftAgent[] = [];
   for (const actor of actors) {
     const socket = await agents.start(actor, KEY);
@@ -92,7 +93,7 @@ function agentCommand(stand: SshAgentStandIn, agent: LeftAgent): string {
 }
 
 async function saveLiveRow(home: string, owner: number): Promise<void> {
-  const stores = new DatabaseExecutionStores({ url: runStatePlaces(home).storeUrl, redactor: new SecretRedactor(), clock: new SystemClock() });
+  const stores = new DatabaseExecutionStores({ url: runStatePlaces(xdgFolders({}, home).state).storeUrl, redactor: new SecretRedactor(), clock: new SystemClock() });
   try {
     const opened = newSnapshot(SPEC, false, { runId: `${SPEC}-row-${owner}`, pid: owner, at: '2026-12-10T00:00:00.000Z' });
     await runStoreOf(stores).save({ ...opened, status: 'suspended' });
@@ -118,7 +119,7 @@ function filePrints(folder: string): string[] {
 
 async function report(home: string, check: boolean, readStoreFile?: (path: string) => Buffer | undefined): Promise<Report> {
   const lines: string[] = [];
-  const clear = await leftoverProcesses({ home, check, objects: processObjects(), print: (line) => lines.push(line), readStoreFile });
+  const clear = await leftoverProcesses({ home, env: { HOME: home }, check, objects: processObjects(), print: (line) => lines.push(line), readStoreFile });
   return { clear, lines };
 }
 
@@ -174,7 +175,7 @@ describe('leftover report', { timeout: PROCESS_TEST_MS }, () => {
     const stand = sshAgentStandIn();
     const home = homeIn(stand);
     await leftAgents(stand, home, await deadPid(), ['developer']);
-    writeFileSync(join(runStatePlaces(home).folder, `${SPEC}.progress.log`), 'analyst work started\n');
+    writeFileSync(join(runStatePlaces(xdgFolders({}, home).state).folder, `${SPEC}.progress.log`), 'analyst work started\n');
     const before = filePrints(home);
 
     const checked = await report(home, true);
@@ -200,8 +201,8 @@ describe('leftover report', { timeout: PROCESS_TEST_MS }, () => {
     const home = homeIn(stand);
     const owner = await deadPid();
     await leftAgents(stand, home, owner, ['developer']);
-    const store = runStatePlaces(home).store;
-    const writer = createClient({ url: runStatePlaces(home).storeUrl });
+    const store = runStatePlaces(xdgFolders({}, home).state).store;
+    const writer = createClient({ url: runStatePlaces(xdgFolders({}, home).state).storeUrl });
     await writer.execute('PRAGMA journal_mode=WAL');
     await saveLiveRow(home, owner);
     await writer.execute('PRAGMA wal_checkpoint(TRUNCATE)');
@@ -220,14 +221,14 @@ describe('leftover report', { timeout: PROCESS_TEST_MS }, () => {
     const owner = await deadPid();
     await leftAgents(stand, home, owner, ['developer']);
     const writerHome = join(stand.root, 'writer-home');
-    const writer = runStatePlaces(writerHome);
+    const writer = runStatePlaces(xdgFolders({}, writerHome).state);
     mkdirSync(writer.folder, { recursive: true });
     const holder = createClient({ url: writer.storeUrl });
     onTestFinished(() => holder.close());
     await holder.execute('PRAGMA journal_mode=WAL');
     await holder.execute('SELECT count(*) FROM sqlite_master');
     await saveLiveRow(writerHome, owner);
-    for (const ending of STORE_FILE_ENDINGS) copyFileSync(`${writer.store}${ending}`, `${runStatePlaces(home).store}${ending}`);
+    for (const ending of STORE_FILE_ENDINGS) copyFileSync(`${writer.store}${ending}`, `${runStatePlaces(xdgFolders({}, home).state).store}${ending}`);
     const before = filePrints(home);
 
     const checked = await report(home, true);
@@ -247,7 +248,7 @@ describe('leftover report', { timeout: PROCESS_TEST_MS }, () => {
     const owner = await deadPid();
     await leftAgents(stand, home, owner, ['developer']);
     await saveLiveRow(home, owner);
-    await killedWriter(runStatePlaces(home).storeUrl);
+    await killedWriter(runStatePlaces(xdgFolders({}, home).state).storeUrl);
     const before = filePrints(home);
 
     const checked = await report(home, true);
@@ -267,7 +268,7 @@ describe('leftover report', { timeout: PROCESS_TEST_MS }, () => {
     const owner = await deadPid();
     await leftAgents(stand, home, owner, ['developer']);
     await saveLiveRow(home, owner);
-    const store = runStatePlaces(home).store;
+    const store = runStatePlaces(xdgFolders({}, home).state).store;
     let reads = 0;
     const changingStore = (path: string): Buffer | undefined => {
       reads += 1;
@@ -283,7 +284,7 @@ describe('leftover report', { timeout: PROCESS_TEST_MS }, () => {
     const stand = sshAgentStandIn();
     const home = homeIn(stand);
     await leftAgents(stand, home, await deadPid(), ['developer']);
-    writeFileSync(runStatePlaces(home).store, 'not a store '.repeat(512));
+    writeFileSync(runStatePlaces(xdgFolders({}, home).state).store, 'not a store '.repeat(512));
 
     const installed = await report(home, false);
 

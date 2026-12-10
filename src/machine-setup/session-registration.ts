@@ -1,6 +1,8 @@
 import { lstatSync, mkdirSync, readFileSync, readlinkSync, symlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { lastLine, type MachineContext, onPath, runTool, toolProject } from './machine-context.ts';
+import { machineSettings, missingPlace } from './machine-reports.ts';
+import { CLAUDE_FOLDER } from '#adapters/agent-accounts';
 import { done, type PartState, type SetupPart, wanting } from './setup-part.ts';
 
 export const LAUNCHER = '.local/bin/spec-run';
@@ -49,13 +51,14 @@ export const launcherPart: SetupPart = {
   },
 };
 
-function claudeHome(context: MachineContext): { folder: string; env: Record<string, string> } {
-  const chosen = context.env.SPEC_RUN_CLAUDE_HOME;
-  return chosen ? { folder: chosen, env: { CLAUDE_CONFIG_DIR: chosen } } : { folder: join(context.home, '.claude'), env: {} };
+function claudeHome(folder: string, context: MachineContext): { folder: string; env: Record<string, string> } {
+  return folder === join(context.home, CLAUDE_FOLDER) ? { folder, env: {} } : { folder, env: { CLAUDE_CONFIG_DIR: folder } };
 }
 
 function registered(context: MachineContext, claude: string): PartState {
-  const home = claudeHome(context);
+  const folder = machineSettings(context).claudeHome;
+  if (folder === undefined) return missingPlace('claudeHome');
+  const home = claudeHome(folder, context);
   const result = runTool(context, claude, ['mcp', 'get', SERVER_NAME], { env: home.env });
   return result.code === 0 ? done(`${SERVER_NAME} registered in ${home.folder}`) : wanting(`${SERVER_NAME} not registered in ${home.folder}`);
 }
@@ -68,8 +71,9 @@ export const mcpPart: SetupPart = {
   },
   install: (context, state) => {
     const claude = onPath(context, 'claude');
-    if (state.ok || !claude) return state;
-    const home = claudeHome(context);
+    const folder = machineSettings(context).claudeHome;
+    if (state.ok || !claude || folder === undefined) return state;
+    const home = claudeHome(folder, context);
     const result = runTool(context, claude, ['mcp', 'add', '--scope', 'user', SERVER_NAME, '--', launcher(context), 'mcp'], { env: home.env });
     if (result.code !== 0) return wanting(`claude mcp add ended with ${result.code}: ${lastLine(result.output)}`);
     return registered(context, claude);

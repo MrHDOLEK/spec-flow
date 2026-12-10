@@ -7,6 +7,7 @@ import { configureFilePath, secretSource } from './secret-source.ts';
 import { VAULT_KEY_NAME } from '#processes/spec-flow/values';
 import { vaultKeyReader } from './vault-key.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
+import { xdgFolders } from '#lib/xdg-folders';
 
 const VAULT_DUMMY = 'dummy-vault-key-7f3a';
 const SSH_DUMMY = '-----BEGIN OPENSSH PRIVATE KEY-----\ndummy-ssh-key-91c2\n-----END OPENSSH PRIVATE KEY-----';
@@ -58,7 +59,7 @@ function opStandIn(): OpStandIn {
 }
 
 function configureFile(home: string, text: string, mode: number): string {
-  const file = configureFilePath(home);
+  const file = configureFilePath(xdgFolders({}, home).configuration);
   mkdirSync(join(home, '.config', 'spec-run'), { recursive: true });
   writeFileSync(file, text);
   chmodSync(file, mode);
@@ -102,7 +103,7 @@ describe('secret source', { timeout: PROCESS_TEST_MS }, () => {
     const source = secretSource({ kind: 'file', env: op.env, home: op.home });
     expect(await source.secret(VAULT_KEY_NAME)).toBe(FILE_DUMMY);
     expect(await source.sshKey('ACTOR_SSH_KEY')).toBe(`${SSH_DUMMY}\n`);
-    await expect(source.secret('GH_TOKEN')).rejects.toThrow(`${configureFilePath(op.home)} names no GH_TOKEN`);
+    await expect(source.secret('GH_TOKEN')).rejects.toThrow(`${configureFilePath(xdgFolders({}, op.home).configuration)} names no GH_TOKEN`);
   });
 
   it('secrets: a readable configure.env is refused', async () => {
@@ -132,10 +133,10 @@ describe('secret source', { timeout: PROCESS_TEST_MS }, () => {
     failures.push(await onePassword.secret(VAULT_KEY_NAME).catch((error: unknown) => error));
     const messages = failures.map((failure) => (failure instanceof Error ? failure.message : 'no error'));
     expect(messages).toEqual([
-      `${configureFilePath(op.home)}: the key file that MISSING_KEY names cannot be read (ENOENT)`,
-      `${configureFilePath(op.home)}: the key file that LONG_KEY names cannot be read (ENAMETOOLONG)`,
-      `${configureFilePath(op.home)}: the key file that FOLDER_KEY names cannot be read (not a file)`,
-      `${configureFilePath(op.home)}: group or others may open the key file that OPEN_KEY names (mode 644). Run chmod 600 on it`,
+      `${configureFilePath(xdgFolders({}, op.home).configuration)}: the key file that MISSING_KEY names cannot be read (ENOENT)`,
+      `${configureFilePath(xdgFolders({}, op.home).configuration)}: the key file that LONG_KEY names cannot be read (ENAMETOOLONG)`,
+      `${configureFilePath(xdgFolders({}, op.home).configuration)}: the key file that FOLDER_KEY names cannot be read (not a file)`,
+      `${configureFilePath(xdgFolders({}, op.home).configuration)}: group or others may open the key file that OPEN_KEY names (mode 644). Run chmod 600 on it`,
       'op read failed for op://Homelab/leaky/key: [ERROR] item is archived',
       `${join(op.root, 'missing.env')}: the reference file cannot be read (ENOENT)`,
     ]);

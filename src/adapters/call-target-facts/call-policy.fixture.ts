@@ -46,6 +46,7 @@ export function callPolicy(place: PolicyPlace, extra: Partial<CallPolicy> = {}):
     commits: startCommitRules({ check: COMMIT_CHECK, body: false, trailers: false, noVerify: false }),
     urlTargets: 'ask',
     facts: SYSTEM_CALL_FACTS,
+    programFolders: [],
     ...extra,
   };
 }

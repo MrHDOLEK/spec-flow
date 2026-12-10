@@ -1,4 +1,5 @@
 import type { Environment } from '#lib/child-environment';
+import { xdgFolders } from '#lib/xdg-folders';
 
 export type SettingsPlace = { readonly home: string; readonly cwd: string; readonly env: Environment };
 
@@ -7,7 +8,7 @@ type LoadChoices = { readonly userText?: string; readonly withoutRepository?: bo
 export async function userSettings(place: SettingsPlace) {
   const { ConfigurationError, NotesSettingsError, editUserFile, loadConfiguration, setUserValue, userFile } = await import('#adapters/settings-files');
   const places = { home: place.home, cwd: place.cwd, env: place.env };
-  const file = userFile(place.home);
+  const file = userFile(xdgFolders(place.env, place.home).configuration);
   return {
     file,
     loaded: (choices: LoadChoices = {}) => loadConfiguration(places, choices),

@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { standInMachineText } from '#adapters/settings-files/machine-places.fixture.ts';
 import { SecretRedactor } from '#lib/secret-redaction';
 import { INSTALL_ROOT } from '#lib/install-root';
 import type { AgentOperation } from '#engine/api';
@@ -55,13 +56,13 @@ function scratchRoot(): { root: string; home: string; repo: string } {
   const home = join(root, 'home');
   const repo = join(root, 'repo');
   for (const folder of [join(home, '.config', 'spec-run'), repo]) mkdirSync(folder, { recursive: true });
-  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${join(root, 'notes')}\n`);
+  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${join(root, 'notes')}\n${standInMachineText(home)}`);
   execFileSync('git', ['init', '-q', '-b', 'main', repo]);
   return { root, home, repo };
 }
 
 function deskConfiguration(home: string, repo: string, userText: string, account: string = DESK.account) {
-  const loaded = loadConfiguration({ home, cwd: repo, env: {} }, { userText: `notes:\n  backend: folder\n  folder: ${join(home, 'notes')}\n${userText}` });
+  const loaded = loadConfiguration({ home, cwd: repo, env: {} }, { userText: `notes:\n  backend: folder\n  folder: ${join(home, 'notes')}\n${standInMachineText(home)}${userText}` });
   return { configuration: { ...loaded.configuration, desk: { ...DESK, account } }, origins: loaded.origins };
 }
 
@@ -122,7 +123,7 @@ async function openedRun(scene: DeskScene): Promise<{ desk: OpenedDesk; run: Des
 }
 
 function logLines(home: string): string[] {
-  const path = progressLogPath(home, SPEC);
+  const path = progressLogPath(join(home, '.local', 'state', 'spec-run'), SPEC);
   return existsSync(path) ? readFileSync(path, 'utf8').trim().split('\n') : [];
 }
 
@@ -197,7 +198,7 @@ describe('desk launch', { timeout: PROCESS_TEST_MS }, () => {
 
   it('desk launch: the host line is printed once through the run channel and logged once, with no progress event', async () => {
     const scene = deskScene({ userText: HOST_TEXT });
-    const printer = new ADAPTERS.progressLogFile.ProgressPrinter({ logPath: progressLogPath(scene.home, SPEC), print: (line) => scene.printed.push(`progress ${line}`), redactor: new SecretRedactor() });
+    const printer = new ADAPTERS.progressLogFile.ProgressPrinter({ logPath: progressLogPath(join(scene.home, '.local', 'state', 'spec-run'), SPEC), print: (line) => scene.printed.push(`progress ${line}`), redactor: new SecretRedactor() });
     scene.printers.kept(SPEC, printer);
     const { run } = await openedRun(scene);
 
@@ -210,7 +211,7 @@ describe('desk launch', { timeout: PROCESS_TEST_MS }, () => {
 
   it("desk launch: the desk logs the context and the cost of each of its turns as desk lines, and passes the cost to the run's estimate", async () => {
     const scene = deskScene();
-    const printer = new ADAPTERS.progressLogFile.ProgressPrinter({ logPath: progressLogPath(scene.home, SPEC), print: (line) => scene.printed.push(`progress ${line}`), redactor: new SecretRedactor() });
+    const printer = new ADAPTERS.progressLogFile.ProgressPrinter({ logPath: progressLogPath(join(scene.home, '.local', 'state', 'spec-run'), SPEC), print: (line) => scene.printed.push(`progress ${line}`), redactor: new SecretRedactor() });
     scene.printers.kept(SPEC, printer);
     const { run } = await openedRun(scene);
     const result: StreamEvent = { type: 'result', total_cost_usd: 0.12, result: 'the desk read your line' };

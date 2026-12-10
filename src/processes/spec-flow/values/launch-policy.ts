@@ -16,6 +16,11 @@ export type PlanPolicy = {
   claudeHome: string;
   toolFolder: string;
   skillsFolder: string;
+  configurationRoot: string;
+  configurationFolder: string;
+  stateFolder: string;
+  secretFolders: readonly string[];
+  programFolders: readonly string[];
   secretSource: SecretSourceKind;
   commits: CommitRules;
   servers: Readonly<Record<string, ConfiguredServer>>;
@@ -39,4 +44,5 @@ export type LaunchFacts = {
   readonly hookPlaces: readonly string[];
   readonly repositorySettings: readonly SettingsFileFacts[];
   readonly claudeHome: ClaudeHomeFacts;
+  readonly heldSkills: readonly string[];
 };

@@ -33,7 +33,7 @@ function event(what: string, extra: Partial<ProgressEvent> = {}): ProgressEvent 
 describe('status', () => {
   it('cli: status shows the meter, the API-price estimate and the time since the last event of each actor and slice', async () => {
     const home = scratchHome();
-    const printer = new ProgressPrinter({ logPath: progressLogPath(home, 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
+    const printer = new ProgressPrinter({ logPath: progressLogPath(join(home, '.local', 'state', 'spec-run'), 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
     const at = new Date(Date.now() - 65_000);
     printer.event(event('started: session s-1', { at, stage: 'analyst' }));
     printer.event(event('ended: cost $0.42', { at, stage: 'analyst' }));
@@ -51,7 +51,7 @@ describe('status', () => {
 
   it('progress: spec-run status names the last progress line of the run', async () => {
     const home = scratchHome();
-    const path = progressLogPath(home, 'ZZ-4');
+    const path = progressLogPath(join(home, '.local', 'state', 'spec-run'), 'ZZ-4');
     expect(lastProgressLine(path)).toBeUndefined();
     const printer = new ProgressPrinter({ logPath: path, print: () => {}, redactor: new SecretRedactor() });
     printer.event(event('one'));

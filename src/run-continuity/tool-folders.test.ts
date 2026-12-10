@@ -1,0 +1,77 @@
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { standInPlacesText } from '#adapters/settings-files/machine-places.fixture.ts';
+import { configuredSecretSource } from '#adapters/secret-store';
+import { processWiring, specFlowPorts, userSettings } from '#command-line/start-up';
+import { SecretRedactor } from '#lib/secret-redaction';
+import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
+import { standInObjects } from './run-claims.fixture.ts';
+
+const folders: string[] = [];
+
+afterEach(() => {
+  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+});
+
+type MovedPlace = { home: string; cwd: string; config: string; state: string; cache: string; data: string; env: NodeJS.ProcessEnv };
+
+function movedPlace(): MovedPlace {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'tool-folders-')));
+  folders.push(root);
+  const [home, cwd, config, state, cache, data] = ['home', 'repo', 'config', 'state', 'cache', 'data'].map((name) => join(root, name)) as [string, string, string, string, string, string];
+  for (const folder of [home, cwd, join(config, 'spec-run')]) mkdirSync(folder, { recursive: true });
+  const env = { HOME: home, XDG_CONFIG_HOME: config, XDG_STATE_HOME: state, XDG_CACHE_HOME: cache, XDG_DATA_HOME: data };
+  return { home, cwd, config, state, cache, data, env };
+}
+
+describe('tool folders follow the XDG variables', { timeout: PROCESS_TEST_MS }, () => {
+  it('the user file and the configure file live in the configuration root', async () => {
+    const place = movedPlace();
+    writeFileSync(join(place.config, 'spec-run', 'configure.env'), 'STAND_IN_TOKEN=moved\n', { mode: 0o600 });
+
+    const settings = await userSettings({ home: place.home, cwd: place.cwd, env: place.env });
+    const token = configuredSecretSource({ env: place.env, home: place.home, kind: 'file' }).secret('STAND_IN_TOKEN');
+
+    expect(settings.file).toBe(join(place.config, 'spec-run', 'config.yaml'));
+    await expect(token).resolves.toBe('moved');
+  });
+
+  it('the run reads its user file, keeps its store and progress log in the state root, and adds the skills folder of the data root', async () => {
+    const place = movedPlace();
+    writeFileSync(join(place.config, 'spec-run', 'config.yaml'), `limits:\n  permissionMinutes: 7\n${standInPlacesText(place.home, join(place.home, 'notes'))}`);
+
+    const wiring = await processWiring({ objects: standInObjects(), redactor: new SecretRedactor(), home: place.home, env: place.env, cwd: place.cwd });
+    wiring.progress('ZZ-1').event({ at: new Date('2026-12-10T10:00:00.000Z'), subject: 'ZZ-1', stage: 'developer', step: 'work', what: 'moved' });
+
+    expect({
+      minutes: wiring.policy.permissionMinutes,
+      store: wiring.storeUrl,
+      state: wiring.stateFolder,
+      browser: wiring.mastraAgent?.browserProfile,
+      skills: wiring.policy.skillsFolder,
+      progress: existsSync(join(place.state, 'spec-run', 'ZZ-1.progress.log')),
+      home: readdirSync(place.home),
+    }).toEqual({
+      minutes: 7,
+      store: `file:${join(place.state, 'spec-run', 'spec-run.db')}`,
+      state: join(place.state, 'spec-run'),
+      browser: join(place.state, 'spec-run', 'browser-profiles'),
+      skills: join(place.data, 'spec-run', 'apm'),
+      progress: true,
+      home: [],
+    });
+  });
+});
+
+describe('board lock: follows XDG_CACHE_HOME', () => {
+  it('takes the board lock in spec-flow under the cache root', async () => {
+    const place = movedPlace();
+    const ports = await specFlowPorts({ commands: { run: async () => '' }, cwd: place.cwd, env: place.env, notes: () => ({ backend: 'obsidian', vault: 'Manager' }) });
+
+    const held = await ports.locks.board(async () => existsSync(join(place.cache, 'spec-flow', 'board-Manager.lock')));
+
+    expect(held).toBe(true);
+  });
+});

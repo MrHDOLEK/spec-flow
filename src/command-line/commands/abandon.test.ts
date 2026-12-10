@@ -17,6 +17,7 @@ import { processObjects, type RunClaims, runClaims } from '../start-up/index.ts'
 import { command as abandon } from './abandon.ts';
 import { type CliDeps, EXIT } from './cli-command.ts';
 import { SecretRedactor } from '#lib/secret-redaction';
+import { xdgFolders } from '#lib/xdg-folders';
 
 const ZZ_1_FIXTURE = installPath('src', 'run-continuity', 'open-row-copies', 'ZZ-1.fixture.sql');
 const ZZ_1_COPY = installPath('src', 'run-continuity', 'open-row-copies', 'ZZ-1.json');
@@ -37,7 +38,7 @@ type TemporaryHome = { home: string; stateFolder: string; store: RunStore; claim
 function temporaryHome(): TemporaryHome {
   const home = mkdtempSync(`${tmpdir()}/spec-run-abandon-`);
   folders.push(home);
-  const places = runStatePlaces(home);
+  const places = runStatePlaces(xdgFolders({}, home).state);
   mkdirSync(places.folder, { recursive: true });
   const open = () => {
     const opened = new DatabaseExecutionStores({ url: places.storeUrl, redactor: new SecretRedactor(), clock: new SystemClock() });
@@ -50,7 +51,7 @@ function temporaryHome(): TemporaryHome {
 type LoadedRow = { run_id: string; spec_id: string; status: string; pid: number; updated_at: number; data: Record<string, unknown> };
 
 async function loadedFixture(home: string): Promise<LoadedRow> {
-  const client = createClient({ url: runStatePlaces(home).storeUrl });
+  const client = createClient({ url: runStatePlaces(xdgFolders({}, home).state).storeUrl });
   await client.executeMultiple(readFileSync(ZZ_1_FIXTURE, 'utf8'));
   const { rows } = await client.execute('SELECT run_id, spec_id, status, pid, data, updated_at FROM spec_run_snapshots');
   client.close();

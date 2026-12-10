@@ -8,7 +8,7 @@ type ExecutionView = ReturnType<ExecutionViewFactory>;
 
 export type ViewTexts = { readonly commands?: readonly MenuCommand[] | undefined; readonly replyKey?: string | undefined; readonly shownKinds?: Readonly<Record<string, string>> | undefined; readonly whoText?: ((row: ViewRow) => string) | undefined; readonly noColor?: boolean | undefined };
 
-export type ViewRoute = { readonly route: StderrRoute; readonly home: string; readonly specId: string };
+export type ViewRoute = { readonly route: StderrRoute; readonly stateFolder: string; readonly specId: string };
 
 type FullViewOptions = ViewTexts & { promptLine: boolean; redactor: Redactor; route?: ViewRoute | undefined };
 
@@ -31,9 +31,9 @@ export async function lineExecutionView(print: (line: string) => void): Promise<
   return lineView(print);
 }
 
-async function routeLogged({ home, specId }: ViewRoute, redactor: Redactor): Promise<(line: string) => void> {
+async function routeLogged({ stateFolder, specId }: ViewRoute, redactor: Redactor): Promise<(line: string) => void> {
   const { ProgressPrinter, progressLogPath } = await import('#adapters/progress-log-file');
-  const printer = new ProgressPrinter({ logPath: progressLogPath(home, specId), print: () => {}, redactor });
+  const printer = new ProgressPrinter({ logPath: progressLogPath(stateFolder, specId), print: () => {}, redactor });
   return (line) => printer.logged(VIEW_STAGE, line);
 }
 

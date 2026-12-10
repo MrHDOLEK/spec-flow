@@ -32,6 +32,7 @@ export function launchedProfileOptions(launch: ProfileLaunch): { options: Profil
     home: launch.home,
     claudeHome: launch.claudeHome,
     claudeFacts: claudeHomeFacts(launch.claudeHome, launch.profile.plugins),
+    heldSkills: launch.profile.skills,
     policyPaths: launch.policyPaths,
     secretPaths: launch.secretPaths,
     servers: launch.servers,

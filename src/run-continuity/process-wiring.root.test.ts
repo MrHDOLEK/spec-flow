@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, wr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { standInMachineText, standInPlacesText } from '#adapters/settings-files/machine-places.fixture.ts';
 import { configureFilePath } from '#adapters/secret-store';
 import { VAULT_KEY_NAME } from '#processes/spec-flow/values';
 import { STAND_IN_KEY, type PluginStandIn, startPluginStandIn } from '#adapters/notes-vault-plugin/plugin-stand-in.fixture.ts';
@@ -11,6 +12,7 @@ import { standInObjects } from './run-claims.fixture.ts';
 import { LineChannel, ViewChannel } from '#bridges/terminal-view';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { SecretRedactor } from '#lib/secret-redaction';
+import { xdgFolders } from '#lib/xdg-folders';
 
 const folders: string[] = [];
 const standIns: PluginStandIn[] = [];
@@ -38,14 +40,14 @@ function place(): Place {
 
 function userFile(home: string, text: string): void {
   mkdirSync(join(home, '.config', 'spec-run'), { recursive: true });
-  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), text);
+  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `${text}${standInPlacesText(home, join(home, 'notes'))}`);
 }
 
 describe('run wiring', { timeout: PROCESS_TEST_MS }, () => {
   it('secrets: the run reads the vault key from the secret source the configuration names, not from its environment', async () => {
     const p = place();
     userFile(p.home, 'secrets:\n  source: file\n');
-    writeFileSync(configureFilePath(p.home), `${VAULT_KEY_NAME}=${STAND_IN_KEY}\n`, { mode: 0o600 });
+    writeFileSync(configureFilePath(xdgFolders({}, p.home).configuration), `${VAULT_KEY_NAME}=${STAND_IN_KEY}\n`, { mode: 0o600 });
     const standIn = await startPluginStandIn(p.vault);
     standIns.push(standIn);
     const env = { HOME: p.home, PATH: `${p.bin}:/usr/bin:/bin`, [VAULT_KEY_NAME]: 'a-key-from-the-environment' };
@@ -56,7 +58,8 @@ describe('run wiring', { timeout: PROCESS_TEST_MS }, () => {
 
   it("run wiring: the launch policy comes from the configuration, with each step's places from git", async () => {
     const p = place();
-    userFile(p.home, `notes:\n  backend: folder\n  folder: ${join(p.root, 'notes')}\nlimits:\n  permissionMinutes: 4\n`);
+    mkdirSync(join(p.home, '.config', 'spec-run'), { recursive: true });
+    writeFileSync(join(p.home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${join(p.root, 'notes')}\nlimits:\n  permissionMinutes: 4\n${standInMachineText(p.home)}`);
     execFileSync('git', ['init', '-q', '-b', 'main', p.cwd]);
     execFileSync('git', ['-C', p.cwd, 'commit', '-q', '--allow-empty', '-m', 'chore: start'], { env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
     const worktree = join(p.root, 'repo-ZZ-1');
@@ -91,7 +94,7 @@ describe('run wiring', { timeout: PROCESS_TEST_MS }, () => {
     userFile(p.home, 'secrets:\n  source: file\n');
     mkdirSync(join(p.home, '.ssh'), { recursive: true });
     writeFileSync(join(p.home, '.ssh', 'actor_key'), 'stand-in key text\n', { mode: 0o600 });
-    writeFileSync(configureFilePath(p.home), 'ACTOR_SSH_KEY=~/.ssh/actor_key\n', { mode: 0o600 });
+    writeFileSync(configureFilePath(xdgFolders({}, p.home).configuration), 'ACTOR_SSH_KEY=~/.ssh/actor_key\n', { mode: 0o600 });
     const wiring = await processWiring({ objects: standInObjects(), redactor: new SecretRedactor(), home: p.home, env: { HOME: p.home, PATH: `${p.bin}:/usr/bin:/bin` }, cwd: p.cwd });
     try {
       expect(await wiring.sshKey('ACTOR_SSH_KEY')).toBe('stand-in key text\n');
@@ -136,6 +139,7 @@ describe('run wiring', { timeout: PROCESS_TEST_MS }, () => {
 
   it("rows: a given print, as serve's, still feeds the rows that the owner's status reads", async () => {
     const p = place();
+    userFile(p.home, '');
     const printed: string[] = [];
     const wiring = await processWiring({ objects: standInObjects(), redactor: new SecretRedactor(), home: p.home, env: { HOME: p.home }, cwd: p.cwd, print: (line) => printed.push(line) });
     try {

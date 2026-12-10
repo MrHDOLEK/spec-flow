@@ -5,8 +5,12 @@ project=$(dirname "$(dirname "$(realpath "$0")")")
 export SPEC_RUN_REPOSITORY=${SPEC_RUN_REPOSITORY:-$project}
 export NVM_DIR=${NVM_DIR:-$HOME/.nvm}
 version=$(< "$project/.nvmrc")
-nvm_marker="$HOME/.local/state/spec-run/nvm-installed-by-spec-run"
-homebrew_install='/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
+state_home=$HOME/.local/state
+case "${XDG_STATE_HOME:-}" in
+  /*) state_home=$XDG_STATE_HOME ;;
+esac
+nvm_marker="$state_home/spec-run/nvm-installed-by-spec-run"
+nvm_install_page='https://github.com/nvm-sh/nvm#installing-and-updating'
 
 nvm_script() {
   if [ -s "$NVM_DIR/nvm.sh" ]; then
@@ -29,8 +33,7 @@ installed_node() {
 
 install_nvm() {
   if ! command -v brew > /dev/null; then
-    echo "spec-run install: nvm and Homebrew are missing. Install Homebrew with the command below, then run spec-run install again:" >&2
-    echo "  $homebrew_install" >&2
+    echo "spec-run install: nvm is missing and brew is not on PATH; install nvm as $nvm_install_page shows, then run spec-run install again" >&2
     exit 1
   fi
   brew install nvm || exit 1

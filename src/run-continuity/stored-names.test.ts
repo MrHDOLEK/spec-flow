@@ -64,6 +64,7 @@ import { DatabaseExecutionStores } from '#adapters/execution-store-database';
 import { claimExecution } from '#engine/api';
 import { SystemClock } from '#lib/clock';
 import { launchedRunners } from './launched-runners.fixture.ts';
+import { xdgFolders } from '#lib/xdg-folders';
 
 const { specRun } = await specRunWorkflows();
 
@@ -253,8 +254,8 @@ async function suspendedAndResumedRun(): Promise<FakeFlowRecord> {
 
 describe('stored names', () => {
   it('the database files: spec-run.db and observability.duckdb in the state folder, and <ID>.progress.log beside them', () => {
-    const places = runStatePlaces(STAND_IN_HOME);
-    const files = [places.store, places.storeUrl, places.observability, progressLogPath(STAND_IN_HOME, 'ZZ-1')];
+    const places = runStatePlaces(xdgFolders({}, STAND_IN_HOME).state);
+    const files = [places.store, places.storeUrl, places.observability, progressLogPath(places.folder, 'ZZ-1')];
 
     expect(files).toEqual([
       '/stand-in-home/.local/state/spec-run/spec-run.db',
@@ -446,8 +447,8 @@ describe('stored names', () => {
     const folder = scratchFolder();
     const home = scratchFolder();
     const commands = { run: async () => '' };
-    const placed = await specFlowPorts({ commands, cwd: folder, env: { SPEC_LOCK_DIR: folder, SPEC_VAULT: 'Work' } });
-    const homed = await specFlowPorts({ commands, cwd: folder, env: { HOME: home } });
+    const placed = await specFlowPorts({ commands, cwd: folder, env: { SPEC_LOCK_DIR: folder, SPEC_VAULT: 'Work' }, notes: () => ({ backend: 'obsidian', vault: 'Manager' }) });
+    const homed = await specFlowPorts({ commands, cwd: folder, env: { HOME: home }, notes: () => ({ backend: 'obsidian', vault: 'Manager' }) });
 
     const placedInside = await placed.locks.board(async () => readdirSync(join(folder, 'board-Work.lock')));
     const homedInside = await homed.locks.board(async () => readdirSync(join(home, '.cache', 'spec-flow', 'board-Manager.lock')));
@@ -509,6 +510,10 @@ describe('stored names', () => {
       SPEC_RUN_PERMISSION_MINUTES: '7',
       SPEC_RUN_PERMISSIONS_START: 'ask',
       SPEC_RUN_PERMISSIONS_HIGHEST: 'auto',
+      SPEC_VAULT_DIR: '/vault',
+      SPEC_RUN_CLAUDE_HOME: '/claude',
+      SPEC_RUN_CLAUDE_PATH: '/bin/claude',
+      SPEC_RUN_MANAGED_SETTINGS: '/managed-settings.json',
     });
 
     const keys = {
@@ -526,6 +531,12 @@ describe('stored names', () => {
         'secrets.checkModelInput',
         'accounts.*.home',
         'docker.host',
+        'machine.claudeHome',
+        'machine.claudeProgram',
+        'machine.obsidianSettings',
+        'machine.managedSettings',
+        'machine.secretFolders',
+        'machine.programFolders',
         'sandbox.kind',
         'auto.waitFor',
         'telemetry.otlp.endpoint',
@@ -600,13 +611,17 @@ describe('stored names', () => {
         'credentials.ghLogin',
       ],
     });
-    expect([userFile(STAND_IN_HOME), REPOSITORY_FILE_NAME]).toEqual(['/stand-in-home/.config/spec-run/config.yaml', '.spec-run.yaml']);
+    expect([userFile(xdgFolders({}, STAND_IN_HOME).configuration), REPOSITORY_FILE_NAME]).toEqual(['/stand-in-home/.config/spec-run/config.yaml', '.spec-run.yaml']);
     expect(variables.map(({ variable, path }) => `${variable} ${path.join('.')}`)).toEqual([
       'SPEC_RUN_STALL_MINUTES limits.stallMinutes',
       'SPEC_RUN_TASK_MINUTES limits.taskMinutes',
       'SPEC_RUN_PERMISSION_MINUTES limits.permissionMinutes',
       'SPEC_RUN_PERMISSIONS_START permissions.start',
       'SPEC_RUN_PERMISSIONS_HIGHEST permissions.highest',
+      'SPEC_VAULT_DIR notes.folder',
+      'SPEC_RUN_CLAUDE_HOME machine.claudeHome',
+      'SPEC_RUN_CLAUDE_PATH machine.claudeProgram',
+      'SPEC_RUN_MANAGED_SETTINGS machine.managedSettings',
     ]);
   });
 
