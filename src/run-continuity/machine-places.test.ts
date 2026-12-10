@@ -179,6 +179,19 @@ describe('machine places: under obsidian, the vault name of the run is the vault
     expect(refusal).toBeUndefined();
   });
 
+  it('accepts the vault Manager of notes.vault when notes.folder is a link named Manager to the folder Work', () => {
+    const at = machine('');
+    const real = join(at.home, 'Documents', 'Work');
+    mkdirSync(real, { recursive: true });
+    const link = join(at.home, 'Manager');
+    symlinkSync(real, link);
+    writeFileSync(join(at.home, '.config', 'spec-run', 'config.yaml'), `${MACHINE_BLOCK}notes:\n  backend: obsidian\n  vault: Manager\n  folder: ${link}\n`);
+
+    const refusal = vaultNameRefusal(loadConfiguration({ home: at.home, cwd: at.repository, env: { HOME: at.home } }).configuration, { HOME: at.home }, at.home);
+
+    expect(refusal).toBeUndefined();
+  });
+
   it('names the vault of the real folder when notes.vault matches neither name of a linked notes.folder', () => {
     const at = machine('');
     const real = join(at.home, 'Documents', 'Manager');
