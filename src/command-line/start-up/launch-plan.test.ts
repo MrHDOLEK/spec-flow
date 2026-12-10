@@ -20,6 +20,7 @@ import { callbackRun } from '#processes/spec-flow/operators/callback-run.fixture
 import { specFlow } from '#processes/spec-flow/dsl';
 import type { ModeName } from '#engine/values';
 import { launchPlanner, type RunLaunchPolicy } from './launch-planner.ts';
+import { runLaunchPolicy } from './run-launch-policy.ts';
 import { wiringAdapters } from './wiring-adapters.ts';
 import { researchProfiles } from './research-launch.ts';
 
@@ -43,6 +44,9 @@ function plannedLaunch({ profile, configuration, planner = launchPlanner(ADAPTER
     claudeHome: home,
     toolFolder: REPOSITORY,
     skillsFolder: join(place.home, '.local', 'share', 'spec-run', 'apm'),
+    configurationRoot: join(place.home, '.config'),
+    configurationFolder: join(place.home, '.config', 'spec-run'),
+    stateFolder: join(place.home, '.local', 'state', 'spec-run'),
     secretSource: '1password',
     commits: startCommitRules({ check: COMMIT_CHECK, body: false, trailers: false, noVerify: false }),
     permissionMinutes: 10,
@@ -242,5 +246,39 @@ describe('sandbox kind: host write guard', () => {
 
     expect(verdicts.map((verdict) => verdict.kind)).toEqual(['refuse', 'refuse', 'refuse', 'refuse']);
     expect(verdicts.slice(2)).toEqual(Array(2).fill(expect.objectContaining({ kind: 'refuse', reason: expect.stringContaining(`a denyWrite path: ${join(place.worktree, 'vendor')}`) })));
+  });
+});
+
+describe('launch plan: moved configuration and state folders stay denied', () => {
+  function deniedPaths(env: Record<string, string>, place: ReturnType<typeof policyPlace>) {
+    const { configuration } = loadConfiguration({ home: place.home, cwd: '/', env });
+    const plugins = [...new Set(agentProfile(configuration, 'developer').plugins)];
+    const placed = { ...env, HOME: place.home, SPEC_RUN_CLAUDE_HOME: claudeHome(plugins.map((name) => ({ name, enabled: true }))) };
+    const built = runLaunchPolicy({ configuration, env: placed, home: place.home, repository: REPOSITORY }, ADAPTERS);
+    const policy: RunLaunchPolicy = { ...built, places: () => ({ '{tmp}': place.tmp, '{worktree}': place.worktree, '{git}': join(place.repository, '.git'), '{repository}': place.repository, '{notes}': place.notes }) };
+    const step = { specId: 'ZZ-1', owner: 'developer', noteActor: 'developer', role: 'actor' as const, cwd: place.worktree };
+    const plan = policy.planner.plan(policy, step, { profile: policy.planner.profile(policy, step) });
+    if ('refused' in plan) throw new Error(plan.refused);
+    return { secret: plan.callPolicy.secretPaths, guarded: plan.callPolicy.policyPaths };
+  }
+
+  it('denies the tool folders under the XDG roots, and op and gh under the moved configuration root', () => {
+    const place = policyPlace();
+    const moved = mkdtempSync(join(tmpdir(), 'spec-run-moved-'));
+    const [config, state] = [join(moved, 'c'), join(moved, 's')];
+
+    const denied = deniedPaths({ XDG_CONFIG_HOME: config, XDG_STATE_HOME: state }, place);
+
+    expect(denied.secret).toEqual(expect.arrayContaining([join(config, 'spec-run'), join(state, 'spec-run'), join(config, 'op'), join(config, 'gh'), join(place.home, '.config', 'op')]));
+    expect(denied.guarded).toContain(join(config, 'spec-run'));
+  });
+
+  it('denies the tool folders under the home with no XDG variable set', () => {
+    const place = policyPlace();
+
+    const denied = deniedPaths({}, place);
+
+    expect(denied.secret).toEqual(expect.arrayContaining([join(place.home, '.config', 'spec-run'), join(place.home, '.local', 'state', 'spec-run')]));
+    expect(denied.guarded).toContain(join(place.home, '.config', 'spec-run'));
   });
 });

@@ -64,10 +64,8 @@ rules:
   ask:
     - "Bash(gh pr merge *)"
   denyRead:
-    - "~/.config/spec-run"
     - "~/.ssh"
     - "~/.config/gh"
-    - "~/.local/state/spec-run"
     - "{notes}"
     - "~/.claude.json"
     - "~/.npmrc"

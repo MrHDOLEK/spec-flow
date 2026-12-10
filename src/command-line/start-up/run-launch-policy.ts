@@ -1,8 +1,10 @@
+import { dirname } from 'node:path';
 import type { Environment } from '#lib/child-environment';
 import { xdgFolders } from '#lib/xdg-folders';
 import type { PathPlaces } from '#engine/api';
 import { type ProfileChoice, type ProfileStep, stepPlacesOf } from '#processes/spec-flow/api';
 import { launchPlanner, type RunLaunchPolicy } from './launch-planner.ts';
+import { runStateOf } from './run-state.ts';
 import type { WiringAdapters } from './wiring-adapters.ts';
 
 type SettingsFiles = WiringAdapters['settingsFiles'];
@@ -36,6 +38,7 @@ export function stepPlaces(step: ProfileStep, notes: string, tmp: string, { vers
 export function runLaunchPolicy(input: PolicyInput, adapters: WiringAdapters): RunLaunchPolicy {
   const { configuration, env, home } = input;
   const { callTargetFacts, codingAgent, scratchFolders, settingsFiles, versionHistory } = adapters;
+  const roots = xdgFolders(env, home);
   const tmpFolders = new scratchFolders.RunTmpFolders(input.tmpRoot ?? scratchFolders.systemTmpRoot());
   return {
     profile: (choice: ProfileChoice) => settingsFiles.agentProfile(configuration, knownActor(settingsFiles, choice.actor), choice.slice),
@@ -44,7 +47,10 @@ export function runLaunchPolicy(input: PolicyInput, adapters: WiringAdapters): R
     home,
     claudeHome: codingAgent.claudeHomeOf(env, home),
     toolFolder: input.repository,
-    skillsFolder: codingAgent.skillsFolderOf(xdgFolders(env, home).data),
+    skillsFolder: codingAgent.skillsFolderOf(roots.data),
+    configurationRoot: roots.configuration,
+    configurationFolder: dirname(settingsFiles.userFile(roots.configuration)),
+    stateFolder: runStateOf(env, home).folder,
     secretSource: configuration.secrets.source,
     commits: callTargetFacts.startCommitRules(configuration.commits),
     permissionMinutes: configuration.limits.permissionMinutes,

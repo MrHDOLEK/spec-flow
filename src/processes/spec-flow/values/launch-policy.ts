@@ -16,6 +16,9 @@ export type PlanPolicy = {
   claudeHome: string;
   toolFolder: string;
   skillsFolder: string;
+  configurationRoot: string;
+  configurationFolder: string;
+  stateFolder: string;
   secretSource: SecretSourceKind;
   commits: CommitRules;
   servers: Readonly<Record<string, ConfiguredServer>>;

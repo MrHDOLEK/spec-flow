@@ -1,5 +1,5 @@
 export const POLICY_FILES_IN_A_REPOSITORY: readonly string[] = ['.claude', '.mcp.json', '.spec-run.yaml'];
-export const USER_POLICY_FOLDER: readonly string[] = ['.config', 'spec-run'];
+export const HOME_CONFIGURATION_ROOT = '.config';
 export const GIT_PARTS_THAT_RUN_CODE: readonly (readonly string[])[] = [['config'], ['hooks'], ['local-only'], ['modules'], ['worktrees', '*', 'config.worktree'], ['worktrees', '*', 'commondir']];
 export const NESTED_GIT_FOLDERS: readonly string[] = ['**', '.git'];
 export const CLAUDE_SETTINGS_FILES: readonly string[] = ['settings.json', 'settings.local.json'];

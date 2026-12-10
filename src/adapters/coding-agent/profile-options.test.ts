@@ -35,8 +35,8 @@ function launch(actor: (typeof ACTOR_NAMES)[number], home: string, extra: Partia
     profile,
     home: HOME,
     claudeHome: home,
-    policyPaths: policyPaths(PLACES, HOME, TOOL_FOLDER),
-    secretPaths: profile.sandbox.denyRead,
+    policyPaths: policyPaths(PLACES, join(HOME, '.config', 'spec-run'), TOOL_FOLDER),
+    secretPaths: [...profile.sandbox.denyRead, join(HOME, '.config', 'spec-run'), join(HOME, '.local', 'state', 'spec-run')],
     flowServer: FLOW_SERVER,
     browserServer: createSdkMcpServer({ name: BROWSER_SERVER_NAME, tools: [] }),
     servers: {},
@@ -183,7 +183,7 @@ describe('profile', () => {
   });
 
   it('profile: the git folder parts that run code, the worktree .git file, the commit check and the Claude settings are policy paths', () => {
-    const guarded = policyPaths(PLACES, HOME, TOOL_FOLDER);
+    const guarded = policyPaths(PLACES, join(HOME, '.config', 'spec-run'), TOOL_FOLDER);
     expect(guarded).toEqual(
       expect.arrayContaining([
         '/work/repo/.git/config',
@@ -194,7 +194,7 @@ describe('profile', () => {
       ]),
     );
     const main = { ...PLACES, '{worktree}': '/work/repo' };
-    expect(policyPaths(main, HOME, TOOL_FOLDER)).not.toContain('/work/repo/.git');
+    expect(policyPaths(main, join(HOME, '.config', 'spec-run'), TOOL_FOLDER)).not.toContain('/work/repo/.git');
     expect(claudeSecretFiles('/Users/someone/.claude-mastra', HOME)).toEqual([
       '/Users/someone/.claude-mastra/settings.json',
       '/Users/someone/.claude-mastra/settings.local.json',
@@ -206,7 +206,7 @@ describe('profile', () => {
     const home = claudeHome(DEFAULT_PLUGINS);
     const base = launch('analyst', home);
     const profile = { ...base.profile, sandbox: { ...base.profile.sandbox, read: [...base.profile.sandbox.read, `${HOME}/.config`] } };
-    expect(launchedProfileOptions({ ...base, profile })).toEqual({ refused: `the profile reads ${HOME}/.config, which holds the secret path ${HOME}/.config/spec-run` });
+    expect(launchedProfileOptions({ ...base, profile })).toEqual({ refused: `the profile reads ${HOME}/.config, which holds the secret path ${HOME}/.config/gh` });
   });
 
   it('profile: the secret list holds the common credential files, and the callback refuses them', () => {
@@ -223,7 +223,7 @@ describe('profile', () => {
       ask: profile.ask,
       readPlaces: profile.sandbox.read,
       secretPaths: profile.sandbox.denyRead,
-      policyPaths: policyPaths(PLACES, HOME, TOOL_FOLDER),
+      policyPaths: policyPaths(PLACES, join(HOME, '.config', 'spec-run'), TOOL_FOLDER),
       domains: profile.sandbox.domains,
       commits: { check: '/no/check', script: undefined, body: false, trailers: false, noVerify: false },
       urlTargets: 'ask' as const,
