@@ -1,7 +1,7 @@
 ---
 id: SF-12
 title: Machine places from install and the configuration
-step: analyst
+step: researcher
 status: doing
 mode: subagents
 auto: true
@@ -10,7 +10,7 @@ repo: spec-flow-SF-8
 vault: Tickets/SF-12-machine-places-from-install-and-the-configuration
 created: 2026-12-10
 updated: 2026-12-10
-tags: [spec/SF-12, step/analyst, branch/SF-8, status/doing]
+tags: [spec/SF-12, step/researcher, branch/SF-8, status/doing]
 ---
 <!-- spec-card -->
 <!-- markdownlint-disable-file MD013 MD025 -->
@@ -28,3 +28,4 @@ With SF-12, `spec-run install` writes each place into the configuration, and the
 
 - 2026-12-10 12:15 — spec opened on `SF-8`
 - 2026-12-10 12:17 — brainstorming done: design in the analyst note
+- 2026-12-10 12:26 — analyst done: D1-D5 kept, Q1-Q4 assumed auto, 7 critic findings settled
