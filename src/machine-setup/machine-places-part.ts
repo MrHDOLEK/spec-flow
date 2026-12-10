@@ -17,6 +17,10 @@ type Settle = (proposal: Proposal) => PlaceValue | undefined;
 
 type NotesBackend = RunConfiguration['notes']['backend'];
 
+type WindowsFolder = () => string | undefined;
+
+type PlacesState = PartState & { windowsFolder: WindowsFolder };
+
 const PART_NAME = 'machine places';
 const NOTES_FOLDER = 'notes.folder';
 const KNOWN_PLACES_FILE = ['config', 'machine-places.yaml'];
@@ -25,6 +29,8 @@ const CONFIGURATION_MARK = '{configuration}';
 const USER_MARK = '{user}';
 const WINDOWS_LOCAL_APP_DATA_MARK = '{windows-local-app-data}';
 const WINDOWS_FOLDER_UNFOUND = 'the 1Password folder of the Windows app was not found (cmd.exe or wslpath)';
+const WINDOWS_USER_LOCAL_APP_DATA = '/mnt/c/Users/<Windows user>/AppData/Local';
+const SINGLE_QUOTE = /'/g;
 
 function placesOf(context: MachineContext) {
   return { home: context.home, cwd: '/', env: context.env };
@@ -40,14 +46,25 @@ function expanded(context: MachineContext, path: string): string {
   return homePlace(marked, context.home);
 }
 
-function tablePaths(context: MachineContext, paths: readonly string[]): string[] | undefined {
-  const windowsFolder = paths.some((path) => path.includes(WINDOWS_LOCAL_APP_DATA_MARK)) ? windowsLocalAppData(context) : '';
-  if (windowsFolder === undefined) return undefined;
+function windowsFolderOnce(context: MachineContext): WindowsFolder {
+  let found: { folder: string | undefined } | undefined;
+  return () => {
+    found ??= { folder: windowsLocalAppData(context) };
+    return found.folder;
+  };
+}
+
+function tablePaths(context: MachineContext, paths: readonly string[], windowsFolder: string): string[] {
   return paths.map((path) => expanded(context, path.replace(WINDOWS_LOCAL_APP_DATA_MARK, windowsFolder)));
 }
 
 function setPlaceCommand(key: string, value: string): string {
   return `run spec-run config set ${key} ${value}`;
+}
+
+function shellListArgument(paths: readonly string[]): string {
+  const list = `[${paths.map((path) => JSON.stringify(path)).join(', ')}]`;
+  return `'${list.replace(SINGLE_QUOTE, "'\\''")}'`;
 }
 
 function variableValue(context: MachineContext, key: string, notesBackend: NotesBackend): { variable: string; value: PlaceValue } | undefined {
@@ -76,10 +93,14 @@ function choice(key: string, searched: readonly string[], found: readonly string
   return { key, value: undefined, searched, open: `found none of ${searched.join(', ')}` };
 }
 
-function machineProposal(context: MachineContext, known: KnownPlaces, key: MachineKey, notesBackend: NotesBackend): Proposal {
+function machineProposal(context: MachineContext, known: KnownPlaces, key: MachineKey, notesBackend: NotesBackend, windowsFolder: WindowsFolder): Proposal {
   const name = `machine.${key}`;
-  const searched = tablePaths(context, known[key]);
-  if (searched === undefined) return { key: name, value: undefined, searched: [], open: WINDOWS_FOLDER_UNFOUND, remedy: setPlaceCommand(name, '<paths>') };
+  const found = known[key].some((path) => path.includes(WINDOWS_LOCAL_APP_DATA_MARK)) ? windowsFolder() : '';
+  if (found === undefined) {
+    const remedy = setPlaceCommand(name, shellListArgument(tablePaths(context, known[key], WINDOWS_USER_LOCAL_APP_DATA)));
+    return { key: name, value: undefined, searched: [], open: WINDOWS_FOLDER_UNFOUND, remedy };
+  }
+  const searched = tablePaths(context, known[key], found);
   if (LIST_KEYS.includes(key)) return listProposal(context, name, searched, notesBackend);
   const variable = variableProposal(context, name, notesBackend);
   if (variable !== undefined) return variable;
@@ -102,12 +123,12 @@ function obsidianFolders(proposal: Proposal | undefined, configured: string | un
   return proposal?.searched ?? [];
 }
 
-function settledProposals(context: MachineContext, settle: Settle): { proposal: Proposal; value: PlaceValue | undefined }[] {
+function settledProposals(context: MachineContext, settle: Settle, windowsFolder: WindowsFolder): { proposal: Proposal; value: PlaceValue | undefined }[] {
   const configuration = userConfiguration(context);
   const missing = missingMachinePlaces(configuration);
   const known = knownPlaces(join(context.repository, ...KNOWN_PLACES_FILE), context.system);
   const machine = MACHINE_KEYS.filter((key) => missing.includes(`machine.${key}`)).map((key) => {
-    const proposal = machineProposal(context, known, key, configuration.notes.backend);
+    const proposal = machineProposal(context, known, key, configuration.notes.backend, windowsFolder);
     return { proposal, value: settle(proposal) };
   });
   if (!missing.includes(NOTES_FOLDER)) return machine;
@@ -125,10 +146,11 @@ function proposalText(proposal: Proposal): string {
   return proposal.value === undefined ? `${proposal.key} ${proposal.open}` : `${proposal.key} proposed ${valueText(proposal.value)}`;
 }
 
-function checkedPlaces(context: MachineContext): PartState {
-  const proposals = settledProposals(context, (proposal) => proposal.value).map((each) => each.proposal);
-  if (proposals.length === 0) return done(`${context.system}, every place set`);
-  return wanting(`${context.system}, missing ${proposals.map(proposalText).join('; ')}`);
+function checkedPlaces(context: MachineContext): PlacesState {
+  const windowsFolder = windowsFolderOnce(context);
+  const proposals = settledProposals(context, (proposal) => proposal.value, windowsFolder).map((each) => each.proposal);
+  const state = proposals.length === 0 ? done(`${context.system}, every place set`) : wanting(`${context.system}, missing ${proposals.map(proposalText).join('; ')}`);
+  return { ...state, windowsFolder };
 }
 
 function answered(context: MachineContext, proposal: Proposal): PlaceValue | undefined {
@@ -137,17 +159,17 @@ function answered(context: MachineContext, proposal: Proposal): PlaceValue | und
   return typed === undefined ? undefined : expanded(context, typed);
 }
 
-function writtenPlaces(context: MachineContext, found: PartState): PartState {
-  if (found.ok) return found;
+function writtenPlaces(context: MachineContext, found: PlacesState): PartState {
+  if (found.ok) return done(found.text);
   const file = userFile(xdgFolders(context.env, context.home).configuration);
   const settle: Settle = (proposal) => {
     const value = answered(context, proposal);
     if (value !== undefined) setUserValue(placesOf(context), file, proposal.key, JSON.stringify(value));
     return value;
   };
-  const open = settledProposals(context, settle).filter((each) => each.value === undefined);
+  const open = settledProposals(context, settle, found.windowsFolder).filter((each) => each.value === undefined);
   if (open.length === 0) return done(`${context.system}, every place set`);
   return wanting(open.map(({ proposal }) => `${proposal.key}: ${proposal.open}; ${proposal.remedy ?? setPlaceCommand(proposal.key, '<path>')}`).join(`\n${PART_NAME}: `));
 }
 
-export const machinePlacesPart: SetupPart = { name: PART_NAME, check: checkedPlaces, install: writtenPlaces };
+export const machinePlacesPart: SetupPart<PlacesState> = { name: PART_NAME, check: checkedPlaces, install: writtenPlaces };

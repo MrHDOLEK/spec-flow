@@ -8,6 +8,10 @@ import { terminalAnswer } from './terminal-question.ts';
 
 export const TOOL_REPOSITORY = INSTALL_ROOT;
 
+export type WindowsCalls = { fixedShell: string; limitMs: number };
+
+const WINDOWS_CALLS: WindowsCalls = { fixedShell: '/mnt/c/Windows/System32/cmd.exe', limitMs: 15_000 };
+
 export type MachineContext = {
   home: string;
   repository: string;
@@ -15,6 +19,7 @@ export type MachineContext = {
   nodeVersion: string;
   browserInstaller: string;
   system: MachineSystem;
+  windowsCalls: WindowsCalls;
   ask?: (question: string, choices: readonly string[]) => string | undefined;
   print(line: string): void;
 };
@@ -25,15 +30,21 @@ export function toolProject(context: MachineContext): string {
   return context.repository;
 }
 
-export function onPath(context: MachineContext, name: string): string | undefined {
-  for (const folder of (context.env.PATH ?? '').split(delimiter).filter(Boolean)) {
-    const candidate = join(folder, name);
-    try {
-      accessSync(candidate, constants.X_OK);
-      return candidate;
-    } catch {}
+export function runnable(path: string): boolean {
+  try {
+    accessSync(path, constants.X_OK);
+    return true;
+  } catch {
+    return false;
   }
-  return undefined;
+}
+
+export function onPath(context: MachineContext, name: string): string | undefined {
+  return (context.env.PATH ?? '')
+    .split(delimiter)
+    .filter(Boolean)
+    .map((folder) => join(folder, name))
+    .find(runnable);
 }
 
 export function runTool(context: MachineContext, path: string, args: string[], options: { cwd?: string; env?: Environment; limitMs?: number } = {}): ToolResult {
@@ -54,6 +65,7 @@ export function processMachineContext(env: Environment, print: (line: string) =>
     nodeVersion: process.version,
     browserInstaller: join(repository, 'node_modules', '.bin', 'playwright-core'),
     system: machineSystem(process.platform, OSRELEASE_FILE),
+    windowsCalls: WINDOWS_CALLS,
     ...(process.stdin.isTTY ? { ask: terminalAnswer } : {}),
     print,
   };

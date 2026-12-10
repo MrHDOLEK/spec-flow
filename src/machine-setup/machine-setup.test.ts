@@ -5,14 +5,15 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { REFERENCES_FOLDER } from '#adapters/prompt-files';
-import { loadConfiguration, machinePlacesOf, missingMachinePlaces } from '#adapters/settings-files';
+import { loadConfiguration, machinePlacesOf, missingMachinePlaces, setUserValue, userFile } from '#adapters/settings-files';
 import { CODEX_SKILL_FOLDER, CODEX_COPY_MARKER } from './codex-skill.ts';
 import { sdkExpectedCliVersion } from '#adapters/coding-agent';
-import type { MachineContext } from './machine-context.ts';
+import { type MachineContext, processMachineContext } from './machine-context.ts';
 import { installMachine } from './machine-setup.ts';
 import { windowsLocalAppData } from './windows-folders.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { INSTALL_ROOT } from '#lib/install-root';
+import { readShell } from '#lib/shell-words';
 
 const REPOSITORY = INSTALL_ROOT;
 const NVMRC = readFileSync(join(REPOSITORY, '.nvmrc'), 'utf8').trim();
@@ -88,6 +89,7 @@ function machine(stubs: Stub[], extra: Partial<MachineContext> = {}): Machine {
     nodeVersion: `v${NVMRC}`,
     browserInstaller: join(bin, 'playwright-core'),
     system: 'linux',
+    windowsCalls: { fixedShell: join(root, 'windows', 'System32', 'cmd.exe'), limitMs: PROCESS_TEST_MS },
     print: (line) => lines.push(line),
     ...extra,
   };
@@ -526,10 +528,25 @@ function placesBox(system: MachineContext['system'], answers: readonly string[] 
   return { ...box, asked };
 }
 
-const WINDOWS_FOLDER_OPEN = 'machine places: machine.secretFolders: the 1Password folder of the Windows app was not found (cmd.exe or wslpath); run spec-run config set machine.secretFolders <paths>';
+const WINDOWS_USER_FOLDER = '/mnt/c/Users/<Windows user>/AppData/Local/1Password';
+const SLEEP_AFTER_ANSWER = 'exec /bin/sleep 3\n';
 
-function windowsShell(stubs: string, delay: string): void {
-  executable(join(stubs, 'cmd.exe'), `#!/bin/sh\necho 'UNC paths are not supported.' >&2\n${delay}[ "$*" = '/d /c echo %LOCALAPPDATA%' ] && printf 'C:\\\\Users\\\\owner\\\\AppData\\\\Local\\r\\n'\n`);
+function linuxSecretFolders(home: string): string[] {
+  return [join(home, '.config', '1Password'), join(home, 'snap', '1password', 'current', '.config', '1Password')];
+}
+
+function windowsFolderOpen(home: string): string {
+  const list = [...linuxSecretFolders(home), WINDOWS_USER_FOLDER].map((path) => JSON.stringify(path)).join(', ');
+  return `machine places: machine.secretFolders: the 1Password folder of the Windows app was not found (cmd.exe or wslpath); run spec-run config set machine.secretFolders '[${list}]'`;
+}
+
+function windowsShell(place: string, log: string, after = ''): void {
+  mkdirSync(dirname(place), { recursive: true });
+  executable(place, `#!/bin/sh\nprintf 'cmd.exe %s\\n' "$*" >> ${log}\necho 'UNC paths are not supported.' >&2\n[ "$*" = '/d /c echo %LOCALAPPDATA%' ] && printf 'C:\\\\Users\\\\owner\\\\AppData\\\\Local\\r\\n'\n${after}`);
+}
+
+function pathConverter(stubs: string, windowsFolder: string, after = ''): void {
+  executable(join(stubs, 'wslpath'), `#!/bin/sh\n[ "$1 $2" = '-u C:\\Users\\owner\\AppData\\Local' ] && echo ${windowsFolder}\n${after}`);
 }
 
 function stagedWslHome(box: Machine): { vault: string; claude: string; windowsFolder: string; stubs: string } {
@@ -541,8 +558,8 @@ function stagedWslHome(box: Machine): { vault: string; claude: string; windowsFo
   for (const folder of [vault, join(home, '.claude'), dirname(claude), join(home, '.config', 'obsidian'), windowsFolder]) mkdirSync(folder, { recursive: true });
   executable(claude, `#!/bin/sh\necho '${sdkExpectedCliVersion()} (Claude Code)'\n`);
   writeFileSync(join(home, '.config', 'obsidian', 'obsidian.json'), JSON.stringify({ vaults: { a1: { path: vault, ts: 1 }, b2: { path: join(home, 'vaults', 'Other'), ts: 2 } } }));
-  windowsShell(stubs, '');
-  executable(join(stubs, 'wslpath'), `#!/bin/sh\n[ "$1 $2" = '-u C:\\Users\\owner\\AppData\\Local' ] && echo ${windowsFolder}\n`);
+  windowsShell(join(stubs, 'cmd.exe'), box.log);
+  pathConverter(stubs, windowsFolder);
   return { vault, claude, windowsFolder, stubs };
 }
 
@@ -561,14 +578,26 @@ describe('machine places: a staged WSL home with the Linux Obsidian', () => {
       claudeProgram: staged.claude,
       obsidianSettings: join(box.home, '.config', 'obsidian'),
       managedSettings: ['/etc/claude-code/managed-settings.json', '/etc/claude-code/managed-settings.d'],
-      secretFolders: [join(box.home, '.config', '1Password'), join(box.home, 'snap', '1password', 'current', '.config', '1Password'), join(staged.windowsFolder, '1Password')],
+      secretFolders: [...linuxSecretFolders(box.home), join(staged.windowsFolder, '1Password')],
       programFolders: ['/home/linuxbrew/.linuxbrew/bin'],
     });
     expect(lineOf(box.lines, 'machine places')).toBe('machine places: wsl, every place set');
   });
 
+  it('finds the Windows app folder through the fixed place of cmd.exe when PATH holds no cmd.exe', () => {
+    const box = placesBox('wsl', undefined);
+    const staged = stagedWslHome(box);
+    rmSync(join(staged.stubs, 'cmd.exe'));
+    windowsShell(box.context.windowsCalls.fixedShell, box.log);
+
+    installMachine(box.context, { check: false });
+
+    const { configuration } = loadConfiguration({ home: box.home, cwd: '/', env: { HOME: box.home } }, { withoutRepository: true });
+    expect(configuration.machine?.secretFolders).toEqual([...linuxSecretFolders(box.home), join(staged.windowsFolder, '1Password')]);
+  });
+
   it.each([
-    ['cmd.exe is not on PATH', (staged: ReturnType<typeof stagedWslHome>) => rmSync(join(staged.stubs, 'cmd.exe'))],
+    ['cmd.exe is neither on PATH nor at its fixed place', (staged: ReturnType<typeof stagedWslHome>) => rmSync(join(staged.stubs, 'cmd.exe'))],
     ['the folder that wslpath names does not exist', (staged: ReturnType<typeof stagedWslHome>) => rmSync(staged.windowsFolder, { recursive: true })],
   ])('leaves machine.secretFolders open in one line, and asks nothing, when %s', (_case, unfound) => {
     const box = placesBox('wsl', [join('/', 'typed', '1Password')]);
@@ -581,18 +610,58 @@ describe('machine places: a staged WSL home with the Linux Obsidian', () => {
       complete: false,
       asked: [],
       secretFolders: undefined,
-      open: [WINDOWS_FOLDER_OPEN],
+      open: [windowsFolderOpen(box.home)],
     });
   });
 
-  it('counts a cmd.exe call past its time limit as not found', () => {
+  it('sets machine.secretFolders to the table paths and the Windows path pattern when the owner runs the command of its open line', () => {
     const box = placesBox('wsl', undefined);
-    const staged = stagedWslHome(box);
-    windowsShell(staged.stubs, '/bin/sleep 1\n');
+    rmSync(join(stagedWslHome(box).stubs, 'cmd.exe'));
+    installMachine(box.context, { check: false });
+    const line = lineOf(box.lines, 'machine places');
+    const words = readShell(line.slice(line.indexOf('; run ') + '; run '.length))?.segments[0]?.words.map((word) => word.text) ?? [];
+    const [program, command, action, key = '', value = ''] = words;
+    const places = { home: box.home, cwd: '/', env: { HOME: box.home } };
 
-    const found = windowsLocalAppData(box.context, 100);
+    setUserValue(places, userFile(join(box.home, '.config')), key, value);
+
+    const { configuration } = loadConfiguration(places, { withoutRepository: true });
+    expect({ program, command, action, count: words.length, secretFolders: configuration.machine?.secretFolders }).toEqual({
+      program: 'spec-run',
+      command: 'config',
+      action: 'set',
+      count: 5,
+      secretFolders: [...linuxSecretFolders(box.home), WINDOWS_USER_FOLDER],
+    });
+  });
+
+  it.each([
+    ['cmd.exe', (staged: ReturnType<typeof stagedWslHome>, log: string) => windowsShell(join(staged.stubs, 'cmd.exe'), log, SLEEP_AFTER_ANSWER)],
+    ['wslpath', (staged: ReturnType<typeof stagedWslHome>) => pathConverter(staged.stubs, staged.windowsFolder, SLEEP_AFTER_ANSWER)],
+  ])('counts a %s call past its time limit as not found, even when it answered before the limit', (_program, sleeping) => {
+    const box = placesBox('wsl', undefined);
+    sleeping(stagedWslHome(box), box.log);
+    box.context.windowsCalls.limitMs = 500;
+
+    const found = windowsLocalAppData(box.context);
 
     expect(found).toBeUndefined();
+  });
+
+  it('bounds each Windows call of the install at 15 seconds and knows the fixed place of cmd.exe', () => {
+    const context = processMachineContext({}, () => {}, join('/', 'home', 'owner'));
+
+    expect(context.windowsCalls).toEqual({ fixedShell: '/mnt/c/Windows/System32/cmd.exe', limitMs: 15_000 });
+  });
+
+  it('calls a hung cmd.exe once in one install', () => {
+    const box = placesBox('wsl', undefined);
+    windowsShell(join(stagedWslHome(box).stubs, 'cmd.exe'), box.log, SLEEP_AFTER_ANSWER);
+    box.context.windowsCalls.limitMs = 1_000;
+
+    installMachine(box.context, { check: false });
+
+    expect(calls(box.log).filter((line) => line.startsWith('cmd.exe '))).toHaveLength(1);
   });
 
   it('asks in a terminal for a place with no candidate, and without a terminal leaves it open in one line', () => {

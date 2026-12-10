@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { type MachineContext, onPath, runTool } from './machine-context.ts';
+import { type MachineContext, onPath, runnable, runTool } from './machine-context.ts';
 
 const WINDOWS_SHELL = 'cmd.exe';
 const PATH_CONVERTER = 'wslpath';
@@ -7,14 +7,14 @@ const LOCAL_APP_DATA_ECHO = ['/d', '/c', 'echo', '%LOCALAPPDATA%'];
 const TO_LINUX_PATH = '-u';
 const WINDOWS_PATH = /^[A-Za-z]:\\/;
 const LINE_BREAK = /\r?\n/;
-const WINDOWS_CALL_MS = 15_000;
 
 function outputLines(output: string): string[] {
   return output.split(LINE_BREAK).map((line) => line.trim());
 }
 
-export function windowsLocalAppData(context: MachineContext, limitMs = WINDOWS_CALL_MS): string | undefined {
-  const shell = onPath(context, WINDOWS_SHELL);
+export function windowsLocalAppData(context: MachineContext): string | undefined {
+  const { fixedShell, limitMs } = context.windowsCalls;
+  const shell = onPath(context, WINDOWS_SHELL) ?? (runnable(fixedShell) ? fixedShell : undefined);
   const converter = onPath(context, PATH_CONVERTER);
   if (shell === undefined || converter === undefined) return undefined;
   const echoed = runTool(context, shell, LOCAL_APP_DATA_ECHO, { limitMs });
