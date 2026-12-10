@@ -4,7 +4,6 @@ title: Owner desk, slash menu and quiet view
 step: developer
 status: doing
 mode: subagents
-worktree: dedicated
 auto: true
 branch: SF-8
 repo: spec-flow-SF-8
@@ -82,3 +81,4 @@ Rows 3 to 13 and 18 run the product in a pseudo-terminal with the stand-in CLI, 
 - 2026-12-10 07:06 — owner: 4 tak (third critic, losing option); 5 tak (Q1 now b: only bare status and help)
 - 2026-12-10 07:26 — architect done: Q1 b built in, three critics settled, 17 tasks over 3 slices, 18 gate rows, ADR_0011
 - 2026-12-10 10:33 — owner: SF-7 continues on the SF-8 branch with SF-8; SF-7's gate rows run there in the shared qa
+- 2026-12-10 10:47 — SF-7 has no dedicated worktree now, so its close removes no worktree. SF-8's close removes `spec-flow-SF-8`. Every command names the ID, such as `/spec SF-7`. The session removes the old `spec-flow-SF-7` worktree by hand
