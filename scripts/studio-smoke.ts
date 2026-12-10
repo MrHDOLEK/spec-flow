@@ -37,8 +37,9 @@ function freePort(): Promise<number> {
 function preparedHome(token: string): string {
   const home = mkdtempSync(join(tmpdir(), 'studio-smoke-'));
   const settings = join(xdgFolders({}, home).configuration, 'spec-run');
-  mkdirSync(settings, { recursive: true });
-  writeFileSync(join(settings, 'config.yaml'), `secrets:\n  source: file\n${standInPlacesText(home, join(home, 'notes'))}`);
+  const notes = join(home, 'notes');
+  for (const folder of [settings, notes]) mkdirSync(folder, { recursive: true });
+  writeFileSync(join(settings, 'config.yaml'), `secrets:\n  source: file\n${standInPlacesText(home, notes)}`);
   writeFileSync(join(settings, 'configure.env'), `${TOKEN_NAME}=${token}\n`, { mode: PRIVATE_FILE });
   return home;
 }
