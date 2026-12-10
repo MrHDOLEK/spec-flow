@@ -44,4 +44,5 @@ export type LaunchFacts = {
   readonly hookPlaces: readonly string[];
   readonly repositorySettings: readonly SettingsFileFacts[];
   readonly claudeHome: ClaudeHomeFacts;
+  readonly heldSkills: readonly string[];
 };

@@ -33,6 +33,7 @@ export function launchPlanner(adapters: PlannerAdapters, env: Environment, plann
         ...git,
         repositorySettings: codingAgent.repositorySettingsFacts([git.worktree, places['{repository}']]),
         claudeHome: codingAgent.claudeHomeFacts(policy.claudeHome, plugins),
+        heldSkills: codingAgent.heldSkills(policy.skillsFolder, policy.claudeHome),
       };
     },
     systemPrompt: (profile, languages) => planning.systemPrompt(profile, languages),

@@ -11,7 +11,7 @@ import { launchGitFacts } from '#adapters/version-history';
 import { actorSystemPrompt } from '#adapters/prompt-files';
 import { specFlow } from '#processes/spec-flow/dsl';
 import { type LaunchPolicy, launchPlannerOf } from '#processes/spec-flow/io';
-import { claudeHomeFacts, repositorySettingsFacts } from './index.ts';
+import { claudeHomeFacts, heldSkills, repositorySettingsFacts } from './index.ts';
 
 type BrowserConfig = BrowserServer['config'];
 
@@ -26,6 +26,7 @@ const launchPlanner = launchPlannerOf<BrowserConfig>({
       ...git,
       repositorySettings: repositorySettingsFacts([git.worktree, places['{repository}']]),
       claudeHome: claudeHomeFacts(policy.claudeHome, plugins),
+      heldSkills: heldSkills(policy.skillsFolder, policy.claudeHome),
     };
   },
   systemPrompt: (profile, languages) => actorSystemPrompt(profile, languages).prompt,

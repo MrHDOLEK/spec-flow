@@ -21,4 +21,5 @@ export { launchLimit, limitEnding } from './launch-context-limit.ts';
 export type { ModeOptions, ProfileOptions } from './profile-options.ts';
 export { launchOptions, modeOptions, planOptions, profileOptions, sdkSandbox } from './profile-options.ts';
 export { claudeHomeFacts } from './claude-home.ts';
+export { heldSkills } from './held-skills.ts';
 export { repositorySettingsFacts } from './repository-settings.ts';

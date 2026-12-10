@@ -42,6 +42,7 @@ export function launchPlan(policy: PlanPolicy, step: ProfileStep, input: PlanInp
     home: policy.home,
     claudeHome: policy.claudeHome,
     claudeFacts: facts.claudeHome,
+    heldSkills: facts.heldSkills,
     policyPaths: guarded,
     secretPaths,
     servers: policy.servers,

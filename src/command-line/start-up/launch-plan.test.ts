@@ -13,6 +13,7 @@ import { BROWSING_ROLE, MODEL_RUNNER, RESEARCH_ROLES, RESEARCH_RUNNERS } from '#
 import type { AgentProfile, MachineFacts } from '#engine/values';
 import { agentProfile, loadConfiguration } from '#adapters/settings-files';
 import { claudeHome } from '#adapters/coding-agent/claude-home.fixture.ts';
+import { CARRIED_SKILLS, skillsIn } from '#adapters/coding-agent/held-skills.fixture.ts';
 import { standInPlacesText } from '#adapters/settings-files/machine-places.fixture.ts';
 import { gitRead } from '#adapters/version-history';
 import { INSTALL_ROOT } from '#lib/install-root';
@@ -313,29 +314,19 @@ describe('machine places: secret folders on each system', () => {
   });
 });
 
-const CARRIED_SKILLS = ['drawio', 'iso-24495-1', 'iso-24495-2', 'iso-24495-3', 'iso-24495-4', 'iso-24495-5', 'iso-24495-code', 'iso-24495-text-audit', 'spec-flow', 'writing-commits-and-prs'];
-
 const LAUNCH_ROLES: Record<string, 'actor' | 'critic' | 'close'> = { critic: 'critic', close: 'close' };
 
-function carriedSkillsIn(home: string): void {
-  for (const skill of CARRIED_SKILLS) {
-    const folder = join(home, '.local', 'share', 'spec-run', 'apm', '.claude', 'skills', skill);
-    mkdirSync(folder, { recursive: true });
-    writeFileSync(join(folder, 'SKILL.md'), `---\nname: ${skill}\n---\n`);
-  }
-}
-
-function launchWithNoPlugin(actor: string) {
+function launchWithNoPlugin(actor: string, chosen: (profile: AgentProfile) => AgentProfile = (profile) => profile, claude = claudeHome([], {}, [])) {
   const place = policyPlace();
-  carriedSkillsIn(place.home);
-  const env = { HOME: place.home, SPEC_RUN_CLAUDE_HOME: claudeHome([]) };
+  skillsIn(join(place.home, '.local', 'share', 'spec-run', 'apm', '.claude', 'skills'));
+  const env = { HOME: place.home, SPEC_RUN_CLAUDE_HOME: claude };
   const configuration = loadConfiguration({ home: place.home, cwd: '/', env }, { userText: placesText(place.home) }).configuration;
   const built = runLaunchPolicy({ configuration, env, home: place.home, repository: REPOSITORY }, ADAPTERS);
   const policy: RunLaunchPolicy = { ...built, places: () => ({ '{tmp}': place.tmp, '{worktree}': place.worktree, '{git}': join(place.repository, '.git'), '{repository}': place.repository, '{notes}': place.notes }) };
   const role = LAUNCH_ROLES[actor] ?? 'actor';
   const owner = role === 'critic' ? 'developer' : actor;
   const step = { specId: 'ZZ-1', owner, noteActor: owner, role, cwd: place.worktree };
-  const profile = policy.planner.profile(policy, step);
+  const profile = chosen(policy.planner.profile(policy, step));
   return { profile, plan: policy.planner.plan(policy, step, { profile }), servers: policy.servers };
 }
 
@@ -352,5 +343,18 @@ describe('carried skills: each actor launches with every skill of its profile ov
       skills: profile.skills,
       uncarried: [],
     });
+  });
+});
+
+describe('launch plan: a skill that no folder holds refuses', () => {
+  it('names each skill that neither the skills folders nor a plugin of the profile holds, in one line that names spec-run install', () => {
+    const claude = claudeHome([], {}, ['personal-skill']);
+    const wanted = ['spec-flow', 'personal-skill', 'nowhere-skill', 'superpowers:brainstorming'];
+
+    const { plan } = launchWithNoPlugin('analyst', (profile) => ({ ...profile, skills: wanted }), claude);
+
+    expect('refused' in plan ? plan.refused : undefined).toBe(
+      'the profile names the skill nowhere-skill, superpowers:brainstorming, which no skills folder and no plugin of the profile holds: run spec-run install',
+    );
   });
 });

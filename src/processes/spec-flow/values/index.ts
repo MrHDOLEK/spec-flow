@@ -360,6 +360,7 @@ export {
   launchLevelChanged,
   localServerWithFileKeys,
   missingPlugins,
+  missingSkills,
   pluginHooksWithFileKeys,
   profileGitHost,
   secretReadPlace,
