@@ -2,7 +2,7 @@
 id: SF-9
 title: Close what runs and tests start
 step: done
-status: doing
+status: done
 mode: subagents
 worktree: dedicated
 auto: true
@@ -11,7 +11,7 @@ repo: spec-flow-SF-9
 vault: Tickets/SF-9-close-what-runs-and-tests-start
 created: 2026-12-10
 updated: 2026-12-10
-tags: [spec/SF-9, step/done, branch/SF-9, status/doing]
+tags: [spec/SF-9, step/done, branch/SF-9, status/done]
 ---
 <!-- spec-card -->
 <!-- markdownlint-disable-file MD013 MD025 -->
@@ -20,34 +20,17 @@ tags: [spec/SF-9, step/done, branch/SF-9, status/doing]
 
 ## Summary
 
-No process and no worktree stays behind after a run or a test of the spec flow. A leaking test file fails, and the side block's watch ends with its run. The worktree close refuses a busy or half-removed worktree. `spec-run install` stops the recorded children of dead runs.
+On 2026-12-09 the owner stopped 32 orphaned processes by hand, and a worktree close of SF-4 left a half-deleted folder.
+Now a test file that leaks a process fails and names it, a sweep stops the leftovers of a killed worker, and the Rex side block's watch ends with its run.
+The worktree close refuses a busy, prunable or half-removed worktree by rules W1 to W9, and `spec-run install` stops the recorded ssh agents of dead runs.
 
-## Plan
+## Shipped
 
-**Delivers:** no plan item, the spec file is the plan (`docs/specs/README.md:11`) · **Built by:** orchestrator over 4 agents, one per slice S1 to S4 · **Extra file:** contract, [SF-9-close-what-runs-and-tests-start.contract.md](SF-9-close-what-runs-and-tests-start.contract.md) · **ADR:** none. Nothing here is expensive to reverse. The new place `leftover-processes` joins the map by *Change a check* case 2, with the `AGENTS.md` line in the same commit (R2).
-**Mechanism:** Vitest runs the setup file once per test file with `isolate` on, so each file has its own root and `owner.json`. The ssh-agent records outlive a run in the state folder, and `stopStale` at the next run open and `spec-run install` consume them. `git worktree remove` drops its entry even when the delete fails, so W9 reads the folder, never the entry.
-
-**Order:** S1 commits `startedAt` and the stop helper first. S2 and S4 branch from that commit. S3 starts at once. The slice that merges second with specs SF-7 and SF-8 follows the merge rule of the analyst's note.
-
-**Out, added by the architect:** `spec-run`'s slice worktrees with changes stay (A1). For the slice close, W6, W8 and W9 stay out. It gets the holder check only (finding 6).
-
-- [x] 1. S1: run `npm test`, kill one fork worker by the S1 worktree path, count the leftover ssh-agents in this log, stop each by PID — Q2
-- [x] 2. S1: `startedAt(pid)` in `#lib/spawned-programs` with `LC_ALL=C` and `TZ=UTC`, and the stop helper `matching-programs.fixture.ts` — F8, A3 · proved by `nix-shell --run "npm test -- -t 'matching processes'"` (3) and `-t 'start instant'` (5)
-- [x] 3. S1: `src/leaked-processes.fixture.ts`, the guard and the sweep of siblings with a dead owner — C2, C3, A3, Q5 · proved by `-t 'test process guard'` (7) and `-t 'test root sweep'` (9)
-- [x] 4. S1: `src/test-temp-root.setup.ts` writes `owner.json`, sweeps at the start, guards in `afterAll` — C2, C3 · proved by G2 and G3
-- [x] 5. S2: `HostStandIn.stop()` on the stop helper, registered with `onTestFinished` — C1 · proved by `-t 'hosts: stop ends a stand-in that loops and ignores TERM'` (1)
-- [x] 6. S2: `vault-flow.test.ts:305` gets a `herdr-app` stand-in and expects `--until-end` — C4, C5 · proved by `-t 'hosts: a run inside Rex'` (1)
-- [x] 7. S2: `watch --until-end` without `--actor`, three empty reads, help text; `rexSideBlock` passes `--until-end` — C5, Q3 · proved by `-t 'watch: --until-end'` (4) and `-t 'hosts: inside Rex the run opens one side block'` (1)
-- [x] 8. S3: `worktreeBusy` with `lsof -n -P -Fpcn`, `fd` and `comm` in the fallback, holders with commands — W2, W3, W4 · proved by `-t 'worktree busy'` (11)
-- [x] 9. S3: `worktreeClose` with W1 on a failing status, W5, W6, W8, W9 (A4) and K3; `removeWorkingCopy` refuses a held slice — W1, W5 to W9, A4 · proved by `-t 'worktree close:'` (9)
-- [x] 10. S4: `ssh-agent-stand-in.fixture.ts` out of `actor-ssh-agent.test.ts`, its cleanup by the stand-in root — C1 · proved by `-t 'ssh agent: the cleanup stops a -D -a stand-in'` (1) and `-t 'ssh agent:'` (11: the 9 of today in `actor-ssh-agent.test.ts` and `local-run-wiring.test.ts`, and 2 new)
-- [x] 11. S4: the port `RecordedChildren` and the service `leftover-processes`, live keys only after a dead owner — C7, R1, A2 · proved by `-t 'leftover processes'` (6)
-- [x] 12. S4: records gain `key` and `ownerStartedAt`; one owner check for `stopStale` and `RecordedSshAgents`; the hand-made record of `ssh agent: an agent whose run PID now names another process is stale` (`actor-ssh-agent.test.ts:193`) gains `ownerStartedAt: 0`, so its case stays a known, different instant — C7, Q7, F8 · proved by `-t 'recorded ssh agents'` (8)
-- [x] 13. S4: `leftover-processes.root.ts` and its call in `installedMachine` — C7, Q4, A2, A5 · proved by `-t 'leftover report'` (8)
-- [x] 14. S4: `MACHINE_UPKEEP` gains `leftover-processes` and `AGENTS.md` gains its lines, in one commit — R2 · proved by `-t 'cruiser wiring'` (1), `-t 'frozen list matches AGENTS.md'` (1), `-t 'boundary samples'` (all pass) and `vale AGENTS.md README.md`
-- [x] 15. Join: write the gate probes into the contract file and run each once — A7 · proved by G2, G3, G7, G8, G9, G10, G11, G11b
-
-Before the rows: `S=$(mktemp -d /tmp/sf9.XXXX); export S`, in `/Users/mrhdolek/Development/spec-flow-SF-9`. The commands and probes are in `## Work` of the architect's note and in the contract file, section 6.
+- `a3175f3` feat: stop what runs and tests start, and close worktrees by rule W1 to W9
+- `bb3a0b5` docs: record the SF-9 gate results
+- `0be2a70` fix: read a copy of the run store in install --check (build round 4, after CI on Linux; G10, G11 and G11b ran again and passed)
+- the test guard and sweep in `src/test-temp-root.setup.ts`, `watch --until-end`, the closer in `src/adapters/version-history/worktree-place.ts` and the service `src/machine-upkeep/leftover-processes`, on the branch `SF-9`, pull request #12
+- CI: pipeline 48488711381 success, holds `0be2a70` · pipeline 48484308185 failed on `bb3a0b5` (fixed by `0be2a70`) · pushed by the session, 2026-12-10
 
 | Behaviour                                                                                                                                                                                                                                                         | Where                                           | Command                                                                                                                                                                                                                                        | Result                                                                                                            |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -67,6 +50,41 @@ Before the rows: `S=$(mktemp -d /tmp/sf9.XXXX); export S`, in `/Users/mrhdolek/D
 | G13. `install` never touches a live run · passes when neither names a process of the live run and the run goes on                                                                                                                                                 | ⏸ the owner, with a live run in another pane    | `nix-shell --run 'node /Users/mrhdolek/Development/spec-flow-SF-9/src/cli.ts install --check'`, then the same with `install`                                                                                                                   | ⏭ not run — "2 accept", owner, 2026-12-10. `## Open` names the run that holds it                                  |
 | G14. No closer runs `--force` · passes on no output                                                                                                                                                                                                               | this Mac, worktree                              | `/usr/bin/grep -rn -e '--force' src/adapters/version-history`                                                                                                                                                                                  | ✅ no output                                                                                                      |
 
+## Decisions
+
+- Q1 Are W6 to W8 enough while the SF-4 half delete stays unproven? → yes, build them now (owner)
+- Q2 Are the backstop, the guard and the sweep enough for the `hc run --bg` orphan? → yes (owner)
+- Q3 What ends a `--until-end` watch without `--actor`? → only the run stop and three reads with no row
+- Q4 C7 with no state folder or a failed store? → no report and no file, or one line `leftover check skipped`
+- Q5 The guard on a failing `ps`? → fail the file with the error
+- Q6 A short-lived holder of a worktree? → the named refusal is enough
+- Q7 The key of a record? → a new field `key`, the owner only without it
+- R1 The second mark of an orphan? → `LiveExecutions`, every key that is not over
+- R2 An ADR for the new place `leftover-processes`? → no, *Change a check* case 2 by ADR_0002 D12
+- A1 A slice worktree with changes that `spec-run` keeps? → out of SF-9
+- A2 How does `install --check` create no file? → it reads the live keys only after a dead owner and only when the store exists, and always from a copy of the store and its `-wal` and `-journal` (build round 4, after CI on Linux)
+- A3 Whom does the sweep stop? → only siblings with a dead recorded owner
+- A4 Where does a later close look for a half folder? → the `repo` argument and the naming rule
+- A5 The exit code of `install` for leftovers? → `--check` exits 1 when it names one, `install` when a stop fails
+- A6 to A8 → the Rex side block in a scratch `HOME` is an accepted case; the gate probes lived in the contract; four agents, one per slice
+- Build: two start instants up to 5 s apart are the same start; a failed stop keeps the record and the socket
+- The owner accepted every answer at the final review: "2 accept", 2026-12-10
+
+## Open
+
+- G6, G12 and G13 did not run: the Rex side block at the next run, `install` on a scratch home, and `install` beside a live run. → the owner's next real run
+- A non-root `lsof` does not see a holder that root or a service owns, such as `mds` or `fseventsd`. → no spec yet
+- The agent of a killed or suspended spec run waits for `stopStale` at the next open (R1). → no spec yet
+- Records written before this change have no `ownerStartedAt`, so they never go stale on a reused PID. → no spec yet
+- An `rmSync` error in `stopRecordedAgent` escapes `install` as a stack trace. → no spec yet
+- A hot journal or `CREATE TABLE IF NOT EXISTS` can still write the store during `install --check`. → no spec yet
+- `watch` counts a failed read as no row, and its reads can overlap under a busy lock. → no spec yet
+- Duplicated test helpers, and no unit test for the `cli.ts` call of `install`. → no spec yet
+- `spec-run` keeps a slice worktree with changes (A1). → AG-12 holds the slice close of the skill flow; `spec-run` has no spec yet
+- In a scratch home, `install --check` still reads the real 1Password CLI path and the real vault path. → no spec yet
+
+Working notes: `git show b7c2d87:docs/specs/SF-9-close-what-runs-and-tests-start.md` · vault `Tickets/SF-9-close-what-runs-and-tests-start/`
+
 ## Log
 
 - 2026-12-10 00:24 — spec opened on `SF-9`
@@ -78,3 +96,4 @@ Before the rows: `S=$(mktemp -d /tmp/sf9.XXXX); export S`, in `/Users/mrhdolek/D
 - 2026-12-10 02:59 — gate started
 - 2026-12-10 03:08 — final review: waiting on the owner
 - 2026-12-10 07:10 — final review accepted: 2 accept
+- 2026-12-10 07:11 — closed
