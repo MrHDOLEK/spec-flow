@@ -511,6 +511,9 @@ describe('stored names', () => {
       SPEC_RUN_PERMISSIONS_START: 'ask',
       SPEC_RUN_PERMISSIONS_HIGHEST: 'auto',
       SPEC_VAULT_DIR: '/vault',
+      SPEC_RUN_CLAUDE_HOME: '/claude',
+      SPEC_RUN_CLAUDE_PATH: '/bin/claude',
+      SPEC_RUN_MANAGED_SETTINGS: '/managed-settings.json',
     });
 
     const keys = {
@@ -616,6 +619,9 @@ describe('stored names', () => {
       'SPEC_RUN_PERMISSIONS_START permissions.start',
       'SPEC_RUN_PERMISSIONS_HIGHEST permissions.highest',
       'SPEC_VAULT_DIR notes.folder',
+      'SPEC_RUN_CLAUDE_HOME machine.claudeHome',
+      'SPEC_RUN_CLAUDE_PATH machine.claudeProgram',
+      'SPEC_RUN_MANAGED_SETTINGS machine.managedSettings',
     ]);
   });
 

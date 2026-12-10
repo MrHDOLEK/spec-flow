@@ -212,7 +212,7 @@ describe('profile', () => {
   it('profile: the secret list holds the common credential files, and the callback refuses them', () => {
     const denyRead = agentProfile(defaults(), 'analyst').sandbox.denyRead;
     expect(denyRead).toEqual(
-      expect.arrayContaining(['~/.claude.json', '~/.npmrc', '~/.netrc', '~/.aws', '~/.docker', '~/.kube', '~/.gnupg', '~/.config/op', '~/Library/Group Containers/2BUA8C4S2C.com.1password']),
+      expect.arrayContaining(['~/.claude.json', '~/.npmrc', '~/.netrc', '~/.aws', '~/.docker', '~/.kube', '~/.gnupg', '~/.config/op']),
     );
     const profile = placedProfile(agentProfile(defaults(), 'analyst'), PLACES, HOME);
     const policy = {
@@ -228,6 +228,7 @@ describe('profile', () => {
       commits: { check: '/no/check', script: undefined, body: false, trailers: false, noVerify: false },
       urlTargets: 'ask' as const,
       facts: SYSTEM_CALL_FACTS,
+      programFolders: [],
     };
     for (const command of ['cat ~/.claude.json', `cat ${HOME}/.claude.json`, 'cat ~/.npmrc ~/.netrc ~/.aws/credentials', 'ls ~/.gnupg']) {
       expect(decideCall('Bash', { command }, policy).kind).toBe('refuse');

@@ -3,6 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadConfiguration } from '#adapters/settings-files';
+import { SecretRedactor } from '#lib/secret-redaction';
+import { standInObjects } from '../../run-continuity/run-claims.fixture.ts';
+import { processWiring } from './process-wiring.root.ts';
+import { specFlowPorts } from './spec-flow-parts.ts';
 
 type Machine = { home: string; repository: string };
 
@@ -47,5 +51,51 @@ describe('machine places: a repository file cannot name machine', () => {
 
     expect(fromUser).toBe('loaded');
     expect(fromRepository).toContain('machine.claudeHome: repository files may only narrow');
+  });
+});
+
+describe('machine places: the run reads each place from the configuration', () => {
+  async function placesOf(env: Record<string, string>) {
+    const at = machine(`${MACHINE_BLOCK}notes:\n  folder: /places/vault\n`);
+    const placed = { HOME: at.home, ...env };
+    const wiring = await processWiring({ objects: standInObjects(), redactor: new SecretRedactor(), home: at.home, env: placed, cwd: at.repository });
+    const notes = () => loadConfiguration({ home: at.home, cwd: at.repository, env: placed }).configuration.notes;
+    const ports = await specFlowPorts({ commands: { run: async () => '' }, cwd: at.repository, env: placed, notes });
+    wiring.stores.close();
+    return {
+      claudeHome: wiring.policy.claudeHome,
+      claudeProgram: wiring.claudePath,
+      account: wiring.accounts?.('default'),
+      notes: wiring.notesFolder,
+      onDisk: ports.documents.folderOnDisk,
+      secretFolders: wiring.configuration.machine?.secretFolders,
+      programFolders: wiring.policy.programFolders,
+    };
+  }
+
+  it('takes the Claude home, the Claude program, the vault folder and the folder lists from the user file', async () => {
+    const places = await placesOf({});
+
+    expect(places).toEqual({
+      claudeHome: '/places/claude',
+      claudeProgram: '/places/bin/claude',
+      account: { name: 'default', home: '/places/claude' },
+      notes: '/places/vault',
+      onDisk: '/places/vault',
+      secretFolders: ['/places/1Password'],
+      programFolders: ['/places/bin'],
+    });
+  });
+
+  it('lets a set override variable win over the user file', async () => {
+    const places = await placesOf({ SPEC_RUN_CLAUDE_HOME: '/over/claude', SPEC_RUN_CLAUDE_PATH: '/over/bin/claude', SPEC_VAULT_DIR: '/over/vault' });
+
+    expect({ claudeHome: places.claudeHome, claudeProgram: places.claudeProgram, account: places.account, notes: places.notes, onDisk: places.onDisk }).toEqual({
+      claudeHome: '/over/claude',
+      claudeProgram: '/over/bin/claude',
+      account: { name: 'default', home: '/over/claude' },
+      notes: '/over/vault',
+      onDisk: '/over/vault',
+    });
   });
 });

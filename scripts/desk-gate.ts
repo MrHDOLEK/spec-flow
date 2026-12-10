@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { parseArgs, stripVTControlCharacters } from 'node:util';
 import { claudeHome } from '#adapters/coding-agent/claude-home.fixture.ts';
+import { standInMachineText } from '#adapters/settings-files/machine-places.fixture.ts';
 import { DESK_REPLY, DESK_SLOW_WORD, type DeskStandIn, HELD_ACTOR, LONG_AGENT_LINE, scriptedClaude } from '#adapters/coding-agent/scripted-claude.fixture.ts';
 import { sdkExpectedCliVersion } from '#adapters/coding-agent';
 import { progressLogPath } from '#adapters/progress-log-file';
@@ -160,8 +161,8 @@ function deskText(desk: DeskBlock | undefined, accountHome: string | undefined):
   return ['desk:', ...fields, ...accounts];
 }
 
-function configurationText(notes: string, desk: DeskBlock | undefined, accountHome: string | undefined): string {
-  return [
+function configurationText(home: string, notes: string, desk: DeskBlock | undefined, accountHome: string | undefined): string {
+  return `${[
     'notes:',
     '  backend: folder',
     `  folder: ${notes}`,
@@ -170,12 +171,12 @@ function configurationText(notes: string, desk: DeskBlock | undefined, accountHo
     '  checkModelInput: false',
     ...deskText(desk, accountHome),
     '',
-  ].join('\n');
+  ].join('\n')}${standInMachineText(home)}`;
 }
 
 function madePlace(place: GatePlace, desk: DeskBlock | undefined, accountHome?: string): void {
   for (const folder of [dirname(userFile(xdgFolders({}, place.home).configuration)), join(place.repo, 'docs', 'specs'), place.notes]) mkdirSync(folder, { recursive: true });
-  writeFileSync(userFile(xdgFolders({}, place.home).configuration), configurationText(place.notes, desk, accountHome));
+  writeFileSync(userFile(xdgFolders({}, place.home).configuration), configurationText(place.home, place.notes, desk, accountHome));
   writeFileSync(join(place.repo, 'docs', 'specs', 'README.md'), HOOK);
   git(place.repo, ['init', '-q', '-b', 'main']);
   git(place.repo, ['add', 'docs/specs/README.md']);

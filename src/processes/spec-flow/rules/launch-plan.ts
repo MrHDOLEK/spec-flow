@@ -35,7 +35,7 @@ export function launchPlan(policy: PlanPolicy, step: ProfileStep, input: PlanInp
   const claudeFiles = claudeSecretFiles(policy.claudeHome, policy.home);
   const guarded = [...new Set([...policyPaths(places, policy.configurationFolder, policy.toolFolder), policy.skillsFolder, ...facts.hookPlaces, policy.commits.check, ...claudeFiles])];
   const movedDenies = movedConfigurationPaths(profile.sandbox.denyRead, policy.home, policy.configurationRoot);
-  const secretPaths = [...new Set([...profile.sandbox.denyRead, ...movedDenies, policy.configurationFolder, policy.stateFolder, ...claudeFiles])];
+  const secretPaths = [...new Set([...profile.sandbox.denyRead, ...movedDenies, ...policy.secretFolders, policy.configurationFolder, policy.stateFolder, ...claudeFiles])];
   const servesBrowser = profile.toolServers.includes(BROWSER_SERVER_NAME);
   const options = plannedOptions({
     profile,
@@ -66,6 +66,7 @@ export function launchPlan(policy: PlanPolicy, step: ProfileStep, input: PlanInp
     commits: policy.commits,
     urlTargets: urlTargetsOf(profileChoice(step).actor),
     facts: policy.facts,
+    programFolders: policy.programFolders,
     ...(profile.sandbox.kind === 'host' ? { host: hostWrites(profile, places) } : {}),
   };
   return { profile, options, additionalDirectories: [policy.skillsFolder], sshAgentSocket, servesBrowser, callPolicy, calls: callJudge(callPolicy) };

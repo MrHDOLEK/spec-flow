@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { stripTerminalSequences } from '@earendil-works/pi-tui';
 import { afterEach, describe, expect, it } from 'vitest';
+import { standInMachineText } from '#adapters/settings-files/machine-places.fixture.ts';
 import { sdkExpectedCliVersion } from '#adapters/coding-agent';
 import { progressLine, progressLogPath } from '#adapters/progress-log-file';
 import { EMPTY_BOARD } from '#processes/spec-flow/values';
@@ -80,7 +81,7 @@ function scratchHome(): Place {
   const bin = join(root, 'bin');
   for (const folder of [join(home, '.config', 'spec-run'), join(repo, 'docs', 'specs'), join(root, 'notes'), bin]) mkdirSync(folder, { recursive: true });
   writeFileSync(join(repo, 'docs', 'specs', 'ZZ-9-print-the-date.md'), '---\nid: ZZ-9\nmode: session\n---\n');
-  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${join(root, 'notes')}\n`);
+  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${join(root, 'notes')}\n${standInMachineText(home)}`);
   writeFileSync(join(bin, 'claude'), `#!/bin/sh\necho '${sdkExpectedCliVersion()} (Claude Code)'\n`);
   chmodSync(join(bin, 'claude'), 0o755);
   return { home, repo, env: { HOME: home, PATH: '/usr/bin:/bin', SPEC_RUN_CLAUDE_PATH: join(bin, 'claude') } };

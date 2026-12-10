@@ -13,6 +13,7 @@ import { BROWSING_ROLE, MODEL_RUNNER, RESEARCH_ROLES, RESEARCH_RUNNERS } from '#
 import type { AgentProfile, MachineFacts } from '#engine/values';
 import { agentProfile, loadConfiguration } from '#adapters/settings-files';
 import { claudeHome } from '#adapters/coding-agent/claude-home.fixture.ts';
+import { standInPlacesText } from '#adapters/settings-files/machine-places.fixture.ts';
 import { gitRead } from '#adapters/version-history';
 import { INSTALL_ROOT } from '#lib/install-root';
 import { launchCallbacks, planOptions } from '#adapters/coding-agent';
@@ -47,6 +48,8 @@ function plannedLaunch({ profile, configuration, planner = launchPlanner(ADAPTER
     configurationRoot: join(place.home, '.config'),
     configurationFolder: join(place.home, '.config', 'spec-run'),
     stateFolder: join(place.home, '.local', 'state', 'spec-run'),
+    secretFolders: [],
+    programFolders: [],
     secretSource: '1password',
     commits: startCommitRules({ check: COMMIT_CHECK, body: false, trailers: false, noVerify: false }),
     permissionMinutes: 10,
@@ -249,19 +252,23 @@ describe('sandbox kind: host write guard', () => {
   });
 });
 
-describe('launch plan: moved configuration and state folders stay denied', () => {
-  function deniedPaths(env: Record<string, string>, place: ReturnType<typeof policyPlace>) {
-    const { configuration } = loadConfiguration({ home: place.home, cwd: '/', env });
-    const plugins = [...new Set(agentProfile(configuration, 'developer').plugins)];
-    const placed = { ...env, HOME: place.home, SPEC_RUN_CLAUDE_HOME: claudeHome(plugins.map((name) => ({ name, enabled: true }))) };
-    const built = runLaunchPolicy({ configuration, env: placed, home: place.home, repository: REPOSITORY }, ADAPTERS);
-    const policy: RunLaunchPolicy = { ...built, places: () => ({ '{tmp}': place.tmp, '{worktree}': place.worktree, '{git}': join(place.repository, '.git'), '{repository}': place.repository, '{notes}': place.notes }) };
-    const step = { specId: 'ZZ-1', owner: 'developer', noteActor: 'developer', role: 'actor' as const, cwd: place.worktree };
-    const plan = policy.planner.plan(policy, step, { profile: policy.planner.profile(policy, step) });
-    if ('refused' in plan) throw new Error(plan.refused);
-    return { secret: plan.callPolicy.secretPaths, guarded: plan.callPolicy.policyPaths };
-  }
+function placesText(home: string, secretFolders: readonly string[] = [join(home, 'secrets')]): string {
+  return standInPlacesText(home, join(home, 'notes')).replace(/ {2}secretFolders: .*\n/, `  secretFolders: ${JSON.stringify(secretFolders)}\n`);
+}
 
+function deniedPaths(env: Record<string, string>, place: ReturnType<typeof policyPlace>, secretFolders?: readonly string[]) {
+  const loaded = (layer: Record<string, string>) => loadConfiguration({ home: place.home, cwd: '/', env: layer }, { userText: placesText(place.home, secretFolders) }).configuration;
+  const plugins = [...new Set(agentProfile(loaded(env), 'developer').plugins)];
+  const placed = { ...env, HOME: place.home, SPEC_RUN_CLAUDE_HOME: claudeHome(plugins.map((name) => ({ name, enabled: true }))) };
+  const built = runLaunchPolicy({ configuration: loaded(placed), env: placed, home: place.home, repository: REPOSITORY }, ADAPTERS);
+  const policy: RunLaunchPolicy = { ...built, places: () => ({ '{tmp}': place.tmp, '{worktree}': place.worktree, '{git}': join(place.repository, '.git'), '{repository}': place.repository, '{notes}': place.notes }) };
+  const step = { specId: 'ZZ-1', owner: 'developer', noteActor: 'developer', role: 'actor' as const, cwd: place.worktree };
+  const plan = policy.planner.plan(policy, step, { profile: policy.planner.profile(policy, step) });
+  if ('refused' in plan) throw new Error(plan.refused);
+  return { secret: plan.callPolicy.secretPaths, guarded: plan.callPolicy.policyPaths };
+}
+
+describe('launch plan: moved configuration and state folders stay denied', () => {
   it('denies the tool folders under the XDG roots, and op and gh under the moved configuration root', () => {
     const place = policyPlace();
     const moved = mkdtempSync(join(tmpdir(), 'spec-run-moved-'));
@@ -280,5 +287,28 @@ describe('launch plan: moved configuration and state folders stay denied', () =>
 
     expect(denied.secret).toEqual(expect.arrayContaining([join(place.home, '.config', 'spec-run'), join(place.home, '.local', 'state', 'spec-run')]));
     expect(denied.guarded).toContain(join(place.home, '.config', 'spec-run'));
+  });
+});
+
+describe('machine places: secret folders on each system', () => {
+  const SECRET_FOLDERS: Record<string, readonly string[]> = {
+    macOS: ['~/Library/Group Containers/2BUA8C4S2C.com.1password'],
+    Linux: ['~/.config/1Password', '~/snap/1password/current/.config/1Password'],
+  };
+
+  it.each(Object.entries(SECRET_FOLDERS))('denies the 1Password data of %s that machine.secretFolders names', (_system, folders) => {
+    const place = policyPlace();
+
+    const denied = deniedPaths({}, place, folders);
+
+    expect(denied.secret).toEqual(expect.arrayContaining(folders.map((folder) => join(place.home, folder.slice(2)))));
+  });
+
+  it('keeps no 1Password folder of one system in the defaults', () => {
+    const place = policyPlace();
+
+    const denied = deniedPaths({}, place, []);
+
+    expect(denied.secret.filter((path) => path.includes('1password') || path.includes('1Password'))).toEqual([]);
   });
 });

@@ -11,6 +11,7 @@ import { SPEC_RUN_STEPS } from '#processes/spec-flow/api';
 import { specFlow } from '#processes/spec-flow/dsl';
 import { observabilityFileBeside } from '#engine/values';
 import { EMPTY_BOARD, runStatePlaces } from '#processes/spec-flow/values';
+import { standInMachineText } from '#adapters/settings-files/machine-places.fixture.ts';
 
 const CLI = join(import.meta.dirname, 'cli.ts');
 const folders: string[] = [];
@@ -31,7 +32,7 @@ function scratchHome(): { home: string; repo: string; env: NodeJS.ProcessEnv } {
   writeFileSync(join(root, 'notes', 'Boards', 'Pipeline.md'), EMPTY_BOARD);
   writeFileSync(join(repo, 'docs', 'specs', 'README.md'), `${FILLED_HOOK}\n`);
   writeFileSync(join(repo, 'docs', 'specs', 'ZZ-9-print-the-date.md'), '---\nid: ZZ-9\nmode: session\n---\n');
-  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${join(root, 'notes')}\n`);
+  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${join(root, 'notes')}\n${standInMachineText(home)}`);
   writeFileSync(join(bin, 'claude'), `#!/bin/sh\necho '${sdkExpectedCliVersion()} (Claude Code)'\n`);
   chmodSync(join(bin, 'claude'), 0o755);
   return { home, repo, env: { HOME: home, PATH: '/usr/bin:/bin', SPEC_RUN_CLAUDE_PATH: join(bin, 'claude') } };

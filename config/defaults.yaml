@@ -75,7 +75,6 @@ rules:
     - "~/.kube"
     - "~/.gnupg"
     - "~/.config/op"
-    - "~/Library/Group Containers/2BUA8C4S2C.com.1password"
 accounts:
   default: {}
 docker: {}

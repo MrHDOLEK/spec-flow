@@ -6,10 +6,6 @@ export const CLAUDE_HOME_NAME = 'SPEC_RUN_CLAUDE_HOME';
 export const SSH_SOCKET_NAME = 'SSH_AUTH_SOCK';
 export const CLAUDE_CONFIG_NAME = 'CLAUDE_CONFIG_DIR';
 
-export function claudeHomeOf(env: Environment, home: string): string {
-  return env[CLAUDE_HOME_NAME] || join(home, '.claude');
-}
-
 export function skillsFolderOf(dataRoot: string): string {
   return join(dataRoot, 'spec-run', 'apm');
 }

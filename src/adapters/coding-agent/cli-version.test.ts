@@ -5,7 +5,6 @@ import { afterAll, describe, expect, it } from 'vitest';
 import {
   checkInstalledCli,
   compareCliVersion,
-  installedCliPath,
   parseCliVersion,
   sdkExpectedCliVersion,
 } from './cli-version.ts';
@@ -75,10 +74,6 @@ describe('version', { timeout: PROCESS_TEST_MS }, () => {
 
   it("version: reads the CLI version the installed SDK expects from the SDK's package", () => {
     expect(sdkExpectedCliVersion()).toBe('2.1.337');
-  });
-
-  it('version: the installed CLI is ~/.local/bin/claude', () => {
-    expect(installedCliPath('/Users/someone')).toBe('/Users/someone/.local/bin/claude');
   });
 
   it('version: checks a stub CLI against the expected version', async () => {

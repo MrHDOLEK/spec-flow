@@ -1,23 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { accessSync, constants } from 'node:fs';
-import { userInfo } from 'node:os';
 import { delimiter, join } from 'node:path';
 import type { Environment } from '#lib/child-environment';
 import { INSTALL_ROOT } from '#lib/install-root';
 
 export const TOOL_REPOSITORY = INSTALL_ROOT;
-
-const MANAGED_PREFERENCES = '/Library/Managed Preferences';
-const MANAGED_PLIST = 'com.anthropic.claudecode.plist';
-
-export function adminSettingsPaths(user: string): string[] {
-  return [
-    '/Library/Application Support/ClaudeCode/managed-settings.json',
-    '/Library/Application Support/ClaudeCode/managed-settings.d',
-    join(MANAGED_PREFERENCES, MANAGED_PLIST),
-    join(MANAGED_PREFERENCES, user, MANAGED_PLIST),
-  ];
-}
 
 export type MachineContext = {
   home: string;
@@ -25,7 +12,6 @@ export type MachineContext = {
   env: Environment;
   nodeVersion: string;
   browserInstaller: string;
-  managedSettingsPaths: string[];
   print(line: string): void;
 };
 
@@ -63,7 +49,6 @@ export function processMachineContext(env: Environment, print: (line: string) =>
     env,
     nodeVersion: process.version,
     browserInstaller: join(repository, 'node_modules', '.bin', 'playwright-core'),
-    managedSettingsPaths: [...adminSettingsPaths(env.USER ?? userInfo().username), ...(env.SPEC_RUN_MANAGED_SETTINGS ?? '').split(delimiter).filter(Boolean)],
     print,
   };
 }

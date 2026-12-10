@@ -81,7 +81,7 @@ function flowPartsOf(env: NodeJS.ProcessEnv, place: FlowPartsPlace, { settingsFi
     pluginUrl: place.pluginUrl,
     stale: stale ? (line) => stale.write(line) : undefined,
   });
-  return vaultFlowParts({ commands, cwd, env });
+  return vaultFlowParts({ commands, cwd, env, notes: () => configuration().notes });
 }
 
 export async function processFlowParts(env: NodeJS.ProcessEnv, place: FlowPartsPlace, adapters?: WiringAdapters): Promise<FlowParts> {
@@ -186,7 +186,7 @@ function wiredProcess(options: WiringOptions, adapters: WiringAdapters): Process
   const policy = runLaunchPolicy({ configuration, env, home, repository }, adapters);
   const files = new specFiles.DiskRepositoryFiles();
   const printers = options.printers ?? new RunPrinters();
-  const claudePath = env.SPEC_RUN_CLAUDE_PATH ?? codingAgent.installedCliPath(home);
+  const claudePath = settingsFiles.machinePlacesOf(configuration, home).claudeProgram;
   const accounts = agentAccounts.claudeAccounts(configuration.accounts, { home, defaultHome: policy.claudeHome });
   const mastraAgent = {
     stateFolder: state,

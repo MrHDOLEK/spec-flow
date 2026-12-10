@@ -2,6 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { standInUserFile } from '#adapters/settings-files/machine-places.fixture.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { SpanMeter } from '#bridges/trace-export';
 import { standInObjects } from './run-claims.fixture.ts';
@@ -26,6 +27,7 @@ afterEach(async () => {
 function studioHome(): void {
   const home = mkdtempSync(join(tmpdir(), 'spec-run-studio-root-'));
   cleanups.push(() => rmSync(home, { recursive: true, force: true }));
+  standInUserFile(home);
   const bin = join(home, 'bin');
   const calls = join(home, 'op.calls');
   mkdirSync(bin);

@@ -71,6 +71,8 @@ export function launchPolicy(place: PolicyPlace, profile: () => AgentProfile = d
     configurationRoot: join(place.home, '.config'),
     configurationFolder: join(place.home, '.config', 'spec-run'),
     stateFolder: join(place.home, '.local', 'state', 'spec-run'),
+    secretFolders: [],
+    programFolders: [],
     secretSource: '1password',
     commits: startCommitRules({ check: COMMIT_CHECK, body: false, trailers: false, noVerify: false }),
     permissionMinutes: 10,

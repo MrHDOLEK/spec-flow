@@ -212,7 +212,7 @@ export function researchLaunch(place: ResearchLaunchPlace): ResearchLaunch {
     mode: research.definition.permissions[0]?.name ?? configuration.permissions.start,
     policy,
     env: { ...env },
-    claudePath: env.SPEC_RUN_CLAUDE_PATH ?? adapters.codingAgent.installedCliPath(home),
+    claudePath: adapters.settingsFiles.machinePlacesOf(configuration, home).claudeProgram,
     limits: configuration.limits,
     checkModelInput: configuration.secrets.checkModelInput,
     accounts,

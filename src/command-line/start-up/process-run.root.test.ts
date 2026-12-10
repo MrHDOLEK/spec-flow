@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createClient } from '@libsql/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import { standInPlacesText } from '#adapters/settings-files/machine-places.fixture.ts';
+import { standInPlacesText, standInUserFile } from '#adapters/settings-files/machine-places.fixture.ts';
 import { stubBox } from '#adapters/coding-agent/stub-claude.fixture.ts';
 import { type StandInModel, standInModel } from '#adapters/model-agent/stand-in-model.fixture.ts';
 import type { ProcessEntry } from '#engine/api';
@@ -163,6 +163,7 @@ describe('runProcess', () => {
 
   it('runProcess: the research row on a computer with no coding agent refuses with the runner check and writes no row', async () => {
     const home = scratchHome();
+    standInUserFile(home);
     const missing = join(home, '.local', 'bin', 'claude');
 
     const result = await runProcess('research', TOPIC, runPlace({ HOME: home }), processTable({ tmpRoot: join(home, 'tmp'), localSandbox: unisolatedSandbox }));

@@ -71,7 +71,9 @@ export async function specFlowOperations(place: ToolServerPlace): Promise<AgentO
     store ??= executionStoreOf(specFlow, new DatabaseExecutionStores({ url: place.places.storeUrl, redactor: new SecretRedactor(), clock: objects.clock }));
     return store.latest(specId);
   };
-  const flow = await flowOnBackend(await specFlowPorts({ commands: place.commands, cwd: place.cwd, env: place.env }), place.commands, undefined);
+  const { loadConfiguration } = await import('#adapters/settings-files');
+  const notes = () => loadConfiguration({ home: homeOf(place.env), cwd: place.cwd, env: place.env }).configuration.notes;
+  const flow = await flowOnBackend(await specFlowPorts({ commands: place.commands, cwd: place.cwd, env: place.env, notes }), place.commands, undefined);
   const context: SessionContext = {
     flow,
     runHolds: async (specId: string) => {

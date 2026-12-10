@@ -1,4 +1,4 @@
-export { actorEnvironment, CLAUDE_HOME_NAME, claudeHomeOf, skillsFolderOf } from './actor-environment.ts';
+export { actorEnvironment, CLAUDE_HOME_NAME, skillsFolderOf } from './actor-environment.ts';
 export { ActorProcesses } from './actor-processes.ts';
 export type { StreamEvent } from './actor-stream.ts';
 export { toolCalls } from './actor-stream.ts';
@@ -6,7 +6,7 @@ export { transcriptEvents } from './actor-transcript.ts';
 export { RunActivity } from './run-activity.ts';
 export { endedLine, meterLine, streamProgress } from './stream-progress.ts';
 export { missedLine } from './callback-watch.ts';
-export { checkInstalledCli, compareCliVersion, installedCliPath, parseCliVersion, sdkExpectedCliVersion } from './cli-version.ts';
+export { checkInstalledCli, compareCliVersion, parseCliVersion, sdkExpectedCliVersion } from './cli-version.ts';
 export { actorModel, actorSdkOptions } from './coding-agent-launch.ts';
 export { CodingAgentCheck, CodingAgentRunner } from './coding-agent-runner.ts';
 export type { CallLists } from './launch-callbacks.ts';

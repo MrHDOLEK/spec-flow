@@ -8,6 +8,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { INSTALL_ROOT } from '#lib/install-root';
 import { programGroups, type StartedProgram } from '#lib/spawned-programs';
 import { xdgFolders } from '#lib/xdg-folders';
+import { standInPlacesText } from '#adapters/settings-files/machine-places.fixture.ts';
 
 const WORKFLOW = 'specRun';
 const HOST = '127.0.0.1';
@@ -37,7 +38,7 @@ function preparedHome(token: string): string {
   const home = mkdtempSync(join(tmpdir(), 'studio-smoke-'));
   const settings = join(xdgFolders({}, home).configuration, 'spec-run');
   mkdirSync(settings, { recursive: true });
-  writeFileSync(join(settings, 'config.yaml'), 'secrets:\n  source: file\n');
+  writeFileSync(join(settings, 'config.yaml'), `secrets:\n  source: file\n${standInPlacesText(home, join(home, 'notes'))}`);
   writeFileSync(join(settings, 'configure.env'), `${TOKEN_NAME}=${token}\n`, { mode: PRIVATE_FILE });
   return home;
 }

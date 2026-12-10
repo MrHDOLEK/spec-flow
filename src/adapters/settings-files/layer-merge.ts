@@ -24,7 +24,7 @@ export type MergedConfiguration = {
   origins: Map<string, Origin[]>;
 };
 
-export type EnvironmentValue = { variable: string; path: ConfigurationPath; value: number | string };
+export type EnvironmentValue = { variable: string; path: ConfigurationPath; value: number | string | readonly string[] };
 
 const NARROW_ONLY = 'repository files may only narrow';
 
@@ -32,6 +32,7 @@ const JOINED: SettingsPath[] = [
   ['rules', 'deny'],
   ['rules', 'ask'],
   ['rules', 'denyRead'],
+  ['machine', 'managedSettings'],
   ['actors', ANY_KEY, 'deny'],
   ['actors', ANY_KEY, 'ask'],
   ['actors', ANY_KEY, 'sandbox', 'denyRead'],

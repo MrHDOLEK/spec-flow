@@ -19,6 +19,8 @@ export type PlanPolicy = {
   configurationRoot: string;
   configurationFolder: string;
   stateFolder: string;
+  secretFolders: readonly string[];
+  programFolders: readonly string[];
   secretSource: SecretSourceKind;
   commits: CommitRules;
   servers: Readonly<Record<string, ConfiguredServer>>;

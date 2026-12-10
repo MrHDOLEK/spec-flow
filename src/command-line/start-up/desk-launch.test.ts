@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { standInMachineText } from '#adapters/settings-files/machine-places.fixture.ts';
 import { SecretRedactor } from '#lib/secret-redaction';
 import { INSTALL_ROOT } from '#lib/install-root';
 import type { AgentOperation } from '#engine/api';
@@ -55,13 +56,13 @@ function scratchRoot(): { root: string; home: string; repo: string } {
   const home = join(root, 'home');
   const repo = join(root, 'repo');
   for (const folder of [join(home, '.config', 'spec-run'), repo]) mkdirSync(folder, { recursive: true });
-  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${join(root, 'notes')}\n`);
+  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${join(root, 'notes')}\n${standInMachineText(home)}`);
   execFileSync('git', ['init', '-q', '-b', 'main', repo]);
   return { root, home, repo };
 }
 
 function deskConfiguration(home: string, repo: string, userText: string, account: string = DESK.account) {
-  const loaded = loadConfiguration({ home, cwd: repo, env: {} }, { userText: `notes:\n  backend: folder\n  folder: ${join(home, 'notes')}\n${userText}` });
+  const loaded = loadConfiguration({ home, cwd: repo, env: {} }, { userText: `notes:\n  backend: folder\n  folder: ${join(home, 'notes')}\n${standInMachineText(home)}${userText}` });
   return { configuration: { ...loaded.configuration, desk: { ...DESK, account } }, origins: loaded.origins };
 }
 

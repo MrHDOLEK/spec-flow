@@ -7,7 +7,7 @@ import { REFERENCES_FOLDER } from '#adapters/prompt-files';
 import { loadConfiguration } from '#adapters/settings-files';
 import { CODEX_SKILL_FOLDER, CODEX_COPY_MARKER } from './codex-skill.ts';
 import { sdkExpectedCliVersion } from '#adapters/coding-agent';
-import { type MachineContext, processMachineContext } from './machine-context.ts';
+import type { MachineContext } from './machine-context.ts';
 import { installMachine } from './machine-setup.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { INSTALL_ROOT } from '#lib/install-root';
@@ -81,10 +81,9 @@ function machine(stubs: Stub[], extra: Partial<MachineContext> = {}): Machine {
   const context: MachineContext = {
     home,
     repository: REPOSITORY,
-    env: { HOME: home, PATH: `${bin}:/usr/bin:/bin` },
+    env: { HOME: home, PATH: `${bin}:/usr/bin:/bin`, SPEC_RUN_MANAGED_SETTINGS: join(root, 'no-admin', 'managed-settings.json'), SPEC_RUN_CLAUDE_HOME: join(home, '.claude') },
     nodeVersion: `v${NVMRC}`,
     browserInstaller: join(bin, 'playwright-core'),
-    managedSettingsPaths: [join(root, 'no-admin', 'managed-settings.json')],
     print: (line) => lines.push(line),
     ...extra,
   };
@@ -328,7 +327,7 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     const admin = join(box.home, 'admin', 'managed-settings.json');
     mkdirSync(join(box.home, 'admin'));
     writeFileSync(admin, '{}\n');
-    box.context.managedSettingsPaths = [admin];
+    box.context.env.SPEC_RUN_MANAGED_SETTINGS = admin;
     installMachine(box.context, { check: true });
     expect(lineOf(box.lines, 'managed settings')).toBe(
       `managed settings: admin tier at ${admin}; Claude Code drops the run's managed rules, and the denies hold through disallowedTools and the callback`,
@@ -371,15 +370,21 @@ describe('machine setup', { timeout: PROCESS_TEST_MS }, () => {
     }
   });
 
-  it('machine setup: the managed-settings seam adds paths and keeps the default ones, the per-user plist among them', () => {
-    const context = processMachineContext({ HOME: '/nowhere', USER: 'someone', SPEC_RUN_MANAGED_SETTINGS: '/stand-in/managed-settings.json' }, () => {}, '/nowhere');
-    expect(context.managedSettingsPaths).toEqual(
-      expect.arrayContaining([
-        '/Library/Application Support/ClaudeCode/managed-settings.json',
-        '/Library/Managed Preferences/com.anthropic.claudecode.plist',
-        '/Library/Managed Preferences/someone/com.anthropic.claudecode.plist',
-        '/stand-in/managed-settings.json',
-      ]),
+  it('machine setup: the managed settings come from machine.managedSettings, and SPEC_RUN_MANAGED_SETTINGS adds paths', () => {
+    const box = machine([]);
+    const [listed, added] = [join(box.home, 'listed', 'managed-settings.json'), join(box.home, 'added', 'managed-settings.json')];
+    for (const path of [listed, added]) {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, '{}\n');
+    }
+    mkdirSync(join(box.home, '.config', 'spec-run'), { recursive: true });
+    writeFileSync(join(box.home, '.config', 'spec-run', 'config.yaml'), `secrets:\n  source: file\nmachine:\n  managedSettings: [${JSON.stringify(listed)}]\n`);
+    box.context.env.SPEC_RUN_MANAGED_SETTINGS = added;
+
+    installMachine(box.context, { check: true });
+
+    expect(lineOf(box.lines, 'managed settings')).toBe(
+      `managed settings: admin tier at ${listed}, ${added}; Claude Code drops the run's managed rules, and the denies hold through disallowedTools and the callback`,
     );
   });
 

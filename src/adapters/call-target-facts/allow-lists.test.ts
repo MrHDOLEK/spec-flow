@@ -47,6 +47,7 @@ function policy(profile: AgentProfile, at: Place, actor: string): CallPolicy {
     commits: startCommitRules({ check: COMMIT_CHECK, body: false, trailers: false, noVerify: false }),
     urlTargets: urlTargetsOf(actor),
     facts: SYSTEM_CALL_FACTS,
+    programFolders: [],
   };
 }
 

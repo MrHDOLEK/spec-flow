@@ -37,18 +37,21 @@ export function runLaunchPolicy(input: PolicyInput, adapters: WiringAdapters): R
   const { configuration, env, home } = input;
   const { callTargetFacts, codingAgent, scratchFolders, settingsFiles, versionHistory } = adapters;
   const roots = xdgFolders(env, home);
+  const machine = settingsFiles.machinePlacesOf(configuration, home);
   const tmpFolders = new scratchFolders.RunTmpFolders(input.tmpRoot ?? scratchFolders.systemTmpRoot());
   return {
     profile: (choice: ProfileChoice) => settingsFiles.agentProfile(configuration, knownActor(settingsFiles, choice.actor), choice.slice),
     places: (step) => stepPlaces(step, notesPlace(input, adapters), tmpFolders.folder(step.specId, step.owner), adapters),
     removeTmp: (specId) => tmpFolders.remove(specId),
     home,
-    claudeHome: codingAgent.claudeHomeOf(env, home),
+    claudeHome: machine.claudeHome,
     toolFolder: input.repository,
     skillsFolder: codingAgent.skillsFolderOf(roots.data),
     configurationRoot: roots.configuration,
     configurationFolder: dirname(settingsFiles.userFile(roots.configuration)),
     stateFolder: runStateOf(env, home).folder,
+    secretFolders: machine.secretFolders,
+    programFolders: machine.programFolders,
     secretSource: configuration.secrets.source,
     commits: callTargetFacts.startCommitRules(configuration.commits),
     permissionMinutes: configuration.limits.permissionMinutes,

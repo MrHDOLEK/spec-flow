@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { afterEach, describe, expect, it } from 'vitest';
+import { standInMachineText } from '#adapters/settings-files/machine-places.fixture.ts';
 import { EXIT } from '../cli.ts';
 import { specFlowPorts, NO_VAULT_KEY, notesFrom, processVaultCommands, vaultFlowParts } from '#command-line/start-up';
 import { lockedNote } from '#processes/spec-flow/io';
@@ -31,7 +32,7 @@ afterEach(async () => {
 
 function folderConfigured(s: VaultScene): void {
   mkdirSync(join(s.home, '.config', 'spec-run'), { recursive: true });
-  writeFileSync(join(s.home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${s.vault}\n`);
+  writeFileSync(join(s.home, '.config', 'spec-run', 'config.yaml'), `notes:\n  backend: folder\n  folder: ${s.vault}\n${standInMachineText(s.home)}`);
 }
 
 function configurationOf(s: VaultScene, cwd: string) {

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, isAbsolute, join } from 'node:path';
+import { delimiter, dirname, isAbsolute, join } from 'node:path';
 import type { Environment } from '#lib/child-environment';
 import { modeNamed } from '#engine/rules';
 import { PERMISSION_MODES } from '#processes/spec-flow/io';
@@ -36,6 +36,12 @@ const ENVIRONMENT_LIMITS: Record<string, keyof RunConfiguration['limits']> = {
 
 const ENVIRONMENT_PLACES: Record<string, readonly string[]> = {
   SPEC_VAULT_DIR: ['notes', 'folder'],
+  SPEC_RUN_CLAUDE_HOME: ['machine', 'claudeHome'],
+  SPEC_RUN_CLAUDE_PATH: ['machine', 'claudeProgram'],
+};
+
+const ENVIRONMENT_PLACE_LISTS: Record<string, readonly string[]> = {
+  SPEC_RUN_MANAGED_SETTINGS: ['machine', 'managedSettings'],
 };
 
 const WHOLE_NUMBER = /^[1-9][0-9]*$/;
@@ -79,10 +85,15 @@ function environmentModes(env: Environment): EnvironmentValue[] {
 }
 
 function environmentPlaces(env: Environment): EnvironmentValue[] {
-  return Object.entries(ENVIRONMENT_PLACES).flatMap(([variable, path]) => {
+  const places = Object.entries(ENVIRONMENT_PLACES).flatMap(([variable, path]) => {
     const raw = env[variable];
     return raw === undefined || raw === '' ? [] : [{ variable, path: [...path], value: raw }];
   });
+  const lists = Object.entries(ENVIRONMENT_PLACE_LISTS).flatMap(([variable, path]) => {
+    const value = (env[variable] ?? '').split(delimiter).filter(Boolean);
+    return value.length === 0 ? [] : [{ variable, path: [...path], value }];
+  });
+  return [...places, ...lists];
 }
 
 export function environmentValues(env: Environment): EnvironmentValue[] {

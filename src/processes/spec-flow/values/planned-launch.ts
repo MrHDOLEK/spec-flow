@@ -46,6 +46,7 @@ export type CallPolicy = {
   commits: CommitRules;
   urlTargets: UrlTargets;
   facts: CallFactsReader;
+  programFolders: readonly string[];
   host?: HostWrites;
 };
 
