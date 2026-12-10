@@ -7,12 +7,12 @@ dependencies:
     - path: ./actor-skills/writing-commits-and-prs
       targets: [claude]
     - git: https://github.com/GaZmagik/iso-24495.git
-      ref: 5951eb7d985018459c62428378926c07f4199794
+      ref: 221f51124cba772f46829e4d1bb66727b548fd5e
       skills: ["*"]
       targets: [claude]
     - git: https://github.com/jgraph/drawio-mcp.git
       path: plugins/claude-code
-      ref: a180a6306781f224fd7108e0c634b9a9d698202b
+      ref: 3a74f709e48d1dc1eb0e3ef6ae2f46c1d8d988a0
       skills: ["*"]
       targets: [claude]
   mcp: []
