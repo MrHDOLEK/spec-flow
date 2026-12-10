@@ -6,7 +6,7 @@ import { PERMISSION_MODES } from '#processes/spec-flow/io';
 import type { AgentProfile } from '#engine/values';
 import { type ActorProfile, agentProfileOf } from '#processes/spec-flow/values';
 import type { ActorName, RunConfiguration } from './configuration-schema.ts';
-import { type EnvironmentValue, type MergedConfiguration, mergeLayers } from './layer-merge.ts';
+import { type EnvironmentValue, type MergedConfiguration, type MergeInput, mergeLayers } from './layer-merge.ts';
 import { ConfigurationError, readLayer, type YamlLayer } from './yaml-layer.ts';
 import { INSTALL_ROOT, installPath } from '#lib/install-root';
 import { xdgFolders } from '#lib/xdg-folders';
@@ -43,6 +43,12 @@ const ENVIRONMENT_PLACES: Record<string, readonly string[]> = {
 const ENVIRONMENT_PLACE_LISTS: Record<string, readonly string[]> = {
   SPEC_RUN_MANAGED_SETTINGS: ['machine', 'managedSettings'],
 };
+
+const OBSIDIAN_ONLY_VARIABLES: readonly string[] = ['SPEC_VAULT_DIR'];
+
+const OBSIDIAN_BACKEND: NotesBackend = 'obsidian';
+
+type NotesBackend = RunConfiguration['notes']['backend'];
 
 const WHOLE_NUMBER = /^[1-9][0-9]*$/;
 
@@ -96,6 +102,10 @@ export function environmentPlaces(env: Environment): EnvironmentValue[] {
   return [...places, ...lists];
 }
 
+export function placesForBackend(values: readonly EnvironmentValue[], notesBackend: NotesBackend): EnvironmentValue[] {
+  return notesBackend === OBSIDIAN_BACKEND ? [...values] : values.filter((value) => !OBSIDIAN_ONLY_VARIABLES.includes(value.variable));
+}
+
 export function environmentValues(env: Environment): EnvironmentValue[] {
   const limits = Object.entries(ENVIRONMENT_LIMITS).flatMap(([variable, key]): EnvironmentValue[] => {
     const raw = env[variable];
@@ -119,14 +129,21 @@ function placedPath(path: string, home: string): string {
 
 export type LoadOptions = { userText?: string; withoutRepository?: boolean; withoutEnvironment?: boolean; uid?: number | undefined };
 
+function mergedForBackend(layers: MergeInput, environment: readonly EnvironmentValue[] | undefined): MergedConfiguration {
+  const merged = mergeLayers({ ...layers, ...(environment === undefined ? {} : { environment: [...environment] }) });
+  if (environment === undefined) return merged;
+  const kept = placesForBackend(environment, merged.configuration.notes.backend);
+  return kept.length === environment.length ? merged : mergeLayers({ ...layers, environment: kept });
+}
+
 export function loadConfiguration(places: ConfigurationPlaces, options: LoadOptions = {}): MergedConfiguration & { files: ConfigurationFiles } {
   const files = configurationFiles(places);
-  const merged = mergeLayers({
+  const layers: MergeInput = {
     defaults: readLayer('defaults', files.defaults, readFileSync(files.defaults, 'utf8')),
     user: optionalLayer('user', files.user, options.userText),
     repository: options.withoutRepository ? undefined : optionalLayer('repository', files.repository),
-    environment: options.withoutEnvironment ? undefined : environmentValues(places.env),
-  });
+  };
+  const merged = mergedForBackend(layers, options.withoutEnvironment ? undefined : environmentValues(places.env));
   const { configuration } = merged;
   const asRoot = modeNamed(PERMISSION_MODES, configuration.permissions.start)?.refusal({ uid: options.uid ?? process.getuid?.() });
   if (asRoot !== undefined) throw new ConfigurationError(`${merged.origins.get('permissions.start')?.at(-1)?.place ?? 'configuration'} permissions.start: ${asRoot}`);

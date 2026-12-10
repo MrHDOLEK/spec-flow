@@ -584,4 +584,15 @@ describe('machine places: --check names each missing place and changes nothing',
     expect(line).toContain(`notes.folder proposed ${join(box.home, 'vault-elsewhere')}`);
     expect(line).toContain(`machine.claudeHome proposed ${join(box.home, 'claude-elsewhere')}`);
   });
+
+  it('proposes no SPEC_VAULT_DIR for notes.folder under the folder backend', () => {
+    const box = placesBox('linux', undefined);
+    mkdirSync(join(box.home, '.config', 'spec-run'), { recursive: true });
+    writeFileSync(join(box.home, '.config', 'spec-run', 'config.yaml'), 'notes:\n  backend: folder\n');
+    box.context.env.SPEC_VAULT_DIR = join(box.home, 'vault-elsewhere');
+
+    installMachine(box.context, { check: true });
+
+    expect(lineOf(box.lines, 'machine places')).not.toContain('vault-elsewhere');
+  });
 });

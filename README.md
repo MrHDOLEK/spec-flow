@@ -759,7 +759,7 @@ older `spec-run`, remove the top-level `sandbox` key and every `kind: host`, bec
 | `SPEC_RUN_STALL_MINUTES`, `SPEC_RUN_TASK_MINUTES`, `SPEC_RUN_PERMISSION_MINUTES` | the time limits of `limits.*`                                                    |
 | `SPEC_RUN_PERMISSIONS_START`, `SPEC_RUN_PERMISSIONS_HIGHEST`                     | `permissions.start` and `permissions.highest`                                    |
 | `SPEC_VAULT`                                                                     | the vault name in place of `notes.vault`                                         |
-| `SPEC_VAULT_DIR`                                                                 | `notes.folder`, the vault's folder on disk, which `{notes}` names                |
+| `SPEC_VAULT_DIR`                                                                 | `notes.folder` under the backend `obsidian`, the vault's folder on disk          |
 | `SPEC_LOCK_DIR`                                                                  | the folder of the board lock and the note locks, by default `~/.cache/spec-flow` |
 | `SPEC_RUN_CLAUDE_HOME`                                                           | `machine.claudeHome`                                                             |
 | `SPEC_RUN_CLAUDE_PATH`                                                           | `machine.claudeProgram`                                                          |

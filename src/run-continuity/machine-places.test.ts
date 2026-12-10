@@ -53,6 +53,19 @@ describe('machine places: a repository file cannot name machine', () => {
   });
 });
 
+describe('machine places: SPEC_VAULT_DIR names the vault of the obsidian backend only', () => {
+  it.each([
+    ['obsidian', '/over/vault'],
+    ['folder', '/places/notes'],
+  ])('under notes.backend %s, notes.folder is %s', (backend, folder) => {
+    const at = machine(`${MACHINE_BLOCK}notes:\n  backend: ${backend}\n  folder: /places/notes\n`);
+
+    const notes = loadConfiguration({ home: at.home, cwd: at.repository, env: { HOME: at.home, SPEC_VAULT_DIR: '/over/vault' } }).configuration.notes;
+
+    expect(notes.folder).toBe(folder);
+  });
+});
+
 describe('machine places: the run reads each place from the configuration', () => {
   async function placesOf(env: Record<string, string>) {
     const at = machine(`${MACHINE_BLOCK}notes:\n  folder: /places/vault\n`);
