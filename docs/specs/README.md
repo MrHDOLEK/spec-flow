@@ -24,7 +24,8 @@ lives in the Obsidian vault `Manager`, not here. The process is the skill `skill
 - **Commit:** the global git hooks of the machine. The message rule is the skill `writing-commits-and-prs`.
 - **CI:** `.github/workflows/verification.yml` runs the tests, the architecture checks and the linters on each pull
   request and on each push to `main`. Dependabot scans the npm and GitHub Actions dependencies. A push to `main`
-  deploys nothing by itself.
+  deploys nothing by itself. A push of a spec branch starts no run. CI of a spec runs on its pull request. The CI
+  tier of the build cycle and a CI gate row wait for it.
 - **Contract regeneration:** `npm run config-schema` after a change of
   `src/adapters/settings-files/configuration-schema.ts`, of a settings part in `E/values` or `P/values`, or of
   `E/rules/permission-settings.ts`.

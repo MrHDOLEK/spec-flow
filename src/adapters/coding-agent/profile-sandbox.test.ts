@@ -109,6 +109,32 @@ describe('sandbox', { timeout: PROCESS_TEST_MS }, () => {
     expect(sandboxOf('developer')?.excludedCommands).toEqual([...OUTSIDE_COMMANDS]);
   });
 
+  it('sandbox: the public web entry stays out of the shell list, and the git hosts are denied in both forms', () => {
+    const developer = launchOf('developer');
+    const publicWeb = { ...developer, profile: { ...developer.profile, sandbox: { ...developer.profile.sandbox, domains: ['*', 'registry.npmjs.org'] } } };
+
+    const outcome = launchedProfileOptions(publicWeb);
+
+    const network = 'refused' in outcome ? undefined : outcome.options.sandbox?.network;
+    expect({ allowed: network?.allowedDomains, denied: network?.deniedDomains }).toEqual({
+      allowed: ['registry.npmjs.org'],
+      denied: [
+        'github.com',
+        '*.github.com',
+        'githubusercontent.com',
+        '*.githubusercontent.com',
+        'gitlab.com',
+        '*.gitlab.com',
+        'bitbucket.org',
+        '*.bitbucket.org',
+        'codeberg.org',
+        '*.codeberg.org',
+        'sr.ht',
+        '*.sr.ht',
+      ],
+    });
+  });
+
   it('sandbox: a profile or home settings that open a git host to the sandbox, or name their own excluded commands, stop the start', () => {
     const developer = launchOf('developer');
     const withHost = { ...developer, profile: { ...developer.profile, sandbox: { ...developer.profile.sandbox, domains: ['registry.npmjs.org', 'api.github.com'] } } };
@@ -121,6 +147,35 @@ describe('sandbox', { timeout: PROCESS_TEST_MS }, () => {
     expect(launchedProfileOptions(launchOf('developer', undefined, homeHost))).toEqual({ refused: expect.stringContaining('github.com') });
     const homeFetch = claudeHome([{ name: 'context7@claude-plugins-official', enabled: true }], { permissions: { allow: ['WebFetch(domain:raw.githubusercontent.com)'] } });
     expect(launchedProfileOptions(launchOf('developer', undefined, homeFetch))).toEqual({ refused: expect.stringContaining('raw.githubusercontent.com') });
+  });
+
+  it('sandbox: a bare public web entry that opens the shell to every host stops the start', () => {
+    const developer = launchOf('developer');
+    const profileFetch = { ...developer, profile: { ...developer.profile, allow: [...developer.profile.allow, 'WebFetch(domain:*)'] } };
+    const homeFetch = claudeHome([{ name: 'context7@claude-plugins-official', enabled: true }], { permissions: { allow: ['WebFetch(domain:*)'] } });
+    const homeDomains = claudeHome([{ name: 'context7@claude-plugins-official', enabled: true }], { sandbox: { network: { allowedDomains: ['*'] } } });
+
+    const outcomes = [launchedProfileOptions(profileFetch), launchedProfileOptions(launchOf('developer', undefined, homeFetch)), launchedProfileOptions(launchOf('developer', undefined, homeDomains))];
+
+    const tail = "opens the sandbox to every host; to reach the public web with WebFetch only, put * in the actor's sandbox.domains";
+    expect(outcomes).toEqual([
+      { refused: `the profile's allow list: WebFetch(domain:*) ${tail}` },
+      { refused: `the home settings' permissions.allow: WebFetch(domain:*) ${tail}` },
+      { refused: `the home settings' sandbox.network.allowedDomains: * ${tail}` },
+    ]);
+  });
+
+  it('sandbox: the public web entry in domains passes the start, and beside a git host it stops it', () => {
+    const developer = launchOf('developer');
+    const withDomains = (domains: string[]) => launchedProfileOptions({ ...developer, profile: { ...developer.profile, sandbox: { ...developer.profile.sandbox, domains } } });
+
+    const outcomes = [withDomains(['*']), withDomains(['*', 'github.com']), withDomains(['*', 'github.com.'])];
+
+    expect(outcomes.map((outcome) => ('refused' in outcome ? outcome.refused : 'passes'))).toEqual([
+      'passes',
+      'the profile opens the git host github.com to the sandbox; git and gh reach it only outside the sandbox',
+      'the profile opens the git host github.com. to the sandbox; git and gh reach it only outside the sandbox',
+    ]);
   });
 
   it('sandbox: ~/.cache, ~/.npm and ~/.nvm stay closed, and only the nix cache, the npm package cache and the node versions open again', () => {

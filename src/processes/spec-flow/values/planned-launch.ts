@@ -14,6 +14,7 @@ export type PlannedSandbox = {
   readonly denyRead: readonly string[];
   readonly read: readonly string[];
   readonly domains: readonly string[];
+  readonly deniedDomains: readonly string[];
   readonly outside: readonly string[];
   readonly unixSockets: readonly string[];
 };

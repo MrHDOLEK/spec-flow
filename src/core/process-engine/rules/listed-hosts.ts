@@ -1,3 +1,6 @@
+import { hostName } from './host-names.ts';
+
 export function domainListed(host: string, domains: readonly string[]): boolean {
-  return domains.some((domain) => host === domain || (domain.startsWith('*.') && host.endsWith(domain.slice(1))) || host.endsWith(`.${domain}`));
+  const name = hostName(host);
+  return domains.map(hostName).some((domain) => name === domain || (domain.startsWith('*.') && name.endsWith(domain.slice(1))) || name.endsWith(`.${domain}`));
 }

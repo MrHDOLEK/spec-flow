@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Environment } from '#lib/child-environment';
 import { type ActorContext, type ActorName, actorOperationsFor } from '#processes/spec-flow/api';
-import { type AgentProfile, BROWSER_SERVER_NAME, type ModeName, sandboxKindOrigin, type TurnRole } from '#engine/api';
+import { type AgentProfile, BROWSER_SERVER_NAME, type ModeName, publicWebEntry, type Runner, sandboxKindOrigin, type TurnRole } from '#engine/api';
 import { type ConfiguredServer, FLOW_SERVER_NAME, type LaunchPlan, type ProfileStep } from '#processes/spec-flow/api';
 import { specFlow } from '#processes/spec-flow/dsl';
 import { notesPlace, runLaunchPolicy, stepPlaces } from './run-launch-policy.ts';
@@ -39,6 +39,7 @@ export type AccessList = {
   denyRead: string[];
   denyWrite: string[];
   domains: string[];
+  webFetch?: string;
   outside: string[];
   browserHosts: string[];
   servers: ServerEntry[];
@@ -57,6 +58,10 @@ const IN_PROCESS = 'in process';
 const TMP_TOKEN = '{tmp}';
 const HOME_PREFIX = '~/';
 const PUBLIC_KEY_SUFFIX = '.pub';
+const PUBLIC_WEB_REACH = 'every public web host except git hosts';
+const SHELL_LIST_KEPT = 'the shell keeps its list';
+const SHELL_UNSANDBOXED = 'the shell has no sandbox';
+const WEB_FETCH_RUNNER: Runner = 'claude-code';
 
 async function accessAdapters() {
   const { browserToolNames } = await import('#adapters/agent-browser');
@@ -141,6 +146,11 @@ function planned(plan: LaunchPlan | { refused: string }, profile: AgentProfile) 
   };
 }
 
+function webFetchReach({ runner, sandbox }: AgentProfile): { webFetch?: string } {
+  if (runner !== WEB_FETCH_RUNNER || !sandbox.domains.some(publicWebEntry)) return {};
+  return { webFetch: `${PUBLIC_WEB_REACH}; ${sandbox.kind === 'host' ? SHELL_UNSANDBOXED : SHELL_LIST_KEPT}` };
+}
+
 function accountClaudeHome(configuration: RunConfiguration, account: string, places: { home: string; defaultHome: string }, { agentAccounts }: Pick<WiringAdapters, 'agentAccounts'>): string {
   const chosen = agentAccounts.claudeAccounts(configuration.accounts, places)(account);
   return 'home' in chosen ? chosen.home : places.defaultHome;
@@ -192,5 +202,6 @@ export async function accessList(place: AccessPlace, actor: ActorName): Promise<
     secrets: profile.credentials.sshKey === undefined ? [] : [profile.credentials.sshKey],
     ...(sshKey === undefined ? {} : { sshKey }),
     ...planned(plan, profile),
+    ...webFetchReach(profile),
   };
 }

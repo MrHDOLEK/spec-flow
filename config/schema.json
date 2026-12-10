@@ -497,7 +497,8 @@
                   "items": {
                     "type": "string",
                     "minLength": 1
-                  }
+                  },
+                  "description": "Hosts the actor reaches. * lets WebFetch reach every public web host except the git hosts; the shell ignores *."
                 }
               },
               "required": [
@@ -707,7 +708,8 @@
                   "items": {
                     "type": "string",
                     "minLength": 1
-                  }
+                  },
+                  "description": "Hosts the actor reaches. * lets WebFetch reach every public web host except the git hosts; the shell ignores *."
                 }
               },
               "required": [
@@ -917,7 +919,8 @@
                   "items": {
                     "type": "string",
                     "minLength": 1
-                  }
+                  },
+                  "description": "Hosts the actor reaches. * lets WebFetch reach every public web host except the git hosts; the shell ignores *."
                 }
               },
               "required": [
@@ -1127,7 +1130,8 @@
                   "items": {
                     "type": "string",
                     "minLength": 1
-                  }
+                  },
+                  "description": "Hosts the actor reaches. * lets WebFetch reach every public web host except the git hosts; the shell ignores *."
                 }
               },
               "required": [
@@ -1337,7 +1341,8 @@
                   "items": {
                     "type": "string",
                     "minLength": 1
-                  }
+                  },
+                  "description": "Hosts the actor reaches. * lets WebFetch reach every public web host except the git hosts; the shell ignores *."
                 }
               },
               "required": [
@@ -1547,7 +1552,8 @@
                   "items": {
                     "type": "string",
                     "minLength": 1
-                  }
+                  },
+                  "description": "Hosts the actor reaches. * lets WebFetch reach every public web host except the git hosts; the shell ignores *."
                 }
               },
               "required": [
@@ -1757,7 +1763,8 @@
                   "items": {
                     "type": "string",
                     "minLength": 1
-                  }
+                  },
+                  "description": "Hosts the actor reaches. * lets WebFetch reach every public web host except the git hosts; the shell ignores *."
                 }
               },
               "required": [
@@ -1967,7 +1974,8 @@
                   "items": {
                     "type": "string",
                     "minLength": 1
-                  }
+                  },
+                  "description": "Hosts the actor reaches. * lets WebFetch reach every public web host except the git hosts; the shell ignores *."
                 }
               },
               "required": [

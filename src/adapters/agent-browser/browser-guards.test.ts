@@ -213,6 +213,18 @@ describe('browser', () => {
     ]);
   });
 
+  it('browser: a listed host with trailing dots keeps the port rule of a local name and opens its public name', () => {
+    const cases = [
+      ['http://localhost/', ['localhost.']],
+      ['http://foo.localhost/', ['foo.localhost.']],
+      ['https://docs.example.com/', ['docs.example.com.']],
+    ] as const;
+
+    const opened = cases.map(([url, hosts]) => `${url} ${browserUrlRefusal(url, hosts, BROWSER_URL_REFUSALS) === undefined ? 'opens' : 'refused'}`);
+
+    expect(opened).toEqual(['http://localhost/ refused', 'http://foo.localhost/ refused', 'https://docs.example.com/ opens']);
+  });
+
   it('browser: a host list without the public web entry keeps its listed reach', () => {
     const reach = (hosts: readonly string[]) => ['https://example.org/', 'https://docs.example.com/'].map((url) => browserUrlRefusal(url, hosts, BROWSER_URL_REFUSALS) === undefined);
 

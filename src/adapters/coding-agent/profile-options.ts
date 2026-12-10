@@ -95,6 +95,7 @@ export function sdkSandbox(sandbox: PlannedOptions['sandbox']): SandboxSettings 
     },
     network: {
       allowedDomains: [...sandbox.domains],
+      deniedDomains: [...sandbox.deniedDomains],
       strictAllowlist: true,
       allowUnixSockets: [...sandbox.unixSockets],
     },

@@ -171,6 +171,17 @@ describe('launch', { timeout: PROCESS_TEST_MS }, () => {
     expect(run.lines).toEqual([]);
   });
 
+  it('launch: a sandbox network ask for a host that only the public web entry covers is refused', async () => {
+    const run = fakeRun('/bin/false', answering('allow'));
+    const gate = permissionGate({ run, role: 'actor', owner: 'developer', noteActor: 'developer', sessionId: () => 's-1', domains: ['*', 'registry.npmjs.org'] });
+
+    const answers: string[] = [];
+    for (const host of ['example.org', 'a.b.example.dev', '*', 'a.*', 'registry.npmjs.org']) answers.push(`${host} ${(await gate('SandboxNetworkAccess', { host }, callOptions()))?.behavior}`);
+
+    expect(answers).toEqual(['example.org deny', 'a.b.example.dev deny', '* deny', 'a.* deny', 'registry.npmjs.org allow']);
+    expect(run.lines).toEqual([]);
+  });
+
   it('launch: the input hash leaves out the description, so a new description matches the grant', () => {
     const hash = inputHash({ command: 'git tag zz-built' });
     expect(inputHash({ command: 'git tag zz-built', description: 'Tag the build' })).toBe(hash);

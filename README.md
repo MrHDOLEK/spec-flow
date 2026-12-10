@@ -402,6 +402,11 @@ profile's `sandbox.write` folders and reach only the hosts in its `domains`. `gi
 and `gh` run outside the sandbox, and the PreToolUse hook judges each of them. Under the sandbox kind `host`, no
 operating system sandbox runs, as [The sandbox kind](#the-sandbox-kind) says.
 
+The entry `*` in `domains` opens `WebFetch` to every public web host except the git hosts. A public host uses its
+default port and is not a local or private name or address. `*` opens `http` and `https` only, and only for an actor
+on the runner `claude-code`. The run refuses a `WebFetch` to a git host, even one that `domains` names. The shell
+ignores `*` and never reaches a git host ([ADR_0010](docs/ADR/ADR_0010.md)).
+
 Use `boundary` only on a machine that holds nothing else, such as a WSL instance. As root, the run refuses `boundary`:
 the configuration check refuses it, Shift+Tab skips it, and the launch fails. A new mode applies from the next launch
 of an actor, a critic or a slice in this run. `spec-run access <actor>` shows the mode that a launch uses.
@@ -634,8 +639,9 @@ Each profile holds these keys:
 - `prompt.brief` and `prompt.references`: file names under `prompts/briefs/` and `prompts/references/`.
 - `tools`, `allow`, `deny`, `ask`: the tool rules.
 - `sandbox`: an optional `kind` (`local`, `docker` or `host`), `write`, `read`, `denyRead`, `denyWrite`, `domains`.
+  `domains` takes `*` for `WebFetch` only, as [ADR_0010](docs/ADR/ADR_0010.md) says.
 - `browser.hosts`, `mcpServers`, `plugins`, `skills`, `environment`. `browser.hosts` cannot hold `*`, the entry that
-  only research uses for the public web.
+  only research uses to browse the public web.
 - `credentials`: `sshKey` and `ghLogin`, read from the secret source.
 
 Profile paths take the tokens `{tmp}`, `{worktree}`, `{git}`, `{repository}` and `{notes}`.

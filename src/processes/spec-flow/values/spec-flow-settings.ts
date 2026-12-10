@@ -11,7 +11,7 @@ const actorSandbox = z
     read: placedPaths,
     denyRead: placedPaths,
     denyWrite: placedPaths,
-    domains: settingNames,
+    domains: settingNames.describe('Hosts the actor reaches. * lets WebFetch reach every public web host except the git hosts; the shell ignores *.'),
   })
   .strict();
 

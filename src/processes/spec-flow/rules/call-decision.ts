@@ -1,21 +1,25 @@
 import { basename } from 'node:path';
+import { WEB_SCHEMES } from '#engine/values';
 import { closedToolFolders } from './home-tool-reads.ts';
 import { ACTOR_MARKER_NAME } from '../values/index.ts';
-import { browserUrlRefusal, domainListed, pathInside } from '#engine/rules';
+import { browserUrlRefusal, domainListed, hostName, pathInside, publicHostListed, publicWebEntry } from '#engine/rules';
 import {
   BROWSER_TOOL_PREFIX,
   BROWSER_URL_REFUSALS,
   type CallDecision,
   type CallJudge,
   type CallPolicy,
+  fetchedGitHost,
   FLOW_SERVER_NAME,
   markerChange,
+  publicWebScheme,
   RUN_PROGRAM,
   RUN_PROGRAM_CALL,
   SECRET_STORE_CALL,
   unreadableUrl,
 } from '../values/index.ts';
 import { type CommitOutcome, commitDecision } from './commit-check.ts';
+import { gitHost } from './git-hosts.ts';
 import { inputPath, placeHolds, placeHoldsReal } from './input-paths.ts';
 import { type OutsideJudgement, outsideJudgement } from './outside-commands.ts';
 import { bashAllowed, bashParts, ruleMatches, segmentCandidates } from './permission-rules.ts';
@@ -160,15 +164,24 @@ function pathRefusal(tool: string, input: Record<string, unknown>, policy: CallP
   return undefined;
 }
 
+function fetchedUrl(url: string): URL | undefined {
+  try {
+    return new URL(url);
+  } catch {
+    return undefined;
+  }
+}
+
 function hostRefusal(input: Record<string, unknown>, domains: readonly string[]): string | undefined {
   if (typeof input.url !== 'string') return 'a fetch with no URL';
-  let host: string;
-  try {
-    host = new URL(input.url).hostname;
-  } catch {
-    return unreadableUrl(input.url);
-  }
-  return domainListed(host, domains) ? undefined : `a host not listed: ${host}`;
+  const url = fetchedUrl(input.url);
+  if (url === undefined) return unreadableUrl(input.url);
+  const host = hostName(url.hostname);
+  if (gitHost(host)) return fetchedGitHost(host);
+  const listed = domains.filter((domain) => !publicWebEntry(domain));
+  if (domainListed(host, listed)) return undefined;
+  if (!publicHostListed(url, domains)) return `a host not listed: ${host}`;
+  return WEB_SCHEMES.has(url.protocol) ? undefined : publicWebScheme(url.protocol);
 }
 
 function refusal(tool: string, input: Record<string, unknown>, policy: CallPolicy, outside: OutsideJudgement, commitCheck: CommitCheck): string | undefined {

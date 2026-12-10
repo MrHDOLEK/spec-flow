@@ -2,6 +2,7 @@ export type { AgentProfile, AgentSandbox, PathPlaces } from './agent-profile.ts'
 export { PATH_TOKENS } from './agent-profile.ts';
 export type { TurnRole } from './turn-roles.ts';
 export { ANY_PUBLIC_HOST, BROWSER_SERVER_NAME } from './browser-server.ts';
+export { WEB_SCHEMES } from './web-schemes.ts';
 export type { UrlRefusalTexts } from './url-refusal-texts.ts';
 export { CALL_NOT_ALLOWED, callQuestion, humanAllows, shownInput } from './call-questions.ts';
 export type { ContextLimitEnd, ReachedLimit, SessionStart } from './context-limits.ts';
