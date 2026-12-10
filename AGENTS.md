@@ -483,7 +483,7 @@ The engine's `runtime` layer holds the claim and the open executions:
 
 ## Libraries
 
-The map holds 22 libraries, and all of them exist in `src/lib/`. Each library holds one concept. The reviewer holds this
+The map holds 23 libraries, and all of them exist in `src/lib/`. Each library holds one concept. The reviewer holds this
 rule.
 
 | Library             | Pure | Where it is, or who builds it                                                                                                                                                                        |
@@ -498,6 +498,7 @@ rule.
 | `error-text`        | yes  | in `src/lib/`                                                                                                                                                                                        |
 | `version-order`     | yes  | in `src/lib/`: `versionText(text)`, `parseVersion(text)`, `compareVersions(have: Version, want: Version): VersionDifference \| undefined`                                                            |
 | `secret-redaction`  | yes  | in `src/lib/`                                                                                                                                                                                        |
+| `xdg-folders`       | yes  | in `src/lib/`: `xdgFolders(env, home)` gives the configuration, state, cache and data roots. An empty variable gives the default, and a relative one is ignored                                      |
 | `command-contract`  | no   | in `src/lib/`                                                                                                                                                                                        |
 | `command-help`      | no   | in `src/lib/`                                                                                                                                                                                        |
 | `scope-registry`    | no   | in `src/lib/`                                                                                                                                                                                        |
