@@ -839,14 +839,46 @@ describe('owner rename', () => {
     expect(closed).toEqual(['closed']);
   });
 
-  it('owner rename: the word rename from the terminal goes to the run with the rest of the line, and help lists its line', async () => {
+  it('owner rename: /rename from the terminal goes to the run with the rest of the line, and help lists its line', async () => {
     const { printed, idle } = named(freshSnapshot('SF-9', false));
 
-    idle.line?.('rename   fix login');
+    idle.line?.('/rename   fix login');
+    idle.line?.('/rename');
     idle.line?.('help');
 
-    await until(() => printed.length === 1 + HELP_LINES.length);
-    expect(printed).toEqual(expect.arrayContaining(['renamed: SF-9 · fix login', 'rename <words>: a name for this run, shown in the title of each pane']));
+    await until(() => printed.length === 3 + HELP_LINES.length);
+    expect(printed).toEqual(
+      expect.arrayContaining([
+        'renamed: SF-9 · fix login',
+        'run name: fix login',
+        '/rename <words>: a name of 1 to 40 characters for this run',
+        '/rename <words>: a name for this run, shown in the title of each pane',
+      ]),
+    );
+  });
+
+  it('owner rename: a line that starts with the bare word rename goes to the desk, and the run keeps no name', async () => {
+    const { control, machine, printed, idle } = named(freshSnapshot('SF-9', false));
+    const taken: string[] = [];
+    control.seatDesk({
+      take: async (line) => {
+        taken.push(line);
+        return 'answered';
+      },
+      interrupt: () => false,
+      stop: () => {},
+    });
+
+    idle.line?.('rename fix login');
+    idle.line?.('rename');
+
+    await until(() => taken.length === 2);
+    expect({ taken, runName: control.snapshot.runName, printed, names: machine.calls.filter((call) => call.startsWith('name ')) }).toEqual({
+      taken: ['rename fix login', 'rename'],
+      runName: undefined,
+      printed: [],
+      names: ['name SF-9'],
+    });
   });
 });
 

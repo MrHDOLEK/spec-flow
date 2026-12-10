@@ -31,6 +31,10 @@ export function shownRole(agentKey: string, stage: string, lane?: string): strin
   return lane === undefined ? paneRole(agentKey) : paneRole(lane, { role: TURN_ROLE.slice, noteActor: stage });
 }
 
+export function rowRole(row: { readonly agentKey: string; readonly stage: string; readonly lane?: string }): string {
+  return shownRole(row.agentKey, row.stage, row.lane);
+}
+
 function restAfter(words: string, role: string): string | undefined {
   if (!words.startsWith(role)) return undefined;
   const rest = words.slice(role.length);

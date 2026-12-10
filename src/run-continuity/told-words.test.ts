@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { HELP_LINES, OWNER_TOLD, OWNER_TOLD_DELIVERED, toldHash, unknownCommandText } from '#processes/spec-flow/values';
 import { checkWords, type ShownQuestion, type ToldWords } from '#engine/values';
 import { fakeFlowRecord, type FakeFlowRecord } from './flow-record.fixture.ts';
-import { askOwner, NoteInbox, ownerCommand, PromptQueue, type RunPlace } from '#processes/spec-flow/operators';
+import { askOwner, NoteInbox, ownerCommand, PromptQueue, type RunPlace, tellTo } from '#processes/spec-flow/operators';
 import { LineChannel } from '#bridges/terminal-view';
 
 const records: FakeFlowRecord[] = [];
@@ -215,6 +215,20 @@ describe('tell roles', () => {
     expect({ replies, told: slices.told }).toEqual({
       replies: [['told S1, S2, waiting for their next tool call'], ['/tell needs words: /tell [<actor>] <words>']],
       told: ['S1: fix X', 'S2: fix X'],
+    });
+  });
+
+  it("tell roles: the desk's forward to a pane role reaches the stored key of that role with the whole line", async () => {
+    const working = place(['S1', 'S2', 'architect-critic'], ['architect', 'developer', 'S1', 'S2', 'architect-critic']);
+
+    const outcomes = [await tellTo(working.run, 'developer 2', 'developer 2: fix X'), await tellTo(working.run, 'critic of architect', 'critic of architect: fix Y')];
+
+    expect({ outcomes, told: working.told }).toEqual({
+      outcomes: [
+        { kind: 'told', reply: 'told S2, waiting for its next tool call' },
+        { kind: 'told', reply: 'told architect-critic, waiting for its next tool call' },
+      ],
+      told: ['S2: developer 2: fix X', 'architect-critic: critic of architect: fix Y'],
     });
   });
 });

@@ -217,7 +217,7 @@ export {
 export type { PendingPrompt, RunEvent, RunSnapshot, WrittenLine } from './run-snapshot.ts';
 export { newSnapshot, runFields, runIdOf, runStatePlaces, SPEC_RUN_TABLE, statusLine } from './run-snapshot.ts';
 export { paneTitle, runNameOf, runTitle, SECRET_NAME_REASON, TITLE_SEPARATOR } from './run-names.ts';
-export { paneRole, storedKeyOf } from './pane-roles.ts';
+export { paneRole, rowRole, storedKeyOf } from './pane-roles.ts';
 export { refusalText, runExists } from './run-claim-texts.ts';
 export { backendChanged, notesFolderChanged, vaultChanged } from './notes-place-texts.ts';
 export { HUNG_UP, INTERRUPTED } from './run-end-texts.ts';

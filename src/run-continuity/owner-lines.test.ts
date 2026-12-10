@@ -320,6 +320,6 @@ describe('desk routing', () => {
     type('/help');
     await until(() => printed.length > 0);
 
-    expect(OWNER_COMMANDS.map((row) => printed.some((line) => line.startsWith(`/${row.name}`)))).toEqual([true, true, true]);
+    expect(OWNER_COMMANDS.map((row) => printed.some((line) => line.startsWith(`/${row.name}`)))).toEqual([true, true, true, true]);
   });
 });

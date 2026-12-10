@@ -20,7 +20,7 @@ export { ACTORS, ARCHIVE_FACT, archivePlaceRefusal, badSpecId, isSpecId, logLine
 export type { RunSnapshot } from '../values/index.ts';
 export { withStoredKeys } from '../values/index.ts';
 export { RUN_LOCK_POLICY, runFields, runIdOf, runStatePlaces, statusLine } from '../values/index.ts';
-export { paneTitle, runTitle } from '../values/index.ts';
+export { paneTitle, rowRole, runTitle } from '../values/index.ts';
 export type { RunStore } from '../storage/index.ts';
 export type { RunRequest } from './run-request.ts';
 export { runRequestSchema, SPEC_RUN_STEPS } from './run-request.ts';

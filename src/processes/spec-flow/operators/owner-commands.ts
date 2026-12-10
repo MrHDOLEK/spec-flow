@@ -57,18 +57,24 @@ function finishedNow(place: RunPlace, name: string): boolean {
   return place.finished().includes(name) && !place.working().includes(name);
 }
 
+function targetKey(target: string): string {
+  const stored = storedKeyOf(target);
+  return stored !== undefined && stored.rest === '' ? stored.key : target.trim();
+}
+
 export async function tellTo(place: RunPlace, target: string, line: string): Promise<TellOutcome> {
-  if (target === '' || SPACE.test(target)) return { kind: 'refused', reason: forwardTargetRefusal(target) };
+  const key = targetKey(target);
+  if (key === '' || SPACE.test(key)) return { kind: 'refused', reason: forwardTargetRefusal(target) };
   const working = place.working();
-  if (!place.known().includes(target) && !working.includes(target)) return { kind: 'refused', reason: unknownTargetRefusal(target, working) };
-  if (finishedNow(place, target)) return { kind: 'refused', reason: finishedTold(target) };
-  const slices = working.includes(target) ? [] : place.slicesAtWork(target);
+  if (!place.known().includes(key) && !working.includes(key)) return { kind: 'refused', reason: unknownTargetRefusal(key, working) };
+  if (finishedNow(place, key)) return { kind: 'refused', reason: finishedTold(key) };
+  const slices = working.includes(key) ? [] : place.slicesAtWork(key);
   try {
     if (slices.length > 0) {
       for (const slice of slices) await place.tell(slice, line);
       return { kind: 'told', reply: toldEachReply(slices) };
     }
-    const told = await place.tell(target, line);
+    const told = await place.tell(key, line);
     return { kind: 'told', reply: toldOneReply(told.asker) };
   } catch (error) {
     return { kind: 'refused', reason: errorText(error) };

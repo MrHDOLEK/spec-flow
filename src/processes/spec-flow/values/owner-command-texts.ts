@@ -15,6 +15,7 @@ export const OWNER_COMMANDS: readonly OwnerCommandRow[] = [
   { name: 'status', usage: '/status', description: 'the actors at work, their meters and the stall time left', bare: 'alone' },
   { name: 'help', usage: '/help', description: 'the commands and the keys', bare: 'alone' },
   { name: TOLD_COMMAND, usage: '/tell [<actor>] <words>', description: 'words for an actor at work, read at its next tool call', bare: 'never' },
+  { name: 'rename', usage: '/rename <words>', description: 'a name for this run, shown in the title of each pane', bare: 'never' },
 ];
 
 export const HELP_LINES = [
@@ -26,7 +27,7 @@ export const HELP_LINES = [
 
 export const TELL_USAGE = '/tell needs words: /tell [<actor>] <words>';
 
-export const RENAME_USAGE = `rename <words>: a name of 1 to ${RUN_NAME_LIMIT} characters for this run`;
+export const RENAME_USAGE = `${COMMAND_MARK}rename <words>: a name of 1 to ${RUN_NAME_LIMIT} characters for this run`;
 
 export function runNameLine(runName: string | undefined): string {
   return `run name: ${runName ?? 'none'}`;

@@ -3,7 +3,7 @@ export const DESK_EXCHANGE_LIMIT = 3;
 export type DeskExchange = { readonly line: string; readonly answer: string };
 
 export function forwardTargetRefusal(target: string): string {
-  return `refused: forward takes one actor or slice name with no space, not "${target}"`;
+  return `refused: forward takes one actor or slice name, or a pane role such as developer 2, not "${target}"`;
 }
 
 export function unknownTargetRefusal(target: string, working: readonly string[]): string {

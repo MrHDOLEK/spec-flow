@@ -7,7 +7,7 @@ export const DESK_KEY = 'desk';
 
 export const deskShapes = {
   reply: { text: z.string().min(1).describe("the answer to the owner's line, in the owner's language") },
-  forward: { target: z.string().min(1).describe("one actor or slice at work, such as researcher or S2. It gets the owner's whole line, word for word") },
+  forward: { target: z.string().min(1).describe("one actor or slice at work, such as researcher or S2, or the role in its pane title, such as developer 2. It gets the owner's whole line, word for word") },
   status: {},
   note_section: { actor: z.enum(ACTORS).describe('the actor whose note it is'), section: z.string().min(1).describe('the section name, without ##') },
   spec_log: {},
