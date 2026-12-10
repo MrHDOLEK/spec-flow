@@ -55,15 +55,23 @@ export function standInMachineText(home: string): string {
   ].join('\n');
 }
 
-export function standInPlacesText(home: string, notesFolder: string): string {
-  return `notes:\n  folder: ${JSON.stringify(notesFolder)}\n  vault: ${JSON.stringify(basename(notesFolder))}\n${standInMachineText(home)}`;
+function standInNotesKeys(notesFolder: string): string {
+  return `  folder: ${JSON.stringify(notesFolder)}\n  vault: ${JSON.stringify(basename(notesFolder))}\n`;
 }
+
+export function standInPlacesText(home: string, notesFolder: string): string {
+  return `notes:\n${standInNotesKeys(notesFolder)}${standInMachineText(home)}`;
+}
+
+const NOTES_BLOCK = /^notes:\n/m;
 
 export function standInUserFile(home: string, text = ''): string {
   const folder = join(home, '.config', 'spec-run');
   mkdirSync(folder, { recursive: true });
   const file = join(folder, 'config.yaml');
-  mkdirSync(join(home, 'notes'), { recursive: true });
-  writeFileSync(file, `${text}${standInPlacesText(home, join(home, 'notes'))}`);
+  const notesFolder = join(home, 'notes');
+  mkdirSync(notesFolder, { recursive: true });
+  const notes = NOTES_BLOCK.test(text) ? text.replace(NOTES_BLOCK, (block) => `${block}${standInNotesKeys(notesFolder)}`) : `${text}notes:\n${standInNotesKeys(notesFolder)}`;
+  writeFileSync(file, `${notes}${standInMachineText(home)}`);
   return file;
 }
