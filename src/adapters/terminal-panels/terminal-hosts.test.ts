@@ -1,7 +1,9 @@
+import { spawn } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { programsHolding, systemPrograms } from '#lib/spawned-programs/matching-programs.fixture.ts';
 import { hostStandIn, type HostStandIn } from './host-stand-in.fixture.ts';
 import { terminalHosts } from './terminal-hosts.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
@@ -77,7 +79,7 @@ describe('hosts', { timeout: PROCESS_TEST_MS }, () => {
     await hosts.stepStarted({ specId: 'ZZ-4', actor: 'analyst', step: 'work' });
     const launcher = installPath('bin', 'spec-run');
     expect(existsSync(launcher)).toBe(true);
-    expect(stand.calls()).toEqual(['rex block ls --json', `rex split -b b7 --split=right --label spec-run-ZZ-4 --focus=false -- ${launcher} watch ZZ-4`]);
+    expect(stand.calls()).toEqual(['rex block ls --json', `rex split -b b7 --split=right --label spec-run-ZZ-4 --focus=false -- ${launcher} watch ZZ-4 --until-end`]);
   });
 
   it('hosts: a second start in one Rex session replaces the side block of the run, so the panel finds one anchor', async () => {
@@ -175,6 +177,19 @@ describe('hosts', { timeout: PROCESS_TEST_MS }, () => {
       vi.useRealTimers();
     }
     expect(warnings).toEqual(['hc not reached: exit SIGKILL']);
+  });
+
+  it('hosts: stop ends a stand-in that loops and ignores TERM', async () => {
+    const stand = standIn(['hc'], 0, 'while true; do sleep 0.05; done', "trap '' TERM");
+    const child = spawn(join(stand.folder, 'hc'), ['label', 't7'], { stdio: 'ignore' });
+    onTestFinished(() => {
+      child.kill('SIGKILL');
+    });
+    while (!stand.ready('hc')) await new Promise((next) => setTimeout(next, 10));
+
+    await stand.stop();
+
+    expect(programsHolding(await systemPrograms.read(), [stand.folder])).toEqual([]);
   });
 
   it('hosts: inside Herdr the run sets the labels spec, actor and step at each step', async () => {

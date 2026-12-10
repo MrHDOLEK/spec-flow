@@ -21,7 +21,7 @@ import { nearestName } from '#lib/similar-names';
 import { allCommands, type CliCommand, type CliDeps, COMMAND_GROUPS, commandNamed, TOOL_NAME, UsageError } from '#command-line/commands';
 import { EXIT } from '#command-line/views';
 import type { Mastra } from '@mastra/core';
-import type { ProcessWiring } from '#command-line/start-up';
+import type { ClaimObjects, ProcessWiring } from '#command-line/start-up';
 import type { CollectorExporter, SpanMeter } from '#bridges/trace-export';
 import { errorText } from '#lib/error-text';
 import { installPath } from '#lib/install-root';
@@ -180,7 +180,7 @@ async function processDeps(command: string | undefined): Promise<ProcessDeps> {
       const { serveAgentTools } = await import('#command-line/start-up');
       return serveAgentTools({ objects, warn: (line) => process.stderr.write(`${line}\n`) });
     },
-    installMachine: (options) => installedMachine(options, print),
+    installMachine: (options) => installedMachine(options, print, objects),
     runProcess: async (name, subject) => {
       const { runProcess } = await import('#command-line/start-up');
       return runProcess(name, subject, { objects, redactor, env: process.env, print });
@@ -211,11 +211,14 @@ async function processDeps(command: string | undefined): Promise<ProcessDeps> {
   return { deps, shutdown, hangingUp: hangup.hangingUp };
 }
 
-async function installedMachine(options: { check: boolean }, print: (line: string) => void): Promise<boolean> {
-  const { homeOf } = await import('#command-line/start-up');
+async function installedMachine(options: { check: boolean }, print: (line: string) => void, objects: ClaimObjects): Promise<boolean> {
+  const { homeOf, leftoverProcesses } = await import('#command-line/start-up');
   const { processMachineContext } = await import('./machine-setup/machine-context.ts');
   const { installMachine } = await import('./machine-setup/machine-setup.ts');
-  return installMachine(processMachineContext(process.env, print, homeOf(process.env)), options);
+  const home = homeOf(process.env);
+  const installed = await installMachine(processMachineContext(process.env, print, home), options);
+  const leftoversClear = await leftoverProcesses({ home, check: options.check, objects, print });
+  return installed && leftoversClear;
 }
 
 async function runMastra(wiring: ProcessWiring, meter: SpanMeter): Promise<{ mastra: Mastra; collector: CollectorExporter | undefined }> {

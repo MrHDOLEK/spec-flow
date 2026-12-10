@@ -16,10 +16,28 @@ import { freshSnapshot } from '../../run-continuity/run-snapshots.fixture.ts';
 import { standInClaims } from '../../run-continuity/run-claims.fixture.ts';
 
 const folders: string[] = [];
+const WATCH_WINDOW_MS = 2000;
 
 afterEach(() => {
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
 });
+
+function watchHome(): string {
+  const home = mkdtempSync(join(tmpdir(), 'spec-run-watch-'));
+  folders.push(home);
+  return home;
+}
+
+async function watchedFor(deps: CliDeps, args: string[]): Promise<number | 'still watching'> {
+  const stop = new AbortController();
+  const watching = watchProgress(deps, args, stop.signal, 10);
+  try {
+    return await Promise.race([watching, new Promise<'still watching'>((still) => setTimeout(() => still('still watching'), WATCH_WINDOW_MS))]);
+  } finally {
+    stop.abort();
+    await watching.catch(() => undefined);
+  }
+}
 
 describe('watch', { timeout: PROCESS_TEST_MS }, () => {
   it('watch: spec-run watch reads no secret and calls no vault', async () => {
@@ -113,5 +131,65 @@ describe('watch', { timeout: PROCESS_TEST_MS }, () => {
     stop.abort();
     await watching;
     expect(ended).toBe(EXIT.done);
+  });
+
+  it('watch: --until-end without --actor ends when the run suspends', async () => {
+    const home = watchHome();
+    const printer = new ProgressPrinter({ logPath: progressLogPath(home, 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
+    printer.event({ at: new Date(2026, 11, 10, 9, 0, 0), subject: 'ZZ-4', stage: 'analyst', step: 'work', what: 'started: session s-1' });
+    const store = memoryRunStore();
+    await store.save({ ...freshSnapshot('ZZ-4', false), status: 'suspended' });
+    const deps = { env: { HOME: home }, store: () => store, claims: () => standInClaims(tmpdir()), print: () => {}, warn: () => {} } as unknown as CliDeps;
+
+    const ended = watchedFor(deps, ['ZZ-4', '--until-end']);
+
+    await expect(ended).resolves.toBe(EXIT.done);
+  });
+
+  it('watch: --until-end ends after three reads with no row', async () => {
+    let reads = 0;
+    const store = {
+      latest: async () => {
+        reads += 1;
+        return undefined;
+      },
+    };
+    const deps = { env: { HOME: watchHome() }, store: () => store, claims: () => standInClaims(tmpdir()), print: () => {}, warn: () => {} } as unknown as CliDeps;
+
+    const ended = watchedFor(deps, ['ZZ-4', '--until-end']);
+
+    await expect(ended).resolves.toBe(EXIT.done);
+    expect(reads).toBe(3);
+  });
+
+  it('watch: --until-end ends after three failed reads', async () => {
+    let reads = 0;
+    const store = {
+      latest: async () => {
+        reads += 1;
+        throw new Error('the run store does not open');
+      },
+    };
+    const deps = { env: { HOME: watchHome() }, store: () => store, claims: () => standInClaims(tmpdir()), print: () => {}, warn: () => {} } as unknown as CliDeps;
+
+    const ended = watchedFor(deps, ['ZZ-4', '--until-end']);
+
+    await expect(ended).resolves.toBe(EXIT.done);
+    expect(reads).toBe(3);
+  });
+
+  it('watch: --until-end without --actor goes on past the end line of one agent', async () => {
+    const home = watchHome();
+    const printer = new ProgressPrinter({ logPath: progressLogPath(home, 'ZZ-4'), print: () => {}, redactor: new SecretRedactor() });
+    const say = (what: string) => printer.event({ at: new Date(2026, 11, 10, 9, 0, 0), subject: 'ZZ-4', stage: 'analyst', step: 'work', what });
+    say('started: session s-1');
+    for (const what of streamProgress({ type: 'result', result: 'Analysis done.', total_cost_usd: 0.5 })) say(what);
+    const running = { latest: async () => freshSnapshot('ZZ-4', false) };
+    const claims = { opening: { statusOf: () => 'running' } };
+    const deps = { env: { HOME: home }, store: () => running, claims: () => claims, print: () => {}, warn: () => {} } as unknown as CliDeps;
+
+    const ended = watchedFor(deps, ['ZZ-4', '--until-end']);
+
+    await expect(ended).resolves.toBe('still watching');
   });
 });

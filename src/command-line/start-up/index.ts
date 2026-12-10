@@ -12,6 +12,7 @@ export { runProcess } from './process-run.root.ts';
 export type { ClaimObjects, RunClaims } from './run-claims.ts';
 export { runClaims } from './run-claims.ts';
 export { liveExecutions } from './live-executions.ts';
+export { leftoverProcesses } from './leftover-processes.root.ts';
 export type { AttachPlace } from './run-server-client.root.ts';
 export { attachToServer } from './run-server-client.root.ts';
 export { RUNS_PATH, runRouteTable, SERVER_PATHS, startRunServer, WORKFLOW_PATH } from './run-server.root.ts';

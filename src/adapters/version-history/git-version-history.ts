@@ -1,5 +1,6 @@
 import type { HistoryPlace, HistoryRefusal, VersionHistory, WorkingCopy } from '#engine/io';
 import type { GitCommands } from '#lib/git-commands';
+import { holderRefusal, worktreeBusy } from './worktree-place.ts';
 
 const TRAILING_NEWLINES = /\n+$/;
 const COPY_LINE = 'worktree ';
@@ -99,6 +100,8 @@ export class GitVersionHistory implements VersionHistory {
   }
 
   removeWorkingCopy(folder: string, path: string): Promise<HistoryRefusal> {
+    const held = holderRefusal(path, worktreeBusy(path));
+    if (held !== undefined) return Promise.resolve(held);
     return this.#refusal(folder, ['worktree', 'remove', path]);
   }
 }
