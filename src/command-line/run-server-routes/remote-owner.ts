@@ -16,6 +16,7 @@ import {
   type AgentMeter,
   type ShownPermission,
   type ShownQuestion,
+  STARTED,
   type TranscriptEvent,
   type ViewEvent,
   type ViewRow,
@@ -213,6 +214,7 @@ export class RemoteOwnerTerminal implements HumanChannel, RemoteHumanChannel {
     const owner = event.lane ?? event.stage;
     const row: ViewRow = { ...this.#rows.get(owner), agentKey: owner, subject: event.subject, stage: event.stage, step: event.step, lastEventAt: event.at, ...contextOf(event.what) };
     if (event.lane !== undefined) row.lane = event.lane;
+    if (event.what.startsWith(STARTED)) this.#done.delete(owner);
     this.#rows.set(owner, row);
     this.#emit({ kind: 'row', row });
   }

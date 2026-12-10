@@ -15,7 +15,8 @@ import { progressLogPath } from '#adapters/progress-log-file';
 import { processObjects } from './process-objects.ts';
 import { PROCESS_TEST_MS } from '../../process-test-timeout.fixture.ts';
 import { listedAccess } from './access-list.root.ts';
-import { deskParts } from './desk-launch.ts';
+import { specFlow } from '#processes/spec-flow/dsl';
+import { DESK_MODE, deskParts } from './desk-launch.ts';
 import type { DeskLaunchRun } from './desk-launch-run.ts';
 import type { LocalRunControl } from './local-run-machine.ts';
 import { localRunWiring } from './local-run-wiring.ts';
@@ -23,6 +24,8 @@ import { processWiring } from './process-wiring.root.ts';
 import { runLaunchPolicy } from './run-launch-policy.ts';
 import { RunPrinters } from './run-printers.ts';
 import type { TurnLaunch, TurnRunners } from './turn-runners.ts';
+
+type StreamEvent = import('#adapters/coding-agent').StreamEvent;
 import { wiringAdapters } from './wiring-adapters.ts';
 
 const ADAPTERS = await wiringAdapters();
@@ -31,6 +34,7 @@ const CLI_PATH = '/stand-in/bin/claude';
 const DESK = { on: true, runner: 'claude-code', account: 'default', model: 'claude-opus-5-5', effort: 'medium', stallMinutes: 3, turnsPerRun: 50 } as const;
 const HOST_LINE = 'sandbox: host (the machine setting sandbox.kind)';
 const HOST_TEXT = 'sandbox:\n  kind: host\n';
+const MISSING_ACCOUNT = 'nobody-has-this-account';
 const PERMISSION: ShownPermission = { tool: 'Bash', inputText: 'ls', inputHash: 'h1', title: 'Bash' };
 
 const folders: string[] = [];
@@ -39,7 +43,7 @@ afterEach(() => {
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
 });
 
-type DeskScene = { root: string; home: string; repo: string; launches: TurnLaunch[]; removed: string[]; printed: string[]; served: string[][]; printers: RunPrinters; parts: DeskParts };
+type DeskScene = { root: string; home: string; repo: string; launches: TurnLaunch[]; removed: string[]; printed: string[]; served: string[][]; costed: StreamEvent[]; printers: RunPrinters; parts: DeskParts };
 
 type OpenedDesk = Awaited<ReturnType<DeskParts['open']>>;
 
@@ -56,19 +60,20 @@ function scratchRoot(): { root: string; home: string; repo: string } {
   return { root, home, repo };
 }
 
-function deskConfiguration(home: string, repo: string, userText: string) {
+function deskConfiguration(home: string, repo: string, userText: string, account: string = DESK.account) {
   const loaded = loadConfiguration({ home, cwd: repo, env: {} }, { userText: `notes:\n  backend: folder\n  folder: ${join(home, 'notes')}\n${userText}` });
-  return { configuration: { ...loaded.configuration, desk: DESK }, origins: loaded.origins };
+  return { configuration: { ...loaded.configuration, desk: { ...DESK, account } }, origins: loaded.origins };
 }
 
-function deskScene(options: { userText?: string; env?: NodeJS.ProcessEnv } = {}): DeskScene {
+function deskScene(options: { userText?: string; env?: NodeJS.ProcessEnv; account?: string } = {}): DeskScene {
   const { root, home, repo } = scratchRoot();
-  const { configuration } = deskConfiguration(home, repo, options.userText ?? '');
+  const { configuration } = deskConfiguration(home, repo, options.userText ?? '', options.account);
   const env = { HOME: home, ...options.env };
   const removed: string[] = [];
   const launches: TurnLaunch[] = [];
   const printed: string[] = [];
   const served: string[][] = [];
+  const costed: StreamEvent[] = [];
   const printers = new RunPrinters();
   const runner: AgentRunner = {
     abilities: { holdsEndUntilRecorded: false, rewritesToolInput: false, resumesSessions: false, writesFiles: false, judgesCalls: false, loadsSkills: false },
@@ -92,6 +97,7 @@ function deskScene(options: { userText?: string; env?: NodeJS.ProcessEnv } = {})
     accounts: ADAPTERS.agentAccounts.claudeAccounts(configuration.accounts, { home, defaultHome: policy.claudeHome }),
     mastraAgent: {},
     printers,
+    machine: { contextLimit: undefined, observation: undefined, costed: (event) => costed.push(event) },
     redactor: new SecretRedactor(),
     adapters: {
       ...ADAPTERS,
@@ -105,7 +111,7 @@ function deskScene(options: { userText?: string; env?: NodeJS.ProcessEnv } = {})
     },
     runners,
   });
-  return { root, home, repo, launches, removed, printed, served, printers, parts };
+  return { root, home, repo, launches, removed, printed, served, costed, printers, parts };
 }
 
 async function openedRun(scene: DeskScene): Promise<{ desk: OpenedDesk; run: DeskLaunchRun }> {
@@ -134,6 +140,14 @@ describe('desk launch', { timeout: PROCESS_TEST_MS }, () => {
     expect({ cwd: desk.cwd, stallMinutes: desk.stallMinutes, turnsPerRun: desk.turnsPerRun }).toEqual({ cwd: scene.repo, stallMinutes: 3, turnsPerRun: 50 });
   });
 
+  it('desk launch: the opened desk carries the launch level that the plan of the desk mode gives', async () => {
+    const scene = deskScene();
+
+    const { desk } = await openedRun(scene);
+
+    expect(desk.launch).toBe(specFlow.permissions.find((mode) => mode.name === DESK_MODE)?.launch);
+  });
+
   it('desk launch: under the sandbox kind host the desk does not open under sudo', async () => {
     const scene = deskScene({ userText: HOST_TEXT, env: { SUDO_USER: 'owner' } });
 
@@ -143,6 +157,18 @@ describe('desk launch', { timeout: PROCESS_TEST_MS }, () => {
     );
 
     expect(await opened).toBe(HOST_AS_ROOT);
+    expect(scene.launches).toEqual([]);
+  });
+
+  it('desk launch: an unknown account refuses before the plan check, with the text of the account', async () => {
+    const scene = deskScene({ userText: HOST_TEXT, env: { SUDO_USER: 'owner' }, account: MISSING_ACCOUNT });
+
+    const opened = scene.parts.open(() => {}).then(
+      () => 'opened',
+      (error: Error) => error.message,
+    );
+
+    expect(await opened).toMatch(new RegExp(`account ${MISSING_ACCOUNT}`));
     expect(scene.launches).toEqual([]);
   });
 
@@ -180,6 +206,21 @@ describe('desk launch', { timeout: PROCESS_TEST_MS }, () => {
 
     expect(scene.printed).toEqual([`desk: ${HOST_LINE}`]);
     expect(logLines(scene.home).map((line) => line.replace(/^\S+ \S+ /, ''))).toEqual([`desk -: log: ${HOST_LINE}`]);
+  });
+
+  it("desk launch: the desk logs the context and the cost of each of its turns as desk lines, and passes the cost to the run's estimate", async () => {
+    const scene = deskScene();
+    const printer = new ADAPTERS.progressLogFile.ProgressPrinter({ logPath: progressLogPath(scene.home, SPEC), print: (line) => scene.printed.push(`progress ${line}`), redactor: new SecretRedactor() });
+    scene.printers.kept(SPEC, printer);
+    const { run } = await openedRun(scene);
+    const result: StreamEvent = { type: 'result', total_cost_usd: 0.12, result: 'the desk read your line' };
+
+    run.observeMeter({ at: new Date(), agentKey: 'desk', stage: 'desk', usedTokens: 1200, limitTokens: 160000, windowTokens: 200000, atLimit: false });
+    run.observeStream('desk', { type: 'assistant' });
+    run.observeStream('desk', result);
+
+    expect(logLines(scene.home).map((line) => line.replace(/^\S+ \S+ /, ''))).toEqual(['desk -: log: context: 1200 of 160000 tokens', 'desk -: log: ended: cost $0.12']);
+    expect({ costed: scene.costed, printed: scene.printed }).toEqual({ costed: [{ type: 'assistant' }, result], printed: [] });
   });
 
   it('desk launch: a stop of one desk turn stays inside the desk, and the next launch starts with no suspension', async () => {

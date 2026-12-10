@@ -231,7 +231,7 @@ function wiredProcess(options: WiringOptions, adapters: WiringAdapters): Process
     loadKeyedParts: () => specFlowKeyedParts(redactor),
     desk: (control, operations) =>
       configuration.desk.on
-        ? deskParts({ specId: control.specId, operations, configuration, policy, env, cwd, claudePath, stateFolder: state, accounts, mastraAgent, printers, redactor, adapters })
+        ? deskParts({ specId: control.specId, operations, configuration, policy, env, cwd, claudePath, stateFolder: state, accounts, mastraAgent, printers, machine: control.machine, redactor, adapters })
         : undefined,
     today: systemTextClock.today,
     record: (specId) => parts.record(specId),

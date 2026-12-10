@@ -5,7 +5,7 @@ import type { McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AgentOperation } from '#engine/api';
 import type { AgentRunner, HumanChannel, ProgressSink, RunnerAbilities, TurnHost, TurnRequest } from '#engine/io';
-import { type AgentProfile, type AskHumanResult, type CallVerdict, type ProgressEvent, type TranscriptEvent, type TurnEnd, turnStopOf } from '#engine/values';
+import { type AgentProfile, type AskHumanResult, type CallVerdict, ENDED, type LaunchLevel, type ProgressEvent, STARTED, type TranscriptEvent, type TurnEnd, turnStopOf } from '#engine/values';
 import { type Clock, ManualClock } from '#lib/clock';
 import { SecretRedactor } from '#lib/secret-redaction';
 import { ActorProcesses, LaunchLog, StallTimer } from '#adapters/coding-agent';
@@ -14,7 +14,7 @@ import { deskTools, endRun, type OpenedRun } from '#processes/spec-flow/api';
 import { OwnerDesk } from '#processes/spec-flow/operators';
 import { memoryRunStore } from '#processes/spec-flow/storage/run-store.fixture.ts';
 import type { RunStore } from '#processes/spec-flow/storage';
-import { DESK_CAP_REACHED, DESK_KEY, DESK_STOPPED, OWNER_TOLD, type RunSnapshot, toldOneReply } from '#processes/spec-flow/values';
+import { DESK_CAP_REACHED, DESK_KEY, DESK_STOPPED, deskFailedText, LOG_WRITTEN, OWNER_TOLD, type RunSnapshot, TOLD_WAITING, toldOneReply } from '#processes/spec-flow/values';
 import { type LocalRunControl, type LocalRunDeps, localRunControl } from '#command-line/start-up';
 import { fakeFlowRecord, type FakeFlowRecord } from './flow-record.fixture.ts';
 import { standInRunDeps } from './run-deps.fixture.ts';
@@ -174,7 +174,7 @@ type DeskHarness = {
   operations: readonly AgentOperation[];
 };
 
-type HarnessChoices = { scripts?: DeskScript[]; turnsPerRun?: number; stallMinutes?: number; clock?: Clock; extra?: Partial<LocalRunDeps> };
+type HarnessChoices = { scripts?: DeskScript[]; turnsPerRun?: number; stallMinutes?: number; launch?: LaunchLevel; clock?: Clock; extra?: Partial<LocalRunDeps> };
 
 function deskHarness(choices: HarnessChoices = {}): DeskHarness {
   const folder = mkdtempSync(join(tmpdir(), 'spec-run-owner-desk-'));
@@ -207,7 +207,7 @@ function deskHarness(choices: HarnessChoices = {}): DeskHarness {
   const desk = new OwnerDesk(control);
   const operations = deskTools(control, desk);
   runner.operations = operations;
-  desk.seat({ runner, profile: deskProfile(), cwd: folder, stallMinutes: choices.stallMinutes ?? 3, turnsPerRun: choices.turnsPerRun ?? 50, release: async () => {} });
+  desk.seat({ runner, profile: deskProfile(), cwd: folder, launch: choices.launch ?? 'ask-each', stallMinutes: choices.stallMinutes ?? 3, turnsPerRun: choices.turnsPerRun ?? 50, release: async () => {} });
   control.seatDesk(desk);
   return { control, record, channel, progress, desk, runner, store, operations };
 }
@@ -299,6 +299,14 @@ describe('desk turn', () => {
     expect({ second: replies[1]?.startsWith('refused:'), told: await toldLines(h.record, 'developer') }).toEqual({ second: true, told: [`${OWNER_TOLD}use the cache`] });
   });
 
+  it('desk turn: the request takes the launch level of the seated desk', async () => {
+    const h = deskHarness({ launch: 'judged', scripts: [async () => ended('read')] });
+
+    await h.desk.take('how far is the run?');
+
+    expect(h.runner.requests.map((request) => request.launch)).toEqual(['judged']);
+  });
+
   it('desk turn: a turn that fails after a forward runs no fallback', async () => {
     const h = deskHarness({ scripts: [forwardTo('developer', async () => ({ kind: 'failed', session: DESK_SESSION, reason: 'broke' }))] });
     await working(h, 'developer');
@@ -315,7 +323,28 @@ describe('desk turn', () => {
     h.channel.idle?.('use the cache');
     await until(() => h.channel.printed.length > 0);
 
-    expect({ printed: h.channel.printed, told: await toldLines(h.record, 'developer') }).toEqual({ printed: [toldOneReply('developer')], told: [`${OWNER_TOLD}use the cache`] });
+    expect({ printed: h.channel.printed, told: await toldLines(h.record, 'developer') }).toEqual({ printed: [deskFailedText('broke'), toldOneReply('developer')], told: [`${OWNER_TOLD}use the cache`] });
+  });
+
+  it('desk turn: the reason of a failed turn shows once, through the redactor', async () => {
+    const secret = 'sk-ant-zz7secretreason';
+    const failed: DeskScript = async () => ({ kind: 'failed', session: DESK_SESSION, reason: `login expired for ${secret}` });
+    const thrown: DeskScript = async () => {
+      throw new Error('the desk program left');
+    };
+    const h = deskHarness({ scripts: [failed, failed, thrown] });
+    await working(h, 'developer');
+    h.control.redactor.remember('ZZ7_KEY', secret);
+
+    for (const line of ['first', 'second', 'third']) h.channel.idle?.(line);
+    await until(async () => (await toldLines(h.record, 'developer')).length === 3);
+
+    const reasons = h.channel.printed.filter((line) => line.startsWith(deskFailedText('')));
+    expect({ reasons: reasons.length, named: reasons.map((line) => line.includes('login expired') || line.includes('the desk program left')), hidden: reasons.every((line) => !line.includes(secret)) }).toEqual({
+      reasons: 2,
+      named: [true, true],
+      hidden: true,
+    });
   });
 
   it("desk turn: forward('developer') while S1 and S2 work tells both slices the whole line", async () => {
@@ -357,6 +386,22 @@ describe('desk turn', () => {
       passed: 3,
       refused: 9,
     });
+  });
+
+  it('desk turn: the host refuses a desk operation name served by another server', async () => {
+    const verdicts: string[] = [];
+    const h = deskHarness({
+      scripts: [
+        async (act) => {
+          for (const name of ['mcp__other__status', 'status', servedName('status')]) verdicts.push((await act.host.decideCall({ kind: 'agent-tool', name, moment: 'before-call', input: {} })).kind);
+          return ended('ok');
+        },
+      ],
+    });
+
+    await h.desk.take('how far is the run?');
+
+    expect(verdicts).toEqual(['refuse', 'refuse', 'pass']);
   });
 
   it('desk turn: askHuman returns refused', async () => {
@@ -596,6 +641,20 @@ describe('run events', () => {
       'analyst: log: work written',
       'analyst: ended: cost $0.10',
     ]);
+  });
+
+  it('run events: the tail keeps the start, told, log and end lines that the run writes itself', async () => {
+    const h = deskHarness();
+    await working(h, 'developer');
+
+    h.control.sessionStarted('developer', 's-1');
+    await h.control.tell('developer', 'use the cache');
+    h.control.wrote('developer', 'work written');
+    h.control.sessionClosed('developer');
+    await h.control.settled();
+
+    const kept = h.control.recentLines();
+    expect([STARTED, TOLD_WAITING, LOG_WRITTEN, ENDED].map((kind) => kept.some((line) => line.includes(`developer: ${kind}`)))).toEqual([true, true, true, true]);
   });
 
   it('run events: the tail drops context lines', () => {

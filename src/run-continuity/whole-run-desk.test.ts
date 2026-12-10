@@ -3,9 +3,10 @@ import type { AgentOperation } from '#engine/api';
 import type { AgentRunner, TurnHost, TurnRequest } from '#engine/io';
 import { ScriptedRunner } from '#engine/io/agent-runner.fixture.ts';
 import type { AgentProfile, TurnEnd } from '#engine/values';
-import type { DeskParts } from '#processes/spec-flow/api';
+import { type DeskParts, openRun } from '#processes/spec-flow/api';
 import { DESK_KEY, OWNER_TOLD } from '#processes/spec-flow/values';
-import type { LocalWiring } from '#command-line/start-up';
+import { type LocalWiring, localRunWiring, processObjects, processWiring } from '#command-line/start-up';
+import { SecretRedactor } from '#lib/secret-redaction';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { ScriptedTerminal } from './actor-script.fixture.ts';
 import { allNotes, cleanScenes, count, opened, scene, TICKET } from './join-scene.fixture.ts';
@@ -19,6 +20,7 @@ const PLAIN_LINE = 'how far is the run?';
 const DESK_ANSWER = 'the analyst writes its Work section';
 const FORWARD_LINE = 'analyst: also read ADR_0003';
 const FORWARD_TARGET = 'analyst';
+const SAVE_FAILED = 'the store refused the save';
 
 class DeskTerminal extends ScriptedTerminal {
   readonly printed: string[] = [];
@@ -80,10 +82,20 @@ function deskProfile(): AgentProfile {
 function wiredDesk(cwd: string, runner: (operations: readonly AgentOperation[]) => AgentRunner): LocalWiring['desk'] {
   return (_control, operations) => {
     const parts: DeskParts = {
-      open: async () => ({ runner: runner(operations), profile: deskProfile(), cwd, stallMinutes: 3, turnsPerRun: 50, release: async () => undefined }),
+      open: async () => ({ runner: runner(operations), profile: deskProfile(), cwd, launch: 'ask-each', stallMinutes: 3, turnsPerRun: 50, release: async () => undefined }),
     };
     return parts;
   };
+}
+
+function failingSave<Store extends object>(store: Store): Store {
+  return new Proxy(store, {
+    get: (target, key) => {
+      if (key === 'save') return () => Promise.reject(new Error(SAVE_FAILED));
+      const member: unknown = Reflect.get(target, key);
+      return typeof member === 'function' ? member.bind(target) : member;
+    },
+  });
 }
 
 async function until(done: () => boolean): Promise<void> {
@@ -133,5 +145,24 @@ describe('whole run with a desk', { timeout: PROCESS_TEST_MS }, () => {
     expect(count(s.note(TICKET, FORWARD_TARGET), `${OWNER_TOLD}${FORWARD_LINE}`)).toBe(1);
     expect(count(allNotes(s), FORWARD_LINE)).toBe(1);
     expect(terminal.sideTurns).toEqual([true, false]);
+  });
+});
+
+describe('desk opening', { timeout: PROCESS_TEST_MS }, () => {
+  it('desk opening: a save that fails after the desk is seated releases the desk and the claim', async () => {
+    const s = scene();
+    await opened(s);
+    const released: string[] = [];
+    const wiring = await processWiring({ objects: processObjects(), redactor: new SecretRedactor(), parts: s.parts(), terminal: new DeskTerminal(), home: s.home, env: s.env, cwd: s.repo, print: () => {} });
+    const parts: DeskParts = {
+      open: async () => ({ runner: new ScriptedRunner({ kind: 'works' }), profile: deskProfile(), cwd: s.repo, launch: 'ask-each', stallMinutes: 3, turnsPerRun: 50, release: async () => void released.push(DESK_KEY) }),
+    };
+    const failing = { ...wiring, store: failingSave(wiring.store), desk: () => parts };
+
+    const first = await openRun(localRunWiring(failing), { specId: 'ZZ-1', kind: 'start' }).catch((error: Error) => error.message);
+    const again = await openRun(localRunWiring(failing), { specId: 'ZZ-1', kind: 'start' }).catch((error: Error) => error.message);
+    wiring.stores.close();
+
+    expect({ first, again, released }).toEqual({ first: SAVE_FAILED, again: SAVE_FAILED, released: [DESK_KEY, DESK_KEY] });
   });
 });

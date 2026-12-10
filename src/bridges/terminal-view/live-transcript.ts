@@ -1,4 +1,4 @@
-import { type Component, Spacer, wrapTextWithAnsi } from '@earendil-works/pi-tui';
+import { type Component, type MarkdownTheme, Spacer, wrapTextWithAnsi } from '@earendil-works/pi-tui';
 import type { TranscriptEvent } from '#engine/values';
 import type { Redactor } from '#lib/secret-redaction';
 import { FixedLine } from './fixed-line.ts';
@@ -24,7 +24,7 @@ type ToolResult = Extract<TranscriptEvent, { kind: 'tool-result' }>;
 
 type TranscriptCommit = (owner: string, entries: Component[]) => void;
 
-export type TranscriptPlace = { redactor: Redactor; commit: TranscriptCommit; label: (owner: string) => string; failed?: Style };
+export type TranscriptPlace = { redactor: Redactor; commit: TranscriptCommit; label: (owner: string) => string; failed?: Style; markdown?: MarkdownTheme };
 
 function callText(call: Pick<ShownCall, 'name' | 'shortForm'>): string {
   return call.shortForm === '' ? call.name : `${call.name}(${call.shortForm})`;
@@ -78,6 +78,10 @@ export class LiveTranscript implements Component {
     this.#agents.delete(owner);
   }
 
+  drop(owner: string): void {
+    this.#agents.delete(owner);
+  }
+
   endAll(): void {
     for (const owner of [...this.#agents.keys()]) this.end(owner);
   }
@@ -98,7 +102,7 @@ export class LiveTranscript implements Component {
   #live(owner: string): AgentLive {
     const known = this.#agents.get(owner);
     if (known) return known;
-    const made: AgentLive = { text: '', calls: new Map(), markdown: new GuardedMarkdown(this.#place.redactor) };
+    const made: AgentLive = { text: '', calls: new Map(), markdown: this.#markdown('', false) };
     this.#agents.set(owner, made);
     return made;
   }
@@ -157,7 +161,11 @@ export class LiveTranscript implements Component {
   }
 
   #textEntries(text: string, plainOnly: boolean): Component[] {
-    return [new Spacer(1), new GuardedMarkdown(this.#place.redactor, text, plainOnly)];
+    return [new Spacer(1), this.#markdown(text, plainOnly)];
+  }
+
+  #markdown(text: string, plainOnly: boolean): GuardedMarkdown {
+    return new GuardedMarkdown(this.#place.redactor, text, plainOnly, this.#place.markdown);
   }
 
   #callEntry(call: ShownCall): Component {

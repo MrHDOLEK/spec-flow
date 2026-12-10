@@ -7,7 +7,7 @@ export const DESK_KEY = 'desk';
 
 export const deskShapes = {
   reply: { text: z.string().min(1).describe("the answer to the owner's line, in the owner's language") },
-  forward: { target: z.string().min(1).describe("one actor or slice at work, such as researcher or S2. It gets the owner's whole line, word for word") },
+  forward: { target: z.string().min(1).describe("one actor or slice at work or still to come, such as researcher or S2. It gets the owner's whole line, word for word") },
   status: {},
   note_section: { actor: z.enum(ACTORS).describe('the actor whose note it is'), section: z.string().min(1).describe('the section name, without ##') },
   spec_log: {},
@@ -20,7 +20,7 @@ export const DESK_OPERATION_NAMES = Object.keys(deskShapes) as readonly DeskOper
 
 export const DESK_OPERATION_DESCRIPTIONS: Readonly<Record<DeskOperationName, string>> = {
   reply: `Answer the owner. The text shows under the mark of the ${DESK_KEY} in the owner's terminal.`,
-  forward: "Pass the owner's whole line, word for word, to one actor or slice at work. At most once per owner line.",
+  forward: "Pass the owner's whole line, word for word, to one actor or slice at work or still to come. At most once per owner line.",
   status: 'The status lines of the run: the actor, the step, each live process, the meters and the stall time left.',
   note_section: "Read one section of an actor's note of this spec.",
   spec_log: "Read the lines of the spec's ## Log.",

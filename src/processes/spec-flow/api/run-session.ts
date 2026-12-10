@@ -196,11 +196,17 @@ async function openClaimed<Machine extends RunMachine, Parts, Tracing>(wiring: R
     worktrees: wiring.worktrees(facts, record.actionPlace().ports.history),
     specText: () => wiring.specText(facts),
   });
-  if (desk !== undefined) await seatDesk(scope, control, desk);
-  if (request.kind === 'start') {
-    await engine.baseline();
-  } else {
-    await control.save();
+  try {
+    if (desk !== undefined) await seatDesk(scope, control, desk);
+    if (request.kind === 'start') {
+      await engine.baseline();
+    } else {
+      await control.save();
+    }
+  } catch (error) {
+    await control.closeDesk();
+    await scope.close();
+    throw error;
   }
   const run: OpenedRun<Machine, Tracing> = { request, hostKey, control, engine, release: () => scope.close(), hungUp: () => Promise.resolve(), ended: () => {} };
   const hooks = wiring.onOpen?.(run);

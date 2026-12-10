@@ -1,4 +1,4 @@
-import { type Component, Markdown, stripTerminalSequences, Text } from '@earendil-works/pi-tui';
+import { type Component, Markdown, type MarkdownTheme, stripTerminalSequences, Text } from '@earendil-works/pi-tui';
 import type { Redactor } from '#lib/secret-redaction';
 import { MARKDOWN_THEME } from './view-styles.ts';
 
@@ -19,14 +19,15 @@ export function markdownHoldsSecret(source: string, redactor: Redactor): boolean
 
 export class GuardedMarkdown implements Component {
   readonly #redactor: Redactor;
-  readonly #markdown = new Markdown('', 0, 0, MARKDOWN_THEME);
+  readonly #markdown: Markdown;
   readonly #plain = new Text('', 0, 0);
   readonly #plainOnly: boolean;
   #checked: { lines: readonly string[]; holdsSecret: boolean } | undefined;
 
-  constructor(redactor: Redactor, text = '', plainOnly = false) {
+  constructor(redactor: Redactor, text = '', plainOnly = false, theme: MarkdownTheme = MARKDOWN_THEME) {
     this.#redactor = redactor;
     this.#plainOnly = plainOnly;
+    this.#markdown = new Markdown('', 0, 0, theme);
     this.setText(text);
   }
 

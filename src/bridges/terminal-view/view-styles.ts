@@ -89,6 +89,12 @@ export const MARKDOWN_THEME: MarkdownTheme = {
   underline,
 };
 
+const NO_COLOUR_MARKDOWN_THEME: MarkdownTheme = { ...MARKDOWN_THEME, code: plain };
+
+export function markdownTheme(noColor: boolean): MarkdownTheme {
+  return noColor ? NO_COLOUR_MARKDOWN_THEME : MARKDOWN_THEME;
+}
+
 export const LIST_THEME: SelectListTheme = { selectedPrefix: plain, selectedText: bold, description: dim, scrollInfo: dim, noMatch: dim };
 
 export const EDITOR_THEME: EditorTheme = { borderColor: dim, selectList: LIST_THEME };

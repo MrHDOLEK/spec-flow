@@ -1,6 +1,6 @@
 import { parsedArguments } from '#lib/command-help';
 import type { ExecutionViewFactory } from '#engine/api';
-import { fullExecutionView, homeOf, lineExecutionView, progressLogFile, VIEW_STAGE } from '../start-up/index.ts';
+import { fullExecutionView, homeOf, lineExecutionView, noColorOf, progressLogFile, VIEW_STAGE } from '../start-up/index.ts';
 import { SecretRedactor } from '#lib/secret-redaction';
 import { SHOWN_KINDS } from '#processes/spec-flow/api';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT } from './cli-command.ts';
@@ -117,7 +117,7 @@ export const command: CliCommand = {
     const route = deps.route;
     const home = homeOf(deps.env);
     const view: WatchView = (specId) =>
-      process.stdout.isTTY ? fullExecutionView({ promptLine: false, redactor: new SecretRedactor(), shownKinds: SHOWN_KINDS, route: route && { route, home, specId } }) : lineExecutionView(deps.print);
+      process.stdout.isTTY ? fullExecutionView({ promptLine: false, redactor: new SecretRedactor(), shownKinds: SHOWN_KINDS, noColor: noColorOf(deps.env), route: route && { route, home, specId } }) : lineExecutionView(deps.print);
     try {
       return await watchProgress(deps, args, stop.signal, WATCH_POLL_MS, view, RUN_CHECK_MS);
     } finally {

@@ -10,7 +10,7 @@ import { RequestDialog } from './request-dialog.ts';
 import { Scrollback } from './scrollback.ts';
 import { StatusLine, statusText } from './status-line.ts';
 import { terminalKeys } from './terminal-keys.ts';
-import { bold, redactedPaint, type ViewPaint, viewPaint } from './view-styles.ts';
+import { bold, markdownTheme, redactedPaint, type ViewPaint, viewPaint } from './view-styles.ts';
 
 type LineOrigin = { readonly agentKey: string; readonly what: string; readonly at?: Date; readonly stage?: string; readonly lane?: string };
 
@@ -122,6 +122,7 @@ class TerminalView implements ExecutionView {
       commit: (owner, entries) => this.#commit(owner, entries),
       label: (owner) => this.#label(owner),
       failed: this.#paint.failed,
+      markdown: markdownTheme(options.noColor === true),
     });
     this.#dialog = new RequestDialog({
       tui: this.#tui,
@@ -167,7 +168,7 @@ class TerminalView implements ExecutionView {
     else if (event.kind === 'prompt-closed') this.#dialog.closed(event.id);
     else if (event.kind === 'mode') this.#mode = event.mode;
     else if (event.kind === 'done') this.#doneAt.set(event.agentKey, this.#now());
-    else if (event.kind === 'pane-opened') this.#panes.add(event.agentKey);
+    else if (event.kind === 'pane-opened') this.#paneOpened(event.agentKey);
     else if (event.kind === 'side-turn') this.#replying = event.busy;
     else if (isTranscript(event) && !this.#panes.has(event.agentKey)) {
       this.#transcribed.add(event.agentKey);
@@ -244,6 +245,11 @@ class TerminalView implements ExecutionView {
     this.#known.set(row.agentKey, row);
     this.#doneAt.delete(row.agentKey);
     if (row.subject) this.#subjectId = row.subject;
+  }
+
+  #paneOpened(agentKey: string): void {
+    this.#panes.add(agentKey);
+    this.#transcript.drop(agentKey);
   }
 
   #rowEnded(agentKey: string): void {

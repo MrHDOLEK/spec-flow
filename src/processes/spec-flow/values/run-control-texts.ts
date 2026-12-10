@@ -12,6 +12,8 @@ export const RUN_OWNER = 'run';
 
 export const TOLD_WAITING = 'told, waiting: ';
 
+export const LOG_WRITTEN = 'log: ';
+
 export const SHOWN_KINDS: Readonly<Record<string, string>> = { [TOLD_WAITING]: 'gets your words at its next tool call: ' };
 
 export function notWorkingText(name: string): string {

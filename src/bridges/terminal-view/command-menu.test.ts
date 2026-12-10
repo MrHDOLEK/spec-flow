@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { lineOrigin, progressLine, showProgress } from '#adapters/progress-log-file';
 import { SecretRedactor } from '#lib/secret-redaction';
 import { type MenuCommand, terminalView, ViewChannel } from './index.ts';
-import { ENTER, ESCAPE, ScreenStandIn, settled, shows, TAB } from './screen-stand-in.fixture.ts';
+import { ENTER, ESCAPE, ScreenStandIn, settled, SHIFT_ENTER, shows, TAB } from './screen-stand-in.fixture.ts';
 
 const AT = new Date(2026, 11, 6, 9, 0, 0);
 const COMMANDS: readonly MenuCommand[] = [
@@ -56,27 +56,72 @@ describe('command menu', () => {
     channel.close();
   });
 
-  it('command menu: @x opens no menu', async () => {
+  it('command menu: @s opens no menu', async () => {
     const { screen, channel } = menuPlace();
     await shows(screen, IDLE_HINT);
     const from = screen.mark();
 
-    screen.type('@x');
+    screen.type('@s');
     await settled();
 
     expect(noMenuSince(screen, from)).toEqual([]);
     channel.close();
   });
 
-  it('command menu: #42 opens no menu', async () => {
+  it('command menu: #t opens no menu', async () => {
     const { screen, channel } = menuPlace();
     await shows(screen, IDLE_HINT);
     const from = screen.mark();
 
-    screen.type('#42');
+    screen.type('#t');
     await settled();
 
     expect(noMenuSince(screen, from)).toEqual([]);
+    channel.close();
+  });
+
+  it('command menu: /s or @s on the second line opens no menu', async () => {
+    const { screen, channel } = menuPlace();
+    await shows(screen, IDLE_HINT);
+    screen.type('/tell analyst');
+    await settled();
+    screen.type(SHIFT_ENTER);
+    const from = screen.mark();
+
+    screen.type('/s');
+    screen.type(TAB);
+    screen.type(' @s');
+    await settled();
+
+    expect(noMenuSince(screen, from)).toEqual([]);
+    channel.close();
+  });
+
+  it('command menu: /s in the middle of a line opens no menu', async () => {
+    const { screen, channel } = menuPlace();
+    await shows(screen, IDLE_HINT);
+    const from = screen.mark();
+
+    screen.type('see /s');
+    screen.type(TAB);
+    await settled();
+
+    expect(noMenuSince(screen, from)).toEqual([]);
+    channel.close();
+  });
+
+  it('command menu: Tab completes /st to /status and sends nothing', async () => {
+    const { screen, typed, channel } = menuPlace();
+    screen.type('/st');
+    await shows(screen, DESCRIPTIONS[0] ?? '');
+
+    screen.type(TAB);
+    await settled();
+
+    expect(typed).toEqual([]);
+    screen.type('now');
+    screen.type(ENTER);
+    expect(typed).toEqual(['/status now']);
     channel.close();
   });
 

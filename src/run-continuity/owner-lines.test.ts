@@ -313,6 +313,46 @@ describe('desk routing', () => {
     expect({ printed, taken: desk.taken, stops: desk.stops }).toEqual({ printed: [droppedLinesText(2)], taken: ['first'], stops: 1 });
   });
 
+  it('desk routing: a plain line typed after a suspend is not sent and no note gets a line', async () => {
+    const { control, record, printed, type } = lines();
+    await record.folder.openNote('analyst');
+    await working(control, record, 'developer');
+    const desk = new StandInDesk();
+    control.seatDesk(desk);
+    await control.suspend('analyst', { stop: 'blocks', detail: 'held' });
+
+    type('developer looks stuck');
+    await quiet();
+
+    expect({ printed, taken: desk.taken, told: await toldLines(record, 'developer') }).toEqual({ printed: [droppedLinesText(1)], taken: [], told: [] });
+  });
+
+  it('desk routing: a desk that opens after a suspend is stopped and takes no line', async () => {
+    const { control, record, type } = lines();
+    await record.folder.openNote('analyst');
+    const desk = new StandInDesk();
+    control.awaitDesk();
+    type('what does the analyst do?');
+    await quiet();
+    await control.suspend('analyst', { stop: 'blocks', detail: 'held' });
+
+    control.seatDesk(desk);
+    await quiet();
+
+    expect({ stops: desk.stops, taken: desk.taken }).toEqual({ stops: 1, taken: [] });
+  });
+
+  it('desk routing: a /tell over 8 KiB reaches no note', async () => {
+    const { control, record, printed, type } = lines();
+    await working(control, record, 'developer');
+    control.seatDesk(new StandInDesk());
+
+    type(`/tell developer ${'x'.repeat(9 * 1024)}`);
+    await until(() => printed.length > 0);
+
+    expect({ printed, told: await toldLines(record, 'developer') }).toEqual({ printed: [LINE_TOO_LONG], told: [] });
+  });
+
   it('desk routing: /help names each command of the table with its /', async () => {
     const { control, printed, type } = lines();
     control.seatDesk(new StandInDesk());

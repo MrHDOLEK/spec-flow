@@ -180,6 +180,26 @@ describe('view', () => {
     terminal.close();
   });
 
+  it('controls: Esc with only the side turn busy interrupts the reply key', async () => {
+    const screen = new ScreenStandIn();
+    const interrupted: string[] = [];
+    const terminal = new ViewChannel({ subject: 'ZZ-4', view: terminalView({ lineOrigin, terminal: screen, promptLine: true, now: () => AT, redactor: new SecretRedactor(), replyKey: 'desk' }) });
+    terminal.control({
+      interrupt: (owner) => {
+        interrupted.push(owner);
+        return `interrupting ${owner}`;
+      },
+      switchMode: () => 'mode: auto',
+    });
+    terminal.showSideTurn(true);
+    await shows(screen, '◆ desk answering');
+
+    screen.type(ESCAPE);
+
+    expect(interrupted).toEqual(['desk']);
+    terminal.close();
+  });
+
   it('words: the terminal view asks for words after an interrupt, and ignores Esc for 400 ms after the prompt shows', async () => {
     const screen = new ScreenStandIn();
     let clock = AT.getTime();

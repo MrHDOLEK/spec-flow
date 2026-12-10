@@ -1,3 +1,4 @@
+import { screenOf } from '#lib/command-help';
 import type { ExecutionViewFactory, ViewRow } from '#engine/api';
 import type { Redactor } from '#lib/secret-redaction';
 import { type StderrRoute, VIEW_STAGE } from './stderr-route.ts';
@@ -5,7 +6,7 @@ import { type StderrRoute, VIEW_STAGE } from './stderr-route.ts';
 type MenuCommand = import('#bridges/terminal-view').MenuCommand;
 type ExecutionView = ReturnType<ExecutionViewFactory>;
 
-export type ViewTexts = { readonly commands?: readonly MenuCommand[] | undefined; readonly replyKey?: string | undefined; readonly shownKinds?: Readonly<Record<string, string>> | undefined; readonly whoText?: ((row: ViewRow) => string) | undefined };
+export type ViewTexts = { readonly commands?: readonly MenuCommand[] | undefined; readonly replyKey?: string | undefined; readonly shownKinds?: Readonly<Record<string, string>> | undefined; readonly whoText?: ((row: ViewRow) => string) | undefined; readonly noColor?: boolean | undefined };
 
 export type ViewRoute = { readonly route: StderrRoute; readonly home: string; readonly specId: string };
 
@@ -17,7 +18,12 @@ export function viewTexts(texts: ViewTexts): ViewTexts {
     ...(texts.replyKey === undefined ? {} : { replyKey: texts.replyKey }),
     ...(texts.shownKinds === undefined ? {} : { shownKinds: texts.shownKinds }),
     ...(texts.whoText === undefined ? {} : { whoText: texts.whoText }),
+    ...(texts.noColor === undefined ? {} : { noColor: texts.noColor }),
   };
+}
+
+export function noColorOf(env: Readonly<Record<string, string | undefined>>): boolean {
+  return !screenOf(process.stdout, env).colour;
 }
 
 export async function lineExecutionView(print: (line: string) => void): Promise<ExecutionViewFactory> {

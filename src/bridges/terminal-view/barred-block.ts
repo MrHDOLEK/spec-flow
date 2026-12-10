@@ -12,7 +12,8 @@ export class BarredBlock implements Component {
   }
 
   render(width: number): string[] {
-    return this.#inner.render(Math.max(1, width - BAR_WIDTH)).map((row) => `${this.#bar} ${row}`);
+    if (width <= BAR_WIDTH) return [...this.#inner.render(width)];
+    return this.#inner.render(width - BAR_WIDTH).map((row) => `${this.#bar} ${row}`);
   }
 
   invalidate(): void {

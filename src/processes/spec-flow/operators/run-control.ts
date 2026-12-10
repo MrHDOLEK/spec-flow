@@ -22,6 +22,7 @@ import {
   type ProgressEvent,
   type SequenceEntry,
   type ShownPermission,
+  STARTED,
   type ToldWords,
   type WaitingQuestion,
   type WordsOutcome,
@@ -48,6 +49,7 @@ import {
   interruptingText,
   laneStartedLine,
   LINE_TOO_LONG,
+  LOG_WRITTEN,
   type LanguageSettings,
   logLines,
   modeSwitchLine,
@@ -385,6 +387,10 @@ export class RunControl<Machine extends RunMachine = RunMachine> implements RunP
   async #ownerLine(typed: string): Promise<void> {
     const line = typed.trim();
     if (line === '') return;
+    if (TEXT_BYTES.encode(line).length > DESK_LINE_LIMIT_BYTES) {
+      this.#print(LINE_TOO_LONG);
+      return;
+    }
     const command = commandLineOf(line);
     if (command !== undefined) {
       if (command.name === TOLD_COMMAND && this.#deskWaits()) {
@@ -392,10 +398,6 @@ export class RunControl<Machine extends RunMachine = RunMachine> implements RunP
         return;
       }
       this.#printAll(await ownerCommand(command.line, this));
-      return;
-    }
-    if (TEXT_BYTES.encode(line).length > DESK_LINE_LIMIT_BYTES) {
-      this.#print(LINE_TOO_LONG);
       return;
     }
     if (this.#deskSeat === 'none') this.#printAll(await this.#withoutDesk(line));
@@ -611,7 +613,7 @@ export class RunControl<Machine extends RunMachine = RunMachine> implements RunP
   }
 
   wrote(actor: string, line: string): void {
-    this.#progress(actor, `log: ${line}`);
+    this.#progress(actor, `${LOG_WRITTEN}${line}`);
   }
 
   sessionStarted(owner: string, sessionId: string): void {
@@ -622,7 +624,7 @@ export class RunControl<Machine extends RunMachine = RunMachine> implements RunP
     }
     this.machine.activityStarted(owner);
     this.#openSessions.add(owner);
-    this.#progress(owner, `started: session ${sessionId}`);
+    this.#progress(owner, `${STARTED}${sessionId}`);
     this.#written(owner, this.#showStep(owner), this.#requeueWords(owner), this.save());
   }
 

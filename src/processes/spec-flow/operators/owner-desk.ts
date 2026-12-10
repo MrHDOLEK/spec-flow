@@ -1,7 +1,8 @@
 import type { Clock } from '#lib/clock';
+import { errorText } from '#lib/error-text';
 import type { TurnHost, TurnRequest } from '#engine/io';
 import { AgentTurn, TURN_DONE } from '#engine/operators';
-import { type CallVerdict, type LaunchLevel, type ToolCall, type TurnEnd, type TurnStop, turnStopOf } from '#engine/values';
+import { type CallVerdict, type ToolCall, type TurnEnd, type TurnStop, turnStopOf } from '#engine/values';
 import {
   DESK_ASK_REFUSAL,
   DESK_CALL_REFUSAL,
@@ -11,7 +12,9 @@ import {
   DESK_OPERATION_NAMES,
   DESK_STOP_REFUSAL,
   type DeskExchange,
+  deskFailedText,
   deskTurnPrompt,
+  FLOW_SERVER_NAME,
   forwardedAnswer,
 } from '../values/index.ts';
 import type { OpenedDesk } from '../io/index.ts';
@@ -32,6 +35,7 @@ export type DeskPlace = {
   hangingUp(): boolean;
   sideTurn(busy: boolean): void;
   deskReply(text: string): void;
+  printLine(line: string): void;
 };
 
 export interface DeskTurnLine {
@@ -46,9 +50,7 @@ export interface DeskTurns {
   current(): DeskTurnLine | undefined;
 }
 
-const DESK_LAUNCH: LaunchLevel = 'ask-each';
-
-const SERVED_SEPARATOR = '__';
+const DESK_TOOL_PREFIX = `mcp__${FLOW_SERVER_NAME}__`;
 
 const MINUTE_MS = 60_000;
 
@@ -105,8 +107,8 @@ class OpenTurn implements DeskTurnLine {
 }
 
 function deskCall(call: ToolCall): boolean {
-  const served = call.name.split(SERVED_SEPARATOR).at(-1) ?? '';
-  return call.kind === 'agent-tool' && (DESK_OPERATION_NAMES as readonly string[]).includes(served);
+  const served = call.name.slice(DESK_TOOL_PREFIX.length);
+  return call.kind === 'agent-tool' && call.name.startsWith(DESK_TOOL_PREFIX) && (DESK_OPERATION_NAMES as readonly string[]).includes(served);
 }
 
 function abortedOutcome(signal: AbortSignal): DeskOutcome | undefined {
@@ -125,6 +127,7 @@ export class OwnerDesk implements DeskLines, DeskTurns {
   readonly #place: DeskPlace;
   readonly #turn: AgentTurn<OpenTurn>;
   readonly #exchanges: DeskExchange[] = [];
+  readonly #failures = new Set<string>();
   #opened: OpenedDesk | undefined;
   #open: OpenTurn | undefined;
   #taken = 0;
@@ -165,8 +168,8 @@ export class OwnerDesk implements DeskLines, DeskTurns {
     void this.#watchStall(turn, opened.stallMinutes * MINUTE_MS, watch.signal);
     try {
       return this.#outcome(turn, await this.#turn.take(turn, turn.abort.signal));
-    } catch {
-      return turn.answered ? 'answered' : (abortedOutcome(turn.abort.signal) ?? 'fallback');
+    } catch (error) {
+      return turn.answered ? 'answered' : (abortedOutcome(turn.abort.signal) ?? this.#failed(errorText(error)));
     } finally {
       watch.abort();
       this.#place.agentAborts.delete(turn.abort);
@@ -197,11 +200,18 @@ export class OwnerDesk implements DeskLines, DeskTurns {
     if (turn.answered) return 'answered';
     const stopped = stopCause(end);
     if (stopped !== undefined) return stopped;
+    if (end.kind === 'failed') return this.#failed(end.reason);
     const text = end.kind === 'ended' ? end.text.trim() : '';
     if (text === '') return 'fallback';
     this.#place.deskReply(text);
     turn.replied(text);
     return 'answered';
+  }
+
+  #failed(reason: string): DeskOutcome {
+    if (!this.#failures.has(reason)) this.#place.printLine(deskFailedText(reason));
+    this.#failures.add(reason);
+    return 'fallback';
   }
 
   #remember(turn: OpenTurn): void {
@@ -216,7 +226,7 @@ export class OwnerDesk implements DeskLines, DeskTurns {
       cwd: opened.cwd,
       prompt: deskTurnPrompt(turn.line, this.#exchanges),
       profile: opened.profile,
-      launch: DESK_LAUNCH,
+      launch: opened.launch,
       skills: [],
       start: 'fresh',
     };

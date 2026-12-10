@@ -1,4 +1,4 @@
-import { type Component, Container, Editor, Input, type SelectItem, SelectList, Text, type TUI, wrapTextWithAnsi } from '@earendil-works/pi-tui';
+import { type Component, Container, Editor, Input, type SelectItem, SelectList, sliceByColumn, Text, type TUI, visibleWidth, wrapTextWithAnsi } from '@earendil-works/pi-tui';
 import { answerLine, checkWords, type ChosenAnswer, type QuestionOption, type ShownQuestion, shownDescription, shownLabel, shownQuestionText, takesWordsOnly, type OpenPrompt } from '#engine/values';
 import type { ViewPrompts } from '#engine/io';
 import type { Redactor } from '#lib/secret-redaction';
@@ -61,7 +61,7 @@ export function questionItems(question: ShownQuestion): SelectItem[] {
   return [...items, { value: OTHER, label: `${OTHER}: type your words` }];
 }
 
-class OptionList implements Component {
+export class OptionList implements Component {
   readonly #list: SelectList;
   readonly #descriptions: readonly (string | undefined)[];
 
@@ -76,10 +76,12 @@ class OptionList implements Component {
   }
 
   render(width: number): string[] {
-    return this.#list.render(width).flatMap((line, index) => {
+    const indent = width > DESCRIPTION_INDENT.length ? DESCRIPTION_INDENT : '';
+    return this.#list.render(width).flatMap((listed, index) => {
+      const line = visibleWidth(listed) > width ? sliceByColumn(listed, 0, width, true) : listed;
       const description = this.#descriptions[index];
       if (!description) return [line];
-      return [line, ...wrapTextWithAnsi(description, Math.max(1, width - DESCRIPTION_INDENT.length)).map((row) => LIST_THEME.description(`${DESCRIPTION_INDENT}${row}`))];
+      return [line, ...wrapTextWithAnsi(description, width - indent.length).map((row) => LIST_THEME.description(`${indent}${row}`))];
     });
   }
 

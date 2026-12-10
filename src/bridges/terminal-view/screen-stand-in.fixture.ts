@@ -7,6 +7,7 @@ const POLL_MS = 5;
 export const DOWN = '\u001b[B';
 export const ENTER = '\r';
 export const ESCAPE = '\u001b';
+export const SHIFT_ENTER = '\u001b\r';
 export const SHIFT_TAB = '\u001b[Z';
 export const TAB = '\t';
 

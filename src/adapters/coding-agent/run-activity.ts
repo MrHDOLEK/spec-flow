@@ -44,12 +44,15 @@ export class RunActivity {
     const calls = streamToolCalls(event);
     const last = calls.at(-1);
     if (last !== undefined) activity.lastTool = shortText(oneLine(this.#redactor.redact(last)));
-    const cost = streamCost(event);
-    if (cost !== undefined) {
-      this.#cost += cost;
-      this.#costKnown = true;
-    }
+    this.costed(event);
     return streamProgress(event);
+  }
+
+  costed(event: Record<string, unknown>): void {
+    const cost = streamCost(event);
+    if (cost === undefined) return;
+    this.#cost += cost;
+    this.#costKnown = true;
   }
 
   lastAt(owner: string): Date | undefined {
