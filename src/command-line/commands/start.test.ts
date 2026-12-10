@@ -187,6 +187,24 @@ describe('start and resume', () => {
     expect({ code, first: out[0], bodies: server.bodies.length }).toEqual({ code: EXIT.done, first: 'board scaffolded in vault Manager', bodies: 1 });
   });
 
+  it('cli: start --server sends a spec this checkout does not know to the server with no board step', async () => {
+    const server = await startRecordingServer();
+    const served = servedStartDeps();
+    const deps: CliDeps = {
+      ...served,
+      flow: {
+        ...served.flow,
+        boardInitMissing: async () => {
+          throw new Error('the board step ran for a spec this checkout does not know');
+        },
+      },
+    };
+
+    const code = await piped(() => start.run(['ZZ-404', '--server', server.url], deps));
+
+    expect({ code, bodies: server.bodies }).toEqual({ code: EXIT.done, bodies: [{ inputData: { specId: 'ZZ-404', kind: 'start' } }] });
+  });
+
   it('cli: start --server refuses in one line when the board step refuses, and sends nothing to the server', async () => {
     const server = await startRecordingServer();
     const served = servedStartDeps();
