@@ -72,7 +72,7 @@ function sceneSettings(home: string, vault: string): string {
 export function vaultScene(script?: ToolScript): VaultScene {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'spec-run-join-')));
   const repo = join(root, 'repo');
-  const vault = join(root, 'vault');
+  const vault = join(root, 'Manager');
   const home = join(root, 'home');
   for (const folder of [join(repo, 'docs', 'specs'), vault, join(home, '.config', 'spec-run')]) mkdirSync(folder, { recursive: true });
   writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), sceneSettings(home, vault));

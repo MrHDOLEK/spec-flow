@@ -137,3 +137,16 @@ describe('machine places: the run reads each place from the configuration', () =
     });
   });
 });
+
+describe('machine places: under obsidian, SPEC_VAULT names the vault of notes.folder', () => {
+  it('refuses SPEC_VAULT=Other when notes.folder holds the vault Manager', async () => {
+    const at = machine('');
+    const vault = join(at.home, 'Manager');
+    mkdirSync(vault);
+    writeFileSync(join(at.home, '.config', 'spec-run', 'config.yaml'), `${MACHINE_BLOCK}notes:\n  backend: obsidian\n  folder: ${vault}\n`);
+
+    const wiring = processWiring({ objects: standInObjects(), redactor: new SecretRedactor(), home: at.home, env: { HOME: at.home, SPEC_VAULT: 'Other' }, cwd: at.repository });
+
+    await expect(wiring).rejects.toThrow(`SPEC_VAULT names the vault Other, and notes.folder ${vault} holds the vault Manager: unset SPEC_VAULT or set it to Manager`);
+  });
+});
