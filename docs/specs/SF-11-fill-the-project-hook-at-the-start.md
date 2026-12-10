@@ -1,7 +1,7 @@
 ---
 id: SF-11
 title: Fill the project hook at the start
-step: developer
+step: qa
 status: doing
 mode: subagents
 auto: true
@@ -10,7 +10,7 @@ repo: spec-flow-SF-8
 vault: Tickets/SF-11-fill-the-project-hook-at-the-start
 created: 2026-12-10
 updated: 2026-12-10
-tags: [spec/SF-11, step/developer, branch/SF-8, status/doing]
+tags: [spec/SF-11, step/qa, branch/SF-8, status/doing]
 ---
 <!-- spec-card -->
 <!-- markdownlint-disable-file MD013 MD025 -->
@@ -40,6 +40,7 @@ The hook round is one question round. It proposes a value for each `<ask the own
 - [x] 3. fix: `spec-run new` checks the hook before it opens anything: on a terminal it asks the round first, without a terminal or after a stopped round it refuses in one line and opens no spec file, no vault folder and no card; the operation `spec_new` refuses the same way — proved by `new: a hook that asks the owner opens nothing without a terminal, and asks first on one` and `operations: spec_new refuses a hook that asks the owner in one line`
 - [x] 4. fix: `spec-run start` and `resume` ask the hook round before the claim on a terminal, refuse in one line without one, and no step error with a stack trace reaches the owner — proved by `start: a hook that asks the owner refuses in one line without a terminal, and asks before the claim on one` and `plan: a refused claim ends the workflow with the refusal and no failed step`
 - [x] 5. fix: review round 1. The filled line and the opened spec show inside the open run view, and the process closes the view it opened. One parser reads the asked lines for the round and the refusal count, also with CRLF line endings and the owner's words beside a placeholder. A round that leaves a line asking says so, and the start refuses. The round finds the hook of the spec's own worktree. `board init` on a terminal shows the asked lines once. The round keeps or names the words the owner types. The proposals skip the npm init test script, Nuxt `generate` and `README.md`, add Poetry, plain Python, lefthook, `.githooks`, Just recipes with a default parameter and every target of a Makefile line, run an npm `check` beside the tests, and leave the gate places to the owner — proved by `hook round on a terminal: start shows the filled line inside the run view and writes no line over it`, `stderr route: a printed line shows in the open view, and with no view open it goes to its own stream`, the tests `hook questions` and `hook proposals`, the new cases of `repository tooling`, `hook round: own drops the proposals and takes a typed line for each asked line`, `hook round: words typed after a line to change become that line, and words the round cannot use are named to the owner`, `start: a round that leaves a line asking says how many lines it filled, and the start refuses with the lines left`, `start: the round fills the hook of the spec's own worktree, and the start goes on` and `board init: on a terminal asks the hook round once and writes the answers, without one prints the notice`
+- [x] 6. fix: review rounds 2 and 4. `new --no-start` on a terminal leaves the opened spec on the screen after the view closes. A kept proposal counts as no words when the channel sends its label folded. A terminal round that leaves a line asking tells the owner to run the same command again — proved by `hook round on a terminal: new --no-start closes the run view at its end and leaves the spec lines on the screen`, the double-space case of `hook round` and the cases of `board init` and `vault flow` that read the text left after a round
 
 | Behaviour                                                                                                                       | Where                                                                                                                                                                  | Command                                                                                                                                                                         | Result                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -52,3 +53,4 @@ The hook round is one question round. It proposes a value for each `<ask the own
 
 - 2026-12-10 11:01 — spec opened on `SF-8`
 - 2026-12-10 11:01 — fix: entered at the developer
+- 2026-12-10 12:08 — developer done: hook round built, 4 review rounds with 0 blocks, full verification 5 green
