@@ -1,7 +1,7 @@
 ---
 id: SF-11
 title: Fill the project hook at the start
-step: developer
+step: qa
 status: doing
 mode: subagents
 auto: true
@@ -10,7 +10,7 @@ repo: spec-flow-SF-8
 vault: Tickets/SF-11-fill-the-project-hook-at-the-start
 created: 2026-12-10
 updated: 2026-12-10
-tags: [spec/SF-11, step/developer, branch/SF-8, status/doing]
+tags: [spec/SF-11, step/qa, branch/SF-8, status/doing]
 ---
 <!-- spec-card -->
 <!-- markdownlint-disable-file MD013 MD025 -->
@@ -60,3 +60,4 @@ The hook round is one question round. It proposes a value for each `<ask the own
 - 2026-12-10 12:08 — developer done: hook round built, 4 review rounds with 0 blocks, full verification 5 green
 - 2026-12-10 12:16 — qa: gate rows 1 to 3 green on this Mac in scratch places, row 4 kept
 - 2026-12-10 12:27 — owner: start initializes the board and the hook when missing, board init stays the dedicated command
+- 2026-12-10 13:11 — developer done: task 7, rounds 5 and 6 settled, full verification 8 green
