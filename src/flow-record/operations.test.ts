@@ -185,6 +185,19 @@ describe('operations', () => {
     }
   });
 
+  it('operations: spec_new refuses a hook that asks the owner in one line', async () => {
+    const hook = join(flow.specRoot, 'README.md');
+    writeFileSync(hook, `${readFileSync(hook, 'utf8')}- **Verification:** <ask the owner: the command that says a change is good>\n`);
+    const specNew = sessionOperations.find((operation) => operation.name === 'spec_new');
+
+    const answer = await specNew?.run({ flow: flow.ports } as SessionContext, { title: 'Print the date' });
+
+    expect({ answer, specs: flow.ports.specFiles.fileNames(flow.specRoot) }).toEqual({
+      answer: `refused: no spec opened: the project hook ${hook} still asks the owner in 1 lines. Run spec-run board init on a terminal to fill them`,
+      specs: ['README.md', 'ZZ-1-a-test.md'],
+    });
+  });
+
   it('operations: spec_new takes an issue number that is a positive integer', () => {
     const specNewSchema = z.object(sessionOperations.find((operation) => operation.name === 'spec_new')?.inputSchema ?? {});
     expect(specNewSchema.safeParse({ title: 'From an issue', issue: 42 }).success).toBe(true);

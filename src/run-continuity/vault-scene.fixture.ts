@@ -130,6 +130,7 @@ export function vaultScene(script?: ToolScript): VaultScene {
         runProcess: async () => {
           throw new Error('not used');
         },
+        ownerTerminal: async () => wiring.terminal,
         serveSession: async () => 1,
         installMachine: async () => false,
         env,

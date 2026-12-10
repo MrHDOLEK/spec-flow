@@ -143,6 +143,11 @@ export async function runTerminal(redactor: SecretRedactor, parts: RunViewParts 
   return shown.channel;
 }
 
+export async function ownerLines(redactor: SecretRedactor): Promise<HumanChannel> {
+  const { absentLineChannel, terminalLineChannel } = await import('#bridges/terminal-view');
+  return process.stdin.isTTY && process.stdout.isTTY ? terminalLineChannel(redactor) : absentLineChannel(redactor);
+}
+
 function shownProgress(terminal: HumanChannel, rows: ProgressRows, print: ((line: string) => void) | undefined, adapters: Pick<WiringAdapters, 'terminalView' | 'progressLogFile'>): (line: string, specId: string) => void {
   if (!print && terminal instanceof adapters.terminalView.ViewChannel) return adapters.progressLogFile.showProgress(terminal, rows);
   const shown = print ?? ((line: string) => process.stdout.write(`${line}\n`));

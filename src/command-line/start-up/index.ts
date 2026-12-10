@@ -1,4 +1,4 @@
-export type { FlowParts } from './spec-flow-parts.ts';
+export type { FlowParts, ProjectHookRound } from './spec-flow-parts.ts';
 export { NO_VAULT_KEY, flowOnBackend, processVaultCommands, specFlowPorts, vaultFlowParts } from './spec-flow-parts.ts';
 export type { ConfiguredNotes } from './notes-backends.ts';
 export { notesFrom } from './notes-backends.ts';
@@ -32,7 +32,7 @@ export { LOCAL_SCOPES, localRunHost, localRunWiring } from './local-run-wiring.t
 export { servedWiring } from './served-run-wiring.ts';
 export { studioWiring } from './studio-wiring.ts';
 export type { ProcessWiring } from './process-wiring.root.ts';
-export { processFlowParts, processHangupWiring, processWiring, repositoryPath, runTerminal, StaleLines } from './process-wiring.root.ts';
+export { ownerLines, processFlowParts, processHangupWiring, processWiring, repositoryPath, runTerminal, StaleLines } from './process-wiring.root.ts';
 export { studioMastra } from './studio.root.ts';
 export { wiringAdapters } from './wiring-adapters.ts';
 export type { AccessList, AccessName } from './access-list.root.ts';

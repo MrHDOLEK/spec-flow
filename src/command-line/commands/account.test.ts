@@ -26,9 +26,12 @@ function scene() {
   const deps: CliDeps = {
     store: () => store,
     claims: () => standInClaims(tmpdir()),
-    flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused },
+    flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused, projectHook: async () => undefined },
     runSpec: unused,
     runProcess: unused,
+    ownerTerminal: async () => {
+      throw new Error('no owner terminal here');
+    },
     serveSession: unused,
     installMachine: unused,
     env: { HOME: home },

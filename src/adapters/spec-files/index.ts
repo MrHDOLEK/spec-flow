@@ -5,3 +5,4 @@ export { hook, resolveSpec, specCards, specCheck, specFileIn, specOf, vaultOpen 
 export { markDedicated, worktreeWanted } from './worktree-lines.ts';
 export { DiskRepositoryFiles } from './repository-files.ts';
 export { diskSpecFiles } from './disk-spec-files.ts';
+export { diskRepositoryTooling } from './repository-tooling.ts';

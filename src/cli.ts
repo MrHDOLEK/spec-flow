@@ -22,6 +22,7 @@ import { allCommands, type CliCommand, type CliDeps, COMMAND_GROUPS, commandName
 import { EXIT, printsWhole, screenLines } from '#command-line/views';
 import type { Mastra } from '@mastra/core';
 import type { ClaimObjects, ProcessWiring } from '#command-line/start-up';
+import type { HumanChannel } from '#engine/api';
 import type { CollectorExporter, SpanMeter } from '#bridges/trace-export';
 import { errorText } from '#lib/error-text';
 import { installPath } from '#lib/install-root';
@@ -155,7 +156,7 @@ type ProcessDeps = { deps: CliDeps; shutdown(): Promise<void>; hangingUp(): bool
 const RUN_VIEW_COMMANDS: ReadonlySet<string | undefined> = new Set(['new', 'start', 'resume']);
 
 async function processDeps(argv: readonly string[]): Promise<ProcessDeps> {
-  const { ANSWERED_RUN_TEXTS, noColorOf, processFlowParts, processHangupWiring, repositoryPath, RunPrinters, runTerminal, StaleLines, StderrRoute, VIEW_STAGE, wiringAdapters } = await import('#command-line/start-up');
+  const { ANSWERED_RUN_TEXTS, noColorOf, ownerLines, processFlowParts, processHangupWiring, repositoryPath, RunPrinters, runTerminal, StaleLines, StderrRoute, VIEW_STAGE, wiringAdapters } = await import('#command-line/start-up');
   const [command] = argv;
   const wraps = !printsWhole(argv);
   const printed = screenFitted(process.stdout, process.env, wraps);
@@ -175,6 +176,8 @@ async function processDeps(argv: readonly string[]): Promise<ProcessDeps> {
   const viewed = RUN_VIEW_COMMANDS.has(command);
   let mastra: Mastra | undefined;
   let collector: CollectorExporter | undefined;
+  let lines: HumanChannel | undefined;
+  const runView = viewed ? await runTerminal(redactor, { ...ANSWERED_RUN_TEXTS, noColor: noColorOf(process.env), route, logged: (line) => printers.loggedInEach(VIEW_STAGE, line) }) : undefined;
   const hangup = await processHangupWiring(
     {
       objects,
@@ -184,12 +187,17 @@ async function processDeps(argv: readonly string[]): Promise<ProcessDeps> {
       meter: meter.record,
       adapters,
       printers,
-      ...(viewed ? { terminal: await runTerminal(redactor, { ...ANSWERED_RUN_TEXTS, noColor: noColorOf(process.env), route, logged: (line) => printers.loggedInEach(VIEW_STAGE, line) }) } : {}),
+      ...(runView ? { terminal: runView } : {}),
     },
     { mastra: () => mastra, collector: () => collector, exit: (code) => process.exit(code) },
   );
   const { wiring } = hangup;
   const print = (line: string) => process.stdout.write(`${printed(line)}\n`);
+  const ownerTerminal = async (): Promise<HumanChannel> => {
+    if (runView) return runView;
+    lines ??= await ownerLines(redactor);
+    return lines;
+  };
   const deps: CliDeps = {
     store: () => wiring().store,
     claims: () => wiring().claims,
@@ -200,6 +208,7 @@ async function processDeps(argv: readonly string[]): Promise<ProcessDeps> {
     warn,
     route,
     redactor,
+    ownerTerminal,
     serveSession: async () => {
       const { serveAgentTools } = await import('#command-line/start-up');
       return serveAgentTools({ objects, warn });
@@ -227,6 +236,7 @@ async function processDeps(argv: readonly string[]): Promise<ProcessDeps> {
   };
   const shutdown = async () => {
     hangup.closeTerminal();
+    lines?.close();
     if (!mastra) return;
     const { pruneStore, shutdownWithin } = await import('#bridges/workflow-host');
     await pruneStore(mastra);

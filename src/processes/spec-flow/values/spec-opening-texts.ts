@@ -45,7 +45,6 @@ export type OpenedAnswerFacts = {
   worktree: string | undefined;
   id: string;
   auto: boolean;
-  notice: string | undefined;
 };
 
 export function slugOf(title: string): string {
@@ -132,7 +131,6 @@ export function openedAnswerText(facts: OpenedAnswerFacts): string {
     `branch: ${facts.branch}`,
     ...(facts.worktree === undefined ? [] : [`worktree: ${facts.worktree}`]),
     `next: spec-run start ${facts.id}${facts.auto ? ' --auto' : ''}`,
-    ...(facts.notice ? [facts.notice] : []),
   ].join('\n');
 }
 
@@ -144,5 +142,6 @@ export const OPENING_REFUSALS = {
   badTitle: 'no spec opened: the title is one line of words',
   badId: (id: string) => `no spec opened: the id '${id}' is no spec ID like AB-12`,
   knowledge: (refusal: string) => `no spec opened: ${refusal}`,
+  hookAsks: (reason: string) => `no spec opened: ${reason}`,
   taken: (id: string) => `${id} exists`,
 };

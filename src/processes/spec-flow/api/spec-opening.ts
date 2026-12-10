@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { bump, moveCard, noteLog, onDefaultBranch, openNote, placeholderNotice, setAuto, setSection } from '../io/index.ts';
+import { bump, hookAsks, moveCard, noteLog, onDefaultBranch, openNote, setAuto, setSection } from '../io/index.ts';
 import type { NoteRules, SpecFlowPorts } from '../io/index.ts';
 import {
   CONTINUE_COLUMN,
@@ -110,6 +110,8 @@ export async function specNew(base: SpecFlowPorts, request: SpecNewRequest): Pro
   refuseFaultyRequest(request, kind);
   await base.specFiles.boardCheck(base);
   if (!base.files.has(join(base.place.specRoot, PROJECT_HOOK_FILE))) throw new FlowFailure(OPENING_REFUSALS.noHook(base.place.specRoot));
+  const asks = hookAsks(base);
+  if (asks !== undefined) throw new FlowFailure(OPENING_REFUSALS.hookAsks(asks));
   const title = request.title.trim();
   if (!title || title.includes('\n')) throw new FlowFailure(OPENING_REFUSALS.badTitle);
   refuseFaultyOwnerText(base.noteRules, request, kind, title);
@@ -155,7 +157,6 @@ export async function specNew(base: SpecFlowPorts, request: SpecNewRequest): Pro
     worktree: opened ? ports.place.repo : undefined,
     id,
     auto: request.auto === true,
-    notice: placeholderNotice(ports),
   });
   return { spec, ports, text };
 }

@@ -1,7 +1,7 @@
 import { notFound } from '#engine/io';
 import type { LineRecorder } from '#engine/storage';
 import { moveCard } from './board-cards.ts';
-import { placeholderNotice } from './project-hook.ts';
+import { hookAsks } from './project-hook.ts';
 import type { SpecFlowPorts } from './spec-flow-ports.ts';
 import type { FlowRecord } from './spec-records.port.ts';
 import { autoAnswers, noteLog, openNote, sectionLine, setSection } from './notes.ts';
@@ -106,7 +106,7 @@ export function vaultSpecRecord(ports: SpecFlowPorts, spec: Spec, closedText = '
       held();
       ports.files.write(spec.path, withRowResults(ports.files.read(spec.path) ?? '', results));
     },
-    hookNotice: async () => placeholderNotice(ports) ?? '',
+    hookNotice: async () => hookAsks(ports) ?? '',
     branchFacts: async () => ({ branch: ports.place.branch, onDefault: await onDefaultBranch(ports) }),
   };
 }
