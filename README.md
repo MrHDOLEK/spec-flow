@@ -127,11 +127,13 @@ run refuses before its first turn when a place is missing, in one line that name
 The part `machine places` fills each missing key in this order:
 
 1. A set environment variable, such as `SPEC_VAULT_DIR`. The variables table in [Configure it](#configure-it) lists
-   them. If the variable names a path that does not exist, the key stays open.
+   them. If the variable names a path that does not exist, the key stays open. Its line tells you to unset the
+   variable or point it at an existing path.
 2. The install table `config/machine-places.yaml`, for macOS, Linux or WSL. A list key takes every path of the table
    and every path of its set variable.
    On WSL, `machine.secretFolders` also takes the 1Password data of the Windows app in `%LOCALAPPDATA%`. The install
-   finds that folder through `cmd.exe` and `wslpath`.
+   finds that folder through `cmd.exe` and `wslpath`, each within 15 seconds. If a call fails or the folder does not
+   exist, the key stays open.
 3. For `notes.folder`, the vault in Obsidian's `obsidian.json` whose name is `notes.vault`.
 
 A key with one place that exists gets that place. A key with none, or with several, asks you in a terminal. Without a
