@@ -134,7 +134,7 @@ The part `machine places` fills each missing key in this order:
    1Password is optional, and no run needs a 1Password folder. `machine.secretFolders` takes the 1Password folders of
    the table. On WSL, the key also takes the 1Password data of the Windows app in `%LOCALAPPDATA%`. The install looks
    for that folder through `cmd.exe` and `wslpath`, each within 15 seconds. It takes `cmd.exe` from `PATH`, else from
-   `/mnt/c/Windows/System32/cmd.exe`. If a call fails or the folder does not exist, the key takes the other paths.
+   `/mnt/c/Windows/System32/cmd.exe`. If a call fails or `%LOCALAPPDATA%` is missing, the key takes the other paths.
    An empty list, `'[]'`, also lets a run start.
 3. For `notes.folder`, the vault in Obsidian's `obsidian.json` whose name is `notes.vault`.
 
