@@ -1,7 +1,7 @@
 import { repositoryPath } from './process-wiring.root.ts';
 import type { ClaimObjects } from './run-claims.ts';
 import { observabilityFileBeside } from '#engine/api';
-import { runStatePlaces } from '#processes/spec-flow/api';
+import { runStateOf } from './run-state.ts';
 import { studioWiring } from './studio-wiring.ts';
 import { type HostedMastra, specRunWorkflows } from './spec-run-workflow.ts';
 import { localRunHost } from './local-run-wiring.ts';
@@ -22,7 +22,7 @@ export async function studioMastra({ objects, env, meter, wiringOf = studioWirin
   const { collectedWorkflow, hostMastra, studioServer, useHost } = await import('#bridges/workflow-host');
   const home = homeOf(env);
   const cwd = repositoryPath(env);
-  const places = runStatePlaces(home);
+  const places = runStateOf(env, home);
   preparedStateFolder(places.folder);
   const { configuration } = loadConfiguration({ home, cwd, env });
   const secrets = configuredSecretSource({ env, home, kind: configuration.secrets.source });

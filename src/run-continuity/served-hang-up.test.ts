@@ -123,7 +123,7 @@ async function servedSpecs(): Promise<ServedSpecs> {
     wiring,
     served,
     redactor,
-    home: folder,
+    stateFolder: folder,
     pollMs: 20,
     telemetry: { heartbeatSeconds: 30 },
     secrets: { secret: async () => '' },

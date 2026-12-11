@@ -5,8 +5,9 @@ import type { Mastra } from '@mastra/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { otlpReceiver } from '#bridges/trace-export/otlp-receiver.fixture.ts';
+import { PLACE_VARIABLES, standInUserFile } from '#adapters/settings-files/machine-places.fixture.ts';
 
-const NAMES = ['HOME', 'PATH', 'SPEC_FLOW_ROOT', 'SPEC_VAULT_KEY'] as const;
+const NAMES = ['HOME', 'PATH', 'SPEC_FLOW_ROOT', 'SPEC_VAULT_KEY', ...PLACE_VARIABLES] as const;
 const saved = Object.fromEntries(NAMES.map((name) => [name, process.env[name]]));
 const cleanups: Array<() => Promise<void> | void> = [];
 const STAND_IN_STUDIO_TOKEN = 'stand-in-studio-token';
@@ -23,10 +24,7 @@ afterEach(async () => {
 function studioHome(config?: string): () => string {
   const home = mkdtempSync(join(tmpdir(), 'spec-run-studio-entry-'));
   cleanups.push(() => rmSync(home, { recursive: true, force: true }));
-  if (config !== undefined) {
-    mkdirSync(join(home, '.config', 'spec-run'), { recursive: true });
-    writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), config);
-  }
+  standInUserFile(home, config);
   const bin = join(home, 'bin');
   const calls = join(home, 'op.calls');
   mkdirSync(bin);
@@ -37,6 +35,7 @@ function studioHome(config?: string): () => string {
   process.env.PATH = `${bin}:/usr/bin:/bin`;
   process.env.SPEC_FLOW_ROOT = join(home, 'specs');
   delete process.env.SPEC_VAULT_KEY;
+  for (const name of PLACE_VARIABLES) delete process.env[name];
   return () => (existsSync(calls) ? readFileSync(calls, 'utf8') : '');
 }
 

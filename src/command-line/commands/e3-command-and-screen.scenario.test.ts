@@ -13,8 +13,6 @@ import { COMMAND_TABLE } from './command-table.ts';
 const KEY = 'ZZ-1';
 const PANEL_WIDTH = 12;
 const HELP_SCREEN = { width: 100, colour: false };
-const RESET = '\u001b[0m';
-const ELLIPSIS = `${RESET}...${RESET}`;
 
 function unused(): never {
   throw new Error('the plan scenario calls no other part');
@@ -77,9 +75,12 @@ function printingDeps(out: string[]): CliDeps {
   return {
     store: unused,
     claims: unused,
-    flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused },
+    flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused, projectHook: async () => undefined, boardInitMissing: async () => ({ lines: [], refusal: undefined }) },
     runSpec: unused,
     runProcess: unused,
+    ownerTerminal: async () => {
+      throw new Error('no owner terminal here');
+    },
     serveSession: unused,
     installMachine: unused,
     env: {},
@@ -113,7 +114,7 @@ describe('E3 scenario', () => {
 
     const shown = planPanel(lines, PANEL_WIDTH);
 
-    expect(shown).toEqual([`ZZ-1: 2 o${ELLIPSIS}`, '  p-1 words', `  p-2 que${ELLIPSIS}`]);
+    expect(shown).toEqual(['ZZ-1: 2 open', 'requests', '  p-1 words', '  p-2', 'question']);
   });
 
   it('one route row defined here and added to the route table opens its path on the allow list', () => {

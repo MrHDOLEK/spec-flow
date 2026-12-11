@@ -27,6 +27,7 @@ export const GENERIC_LIBRARIES = [
   'git-commands',
   'folder-lock',
   'text-files',
+  'xdg-folders',
 ] as const;
 
 export const PURE_LIBRARIES = [
@@ -40,6 +41,7 @@ export const PURE_LIBRARIES = [
   'error-text',
   'version-order',
   'secret-redaction',
+  'xdg-folders',
 ] as const;
 
 export const PROCESSES = ['spec-flow', 'research', 'coding'] as const;

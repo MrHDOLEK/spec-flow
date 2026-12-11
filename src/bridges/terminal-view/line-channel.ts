@@ -18,15 +18,22 @@ function isListPick(question: ShownQuestion, words: string): boolean {
 
 type LineWaiter = { resolve(line: string): void; reject(error: Error): void };
 
+type KeptLine = { readonly line: string; readonly duringPrompt: boolean };
+
+function notSentLine(count: number): string {
+  return `not sent: ${count} ${count === 1 ? 'line' : 'lines'} typed during the question`;
+}
+
 export class LineChannel implements HumanChannel {
   readonly present: boolean;
   readonly #input: Readable;
   readonly #output: Writable;
   readonly #redactor: Redactor;
-  readonly #buffered: string[] = [];
+  readonly #buffered: KeptLine[] = [];
   #closed = false;
   #ended = false;
   #prompting = 0;
+  #asking = 0;
   #waiter: LineWaiter | undefined;
   #idle: IdleLine | undefined;
   #interface: ReturnType<typeof createInterface> | undefined;
@@ -80,19 +87,26 @@ export class LineChannel implements HumanChannel {
       this.#idle(line);
       return;
     }
-    this.#buffered.push(line);
+    this.#buffered.push({ line, duringPrompt: this.#asking > 0 });
   }
 
   #flushIdle(): void {
     const idle = this.#idle;
     if (!idle || this.#prompting > 0) return;
-    for (const line of this.#buffered.splice(0)) idle(line);
+    for (const kept of this.#buffered.splice(0)) idle(kept.line);
+  }
+
+  #dropTypedDuringPrompt(): void {
+    const kept = this.#buffered.splice(0);
+    const dropped = kept.filter((entry) => entry.duringPrompt).length;
+    this.#buffered.push(...kept.filter((entry) => !entry.duringPrompt));
+    if (dropped > 0) this.print(notSentLine(dropped));
   }
 
   #nextLine(signal: AbortSignal): Promise<string> {
     this.#start();
     const buffered = this.#buffered.shift();
-    if (buffered !== undefined) return Promise.resolve(buffered);
+    if (buffered !== undefined) return Promise.resolve(buffered.line);
     if (this.#ended) return Promise.reject(new Error('the terminal closed'));
     if (signal.aborted) return Promise.reject(new Error('aborted'));
     return new Promise((resolve, reject) => {
@@ -128,28 +142,39 @@ export class LineChannel implements HumanChannel {
   release(): void {
     if (this.#prompting === 0) return;
     this.#prompting -= 1;
+    if (this.#prompting === 0) this.#dropTypedDuringPrompt();
     this.#flushIdle();
   }
 
-  async #prompt<T>(show: () => Promise<T>): Promise<T> {
+  async #prompt<T>(signal: AbortSignal, show: () => Promise<T>): Promise<T> {
+    let asking = !signal.aborted;
+    const stopAsking = () => {
+      if (!asking) return;
+      asking = false;
+      this.#asking -= 1;
+    };
+    if (asking) this.#asking += 1;
+    signal.addEventListener('abort', stopAsking, { once: true });
     this.hold();
     try {
       return await show();
     } finally {
+      signal.removeEventListener('abort', stopAsking);
+      stopAsking();
       this.release();
     }
   }
 
   choose(question: ShownQuestion, signal: AbortSignal): Promise<ChosenAnswer> {
-    return this.#prompt(() => this.#choose(question, signal));
+    return this.#prompt(signal, () => this.#choose(question, signal));
   }
 
   allowOrDeny(permission: ShownPermission, minutes: number, signal: AbortSignal): Promise<PermissionAnswer> {
-    return this.#prompt(() => this.#allowOrDeny(permission, minutes, signal));
+    return this.#prompt(signal, () => this.#allowOrDeny(permission, minutes, signal));
   }
 
   words(asker: string, signal: AbortSignal): Promise<string> {
-    return this.#prompt(async () => {
+    return this.#prompt(signal, async () => {
       this.#write(`\nYou interrupted ${asker}. Type your words for ${asker}, or press Enter to let it go on.\n`);
       return this.#ask(`${asker}> `, signal);
     });

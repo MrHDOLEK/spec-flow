@@ -1,6 +1,7 @@
 import { parsedArguments } from '#lib/command-help';
 import type { ExecutionViewFactory } from '#engine/api';
-import { fullExecutionView, homeOf, lineExecutionView, progressLogFile } from '../start-up/index.ts';
+import { paneTitle, type RunSnapshot, runTitle } from '#processes/spec-flow/api';
+import { FOLLOWED_RUN_TEXTS, fullExecutionView, homeOf, lineExecutionView, noColorOf, progressLogFile, runStateOf, VIEW_STAGE } from '../start-up/index.ts';
 import { SecretRedactor } from '#lib/secret-redaction';
 import { type CliCommand, type CliCommandSpec, type CliDeps, EXIT } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
@@ -11,6 +12,9 @@ export const RUN_CHECK_MS = 2000;
 const READS_WITH_NO_ROW = 3;
 const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 const NO_PROMPTS = { answer: () => {}, idleLine: () => {} };
+const LOGGED_KIND = 'log: ';
+
+type WatchView = (specId: string) => Promise<ExecutionViewFactory>;
 
 const spec: CliCommandSpec = {
   name: 'watch',
@@ -25,6 +29,7 @@ const spec: CliCommandSpec = {
       type: 'boolean',
       description: `Stop when the run stops, or when ${READS_WITH_NO_ROW} checks in a row find no run. With --actor, also stop when the row of that actor ends.`,
     },
+    { name: 'title', type: 'string', value: 'role', description: 'Set the terminal title to this role, the spec ID and the run name.' },
   ],
   examples: [
     { command: 'spec-run watch AG-9', description: 'Follow every line of the run of AG-9.' },
@@ -33,27 +38,48 @@ const spec: CliCommandSpec = {
   ],
 };
 
+type RowCheck = (latest: RunSnapshot | undefined) => void;
+
+async function latestRow(deps: CliDeps, specId: string): Promise<RunSnapshot | undefined> {
+  try {
+    return await deps.store().latest(specId);
+  } catch {
+    return undefined;
+  }
+}
+
+function checkRow(deps: CliDeps, specId: string, checks: readonly RowCheck[], checkMs: number, watching: AbortSignal): NodeJS.Timeout {
+  let reading = false;
+  return setInterval(() => {
+    if (reading) return;
+    reading = true;
+    void latestRow(deps, specId).then((latest) => {
+      reading = false;
+      if (watching.aborted) return;
+      for (const check of checks) check(latest);
+    });
+  }, checkMs);
+}
+
 type RunState = 'running' | 'stopped' | 'no row';
 
-async function runState(deps: CliDeps, specId: string): Promise<RunState> {
+function runState(deps: CliDeps, latest: RunSnapshot | undefined): RunState {
+  if (latest === undefined) return 'no row';
   try {
-    const latest = await deps.store().latest(specId);
-    if (latest === undefined) return 'no row';
     return deps.claims().opening.statusOf(latest) === 'running' ? 'running' : 'stopped';
   } catch {
     return 'no row';
   }
 }
 
-function endWhenRunStops(deps: CliDeps, specId: string, ended: AbortController, checkMs: number): NodeJS.Timeout {
+function endWhenRunStops(deps: CliDeps, ended: AbortController): RowCheck {
   let readsWithNoRow = 0;
-  return setInterval(() => {
+  return (latest) => {
     if (ended.signal.aborted) return;
-    void runState(deps, specId).then((state) => {
-      readsWithNoRow = state === 'no row' ? readsWithNoRow + 1 : 0;
-      if (state === 'stopped' || readsWithNoRow >= READS_WITH_NO_ROW) ended.abort();
-    });
-  }, checkMs);
+    const state = runState(deps, latest);
+    readsWithNoRow = state === 'no row' ? readsWithNoRow + 1 : 0;
+    if (state === 'stopped' || readsWithNoRow >= READS_WITH_NO_ROW) ended.abort();
+  };
 }
 
 export async function watchProgress(
@@ -61,19 +87,26 @@ export async function watchProgress(
   args: string[],
   signal: AbortSignal,
   pollMs: number,
-  view?: ExecutionViewFactory,
+  view?: WatchView,
   runCheckMs = pollMs,
 ): Promise<number> {
   const parsed = parsedArguments(spec, args);
   const id = formedId(oneId(parsed.positionals, 'watch'), 'watch');
   const actor = parsed.text('actor');
+  const role = parsed.text('title');
   const untilEnd = parsed.flag('until-end') === true;
   const { followProgress, lineOrigin, ProgressRows, progressLogPath } = await progressLogFile();
   const ended = new AbortController();
-  const shown = (view ?? (await lineExecutionView(deps.print)))(NO_PROMPTS);
+  const watching = AbortSignal.any([signal, ended.signal]);
+  const shown = (await (view ?? (() => lineExecutionView(deps.print)))(id))(NO_PROMPTS);
   const rows = new ProgressRows();
   let open = true;
+  const routed = (line: string) => {
+    const origin = lineOrigin(line);
+    return origin?.agentKey === VIEW_STAGE && origin.what.startsWith(LOGGED_KIND);
+  };
   const take = (line: string, print: boolean) => {
+    if (routed(line)) return;
     for (const event of rows.take(line, id)) {
       if (event.kind === 'row') open = true;
       if (event.kind === 'row-ended') open = false;
@@ -81,14 +114,22 @@ export async function watchProgress(
     }
     if (untilEnd && actor !== undefined && !open) queueMicrotask(() => !open && ended.abort());
   };
-  const runCheck = untilEnd ? endWhenRunStops(deps, id, ended, runCheckMs) : undefined;
+  const titleOf = (runName: string | undefined) => (role === undefined ? runTitle(id, runName) : paneTitle(role, id, runName));
+  let shownName = (await latestRow(deps, id))?.runName;
+  shown.show({ kind: 'title', text: titleOf(shownName) });
+  const followTitle: RowCheck = (latest) => {
+    if (latest === undefined || latest.runName === shownName) return;
+    shownName = latest.runName;
+    shown.show({ kind: 'title', text: titleOf(shownName) });
+  };
+  const runCheck = checkRow(deps, id, untilEnd ? [followTitle, endWhenRunStops(deps, ended)] : [followTitle], runCheckMs, watching);
   try {
     await followProgress({
-      path: progressLogPath(homeOf(deps.env), id),
+      path: progressLogPath(runStateOf(deps.env, homeOf(deps.env)).folder, id),
       print: (line) => take(line, true),
       earlier: (line) => take(line, false),
       ...(actor === undefined ? {} : { keep: (line: string) => lineOrigin(line)?.agentKey === actor }),
-      signal: AbortSignal.any([signal, ended.signal]),
+      signal: watching,
       lines: WATCH_LINES,
       pollMs,
     });
@@ -105,7 +146,10 @@ export const command: CliCommand = {
     const stop = new AbortController();
     const listener = () => stop.abort();
     for (const signal of STOP_SIGNALS) process.once(signal, listener);
-    const view = process.stdout.isTTY ? await fullExecutionView({ promptLine: false, redactor: new SecretRedactor() }) : await lineExecutionView(deps.print);
+    const route = deps.route;
+    const stateFolder = runStateOf(deps.env, homeOf(deps.env)).folder;
+    const view: WatchView = (specId) =>
+      process.stdout.isTTY ? fullExecutionView({ promptLine: false, redactor: new SecretRedactor(), ...FOLLOWED_RUN_TEXTS, noColor: noColorOf(deps.env), route: route && { route, stateFolder, specId } }) : lineExecutionView(deps.print);
     try {
       return await watchProgress(deps, args, stop.signal, WATCH_POLL_MS, view, RUN_CHECK_MS);
     } finally {

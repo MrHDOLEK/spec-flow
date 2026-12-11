@@ -31,7 +31,7 @@ function place(): Place {
     join(vault, PAGE),
     '---\nid: ZZ-1\ntopics:\n  - "[[notes-store]]"\nrelated: [ZZ-2]\n---\n# ZZ-1\n\nWorktrees and gates, see [[AG-8|the spec]].\n',
   );
-  return { root, vault, file: notesIndexFile(join(root, 'home')), lock: { folder: join(root, 'locks'), vault: 'Manager', waitMs: 5 }, staleLines: [] };
+  return { root, vault, file: notesIndexFile(join(root, 'home', '.local', 'state', 'spec-run')), lock: { folder: join(root, 'locks'), vault: 'Manager', waitMs: 5 }, staleLines: [] };
 }
 
 function indexOf(at: Place, language: Language = 'en'): NotesIndex {

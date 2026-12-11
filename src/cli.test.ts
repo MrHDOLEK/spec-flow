@@ -69,6 +69,8 @@ function cli(result: EngineResult = { status: 'success' }) {
         return `board ${action}`;
       },
       specKnown: async (specId) => specId === 'ZZ-1',
+      projectHook: async () => undefined,
+      boardInitMissing: async () => ({ lines: [], refusal: undefined }),
     },
     runSpec: async (request) => {
       requests.push(request);
@@ -76,6 +78,9 @@ function cli(result: EngineResult = { status: 'success' }) {
     },
     runProcess: async () => {
       throw new Error('not used');
+    },
+    ownerTerminal: async () => {
+      throw new Error('no owner terminal here');
     },
     serveSession: async () => {
       sessions.push('served');

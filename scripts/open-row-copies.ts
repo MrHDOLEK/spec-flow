@@ -6,9 +6,11 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { installPath } from '#lib/install-root';
 import { namesIn, redactedRow, type RowCopy, type StoredRow } from '../src/run-continuity/open-row-copies/row-redaction.ts';
+import { xdgFolders } from '#lib/xdg-folders';
 
-const LIVE_STORE = join(homedir(), '.local', 'state', 'spec-run', 'spec-run.db');
-const NAMES_FILE = join(homedir(), '.config', 'spec-run', 'sf1-redaction-names.txt');
+const OWNER_FOLDERS = xdgFolders(process.env, homedir());
+const LIVE_STORE = join(OWNER_FOLDERS.state, 'spec-run', 'spec-run.db');
+const NAMES_FILE = join(OWNER_FOLDERS.configuration, 'spec-run', 'sf1-redaction-names.txt');
 const COPIES_FOLDER = installPath('src', 'run-continuity', 'open-row-copies');
 const SQLITE_SHELL = 'sqlite3';
 

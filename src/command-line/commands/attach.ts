@@ -1,19 +1,20 @@
 import { parsedArguments } from '#lib/command-help';
 import type { ExecutionViewFactory } from '#engine/api';
 import type { Redactor } from '#lib/secret-redaction';
-import { type AttachPlace, attachToServer, fullExecutionView, lineExecutionView } from '../start-up/index.ts';
+import { ANSWERED_RUN_TEXTS, type AttachPlace, attachToServer, fullExecutionView, homeOf, lineExecutionView, noColorOf, runStateOf } from '../start-up/index.ts';
 import type { CliCommand, CliCommandSpec, CliDeps } from './cli-command.ts';
 import { formedId, oneId } from './spec-id-argument.ts';
 
-type ViewChoice = (deps: CliDeps, redactor: Redactor) => Promise<ExecutionViewFactory>;
+type ViewChoice = (deps: CliDeps, redactor: Redactor, specId: string) => Promise<ExecutionViewFactory>;
 
-async function shownView(deps: CliDeps, redactor: Redactor): Promise<ExecutionViewFactory> {
+async function shownView(deps: CliDeps, redactor: Redactor, specId: string): Promise<ExecutionViewFactory> {
   if (!process.stdout.isTTY) return lineExecutionView(deps.print);
-  return fullExecutionView({ promptLine: true, redactor });
+  const { route } = deps;
+  return fullExecutionView({ promptLine: true, redactor, ...ANSWERED_RUN_TEXTS, noColor: noColorOf(deps.env), route: route && { route, stateFolder: runStateOf(deps.env, homeOf(deps.env)).folder, specId } });
 }
 
 export async function attachTo(place: AttachPlace, deps: CliDeps, view: ViewChoice = shownView): Promise<number> {
-  return attachToServer(place, deps, (redactor) => view(deps, redactor));
+  return attachToServer(place, deps, (redactor) => view(deps, redactor, place.specId));
 }
 
 const spec: CliCommandSpec = {

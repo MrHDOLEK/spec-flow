@@ -11,12 +11,13 @@ import { useHost, workflowResult } from '#bridges/workflow-host';
 import { localRunHost } from '#command-line/start-up';
 import { specRunWorkflows } from '#command-line/start-up';
 import { folderVault } from '#adapters/notes-folder/folder-vault.fixture.ts';
+import { standInPlacesText } from '#adapters/settings-files/machine-places.fixture.ts';
 import type { DocumentCommands } from '#engine/io';
 import { type ToolScript, toolLaunch } from './tool-launch.fixture.ts';
 import { processObjects, vaultFlowParts } from '#command-line/start-up';
 import { SecretRedactor } from '#lib/secret-redaction';
 import { launchedRunners } from './launched-runners.fixture.ts';
-import type { LaunchStep } from '#command-line/start-up';
+import type { LaunchStep, LocalWiring } from '#command-line/start-up';
 import { COMMIT_IDENTITY } from '#lib/git-commands/commit-identity.fixture.ts';
 
 const { specRun } = await specRunWorkflows();
@@ -56,7 +57,7 @@ export type VaultScene = {
   printed: string[];
   stale: StaleLines;
   parts(cwd?: string): FlowParts;
-  cli(argv: string[], options?: { terminal?: ScriptedTerminal; cwd?: string }): Promise<CliAnswer>;
+  cli(argv: string[], options?: { terminal?: ScriptedTerminal; cwd?: string; desk?: LocalWiring['desk'] }): Promise<CliAnswer>;
   vaultText(path: string): string;
   note(ticketFolder: string, actor: string): string;
   cleanUp(): void;
@@ -64,12 +65,17 @@ export type VaultScene = {
 
 const WRITES = new Set(['create', 'delete', 'append']);
 
+function sceneSettings(home: string, vault: string): string {
+  return `desk:\n  on: false\n${standInPlacesText(home, vault)}`;
+}
+
 export function vaultScene(script?: ToolScript): VaultScene {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'spec-run-join-')));
   const repo = join(root, 'repo');
-  const vault = join(root, 'vault');
+  const vault = join(root, 'Manager');
   const home = join(root, 'home');
-  for (const folder of [join(repo, 'docs', 'specs'), vault, home]) mkdirSync(folder, { recursive: true });
+  for (const folder of [join(repo, 'docs', 'specs'), vault, join(home, '.config', 'spec-run')]) mkdirSync(folder, { recursive: true });
+  writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), sceneSettings(home, vault));
   writeFileSync(join(repo, 'docs', 'specs', 'README.md'), SCENE_HOOK);
   quietGit(root, ['init', '-q', '-b', 'main', repo]);
   quietGit(repo, ['add', '-A']);
@@ -96,7 +102,7 @@ export function vaultScene(script?: ToolScript): VaultScene {
     script,
     printed: [],
     stale: new StaleLines((line) => scene.printed.push(`stale outside a run: ${line}`)),
-    parts: (cwd = repo) => vaultFlowParts({ commands, cwd, env, retryMs: 0, lockWaitMs: 20 }),
+    parts: (cwd = repo) => vaultFlowParts({ commands, cwd, env, retryMs: 0, lockWaitMs: 20, notes: () => ({ backend: 'obsidian', vault: 'Manager' }) }),
     async cli(argv, options = {}) {
       const parts = scene.parts(options.cwd);
       const wiring = {
@@ -112,6 +118,7 @@ export function vaultScene(script?: ToolScript): VaultScene {
           stale: scene.stale,
         })),
         runners: launchedRunners(toolLaunch(scene.launches, scene.calls, (act) => scene.script?.(act) ?? Promise.resolve(undefined))),
+        ...(options.desk === undefined ? {} : { desk: options.desk }),
       };
       const out: string[] = [];
       const err: string[] = [];
@@ -126,6 +133,7 @@ export function vaultScene(script?: ToolScript): VaultScene {
         runProcess: async () => {
           throw new Error('not used');
         },
+        ownerTerminal: async () => wiring.terminal,
         serveSession: async () => 1,
         installMachine: async () => false,
         env,

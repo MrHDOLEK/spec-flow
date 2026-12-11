@@ -5,6 +5,7 @@ import {
   type ConfiguredServer,
   FLOW_SERVER_NAME,
   missingPlugins,
+  missingSkills,
   type ModeLists,
   type PlannedOptions,
   type PlannedServer,
@@ -22,6 +23,7 @@ export type OptionsInput = {
   home: string;
   claudeHome: string;
   claudeFacts: ClaudeHomeFacts;
+  heldSkills: readonly string[];
   policyPaths: readonly string[];
   secretPaths: readonly string[];
   servers: Readonly<Record<string, ConfiguredServer>>;
@@ -81,6 +83,20 @@ function pluginChoice(input: OptionsInput): Record<string, boolean> | string {
   ]);
 }
 
+const PLUGIN_SKILL_MARK = ':';
+const PLUGIN_SOURCE_MARK = '@';
+
+function skillHeld(input: OptionsInput, skill: string): boolean {
+  const [plugin, name] = skill.split(PLUGIN_SKILL_MARK);
+  if (name === undefined) return input.heldSkills.includes(skill);
+  return input.profile.plugins.some((listed) => listed.split(PLUGIN_SOURCE_MARK)[0] === plugin);
+}
+
+function skillRefusal(input: OptionsInput): string | undefined {
+  const missing = input.profile.skills.filter((skill) => !skillHeld(input, skill));
+  return missing.length > 0 ? missingSkills(missing) : undefined;
+}
+
 function readSecretRefusal(input: OptionsInput): string | undefined {
   for (const place of input.profile.sandbox.read) {
     const secret = input.secretPaths.find((path) => pathInside(path, place));
@@ -106,6 +122,8 @@ export function plannedOptions(input: OptionsInput): PlannedOptions | { refused:
   if (typeof servers === 'string') return { refused: servers };
   const enabledPlugins = pluginChoice(input);
   if (typeof enabledPlugins === 'string') return { refused: enabledPlugins };
+  const skillsMissing = skillRefusal(input);
+  if (skillsMissing !== undefined) return { refused: skillsMissing };
   return {
     launch: mode.launch,
     tools: [...new Set([...profile.tools, ...META_TOOLS])],

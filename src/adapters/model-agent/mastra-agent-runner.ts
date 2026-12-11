@@ -21,8 +21,9 @@ import { containerProbe, dockerAgentSandbox, dockerConnection, dockerProbeRefusa
 import { type ListedServer, listedServerTools } from './listed-servers.ts';
 import { ACCEPTED_RISK_LINE, type AgentPlaces, hostAgentSandbox, type LocalSandboxChoice, localAgentSandbox, localWriteDenies } from './local-agent-sandbox.ts';
 import { configuredRemotes, globalHooksPath, type RunSideGit, recordedGitDir, runSideRefusal, runSideTools } from './run-side-git.ts';
+import { xdgFolders } from '#lib/xdg-folders';
 
-export const STATE_FOLDER = ['.local', 'state', 'spec-run'];
+const STATE_FOLDER_NAME = 'spec-run';
 export const BROWSER_PROFILES_FOLDER = 'browser-profiles';
 export const MAIN_CHECKOUT_REFUSAL = 'the Mastra agent runner works in the spec worktree, never in the main checkout';
 
@@ -79,7 +80,7 @@ type Sandboxed = { sandbox: WorkspaceSandbox; writeDenies: string[]; allowedPath
 type Prepared = { refused: string } | (Sandboxed & { gitDir: string; places: AgentPlaces });
 
 export function agentStateFolder(host: MastraAgentHost, home: string): string {
-  return host.stateFolder ?? join(home, ...STATE_FOLDER);
+  return host.stateFolder ?? join(xdgFolders({}, home).state, STATE_FOLDER_NAME);
 }
 
 export function modelInputChecked(host: MastraAgentHost): boolean {

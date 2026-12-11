@@ -46,7 +46,8 @@ The repository is one Node project:
 
 | Part                                                     | Needed for                                    | Comes from                                                                    |
 | -------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------- |
-| macOS with Homebrew                                      | the install of a missing nvm                  | <https://brew.sh>                                                             |
+| macOS, Linux or WSL                                      | the run                                       | `config/machine-places.yaml` lists the places of each system                  |
+| nvm, or Homebrew                                         | the install of Node                           | <https://github.com/nvm-sh/nvm#installing-and-updating>, or <https://brew.sh> |
 | Claude Code, logged in                                   | every profile with `runner: claude-code`      | `curl -fsSL https://claude.ai/install.sh \| bash`, then `claude` and `/login` |
 | Node 26.12.1 through nvm                                 | the run                                       | `spec-run install`                                                            |
 | APM (Agent Package Manager) on `PATH`                    | the skills, rules and MCP servers of actors   | the APM install of the machine                                                |
@@ -72,26 +73,29 @@ After each `git pull`, run `spec-run install` again. It installs the packages of
 a changed `apm.yml`.
 
 The launcher does the Node part first. It finds nvm in `$NVM_DIR` or in Homebrew's folder. If nvm is missing, it runs
-`brew install nvm` and writes a marker in `~/.local/state/spec-run/`. Then it installs the Node version of `.nvmrc` and
-runs `bin/install-packages`. If the marker shows that the install put nvm there, `spec-run install --uninstall-nvm`
+`brew install nvm` and writes a marker in the state folder, `$XDG_STATE_HOME/spec-run/` or `~/.local/state/spec-run/`.
+With no nvm and no `brew`, it prints one line with nvm's install page and exits 1. Then it installs the Node version of
+`.nvmrc` and runs `bin/install-packages`. If the marker shows that the install put nvm there, `spec-run install --uninstall-nvm`
 removes it. Inside an actor, `install` refuses everything but `--check`.
 
 Then the install prints one line per part, `<part>: <state>`. A part that is not ready says what to do.
 
-| Part               | `install` does                                                                                 | `--check` reports                                                 |
-| ------------------ | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `node`             | the launcher installs it                                                                       | the version, against `.nvmrc`                                     |
-| `claude`           | nothing                                                                                        | the CLI, and whether the agent SDK accepts its version            |
-| `configuration`    | writes `~/.config/spec-run/config.yaml`: the source `1password` with `op` on `PATH`, or `file` | the file, and whether it is valid                                 |
-| `secrets`          | nothing                                                                                        | `op` on `PATH`, or `configure.env` with mode 600                  |
-| `notes`            | sets up the Obsidian vault, its folders and its plugins                                        | the backend, and what the vault lacks                             |
-| `apm`              | `apm install --root ~/.local/share/spec-run/apm --target claude`                               | the install of the actors' skills                                 |
-| `launcher`         | links `~/.local/bin/spec-run`                                                                  | the link                                                          |
-| `mcp`              | `claude mcp add --scope user spec-run -- ~/.local/bin/spec-run mcp`                            | the registration                                                  |
-| `herdr template`   | copies `~/.config/herdr-core/templates/spec-run.md`                                            | the template                                                      |
-| `codex skill`      | copies `skill` to `~/.agents/skills/spec-flow`                                                 | the copy                                                          |
-| `managed settings` | nothing                                                                                        | an admin tier of Claude Code, which drops the run's managed rules |
-| `terminal hosts`   | nothing                                                                                        | `rex` and `hc` on `PATH`                                          |
+| Part               | `install` does                                                                                  | `--check` reports                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `node`             | the launcher installs it                                                                        | the version, against `.nvmrc`                                                                  |
+| `configuration`    | writes `~/.config/spec-run/config.yaml`: the source `1password` with `op` on `PATH`, or `file`  | the file, and whether it is valid                                                              |
+| `machine places`   | writes each missing place into the user file, as [The machine places](#the-machine-places) says | each missing place and its proposal                                                            |
+| `claude`           | nothing                                                                                         | the CLI at `machine.claudeProgram`, and whether the agent SDK accepts its version              |
+| `secrets`          | nothing                                                                                         | `op` on `PATH`, or `configure.env` with mode 600                                               |
+| `notes`            | sets up the Obsidian vault, its folders and its plugins                                         | the backend, and what the vault lacks                                                          |
+| `apm`              | `apm install --only apm --root ~/.local/share/spec-run/apm --target claude`                     | the install of the actors' skills                                                              |
+| `spec-flow skill`  | copies `skill` to `~/.local/share/spec-run/apm/.claude/skills/spec-flow`                        | the copy                                                                                       |
+| `launcher`         | links `~/.local/bin/spec-run`                                                                   | the link                                                                                       |
+| `mcp`              | `claude mcp add --scope user spec-run -- ~/.local/bin/spec-run mcp`                             | the registration                                                                               |
+| `herdr template`   | copies `~/.config/herdr-core/templates/spec-run.md`                                             | the template                                                                                   |
+| `codex skill`      | copies `skill` to `~/.agents/skills/spec-flow`                                                  | the copy                                                                                       |
+| `managed settings` | nothing                                                                                         | an admin tier of Claude Code at `machine.managedSettings`, which drops the run's managed rules |
+| `terminal hosts`   | nothing                                                                                         | `rex` and `hc` on `PATH`                                                                       |
 
 After the parts, the install looks for leftover processes of dead runs. A run records each ssh-agent that it starts in
 `~/.local/state/spec-run/ssh-agents/`. An agent is a leftover when the run that started it has ended and no open or
@@ -100,23 +104,68 @@ for each one, stops nothing and exits 1. `install` stops each one and prints `le
 (<command>)`. If the run store does not load, the install prints `leftover check skipped: <reason>` and keeps its exit
 code.
 
-The part `notes` finds the vault through `SPEC_VAULT_DIR`, else through the iCloud folder of Obsidian. It makes the
-folders `Boards`, `Tickets` and `Knowledge`. It downloads the plugins Kanban and `cli-rest-mcp` at the versions in
-`config/obsidian-vault/plugins.json`, and blocks the commands `rename` and `move` of `cli-rest-mcp`. If Obsidian has
-not run yet, the part changes nothing and says so.
+The part `notes` takes the vault's folder from `notes.folder`, and Obsidian's list of vaults from
+`machine.obsidianSettings`. It makes the folders `Boards`, `Tickets` and `Knowledge`. It downloads the plugins Kanban
+and `cli-rest-mcp` at the versions in `config/obsidian-vault/plugins.json`, and blocks the commands `rename` and `move`
+of `cli-rest-mcp`. If Obsidian has not run yet, the part changes nothing and says so.
+
+### The machine places
+
+The run reads every place of another program from the configuration. No place of one system lives in the code. The
+run refuses before its first turn when a place is missing, in one line that names `spec-run install`. The commands
+`config`, `status`, `abandon`, `watch` and `vault` still run, so you can set the missing place. `config check` names
+the missing place and exits 1. It also names a tool root inside a repository, which the run checks first.
+
+Under the backend `obsidian`, the run also refuses in these cases. Each refusal names the variable or the key to
+change.
+
+- `notes.folder` names a folder that does not exist, also when `SPEC_VAULT_DIR` sets it.
+- The vault name differs from the base name of `notes.folder`. The vault name is `SPEC_VAULT`, else `notes.vault`.
+  A folder that is a link passes with the base name of the link or of its target. The refusal names the target's.
+
+| Key                         | Holds                                                     |
+| --------------------------- | --------------------------------------------------------- |
+| `notes.folder`              | the vault's folder on disk                                |
+| `machine.claudeHome`        | the home of the `default` account                         |
+| `machine.claudeProgram`     | the Claude Code CLI that the run starts                   |
+| `machine.obsidianSettings`  | Obsidian's settings folder, which holds `obsidian.json`   |
+| `machine.managedSettings`   | the files of an admin tier of Claude Code                 |
+| `machine.secretFolders`     | the folders of the secret app, which no actor can read    |
+| `machine.programFolders`    | the program folders whose read-only commands ask no owner |
+
+The part `machine places` fills each missing key in this order:
+
+1. A set environment variable, such as `SPEC_VAULT_DIR`. The variables table in [Configure it](#configure-it) lists
+   them. If the variable names a path that does not exist, the key stays open. When the user file holds the key, the
+   install checks only `notes.folder`, as the run does. Its line tells you to unset the variable or point it at an
+   existing path.
+2. The install table `config/machine-places.yaml`, for macOS, Linux or WSL. A list key takes every path of the table
+   and every path of its set variable.
+   1Password is optional, and no run needs a 1Password folder. `machine.secretFolders` takes the 1Password folders of
+   the table. On WSL, the key also takes the 1Password data of the Windows app in `%LOCALAPPDATA%`. The install looks
+   for that folder through `cmd.exe` and `wslpath`, each within 15 seconds. It takes `cmd.exe` from `PATH`, else from
+   `/mnt/c/Windows/System32/cmd.exe`. If a call fails or `%LOCALAPPDATA%` is missing, the key takes the other paths.
+   An empty list, `'[]'`, also lets a run start.
+3. For `notes.folder`, the vault in Obsidian's `obsidian.json` whose name is `notes.vault`.
+
+A key with one place that exists gets that place. A key with none, or with several, asks you in a terminal. Without a
+terminal, the install writes the sure keys, prints one line per open key and exits 1. Set an open key with
+`spec-run config set <key> <path>`. For a list key, give the whole list in single quotes, such as
+`spec-run config set machine.programFolders '["/usr/local/bin", "/opt/tools/bin"]'`. `install --check` names each
+missing key and its proposal, and changes nothing.
 
 ### Choose where the notes live
 
 The configuration is never in Obsidian. Obsidian is only one place for the notes.
 
-| `notes.backend`      | The notes live                                                                     | Needs                                                     |
-| -------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `obsidian` (default) | in the vault `notes.vault`, through the plugin `cli-rest-mcp` on `127.0.0.1:27124` | Obsidian open, the plugin on, the secret `SPEC_VAULT_KEY` |
-| `folder`             | as Markdown files under `notes.folder`, with a notes index for search              | an absolute path in `notes.folder`                        |
+| `notes.backend`      | The notes live                                                                     | Needs                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `obsidian` (default) | in the vault `notes.vault`, through the plugin `cli-rest-mcp` on `127.0.0.1:27124` | Obsidian open, the plugin on, the secret `SPEC_VAULT_KEY`, `notes.folder` |
+| `folder`             | as Markdown files under `notes.folder`, with a notes index for search              | an absolute path in `notes.folder`                                        |
 
 The session flow (`/spec` in Claude Code) writes through the Obsidian CLI only. A spec that a session drives needs
-Obsidian, whatever `notes.backend` says. If the vault syncs, set `SPEC_VAULT_DIR` to its folder on disk. A synced vault
-sometimes reads as empty, and the run then reads the file on disk.
+Obsidian, whatever `notes.backend` says. A synced vault sometimes reads as empty. The run then reads the file on disk
+under `notes.folder`.
 
 ### Store the secrets
 
@@ -163,7 +212,7 @@ Under `secrets.source: file`, write `NAME=value` lines into `~/.config/spec-run/
 
 ### Add Claude Code accounts
 
-Every profile names an account. The account `default` uses `SPEC_RUN_CLAUDE_HOME`, else `~/.claude`. To run an actor on
+Every profile names an account. The account `default` uses `machine.claudeHome`. To run an actor on
 another subscription, add an account and give it to the actor:
 
 ```bash
@@ -189,9 +238,14 @@ spec-run account list
 
 ### Prepare each repository
 
-In each repository that uses the flow, run `spec-run board init`. Then fill in the project hook `docs/specs/README.md`
-with the owner. [INSTALL.md](skill/INSTALL.md), step 5, says what the hook holds. `spec-run start` refuses while
-a line `<ask the owner: …>` stays in the hook.
+In each repository that uses the flow, run `spec-run board init`. It makes the board in the vault. It also writes
+the project hook `docs/specs/README.md`. On a terminal, it then asks the owner the lines of the hook. When the board
+or the hook is missing, `spec-run new`, `start` and `resume` run the same steps first. They print one line for each
+part they make. They never write over a board that exists. If the vault answers with neither a board nor a missing
+file, they refuse in one line and write nothing. `start --server` makes the missing board and hook before it
+reaches the server, so its client reads the vault too. It asks no lines of the hook.
+[INSTALL.md](skill/INSTALL.md), step 5, says what the hook holds. `spec-run start` refuses while a line
+`<ask the owner: …>` stays in the hook.
 
 If you change this repository itself, switch on its commit guard once in each clone. The machine's git hook
 dispatcher then runs `commit-guard/pre-commit` before each commit:
@@ -237,7 +291,8 @@ spec-run board sync && spec-run board show
    First, the analyst can ask up to 10 discovery questions per spec. A discovery question has no options, so you type
    your words at once.
 5. Follow the run from a second terminal with `spec-run watch AG-9` or `spec-run status AG-9`. In the run's own
-   terminal, type `status`, `help` or `tell [<actor>] <words>`.
+   terminal, type a command after `/`, such as `/status`, or ask the owner desk in plain words. For example,
+   `/rename fix login` names the run, and `/tell developer 2 check the cache` reaches slice S2 only.
 6. If the run suspends, it exits with code 3 and names the stop. Do what the stop asks, then:
 
    ```bash
@@ -329,27 +384,27 @@ Exit codes: 0 done, 1 failed, 2 wrong usage, 3 suspended. A wrong command, optio
 `Error` with one line and the nearest name for a typo. Its exit code is 2. `NO_COLOR` turns the colour off, and
 `FORCE_COLOR` turns it on.
 
-| Group               | Command                                                                                                                             | Does                                                                                                                               |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Run a spec          | `spec-run new [<ID>] <title> [--brief <file> \| --work <file>] [--worktree] [--auto] [--no-start]`                                  | Opens a spec with `mode: run`, its ticket folder and its card in Backlog, then runs it as `start` does. `--no-start` only opens it |
-| Run a spec          | `spec-run start <ID> [--auto \| --noauto \| --autonomy <name>] [--archive \| --archive-to <place> \| --noarchive] [--server <url>]` | Runs from the next actor until a suspend or the end. `--server` starts it on a running server                                      |
-| Run a spec          | `spec-run resume <ID> [--accept-lines] [--auto \| --noauto \| --autonomy <name>]`                                                   | Asks the open questions again, then goes on. `--accept-lines` accepts foreign log lines                                            |
-| Run a spec          | `spec-run abandon <ID>`                                                                                                             | Ends a run that is not live and marks its row `ended`                                                                              |
-| Run a process       | `spec-run run <process> <subject>`                                                                                                  | Runs one execution of a process on a subject                                                                                       |
-| Inspect             | `spec-run status [<ID>] [--history]`                                                                                                | The latest run of each spec, or of one. `--history` adds every log line                                                            |
-| Inspect             | `spec-run watch <ID> [--actor <name>] [--until-end]`                                                                                | Follows the progress log. `--until-end` stops when the run stops. With `--actor`, it also stops at the end of that actor's row     |
-| Inspect             | `spec-run access <actor> [--json]`                                                                                                  | The reads, writes, hosts and loads of one actor, with no process started                                                           |
-| Inspect             | `spec-run explain <ID>`                                                                                                             | The plan of a spec in three views, with no run started                                                                             |
-| Board and notes     | `spec-run board init \| sync \| show`                                                                                               | The board in the vault                                                                                                             |
-| Board and notes     | `spec-run vault reindex \| search <words> \| export <folder> \| import <folder> [--force]`                                          | The notes index of the folder backend, and moving notes between places                                                             |
-| Board and notes     | `spec-run align <file>...`                                                                                                          | Pads the tables of Markdown files                                                                                                  |
-| Server and sessions | `spec-run serve`                                                                                                                    | The run server, see [The server and Studio](#the-server-and-studio)                                                                |
-| Server and sessions | `spec-run attach <ID> [--url <url>]`                                                                                                | Follows a spec that runs under `serve`, and answers its prompts                                                                    |
-| Server and sessions | `spec-run mcp`                                                                                                                      | The session server over stdio, for a Claude Code session or Codex                                                                  |
-| Set up              | `spec-run install [--check]`, `spec-run install --uninstall-nvm`                                                                    | Sets up or checks the machine, and stops the leftover processes of dead runs                                                       |
-| Set up              | `spec-run config show [<actor>] [--origin] \| check \| set <path> <value> \| edit`                                                  | Shows, checks and edits the configuration. `--origin` names the layer of each value                                                |
-| Set up              | `spec-run account add <name> \| list \| remove <name>`                                                                              | The Claude Code account homes                                                                                                      |
-| Set up              | `spec-run completion zsh \| bash \| fish`                                                                                           | Prints a shell completion script                                                                                                   |
+| Group               | Command                                                                                                                             | Does                                                                                                                                                                          |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Run a spec          | `spec-run new [<ID>] <title> [--brief <file> \| --work <file>] [--worktree] [--auto] [--no-start]`                                  | Opens a spec with `mode: run`, its ticket folder and its card in Backlog, then runs it as `start` does. `--no-start` only opens it                                            |
+| Run a spec          | `spec-run start <ID> [--auto \| --noauto \| --autonomy <name>] [--archive \| --archive-to <place> \| --noarchive] [--server <url>]` | Runs from the next actor until a suspend or the end. `--server` starts it on a running server                                                                                 |
+| Run a spec          | `spec-run resume <ID> [--accept-lines] [--auto \| --noauto \| --autonomy <name>]`                                                   | Asks the open questions again, then goes on. `--accept-lines` accepts foreign log lines                                                                                       |
+| Run a spec          | `spec-run abandon <ID>`                                                                                                             | Ends a run that is not live and marks its row `ended`                                                                                                                         |
+| Run a process       | `spec-run run <process> <subject>`                                                                                                  | Runs one execution of a process on a subject                                                                                                                                  |
+| Inspect             | `spec-run status [<ID>] [--history]`                                                                                                | The latest run of each spec, or of one. `--history` adds every log line                                                                                                       |
+| Inspect             | `spec-run watch <ID> [--actor <name>] [--until-end] [--title <role>]`                                                               | Follows the progress log. `--until-end` stops when the run stops. With `--actor`, it also stops at the end of that actor's row. `--title` puts a role first in the pane title |
+| Inspect             | `spec-run access <actor> [--json]`                                                                                                  | The reads, writes, hosts and loads of one actor or of `desk`, with no process started                                                                                         |
+| Inspect             | `spec-run explain <ID>`                                                                                                             | The plan of a spec in three views, with no run started                                                                                                                        |
+| Board and notes     | `spec-run board init \| sync \| show`                                                                                               | The board in the vault                                                                                                                                                        |
+| Board and notes     | `spec-run vault reindex \| search <words> \| export <folder> \| import <folder> [--force]`                                          | The notes index of the folder backend, and moving notes between places                                                                                                        |
+| Board and notes     | `spec-run align <file>...`                                                                                                          | Pads the tables of Markdown files                                                                                                                                             |
+| Server and sessions | `spec-run serve`                                                                                                                    | The run server, see [The server and Studio](#the-server-and-studio)                                                                                                           |
+| Server and sessions | `spec-run attach <ID> [--url <url>]`                                                                                                | Follows a spec that runs under `serve`, and answers its prompts                                                                                                               |
+| Server and sessions | `spec-run mcp`                                                                                                                      | The session server over stdio, for a Claude Code session or Codex                                                                                                             |
+| Set up              | `spec-run install [--check]`, `spec-run install --uninstall-nvm`                                                                    | Sets up or checks the machine, and stops the leftover processes of dead runs                                                                                                  |
+| Set up              | `spec-run config show [<actor>] [--origin] \| check \| set <path> <value> \| edit`                                                  | Shows, checks and edits the configuration. `--origin` names the layer of each value                                                                                           |
+| Set up              | `spec-run account add <name> \| list \| remove <name>`                                                                              | The Claude Code account homes                                                                                                                                                 |
+| Set up              | `spec-run completion zsh \| bash \| fish`                                                                                           | Prints a shell completion script                                                                                                                                              |
 
 `spec-run mcp` exits inside an actor process with `inside a run, use the run's tools`.
 
@@ -365,11 +420,26 @@ For zsh, put `fpath=(~/.zfunc $fpath)` into `~/.zshrc` before the line that runs
 
 ### The run's terminal
 
-While a run works, the owner types into its terminal:
+While a run works, the owner types into its terminal. A line that starts with `/` runs a command, and `/` opens a
+menu of the commands:
 
-- `status` shows the actor, the step, each live process and a row per actor and slice.
-- `help` lists the words.
-- `tell [<actor>] <words>` writes `owner told: <words>` into the actor's note, then a callback hands the words over.
+- `/status` shows the actor, the step, each live process and a row per actor and slice.
+- `/help` lists the commands.
+- `/tell [<actor>] <words>` writes `owner told: <words>` into the actor's note, then a callback hands the words over.
+- `/rename <words>` names the run, with 1 to 40 characters. The title of each pane then shows the name, as
+  [Terminal panels](#terminal-panels) says. `/rename` alone prints the current name. The run keeps the name in its
+  row, so a `resume` shows it again.
+
+The actor of `/tell` can also be the role of a pane title, such as `developer 2` for slice S2 or `critic of architect`.
+The run refuses a name with a control character, the character `·` or a secret value. `spec-run attach` also takes
+`/rename`.
+
+A line that is just `status` or just `help` runs that command without `/`. Any other line goes to the owner desk:
+
+- The desk is a model. It answers under `◆ desk`, or it passes your whole line to one agent.
+- The settings block `desk` names its runner, account, model and turn limit.
+- With `desk.on: false`, or when the desk does not open, a plain line goes whole to the one actor at work.
+- Esc with only the desk at work stops the desk's answer.
 
 In a terminal, the run shows its work inline, the way Claude Code does. The text of each actor streams in as Markdown,
 and each tool call is one row with its result under it. A live region at the bottom holds one block per working actor,
@@ -436,6 +506,22 @@ The run opens panels by itself. It needs no configuration.
 | ----- | --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Rex   | `REX_BLOCK` or `TERM_PROGRAM=rex` | a panel `spec-run-<ID>` with `spec-run watch <ID>`, and one panel per actor or slice below                 |
 | Herdr | `HC_TERMINAL_ID`                  | a pane per actor or slice in the run's own tab, and labels the terminal with `spec=`, `actor=` and `step=` |
+
+Each terminal of the run shows a title, with the parts joined by ` · `:
+
+- The run's own terminal and `spec-run attach` show the spec ID, such as `AG-9`, and the run name after a `/rename`.
+- An agent pane shows its role first, such as `developer 2 · AG-9 · fix login` or `critic of architect · AG-9`.
+- The roles are the actor names, `developer <n>` for slice `S<n>`, `critic of <actor>`, `close` and `post-mortem`.
+
+In Herdr, a local run with its own view also names its run pane with the run title. At the end of the run and after
+Ctrl-C, the run takes the name off the pane again. So you lose a name that you gave that pane by hand. Under `serve`,
+the run names no pane.
+
+In Rex, the run names the Rex session with the run title. At its end, it puts back the earlier label, but only while
+the session still shows the title that the run set. An earlier label in the form of a run title counts as left over
+from a killed run, so the run puts back the empty label. Two runs in one Rex session lose your own label. If the second
+run ends first, the first run shows the label of the Rex server until it ends. The block labels `spec-run-<ID>` stay,
+and new panels still open below them.
 
 In Herdr, the focus never leaves your pane when a pane opens. Each pane closes when its agent ends. Without a Herdr
 window, `hc` or `herdr-app`, each agent runs in a background terminal, and the run warns once.
@@ -520,6 +606,13 @@ and exits within 30 seconds.
 | `~/.local/state/spec-run/locks/<ID>.lock`   | the claim of one spec                        |
 | `~/.cache/spec-flow/board-<vault>.lock`     | the board lock, shared with the session flow |
 
+`XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME` and `XDG_DATA_HOME` move these folders when they hold an absolute
+path. The run then uses `spec-run` or `spec-flow` under the moved folder. Each launch denies the configuration and
+state folders at the moved place and at the default place. A run refuses `XDG_CONFIG_HOME` or `XDG_DATA_HOME` inside a
+repository or a worktree, because an actor could then change the user file or the skills. The check follows links, so a
+root or a skills folder that links into a repository also refuses, and the refusal names the linked folder. This holds
+for a `~/.config/spec-run` that a dotfiles tool links into its repository, when you set `XDG_CONFIG_HOME`.
+
 ### When it does not work
 
 | Symptom                                                  | Cause                                                        | Fix                                                                  |
@@ -542,6 +635,8 @@ and exits within 30 seconds.
 | `commit-guard: <file> is a frozen file.`                 | the commit changes a frozen check file alone                 | Read *Change a check* in [AGENTS.md](AGENTS.md)                      |
 
 The progress log `~/.local/state/spec-run/<ID>.progress.log` and `launch.log` show what the run did.
+While the view is open, a warning of a library or of Node.js does not show on the screen. The progress log holds it as
+a `log:` line of the stage `view`, and `spec-run watch` skips these lines.
 
 ## Configure it
 
@@ -550,7 +645,7 @@ The configuration has four layers, lowest first:
 1. The tool's defaults, `config/defaults.yaml`. It holds one full profile per actor.
 2. The user file, `~/.config/spec-run/config.yaml`. `spec-run install` writes a first one.
 3. A repository file, `.spec-run.yaml` at the repository root. It only narrows.
-4. Environment variables, for the three time limits and the two permission modes.
+4. Environment variables, for the three time limits, the two permission modes and the machine places.
 
 The merge rules:
 
@@ -558,10 +653,10 @@ The merge rules:
 - A list or a single value in the user file replaces the default. So `actors.qa.allow` in the user file replaces the
   whole default `allow` list of qa.
 - Deny and ask lists join across all layers: `rules.deny`, `rules.ask`, `rules.denyRead`, and each actor's `deny`,
-  `ask`, `sandbox.denyRead` and `sandbox.denyWrite`.
+  `ask`, `sandbox.denyRead` and `sandbox.denyWrite`. `machine.managedSettings` joins too.
 - The repository file can lower `limits.*`, set `commits.body`, `commits.trailers` and `commits.noVerify` to `false`,
   and set `language.record`. It can lower `permissions.start` and `permissions.highest`, but never to `boundary`. Any
-  other key stops the run with this line:
+  other key, such as a `machine` key, stops the run with this line:
   `<file>:<line> <path>: repository files may only narrow`.
 - Only the user file and the environment can set `boundary`. `permissions.start` must not be above
   `permissions.highest`.
@@ -609,7 +704,8 @@ actors:
 | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `notes.backend`                                                            | `obsidian`. The other value is `folder`                                                  |
 | `notes.vault`                                                              | `Manager`                                                                                |
-| `notes.folder`                                                             | unset. The `folder` backend needs it                                                     |
+| `notes.folder`                                                             | unset. `spec-run install` writes it                                                      |
+| `machine.*`                                                                | unset. `spec-run install` writes each key                                                |
 | `secrets.source`                                                           | `1password`. The other value is `file`                                                   |
 | `secrets.checkModelInput`                                                  | `false`. A Mastra coding agent checks its model input always                             |
 | `limits.rounds`, `limits.critics`, `limits.reentries`                      | 5, 2, 3                                                                                  |
@@ -621,8 +717,8 @@ actors:
 | `environment`                                                              | the variable names that every actor sees, such as `PATH`, `HOME` and the proxy variables |
 | `rules.deny`                                                               | force pushes and `--no-verify` pushes                                                    |
 | `rules.ask`                                                                | `Bash(gh pr merge *)`                                                                    |
-| `rules.denyRead`                                                           | the secret folders, the state folder and `{notes}`                                       |
-| `accounts.<name>.home`                                                     | one account, `default`, in the default Claude Code home                                  |
+| `rules.denyRead`                                                           | the credential folders, such as `~/.ssh` and `~/.config/op`, and `{notes}`               |
+| `accounts.<name>.home`                                                     | one account, `default`, in `machine.claudeHome`                                          |
 | `docker.host`                                                              | unset, then `DOCKER_HOST`                                                                |
 | `auto.waitFor`                                                             | `scope`, `security`, `cost`, `irreversible`                                              |
 | `telemetry.otlp` (`endpoint`, `protocol`, `headerSecret`)                  | unset, so no collector                                                                   |
@@ -674,7 +770,9 @@ Use `host` only on a virtual machine that is itself the isolation boundary ([ADR
 - The run refuses to start an agent as root or under `sudo`.
 
 The run refuses a `claude-code` profile with `kind: docker` before its first turn. Each launch under `host`, or with a
-profile kind of its own, writes one note line with the kind and its origin. `spec-run access <actor>` shows the same.
+profile kind of its own, writes one note line with the kind and its origin. The desk has no note. It shows its `host`
+line once per run and writes it once to the progress log. `spec-run access <actor>` and `spec-run access desk` show the
+same.
 
 `spec-run serve` and Studio read the kind when they start, so restart them after a change. Before you go back to an
 older `spec-run`, remove the top-level `sandbox` key and every `kind: host`, because the older schema refuses both.
@@ -684,10 +782,11 @@ older `spec-run`, remove the top-level `sandbox` key and every `kind: host`, bec
 | `SPEC_RUN_STALL_MINUTES`, `SPEC_RUN_TASK_MINUTES`, `SPEC_RUN_PERMISSION_MINUTES` | the time limits of `limits.*`                                                    |
 | `SPEC_RUN_PERMISSIONS_START`, `SPEC_RUN_PERMISSIONS_HIGHEST`                     | `permissions.start` and `permissions.highest`                                    |
 | `SPEC_VAULT`                                                                     | the vault name in place of `notes.vault`                                         |
-| `SPEC_VAULT_DIR`                                                                 | the Obsidian vault's folder on disk, which `{notes}` names                       |
+| `SPEC_VAULT_DIR`                                                                 | `notes.folder` under the backend `obsidian`, the vault's folder on disk          |
 | `SPEC_LOCK_DIR`                                                                  | the folder of the board lock and the note locks, by default `~/.cache/spec-flow` |
-| `SPEC_RUN_CLAUDE_HOME`                                                           | the home of the `default` account, by default `~/.claude`                        |
-| `SPEC_RUN_CLAUDE_PATH`                                                           | the Claude Code CLI the run starts                                               |
+| `SPEC_RUN_CLAUDE_HOME`                                                           | `machine.claudeHome`                                                             |
+| `SPEC_RUN_CLAUDE_PATH`                                                           | `machine.claudeProgram`                                                          |
+| `SPEC_RUN_MANAGED_SETTINGS`                                                      | `machine.managedSettings`, as paths joined by `:`                                |
 | `SPEC_RUN_REPOSITORY`                                                            | the checkout that holds the tool. The launcher sets it                           |
 | `SPEC_RUN_ACTOR`                                                                 | set by the run in each actor process                                             |
 

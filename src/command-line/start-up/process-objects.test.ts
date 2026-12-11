@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
+import { standInUserFile } from '#adapters/settings-files/machine-places.fixture.ts';
 import { lockPathOf } from '#engine/values';
 import { processObjects, runClaims } from './index.ts';
 import { servedRuns } from './serve.root.ts';
@@ -34,6 +35,7 @@ describe('process objects', () => {
   it('the served executions of serve and the claims of its wiring share the one registry of the process', async () => {
     const objects = processObjects();
     const home = scratch();
+    standInUserFile(home);
     const { wiring, served } = await servedRuns(objects, { home, cwd: home, env: { HOME: home }, questionMinutes: 1 });
     cleanups.push(() => wiring.stores.close());
     const lock = lockPathOf(wiring.stateFolder, 'ZZ-1');

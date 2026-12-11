@@ -24,14 +24,17 @@ export type MergedConfiguration = {
   origins: Map<string, Origin[]>;
 };
 
-export type EnvironmentValue = { variable: string; path: ConfigurationPath; value: number | string };
+export type EnvironmentValue = { variable: string; path: ConfigurationPath; value: number | string | readonly string[] };
 
 const NARROW_ONLY = 'repository files may only narrow';
+
+const MACHINE_BLOCK = 'machine';
 
 const JOINED: SettingsPath[] = [
   ['rules', 'deny'],
   ['rules', 'ask'],
   ['rules', 'denyRead'],
+  ['machine', 'managedSettings'],
   ['actors', ANY_KEY, 'deny'],
   ['actors', ANY_KEY, 'ask'],
   ['actors', ANY_KEY, 'sandbox', 'denyRead'],
@@ -102,7 +105,17 @@ export type MergeInput = {
   environment?: EnvironmentValue[];
 };
 
+function refuseMachinePlaces(layer: YamlLayer | undefined): void {
+  if (layer === undefined || typeof layer.data !== 'object' || layer.data === null) return;
+  const machine: unknown = (layer.data as Record<string, unknown>)[MACHINE_BLOCK];
+  const [key] = typeof machine === 'object' && machine !== null ? Object.keys(machine) : [];
+  if (key === undefined) return;
+  const path = [MACHINE_BLOCK, key];
+  throw new ConfigurationError(`${yamlLayer(layer).placeOf(path)} ${dotted(path)}: ${NARROW_ONLY}`);
+}
+
 export function mergeLayers(input: MergeInput): MergedConfiguration {
+  refuseMachinePlaces(input.repository);
   const layers = [input.defaults, input.user, input.repository].filter((layer) => layer !== undefined).map(yamlLayer);
   if (input.environment) layers.push(environmentLayer(input.environment));
   try {

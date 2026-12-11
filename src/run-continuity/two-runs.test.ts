@@ -102,6 +102,8 @@ const mastra = new Mastra({ workflows: { specRun }, logger: false });
 async function runEnd(specId: string): Promise<string> {
   const run = await mastra.getWorkflow('specRun').createRun();
   const result = await run.start({ inputData: { specId, kind: 'start' } });
+  const ended = result.status === 'success' ? (result.result as { status?: string; message?: string }) : undefined;
+  if (ended?.status === 'refused') return `${specId} refused: ${ended.message}`;
   if (result.status === 'success') return `${specId} ${JSON.stringify(result.result)}`;
   if (result.status === 'failed') return `${specId} refused: ${result.error?.message ?? String(result.error)}`;
   return `${specId} ${result.status}`;

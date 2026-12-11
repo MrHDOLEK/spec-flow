@@ -5,6 +5,7 @@ import { programStateOf } from '../rules/index.ts';
 export type StatusSignsParts = {
   readonly specId: string;
   show(state: ProgramState): void;
+  done?(agentKey: string): void;
   ownerOf(owner: string): string;
 };
 
@@ -51,6 +52,7 @@ export class StatusSigns {
 
   finished(who: string): void {
     this.#finished = who;
+    this.#parts.done?.(this.#parts.ownerOf(who));
     this.#report();
   }
 

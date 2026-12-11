@@ -47,7 +47,7 @@ const XXD_VALUE_FLAGS = new Set(['-c', '-g', '-l', '-s', '-o', '-n', '-cols', '-
 const SAFE_ASSIGNMENT = /^(LC_[A-Z]+|LANG|LANGUAGE|TZ|NO_COLOR|CLICOLOR|COLUMNS|LINES|TERM)=/;
 const PROGRAM_CHANGING_ASSIGNMENT =
   /^(GIT_\w*|\w*PAGER|LESS\w*|LD_\w+|DYLD_\w+|PATH|HOME|XDG_CONFIG_HOME|XDG_DATA_HOME|BASH_ENV|ENV|ZDOTDIR|PERL5\w*|PERLLIB|PERL_\w+|NODE_OPTIONS|NODE_PATH|PYTHON\w*|RUBY\w*|GEM_\w+|EDITOR|VISUAL|SHELLOPTS|BASHOPTS|PS4|PROMPT_COMMAND|IFS|SSH_\w+|NPM_CONFIG_\w+|npm_config_\w+)=/;
-export const SYSTEM_FOLDERS: ReadonlySet<string> = new Set(['/bin', '/usr/bin', '/sbin', '/usr/sbin', '/usr/local/bin', '/opt/homebrew/bin']);
+export const SYSTEM_FOLDERS: ReadonlySet<string> = new Set(['/bin', '/usr/bin', '/sbin', '/usr/sbin', '/usr/local/bin']);
 const FIND_ACTIONS = new Set(['-exec', '-execdir', '-ok', '-okdir', '-delete', '-fprint', '-fprint0', '-fprintf', '-fls']);
 export const PS_ENVIRONMENT = /^-?[A-Za-z]*[eE][A-Za-z]*$/;
 
@@ -74,9 +74,10 @@ function positional(args: string[], valueFlags: ReadonlySet<string>): string[] {
   return found;
 }
 
-export function systemName(name: string): string | undefined {
+export function systemName(name: string, programFolders: readonly string[] = []): string | undefined {
   if (!name.includes('/')) return name;
-  return SYSTEM_FOLDERS.has(dirname(name)) ? basename(name) : undefined;
+  const folder = dirname(name);
+  return SYSTEM_FOLDERS.has(folder) || programFolders.includes(folder) ? basename(name) : undefined;
 }
 
 const COMMANDS: Record<string, ArgsCheck> = {
@@ -206,27 +207,28 @@ function forListReadOnly(segment: Segment): boolean {
   return first === 'for' && (keyword === undefined || keyword === 'in');
 }
 
-function segmentReadOnly(segment: Segment): boolean {
+function segmentReadOnly(segment: Segment, programFolders: readonly string[]): boolean {
+  const readOnly = (list: ShellList) => listReadOnly(list, programFolders);
   for (const redirect of segment.redirects) {
     if (OUTPUT_REDIRECTS.has(redirect.op) && !SAFE_TARGETS.has(redirect.target?.text ?? '')) return false;
   }
-  if (forListReadOnly(segment)) return segment.words.every((word) => word.substitutions.every(listReadOnly));
+  if (forListReadOnly(segment)) return segment.words.every((word) => word.substitutions.every(readOnly));
   const command = commandWords(segment);
   if (!command) return false;
-  if (!command.inner.every(listReadOnly)) return false;
+  if (!command.inner.every(readOnly)) return false;
   const [name, ...args] = command.words;
   if (name === undefined) return true;
   if (!safeAssignments(segment, command)) return false;
   const rtkName = name === 'read' && segment.words[0]?.text === 'rtk' ? 'cat' : name;
-  const known = systemName(rtkName);
+  const known = systemName(rtkName, programFolders);
   return known === undefined ? false : (COMMANDS[known]?.(args) ?? false);
 }
 
-export function listReadOnly(list: ShellList): boolean {
-  return list.segments.every(segmentReadOnly);
+export function listReadOnly(list: ShellList, programFolders: readonly string[] = []): boolean {
+  return list.segments.every((segment) => segmentReadOnly(segment, programFolders));
 }
 
-export function bashReadOnly(command: string): boolean {
+export function bashReadOnly(command: string, programFolders: readonly string[] = []): boolean {
   const list = readShell(command);
-  return list !== undefined && list.segments.length > 0 && listReadOnly(list);
+  return list !== undefined && list.segments.length > 0 && listReadOnly(list, programFolders);
 }

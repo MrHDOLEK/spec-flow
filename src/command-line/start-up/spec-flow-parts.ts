@@ -1,8 +1,13 @@
 import { type TextClock, systemTextClock } from '#lib/clock';
 import {
   type BoardAction,
+  type BoardInitOptions,
   type NewSpecOptions,
   type DocumentsBackend,
+  type HookAnswers,
+  type HookFill,
+  type HookRound,
+  type MissingParts,
   type SpecFlowPorts,
   type SpecRunRecord,
   type ToolServerFactory,
@@ -10,9 +15,12 @@ import {
   actorContextFor,
   actorTools,
   boardInit,
+  boardInitMissing,
   boardLockPath,
   boardShow,
   boardSync,
+  fillProjectHook,
+  hookRound,
   specNew,
   specRunRecord,
   vaultSpecRecord,
@@ -20,7 +28,7 @@ import {
 import type { DocumentCommands } from '#engine/api';
 import { SpawnedGit } from '#lib/git-commands';
 import { programGroups } from '#lib/spawned-programs';
-import { configuredNotesBackend, FOLDER_READ_TRIES, FOLDER_RETRY_MS, type NotesConfiguration } from './notes-backends.ts';
+import { configuredNotesBackend, FOLDER_READ_TRIES, FOLDER_RETRY_MS, type NotesConfiguration, type NotesSettings } from './notes-backends.ts';
 import { homeOf } from './home-folder.ts';
 
 async function specFiles() {
@@ -41,12 +49,16 @@ type FlowToolServer = ReturnType<ActorServers['sdkToolServer']>;
 
 type OpenedSpec = { id: string; text: string };
 
+export type ProjectHookRound = HookRound & { fill(answers: HookAnswers): Promise<HookFill> };
+
 export type FlowParts = {
   record(specId: string): Promise<SpecRunRecord>;
   actorServer: ToolServerFactory<FlowToolServer>;
   newSpec(options: NewSpecOptions): Promise<OpenedSpec>;
-  board(action: BoardAction): Promise<string>;
+  board(action: BoardAction, options?: BoardInitOptions): Promise<string>;
   specKnown(specId: string): Promise<boolean>;
+  projectHook(specId?: string): Promise<ProjectHookRound | undefined>;
+  boardInitMissing(specId?: string): Promise<MissingParts>;
 };
 
 export const NO_VAULT_KEY = 'no SPEC_VAULT_KEY: the secret source that secrets.source names gave no vault key';
@@ -58,6 +70,7 @@ export type SpecFlowPortsOptions = {
   clock?: TextClock;
   retryMs?: number;
   lockWaitMs?: number;
+  notes: () => NotesSettings;
 };
 
 export async function specFlowPorts(options: SpecFlowPortsOptions): Promise<SpecFlowPorts> {
@@ -68,8 +81,9 @@ export async function specFlowPorts(options: SpecFlowPortsOptions): Promise<Spec
   const { DiskRepositoryFiles, diskSpecFiles } = await import('#adapters/spec-files');
   const { KnowledgeSource, vaultKnowledgeRecord } = await import('#adapters/vault-knowledge');
   const { MarkdownNoteRules, NOTES_LINT_FILE } = await import('#adapters/note-lint');
-  const { notesLintSettings } = await import('#adapters/settings-files');
-  const vaultName = vaultNameOf(env);
+  const { notesFolderOf, notesLintSettings } = await import('#adapters/settings-files');
+  const notes = options.notes();
+  const vaultName = vaultNameOf(env, notes.vault);
   const boardLock = {
     path: boardLockPath(lockFolderOf(env, homeOf(env)), vaultName),
     tries: 240,
@@ -79,7 +93,7 @@ export async function specFlowPorts(options: SpecFlowPortsOptions): Promise<Spec
   const git = new GuardedGit(new SpawnedGit(programGroups(), env), env);
   const documents = guardedVault({
     commands: options.commands,
-    folderOnDisk: env.SPEC_VAULT_DIR || undefined,
+    folderOnDisk: notes.folder ? notesFolderOf(notes, homeOf(env)) : undefined,
     ...(options.retryMs === undefined ? {} : { retryMs: options.retryMs }),
   });
   return {
@@ -130,11 +144,17 @@ export function vaultFlowParts(options: SpecFlowPortsOptions): FlowParts {
       ...(options.clock === undefined ? {} : { clock: options.clock }),
       ...(options.retryMs === undefined ? {} : { retryMs: options.retryMs }),
       ...(options.lockWaitMs === undefined ? {} : { lockWaitMs: options.lockWaitMs }),
+      notes: options.notes,
     }).then((ports) => flowOnBackend(ports, options.commands, options.retryMs));
     return base;
   };
+  const checkoutContext = async (specId: string | undefined): Promise<SpecFlowPorts> => {
+    const { checkoutPortsOf } = await specFiles();
+    const base = await context();
+    return (specId === undefined ? undefined : await checkoutPortsOf(base, specId)) ?? base;
+  };
   const opened = new Map<string, OpenedRecord>();
-  const boards: Record<BoardAction, (ports: SpecFlowPorts) => Promise<string>> = {
+  const boards: Record<BoardAction, (ports: SpecFlowPorts, options?: BoardInitOptions) => Promise<string>> = {
     init: boardInit,
     sync: boardSync,
     show: boardShow,
@@ -163,11 +183,18 @@ export function vaultFlowParts(options: SpecFlowPortsOptions): FlowParts {
       });
       return { id: answer.spec.id, text: answer.text };
     },
-    board: async (action) => boards[action](await context()),
+    board: async (action, options) => boards[action](await context(), options),
     async specKnown(specId) {
       const { specKnown } = await specFiles();
       return specKnown(await context(), specId);
     },
+    async projectHook(specId) {
+      const { diskRepositoryTooling } = await specFiles();
+      const ports = await checkoutContext(specId);
+      const round = hookRound(ports, diskRepositoryTooling);
+      return round && { ...round, fill: async (answers) => fillProjectHook(ports, answers) };
+    },
+    boardInitMissing: async (specId) => boardInitMissing(await checkoutContext(specId)),
   };
 }
 

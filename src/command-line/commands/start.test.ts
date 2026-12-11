@@ -16,6 +16,7 @@ import { command as start } from './start.ts';
 import { memoryRunStore } from '#processes/spec-flow/storage/run-store.fixture.ts';
 import { freshSnapshot } from '../../run-continuity/run-snapshots.fixture.ts';
 import { standInClaims } from '../../run-continuity/run-claims.fixture.ts';
+import { xdgFolders } from '#lib/xdg-folders';
 
 const SERVE_TOKEN = 'dummy-start-token-3b7d20';
 
@@ -48,6 +49,8 @@ function startPlace() {
       newSpec: async () => ({ id: '', text: '' }),
       board: async () => '',
       specKnown: async (specId) => specId === 'ZZ-1',
+      projectHook: async () => undefined,
+      boardInitMissing: async () => ({ lines: [], refusal: undefined }),
     },
     runSpec: async (request) => {
       requests.push(request);
@@ -55,6 +58,9 @@ function startPlace() {
     },
     runProcess: async () => {
       throw new Error('not used');
+    },
+    ownerTerminal: async () => {
+      throw new Error('no owner terminal here');
     },
     serveSession: async () => EXIT.done,
     installMachine: async () => false,
@@ -103,16 +109,19 @@ function servedStartDeps(): CliDeps {
   folders.push(home);
   mkdirSync(join(home, '.config', 'spec-run'), { recursive: true });
   writeFileSync(join(home, '.config', 'spec-run', 'config.yaml'), 'secrets:\n  source: file\n');
-  writeFileSync(configureFilePath(home), `${SERVE_TOKEN_NAME}=${SERVE_TOKEN}\n`, { mode: 0o600 });
+  writeFileSync(configureFilePath(xdgFolders({}, home).configuration), `${SERVE_TOKEN_NAME}=${SERVE_TOKEN}\n`, { mode: 0o600 });
   const unused = () => {
     throw new Error('a served start does not use this');
   };
   return {
     store: unused,
     claims: unused,
-    flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: unused },
+    flow: { record: unused, actorServer: unused, newSpec: unused, board: unused, specKnown: async (specId) => specId === 'ZZ-1', projectHook: async () => undefined, boardInitMissing: async () => ({ lines: [], refusal: undefined }) },
     runSpec: unused,
     runProcess: unused,
+    ownerTerminal: async () => {
+      throw new Error('no owner terminal here');
+    },
     serveSession: unused,
     installMachine: unused,
     env: { HOME: home },
@@ -166,6 +175,46 @@ describe('start and resume', () => {
     const code = await piped(() => start.run(['ZZ-1', '--server', server.url, '--autonomy', AUTONOMY.untilArchitect], servedStartDeps()));
 
     expect({ code, bodies: server.bodies }).toEqual({ code: EXIT.done, bodies: [{ inputData: { specId: 'ZZ-1', kind: 'start', autonomy: AUTONOMY.untilArchitect } }] });
+  });
+
+  it('cli: start --server makes the missing board on the client before it reaches the server, and prints each part it makes', async () => {
+    const server = await startRecordingServer();
+    const served = servedStartDeps();
+    const out: string[] = [];
+    const deps: CliDeps = { ...served, print: (line) => out.push(line), flow: { ...served.flow, boardInitMissing: async () => ({ lines: ['board scaffolded in vault Manager'], refusal: undefined }) } };
+
+    const code = await piped(() => start.run(['ZZ-1', '--server', server.url], deps));
+
+    expect({ code, first: out[0], bodies: server.bodies.length }).toEqual({ code: EXIT.done, first: 'board scaffolded in vault Manager', bodies: 1 });
+  });
+
+  it('cli: start --server sends a spec this checkout does not know to the server with no board step', async () => {
+    const server = await startRecordingServer();
+    const served = servedStartDeps();
+    const deps: CliDeps = {
+      ...served,
+      flow: {
+        ...served.flow,
+        boardInitMissing: async () => {
+          throw new Error('the board step ran for a spec this checkout does not know');
+        },
+      },
+    };
+
+    const code = await piped(() => start.run(['ZZ-404', '--server', server.url], deps));
+
+    expect({ code, bodies: server.bodies }).toEqual({ code: EXIT.done, bodies: [{ inputData: { specId: 'ZZ-404', kind: 'start' } }] });
+  });
+
+  it('cli: start --server refuses in one line when the board step refuses, and sends nothing to the server', async () => {
+    const server = await startRecordingServer();
+    const served = servedStartDeps();
+    const err: string[] = [];
+    const deps: CliDeps = { ...served, warn: (line) => err.push(line), flow: { ...served.flow, boardInitMissing: async () => ({ lines: [], refusal: 'vault Manager gave no answer for Boards/Pipeline.md' }) } };
+
+    const code = await piped(() => start.run(['ZZ-1', '--server', server.url], deps));
+
+    expect({ code, err, bodies: server.bodies }).toEqual({ code: EXIT.failed, err: ['ZZ-1: not started: vault Manager gave no answer for Boards/Pipeline.md'], bodies: [] });
   });
 });
 

@@ -2,13 +2,14 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { PLACE_VARIABLES, standInUserFile } from '#adapters/settings-files/machine-places.fixture.ts';
 import { PROCESS_TEST_MS } from '../process-test-timeout.fixture.ts';
 import { SpanMeter } from '#bridges/trace-export';
 import { standInObjects } from './run-claims.fixture.ts';
 import { studioMastra } from '#command-line/start-up';
 import { studioWiring } from '#command-line/start-up';
 
-const NAMES = ['HOME', 'PATH', 'SPEC_FLOW_ROOT', 'SPEC_VAULT_KEY'] as const;
+const NAMES = ['HOME', 'PATH', 'SPEC_FLOW_ROOT', 'SPEC_VAULT_KEY', ...PLACE_VARIABLES] as const;
 const saved = Object.fromEntries(NAMES.map((name) => [name, process.env[name]]));
 const cleanups: Array<() => Promise<void> | void> = [];
 const STAND_IN_STUDIO_TOKEN = 'stand-in-studio-token';
@@ -26,6 +27,7 @@ afterEach(async () => {
 function studioHome(): void {
   const home = mkdtempSync(join(tmpdir(), 'spec-run-studio-root-'));
   cleanups.push(() => rmSync(home, { recursive: true, force: true }));
+  standInUserFile(home);
   const bin = join(home, 'bin');
   const calls = join(home, 'op.calls');
   mkdirSync(bin);
@@ -36,6 +38,7 @@ function studioHome(): void {
   process.env.PATH = `${bin}:/usr/bin:/bin`;
   process.env.SPEC_FLOW_ROOT = join(home, 'specs');
   delete process.env.SPEC_VAULT_KEY;
+  for (const name of PLACE_VARIABLES) delete process.env[name];
 }
 
 describe('studio root', { timeout: PROCESS_TEST_MS }, () => {

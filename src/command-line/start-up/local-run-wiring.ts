@@ -1,11 +1,13 @@
 import { SystemClock } from '#lib/clock';
-import type { EngineResult, ExecutionClaims, ExecutionHost, HumanChannel, KeyedParts, ProgressSink, VersionHistory } from '#engine/api';
+import type { AgentOperation, EngineResult, ExecutionClaims, ExecutionHost, HumanChannel, KeyedParts, ProgressSink, VersionHistory } from '#engine/api';
 import type { ServedExecutions } from '#engine/runtime';
 import {
+  type DeskParts,
   type DocumentsBackendKind,
   type OpenedRun,
   openedScopes,
   type OpenHooks,
+  type RunControl,
   type RunRequest,
   type RunSnapshot,
   type RunSshAgents,
@@ -50,10 +52,11 @@ export type LocalWiring = Omit<LocalRunDeps, 'record' | 'store' | 'progress'> & 
   specParts?(specId: string): LocalSpecParts;
   hostReserved?(hostKey: string): boolean;
   loadKeyedParts?(): Promise<KeyedParts>;
+  desk?(control: RunControl<LocalRunMachine>, operations: readonly AgentOperation[]): DeskParts | undefined;
 };
 
 export function localRunWiring(wiring: LocalWiring): RunWiring<LocalRunMachine, LocalParts, LocalTracing> {
-  const { specParts, onOpen, hostReserved, loadKeyedParts } = wiring;
+  const { specParts, onOpen, hostReserved, loadKeyedParts, desk } = wiring;
   return {
     store: wiring.store,
     claims: wiring.claims,
@@ -99,6 +102,7 @@ export function localRunWiring(wiring: LocalWiring): RunWiring<LocalRunMachine, 
     ...(onOpen === undefined ? {} : { onOpen: (run: LocalOpenedRun) => onOpen(run) }),
     ...(hostReserved === undefined ? {} : { hostReserved: (hostKey: string) => hostReserved(hostKey) }),
     ...(loadKeyedParts === undefined ? {} : { loadKeyedParts: () => loadKeyedParts() }),
+    ...(desk === undefined ? {} : { desk: (control: RunControl<LocalRunMachine>, operations: readonly AgentOperation[]) => desk(control, operations) }),
   };
 }
 

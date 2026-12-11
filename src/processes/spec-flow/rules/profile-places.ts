@@ -1,7 +1,7 @@
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { PATH_TOOLS, parseRule } from './permission-rules.ts';
 import { type AgentProfile, type AgentSandbox, type PathPlaces, PATH_TOKENS } from '#engine/values';
-import { CLAUDE_SETTINGS_FILES, CLAUDE_STATE_FILE, GIT_LINK, GIT_PARTS_THAT_RUN_CODE, NESTED_GIT_FOLDERS, POLICY_FILES_IN_A_REPOSITORY, USER_POLICY_FOLDER } from '../values/index.ts';
+import { CLAUDE_HOME_SECRET_FILES, CLAUDE_SETTINGS_FILES, CLAUDE_STATE_FILE, GIT_LINK, GIT_PARTS_THAT_RUN_CODE, HOME_CONFIGURATION_ROOT, NESTED_GIT_FOLDERS, POLICY_FILES_IN_A_REPOSITORY } from '../values/index.ts';
 
 export function placed(path: string, places: PathPlaces, home: string): string {
   let text = path;
@@ -44,11 +44,11 @@ export function placedProfile(profile: AgentProfile, places: PathPlaces, home: s
   };
 }
 
-export function policyPaths(places: PathPlaces, home: string, toolFolder: string): string[] {
+export function policyPaths(places: PathPlaces, configurationFolder: string, toolFolder: string): string[] {
   const repositories = [...new Set([places['{worktree}'], places['{repository}']])];
   const gitLink = join(places['{worktree}'], GIT_LINK);
   return [
-    join(home, ...USER_POLICY_FOLDER),
+    configurationFolder,
     toolFolder,
     places['{notes}'],
     ...repositories.flatMap((folder) => POLICY_FILES_IN_A_REPOSITORY.map((name) => join(folder, name))),
@@ -58,6 +58,15 @@ export function policyPaths(places: PathPlaces, home: string, toolFolder: string
   ];
 }
 
+export function movedConfigurationPaths(paths: readonly string[], home: string, configurationRoot: string): string[] {
+  const homeRoot = join(home, HOME_CONFIGURATION_ROOT);
+  if (homeRoot === configurationRoot) return [];
+  return paths.flatMap((path) => {
+    const inside = relative(homeRoot, path);
+    return inside === '' || inside.startsWith('..') || inside.startsWith('/') ? [] : [join(configurationRoot, inside)];
+  });
+}
+
 export function claudeSecretFiles(claudeHome: string, home: string): string[] {
-  return [...CLAUDE_SETTINGS_FILES.map((name) => join(claudeHome, name)), join(home, CLAUDE_STATE_FILE)];
+  return [...[...CLAUDE_SETTINGS_FILES, ...CLAUDE_HOME_SECRET_FILES].map((name) => join(claudeHome, name)), join(home, CLAUDE_STATE_FILE)];
 }

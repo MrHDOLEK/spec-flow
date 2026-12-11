@@ -1,5 +1,6 @@
 import type { BoardAction } from '#processes/spec-flow/api';
 import { type CliCommand, type CliCommandSpec, EXIT, UsageError } from './cli-command.ts';
+import { hookFilled } from './project-hook-round.ts';
 
 const BOARD_ACTIONS: BoardAction[] = ['init', 'sync', 'show'];
 
@@ -37,7 +38,16 @@ export const command: CliCommand = {
     const [action, ...extra] = args;
     const known = BOARD_ACTIONS.find((name) => name === action);
     if (!known || extra.length > 0) throw new UsageError('board takes init, sync or show');
-    deps.print(await deps.flow.board(known));
+    if (known !== 'init') {
+      deps.print(await deps.flow.board(known));
+      return EXIT.done;
+    }
+    const terminal = (await deps.ownerTerminal()).present;
+    deps.print(await deps.flow.board(known, { hookNotice: !terminal }));
+    const round = await deps.flow.projectHook();
+    if (round === undefined || !terminal) return EXIT.done;
+    const refused = await hookFilled(deps, round);
+    if (refused !== undefined) deps.warn(refused);
     return EXIT.done;
   },
 };

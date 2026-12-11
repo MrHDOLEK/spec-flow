@@ -5,12 +5,12 @@ import type { LiveExecutions } from '#engine/api';
 import { errorText } from '#lib/error-text';
 import { SecretRedactor } from '#lib/secret-redaction';
 import { leftoverChildren, type RecordedChild, stopLeftovers } from '#machine-upkeep/leftover-processes';
-import { runStatePlaces } from '#processes/spec-flow/api';
 import { runStoreOf } from '#processes/spec-flow/dsl';
 import { liveExecutions } from './live-executions.ts';
+import { runStateOf } from './run-state.ts';
 import { type ClaimObjects, runClaims } from './run-claims.ts';
 
-type StorePlaces = ReturnType<typeof runStatePlaces>;
+type StorePlaces = ReturnType<typeof runStateOf>;
 type StoreFiles = ReadonlyMap<string, Buffer>;
 type StoreFileReader = (path: string) => Buffer | undefined;
 
@@ -22,6 +22,7 @@ const FILE_URL_PREFIX = 'file:';
 
 export type LeftoverPlace = {
   readonly home: string;
+  readonly env: NodeJS.ProcessEnv;
   readonly check: boolean;
   readonly objects: ClaimObjects;
   readonly print: (line: string) => void;
@@ -103,7 +104,7 @@ function storedLiveKeys(places: StorePlaces, objects: ClaimObjects, readFile: St
 
 export async function leftoverProcesses(place: LeftoverPlace): Promise<boolean> {
   const { RecordedSshAgents } = await import('#adapters/key-agent');
-  const places = runStatePlaces(place.home);
+  const places = runStateOf(place.env, place.home);
   const children = new RecordedSshAgents({ stateFolder: places.folder });
   let found: RecordedChild[];
   try {

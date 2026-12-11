@@ -46,8 +46,24 @@ export class ViewChannel implements HumanChannel {
     this.show({ kind: 'mode', mode });
   }
 
+  showTitle(text: string): void {
+    this.show({ kind: 'title', text });
+  }
+
   showState(state: ProgramState): void {
     if (!this.#closed) this.#opened().showState?.(state);
+  }
+
+  showDone(agentKey: string): void {
+    this.show({ kind: 'done', agentKey });
+  }
+
+  showPaneOpened(agentKey: string): void {
+    this.show({ kind: 'pane-opened', agentKey });
+  }
+
+  showSideTurn(busy: boolean): void {
+    this.show({ kind: 'side-turn', busy });
   }
 
   async words(asker: string, signal: AbortSignal): Promise<string> {

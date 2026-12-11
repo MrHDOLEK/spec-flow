@@ -105,7 +105,7 @@ function claimStep(table: HostedStepTable<HostedRequest>) {
       if (!hostSource) throw new Error('spec-run is not wired in this process');
       const request: HostedRequest = inputData;
       const opened = await (await hostSource()).open(request, runId);
-      if (opened.kind === 'refused') throw new Error(opened.message);
+      if (opened.kind === 'refused') return bail({ status: 'refused' as const, message: opened.message });
       const { execution } = opened;
       openExecutions.set(runId, execution);
       try {

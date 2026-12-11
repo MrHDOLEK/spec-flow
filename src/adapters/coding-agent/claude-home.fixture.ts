@@ -1,12 +1,14 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { CARRIED_SKILLS, skillsIn } from './held-skills.fixture.ts';
 
 export type PluginSpec = { name: string; enabled: boolean; hooks?: boolean };
 
-export function claudeHome(plugins: PluginSpec[], settings: Record<string, unknown> = {}): string {
+export function claudeHome(plugins: PluginSpec[], settings: Record<string, unknown> = {}, skills: readonly string[] = CARRIED_SKILLS): string {
   const home = mkdtempSync(join(tmpdir(), 'spec-run-claude-home-'));
   mkdirSync(join(home, 'plugins'), { recursive: true });
+  skillsIn(join(home, 'skills'), skills);
   const installed: Record<string, { installPath: string; version: string }[]> = {};
   for (const plugin of plugins) {
     const folder = join(home, 'plugins', 'cache', plugin.name.replace('@', '-'));

@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -36,10 +36,10 @@ describe('progress', () => {
   });
 
 
-  it('progress: one line per event in the terminal and in the progress log under HOME', () => {
-    const home = scratchHome();
-    const path = progressLogPath(home, 'ZZ-4');
-    expect(path).toBe(join(home, '.local', 'state', 'spec-run', 'ZZ-4.progress.log'));
+  it('progress: one line per event in the terminal and in the progress log of the state folder', () => {
+    const folder = join(scratchHome(), '.local', 'state', 'spec-run');
+    const path = progressLogPath(folder, 'ZZ-4');
+    expect(path).toBe(join(folder, 'ZZ-4.progress.log'));
     const printed: string[] = [];
     const printer = new ProgressPrinter({ logPath: path, print: (line) => printed.push(line), redactor: new SecretRedactor() });
     printer.event(event('started: session s-1'));
@@ -88,11 +88,25 @@ describe('progress', () => {
     const home = scratchHome();
     writeFileSync(join(home, '.local'), 'a file where a folder belongs');
     const printed: string[] = [];
-    const printer = new ProgressPrinter({ logPath: progressLogPath(home, 'ZZ-4'), print: (line) => printed.push(line), redactor: new SecretRedactor() });
+    const printer = new ProgressPrinter({ logPath: progressLogPath(join(home, '.local', 'state', 'spec-run'), 'ZZ-4'), print: (line) => printed.push(line), redactor: new SecretRedactor() });
     printer.event(event('one'));
     printer.event(event('two'));
     expect(printed.filter((line) => line.startsWith('progress log not written'))).toHaveLength(1);
     expect(printed.filter((line) => line.endsWith('one') || line.endsWith('two'))).toHaveLength(2);
+  });
+
+  it('logged lines: a logged line goes into the progress log as one redacted log: line, and the terminal gets nothing', () => {
+    const home = scratchHome();
+    const path = progressLogPath(home, 'ZZ-4');
+    const printed: string[] = [];
+    const redactor = new SecretRedactor();
+    redactor.remember('DUMMY', 'dummyvalue0123456789abcdef');
+    const printer = new ProgressPrinter({ logPath: path, print: (line) => printed.push(line), redactor, now: () => AT });
+
+    printer.logged('view', '(node:7) Warning: dummyvalue0123456789abcdef\nleaked');
+
+    expect(printed).toEqual([]);
+    expect(existsSync(path) ? readFileSync(path, 'utf8') : '').toBe('2026-12-05 14:02:07 view -: log: (node:7) Warning: [secret: DUMMY] leaked\n');
   });
 
   it('progress: watch prints the last lines, then each new line, until it is stopped', async () => {

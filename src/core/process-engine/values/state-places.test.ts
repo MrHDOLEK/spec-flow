@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { lockPathOf, observabilityFileBeside, statePlaces } from './index.ts';
 
-const HOME = '/Users/someone';
+const STATE_ROOT = '/Users/someone/.local/state';
 const NAMES = { folder: 'tool-state', store: 'tool.db' };
 const FOLDER = '/Users/someone/.local/state/tool-state';
 
 describe('state places', () => {
-  it('puts the folder, the store and the observability file under the home', () => {
-    const places = statePlaces(HOME, NAMES);
+  it('puts the folder, the store and the observability file under the state root', () => {
+    const places = statePlaces(STATE_ROOT, NAMES);
 
     expect(places).toEqual({
       folder: FOLDER,

@@ -218,7 +218,7 @@ export function decideCall(tool: string, input: Record<string, unknown>, policy:
   const asked = tool === 'Bash' && typeof input.command === 'string' ? bashAsk(input.command, outside, commitCheck) : undefined;
   if (asked !== undefined) return asked;
   if (readInside(tool, input, policy)) return PASS;
-  if (tool === 'Bash') return typeof input.command === 'string' && bashAllowed(input.command, policy.allow) ? PASS : UNLISTED_ASK;
+  if (tool === 'Bash') return typeof input.command === 'string' && bashAllowed(input.command, policy.allow, policy.programFolders) ? PASS : UNLISTED_ASK;
   return policy.allow.some((rule) => ruleMatches(rule, tool, input, places, 'real')) ? PASS : UNLISTED_ASK;
 }
 

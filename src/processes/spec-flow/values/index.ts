@@ -65,7 +65,6 @@ export { LOG_LINE, datedLine, filledLines, finished, isActor, lineText, logLines
 export { CONSTRAINTS_LINE, SUMMARY_PART_LINES } from './summary-parts.ts';
 export type { Spec, WorktreeWord } from './spec-file-text.ts';
 export { DEDICATED_LINE, INDEX_MARKER, SPEC_CARD, dedicatedBranchOf, fieldOf, fileText, frontmatterHas, linesOf, mapFrontmatter, withFlags } from './spec-file-text.ts';
-export { DEFAULT_VAULT_NAME } from './vault-name.ts';
 export type { CriticLevel } from './note-texts.ts';
 export {
   AUTO_ANSWER_MARK,
@@ -111,14 +110,43 @@ export {
   DONE_MARKER,
   EMPTY_BOARD,
   boardCounts,
+  boardKept,
   boardScaffolded,
+  boardUnread,
+  boardUnwritten,
   ownerCard,
   placeCard,
   specFileCard,
   squeeze,
   versionOrder,
 } from './board-texts.ts';
-export { DECISIONS_FOLDER, GUARDRAIL_FILES, PLANS_FOLDER, hookPath, hookPlaceholders, hookWrittenLine, placeholderNoticeText, projectHookText } from './project-hook-texts.ts';
+export type { HookAnswers, HookQuestion, PythonManager, ToolingFacts } from './project-hook-texts.ts';
+export {
+  COMMIT_HOOK_FILES,
+  DECISIONS_FOLDER,
+  GUARDRAIL_FILES,
+  HOOK_ROUND_ID,
+  HOOK_ROUND_OPTIONS,
+  PLANS_FOLDER,
+  PYTHON_TOOLS,
+  WORKFLOWS_FOLDER,
+  filledHookText,
+  hookAsksText,
+  hookFilledLine,
+  hookLeftText,
+  hookLineChoice,
+  hookLineText,
+  hookPath,
+  hookPlaceholders,
+  hookQuestions,
+  hookRoundText,
+  hookRunRefusal,
+  hookStoppedText,
+  hookWordsUnusedText,
+  hookWrittenLine,
+  placeholderNoticeText,
+  projectHookText,
+} from './project-hook-texts.ts';
 export { KNOWLEDGE_PAGES, SPEC_FLOW_KNOWLEDGE_TEXTS } from './knowledge-texts.ts';
 export type { ActorCalledStop, NamedStop, Suspension } from './named-stops.ts';
 export {
@@ -216,6 +244,8 @@ export {
 } from './spec-flow-plan.ts';
 export type { PendingPrompt, RunEvent, RunSnapshot, WrittenLine } from './run-snapshot.ts';
 export { newSnapshot, runFields, runIdOf, runStatePlaces, SPEC_RUN_TABLE, statusLine } from './run-snapshot.ts';
+export { paneTitle, runNameOf, runTitle, SECRET_NAME_REASON, TITLE_SEPARATOR } from './run-names.ts';
+export { paneRole, rowRole, storedKeyOf } from './pane-roles.ts';
 export { refusalText, runExists } from './run-claim-texts.ts';
 export { backendChanged, notesFolderChanged, vaultChanged } from './notes-place-texts.ts';
 export { HUNG_UP, INTERRUPTED } from './run-end-texts.ts';
@@ -248,7 +278,31 @@ export {
   OWNER_AWAY,
   QUESTION_WITHDRAWN,
 } from './owner-ask-texts.ts';
-export { finishedTold, HELP_LINES, nameTheTold, TELL_USAGE, toldEachReply, toldOneReply } from './owner-command-texts.ts';
+export { COMMAND_MARK, finishedTold, HELP_LINES, nameRefused, nameTheTold, OWNER_COMMANDS, RENAME_USAGE, renamedReply, RUN_ENDING_REASON, runNameLine, TELL_USAGE, TOLD_COMMAND, toldEachReply, toldOneReply, unknownCommandText } from './owner-command-texts.ts';
+export type { DeskSettings } from './desk-settings.ts';
+export { DESK_SETTINGS } from './desk-settings.ts';
+export type { DeskOperationName } from './desk-texts.ts';
+export { DESK_KEY, DESK_OPERATION_DESCRIPTIONS, DESK_OPERATION_NAMES, deskShapes, deskSystemPrompt } from './desk-texts.ts';
+export type { DeskExchange } from './desk-turn-texts.ts';
+export {
+  DESK_ASK_REFUSAL,
+  DESK_CALL_REFUSAL,
+  DESK_EXCHANGE_LIMIT,
+  DESK_HAND_OFF_REFUSAL,
+  DESK_STOP_REFUSAL,
+  deskTurnPrompt,
+  FORWARD_ONCE,
+  forwardedAnswer,
+  forwardTargetRefusal,
+  NO_OPEN_DESK_TURN,
+  NO_RECENT_LINES,
+  noSectionText,
+  NOTHING_YET,
+  REPLY_SHOWN,
+  unknownTargetRefusal,
+} from './desk-turn-texts.ts';
+export { RUN_EVENT_BYTES, RUN_EVENT_KINDS, RUN_EVENT_LINES } from './run-event-lines.ts';
+export { DESK_LINE_LIMIT_BYTES, DESK_NOT_AVAILABLE, DESK_QUEUE_LIMIT, DESK_CAP_REACHED, DESK_STOPPED, deskFailedText, deskNotOpenedText, deskReplyLine, droppedLinesText, LINE_TOO_LONG, QUEUE_FULL } from './desk-line-texts.ts';
 export type { QuestionBlock } from './clarify-answers.ts';
 export { assumedAnswerLine, clarifyAnswerLine, openQuestion, questionBlocks, writeAnswers } from './clarify-answers.ts';
 export { DISCOVERY_ANSWER_KEY, DISCOVERY_ASKER, DISCOVERY_LIMIT, DISCOVERY_REFUSALS, discoveryMark, discoveryMarks } from './discovery-questions.ts';
@@ -288,15 +342,16 @@ export { reachedLimitOf, reportedEnd, stoppedTurnEnd } from './actor-turn-ends.t
 export type { ClaudeHomeFacts, ConfiguredServer, LaunchFacts, PlanPolicy, ProfilePolicy, ProfileStep, SecretSourceKind, SettingsFileFacts } from './launch-policy.ts';
 export {
   CLAUDE_HOME_READS,
+  CLAUDE_HOME_SECRET_FILES,
   CLAUDE_SETTINGS_FILES,
   CLAUDE_STATE_FILE,
   FETCH_DOMAIN,
   GIT_LINK,
   GIT_PARTS_THAT_RUN_CODE,
+  HOME_CONFIGURATION_ROOT,
   NESTED_GIT_FOLDERS,
   POLICY_FILES_IN_A_REPOSITORY,
   SETTINGS_WIDENING_KEYS,
-  USER_POLICY_FOLDER,
 } from './policy-place-names.ts';
 export {
   everyHostEntry,
@@ -305,13 +360,14 @@ export {
   launchLevelChanged,
   localServerWithFileKeys,
   missingPlugins,
+  missingSkills,
   pluginHooksWithFileKeys,
   profileGitHost,
   secretReadPlace,
   unconfiguredServer,
   wideningSettings,
 } from './launch-refusal-texts.ts';
-export { hungUpLine, interruptingText, laneStartedLine, notWorkingText, permissionDetail, RUN_OWNER, TURN_ROLE } from './run-control-texts.ts';
+export { hungUpLine, interruptingText, laneStartedLine, LOG_WRITTEN, notWorkingText, paneOpenedText, permissionDetail, RUN_OWNER, SHOWN_KINDS, TOLD_WAITING, TURN_ROLE } from './run-control-texts.ts';
 export type { BoundaryCritic, StepPhase } from './step-loop-texts.ts';
 export {
   ACTOR,

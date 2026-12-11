@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { decideCall } from '#processes/spec-flow/rules';
 import { COMMIT_CHECK, policyPlace, SYSTEM_CALL_FACTS } from '#adapters/call-target-facts/call-policy.fixture.ts';
 import { startCommitRules } from '#adapters/call-target-facts';
@@ -13,6 +14,8 @@ import { BROWSING_ROLE, MODEL_RUNNER, RESEARCH_ROLES, RESEARCH_RUNNERS } from '#
 import type { AgentProfile, MachineFacts } from '#engine/values';
 import { agentProfile, loadConfiguration } from '#adapters/settings-files';
 import { claudeHome } from '#adapters/coding-agent/claude-home.fixture.ts';
+import { CARRIED_SKILLS, skillsIn } from '#adapters/coding-agent/held-skills.fixture.ts';
+import { standInPlacesText } from '#adapters/settings-files/machine-places.fixture.ts';
 import { gitRead } from '#adapters/version-history';
 import { INSTALL_ROOT } from '#lib/install-root';
 import { launchCallbacks, planOptions } from '#adapters/coding-agent';
@@ -20,6 +23,7 @@ import { callbackRun } from '#processes/spec-flow/operators/callback-run.fixture
 import { specFlow } from '#processes/spec-flow/dsl';
 import type { ModeName } from '#engine/values';
 import { launchPlanner, type RunLaunchPolicy } from './launch-planner.ts';
+import { runLaunchPolicy } from './run-launch-policy.ts';
 import { wiringAdapters } from './wiring-adapters.ts';
 import { researchProfiles } from './research-launch.ts';
 
@@ -43,6 +47,12 @@ function plannedLaunch({ profile, configuration, planner = launchPlanner(ADAPTER
     claudeHome: home,
     toolFolder: REPOSITORY,
     skillsFolder: join(place.home, '.local', 'share', 'spec-run', 'apm'),
+    configurationRoot: join(place.home, '.config'),
+    configurationFolder: join(place.home, '.config', 'spec-run'),
+    stateFolder: join(place.home, '.local', 'state', 'spec-run'),
+    toolFolders: [],
+    secretFolders: [],
+    programFolders: [],
     secretSource: '1password',
     commits: startCommitRules({ check: COMMIT_CHECK, body: false, trailers: false, noVerify: false }),
     permissionMinutes: 10,
@@ -79,6 +89,14 @@ describe('profile: launch plan', () => {
       expect(plan.callPolicy.policyPaths).toContain(file);
       expect(decideCall('Read', { file_path: file }, plan.callPolicy).kind).toBe('refuse');
     }
+  });
+
+  it("profile: launch plan: the account home's .credentials.json and .claude.json are secret to Read", () => {
+    const { home, plan } = plannedClose();
+
+    const verdicts = ['.credentials.json', '.claude.json'].map((name) => `${name} ${decideCall('Read', { file_path: join(home, name) }, plan.callPolicy).kind}`);
+
+    expect(verdicts).toEqual(['.credentials.json refuse', '.claude.json refuse']);
   });
 
   it('profile: launch plan: the global git hooks folder is a policy path, written nowhere in the sandbox', () => {
@@ -242,5 +260,134 @@ describe('sandbox kind: host write guard', () => {
 
     expect(verdicts.map((verdict) => verdict.kind)).toEqual(['refuse', 'refuse', 'refuse', 'refuse']);
     expect(verdicts.slice(2)).toEqual(Array(2).fill(expect.objectContaining({ kind: 'refuse', reason: expect.stringContaining(`a denyWrite path: ${join(place.worktree, 'vendor')}`) })));
+  });
+});
+
+function placesText(home: string, secretFolders: readonly string[] = [join(home, 'secrets')]): string {
+  return standInPlacesText(home, join(home, 'notes')).replace(/ {2}secretFolders: .*\n/, `  secretFolders: ${JSON.stringify(secretFolders)}\n`);
+}
+
+function deniedPaths(env: Record<string, string>, place: ReturnType<typeof policyPlace>, secretFolders?: readonly string[]) {
+  const loaded = (layer: Record<string, string>) => loadConfiguration({ home: place.home, cwd: '/', env: layer }, { userText: placesText(place.home, secretFolders) }).configuration;
+  const plugins = [...new Set(agentProfile(loaded(env), 'developer').plugins)];
+  const placed = { ...env, HOME: place.home, SPEC_RUN_CLAUDE_HOME: claudeHome(plugins.map((name) => ({ name, enabled: true }))) };
+  const built = runLaunchPolicy({ configuration: loaded(placed), env: placed, home: place.home, repository: REPOSITORY }, ADAPTERS);
+  const policy: RunLaunchPolicy = { ...built, places: () => ({ '{tmp}': place.tmp, '{worktree}': place.worktree, '{git}': join(place.repository, '.git'), '{repository}': place.repository, '{notes}': place.notes }) };
+  const step = { specId: 'ZZ-1', owner: 'developer', noteActor: 'developer', role: 'actor' as const, cwd: place.worktree };
+  const plan = policy.planner.plan(policy, step, { profile: policy.planner.profile(policy, step) });
+  if ('refused' in plan) throw new Error(plan.refused);
+  return { secret: plan.callPolicy.secretPaths, guarded: plan.callPolicy.policyPaths, denies: plan.options.denies };
+}
+
+describe('launch plan: moved configuration and state folders stay denied', () => {
+  it('denies the tool folders under the XDG roots, and op and gh under the moved configuration root', () => {
+    const place = policyPlace();
+    const moved = mkdtempSync(join(tmpdir(), 'spec-run-moved-'));
+    const [config, state] = [join(moved, 'c'), join(moved, 's')];
+
+    const denied = deniedPaths({ XDG_CONFIG_HOME: config, XDG_STATE_HOME: state }, place);
+
+    expect(denied.secret).toEqual(expect.arrayContaining([join(config, 'spec-run'), join(state, 'spec-run'), join(config, 'op'), join(config, 'gh'), join(place.home, '.config', 'op')]));
+    expect(denied.guarded).toContain(join(config, 'spec-run'));
+  });
+
+  it('denies the default configuration and state folders of the tool when the XDG roots move them', () => {
+    const place = policyPlace();
+    const moved = mkdtempSync(join(tmpdir(), 'spec-run-moved-'));
+
+    const denied = deniedPaths({ XDG_CONFIG_HOME: join(moved, 'c'), XDG_STATE_HOME: join(moved, 's') }, place);
+
+    const everything = (folder: string) => `Read(/${join(folder, '**')})`;
+    expect(denied.denies).toEqual(expect.arrayContaining([everything(join(place.home, '.local', 'state', 'spec-run')), everything(join(place.home, '.config', 'spec-run'))]));
+  });
+
+  it('denies a secret folder under ~/.config also under the moved configuration root', () => {
+    const place = policyPlace();
+    const config = join(mkdtempSync(join(tmpdir(), 'spec-run-moved-')), 'c');
+
+    const denied = deniedPaths({ XDG_CONFIG_HOME: config }, place, ['~/.config/1Password']);
+
+    expect(denied.secret).toEqual(expect.arrayContaining([join(place.home, '.config', '1Password'), join(config, '1Password')]));
+  });
+
+  it('denies the tool folders under the home with no XDG variable set', () => {
+    const place = policyPlace();
+
+    const denied = deniedPaths({}, place);
+
+    expect(denied.secret).toEqual(expect.arrayContaining([join(place.home, '.config', 'spec-run'), join(place.home, '.local', 'state', 'spec-run')]));
+    expect(denied.guarded).toContain(join(place.home, '.config', 'spec-run'));
+  });
+});
+
+describe('machine places: secret folders on each system', () => {
+  const TABLE_MARKS: Record<string, string> = { '{configuration}': '~/.config', '{windows-local-app-data}': '~/windows/AppData/Local' };
+  const PLACES_TABLE = parse(readFileSync(join(REPOSITORY, 'config', 'machine-places.yaml'), 'utf8')) as Record<string, { secretFolders: string[] }>;
+
+  function tableSecretFolders(system: string): string[] {
+    return (PLACES_TABLE[system]?.secretFolders ?? []).map((path) => Object.entries(TABLE_MARKS).reduce((placed, [mark, folder]) => placed.replace(mark, folder), path));
+  }
+
+  it.each(['macos', 'linux', 'wsl'])('denies the 1Password data of %s that the install table names', (system) => {
+    const place = policyPlace();
+    const folders = tableSecretFolders(system);
+
+    const denied = deniedPaths({}, place, folders);
+
+    const expected = folders.map((folder) => join(place.home, folder.slice(2)));
+    expect({ named: expected.some((path) => /1password/i.test(path)), undenied: expected.filter((path) => !denied.secret.includes(path)) }).toEqual({ named: true, undenied: [] });
+  });
+
+  it('keeps no 1Password folder of one system in the defaults', () => {
+    const place = policyPlace();
+
+    const denied = deniedPaths({}, place, []);
+
+    expect(denied.secret.filter((path) => path.includes('1password') || path.includes('1Password'))).toEqual([]);
+  });
+});
+
+const LAUNCH_ROLES: Record<string, 'actor' | 'critic' | 'close'> = { critic: 'critic', close: 'close' };
+
+function launchWithNoPlugin(actor: string, chosen: (profile: AgentProfile) => AgentProfile = (profile) => profile, claude = claudeHome([], {}, [])) {
+  const place = policyPlace();
+  skillsIn(join(place.home, '.local', 'share', 'spec-run', 'apm', '.claude', 'skills'));
+  const env = { HOME: place.home, SPEC_RUN_CLAUDE_HOME: claude };
+  const configuration = loadConfiguration({ home: place.home, cwd: '/', env }, { userText: placesText(place.home) }).configuration;
+  const built = runLaunchPolicy({ configuration, env, home: place.home, repository: REPOSITORY }, ADAPTERS);
+  const policy: RunLaunchPolicy = { ...built, places: () => ({ '{tmp}': place.tmp, '{worktree}': place.worktree, '{git}': join(place.repository, '.git'), '{repository}': place.repository, '{notes}': place.notes }) };
+  const role = LAUNCH_ROLES[actor] ?? 'actor';
+  const owner = role === 'critic' ? 'developer' : actor;
+  const step = { specId: 'ZZ-1', owner, noteActor: owner, role, cwd: place.worktree };
+  const profile = chosen(policy.planner.profile(policy, step));
+  return { profile, plan: policy.planner.plan(policy, step, { profile }), servers: policy.servers };
+}
+
+describe('carried skills: each actor launches with every skill of its profile over a Claude home with no plugin', () => {
+  it.each(Object.keys(userConfiguration('').actors))('%s', (actor) => {
+    const { profile, plan, servers } = launchWithNoPlugin(actor);
+
+    const refused = 'refused' in plan ? plan.refused : undefined;
+    const skills = 'refused' in plan ? [] : planOptions(plan, createSdkMcpServer({ name: FLOW_SERVER_NAME, tools: [] }), servers).skills;
+
+    expect({ refused, plugins: profile.plugins, skills, uncarried: profile.skills.filter((skill) => !CARRIED_SKILLS.includes(skill)) }).toEqual({
+      refused: undefined,
+      plugins: [],
+      skills: profile.skills,
+      uncarried: [],
+    });
+  });
+});
+
+describe('launch plan: a skill that no folder holds refuses', () => {
+  it('names each skill that neither the skills folders nor a plugin of the profile holds, in one line that names spec-run install', () => {
+    const claude = claudeHome([], {}, ['personal-skill']);
+    const wanted = ['spec-flow', 'personal-skill', 'nowhere-skill', 'superpowers:brainstorming'];
+
+    const { plan } = launchWithNoPlugin('analyst', (profile) => ({ ...profile, skills: wanted }), claude);
+
+    expect('refused' in plan ? plan.refused : undefined).toBe(
+      'the profile names the skill nowhere-skill, superpowers:brainstorming, which no skills folder and no plugin of the profile holds: run spec-run install',
+    );
   });
 });

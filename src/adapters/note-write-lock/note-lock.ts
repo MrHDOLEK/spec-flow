@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { FolderLocks, type LockPolicy } from '#lib/folder-lock';
 import { SystemClock } from '#lib/clock';
 import { alive } from '#lib/spawned-programs';
+import { xdgFolders } from '#lib/xdg-folders';
 
 const noteLocks = new FolderLocks({ clock: new SystemClock(), alive, ownPid: process.pid });
 
@@ -24,7 +25,7 @@ const held = new AsyncLocalStorage<ReadonlySet<string>>();
 export class NoteLockTimeout extends Error {}
 
 export function lockFolderOf(env: NodeJS.ProcessEnv, home: string): string {
-  return env.SPEC_LOCK_DIR || join(home, '.cache', 'spec-flow');
+  return env.SPEC_LOCK_DIR || join(xdgFolders(env, home).cache, 'spec-flow');
 }
 
 export function noteLockPath(place: NoteLockPlace, path: string): string {

@@ -32,7 +32,7 @@ export type RunNotesPlace = { readonly notesBackend: DocumentsBackendKind; reado
 
 export function notesPlaceChange(specId: string, suspended: RunSnapshot, now: RunNotesPlace): string | undefined {
   if (suspended.notesBackend !== undefined && suspended.notesBackend !== now.notesBackend) return backendChanged(specId, suspended.notesBackend, now.notesBackend);
-  if (suspended.notesFolder !== undefined && suspended.notesFolder !== now.notesFolder) return notesFolderChanged(specId, suspended.notesFolder, now.notesFolder);
+  if (suspended.notesFolder !== undefined && suspended.notesFolder !== now.notesFolder) return notesFolderChanged(specId, suspended.notesFolder, now.notesFolder, now.notesBackend);
   if (suspended.vaultName !== undefined && suspended.vaultName !== now.vaultName) return vaultChanged(specId, suspended.vaultName, now.vaultName);
   return undefined;
 }

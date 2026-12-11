@@ -30,12 +30,17 @@ function newPlace() {
       },
       board: unused,
       specKnown: async (specId) => specId === OPENED_ID,
+      projectHook: async () => undefined,
+      boardInitMissing: async () => ({ lines: [], refusal: undefined }),
     },
     runSpec: async (request) => {
       requests.push(request);
       return { status: 'success' };
     },
     runProcess: unused,
+    ownerTerminal: async () => {
+      throw new Error('no owner terminal here');
+    },
     serveSession: unused,
     installMachine: unused,
     env: {},

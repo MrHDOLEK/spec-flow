@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { parsedArguments } from '#lib/command-help';
-import { isSpecId, specNewRefusal } from '#processes/spec-flow/api';
+import { isSpecId, OPENING_REFUSALS, specNewRefusal } from '#processes/spec-flow/api';
 import { type CliCommand, type CliCommandSpec, EXIT, UsageError } from './cli-command.ts';
 import { runSpecCommand } from './start.ts';
+import { boardAndHookReady } from './board-and-hook-ready.ts';
 
 function fileText(path: string | undefined, option: string): string | undefined {
   if (path === undefined) return undefined;
@@ -49,6 +50,11 @@ export const command: CliCommand = {
     const refusal = specNewRefusal(request);
     if (refusal) {
       deps.warn(refusal);
+      return EXIT.failed;
+    }
+    const refused = await boardAndHookReady(deps);
+    if (refused !== undefined) {
+      deps.warn(OPENING_REFUSALS.hookAsks(refused));
       return EXIT.failed;
     }
     const opened = await deps.flow.newSpec({ ...request, worktree: parsed.flag('worktree') === true, auto: parsed.flag('auto') === true });

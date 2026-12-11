@@ -8,14 +8,20 @@ export type HostStandIn = {
   folder: string;
   path: string;
   calls(): string[];
+  argumentLists(): string[][];
   environment(name: string): string[];
   ready(name: string): boolean;
   stop(): Promise<void>;
 };
 
+const ARGUMENT_END = '\u001f';
+
+const CALL_END = '\u001e';
+
 export function hostStandIn(names: string[] = ['rex', 'hc'], exitCode = 0, body = '', trap = ''): HostStandIn {
   const folder = mkdtempSync(join(tmpdir(), 'spec-run-hosts-'));
   const log = join(folder, 'calls.log');
+  const argumentLog = join(folder, 'arguments.log');
   for (const name of names) {
     const script = join(folder, name);
     const lines = [
@@ -26,6 +32,9 @@ export function hostStandIn(names: string[] = ['rex', 'hc'], exitCode = 0, body 
       `printf '%s' "${name}" >> "${log}"`,
       `for a in "$@"; do printf ' %s' "$a" >> "${log}"; done`,
       `printf '\\n' >> "${log}"`,
+      `printf '%s' "${name}" >> "${argumentLog}"`,
+      `for a in "$@"; do printf '\\037%s' "$a" >> "${argumentLog}"; done`,
+      `printf '\\036' >> "${argumentLog}"`,
       body,
       `exit ${exitCode}`,
     ];
@@ -37,6 +46,7 @@ export function hostStandIn(names: string[] = ['rex', 'hc'], exitCode = 0, body 
     folder,
     path: `${folder}:/usr/bin:/bin`,
     calls: () => lines(log),
+    argumentLists: () => (existsSync(argumentLog) ? readFileSync(argumentLog, 'utf8').split(CALL_END).filter(Boolean).map((call) => call.split(ARGUMENT_END)) : []),
     environment: (name) => lines(join(folder, `${name}.env`)),
     ready: (name) => existsSync(join(folder, `${name}.ready`)),
     stop: async () => {

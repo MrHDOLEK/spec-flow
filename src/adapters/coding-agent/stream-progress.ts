@@ -1,4 +1,4 @@
-import { costText, ENDED, oneLine, toolCallText } from '#engine/values';
+import { contextWhat, costText, ENDED, type MeterEvent, oneLine, toolCallText } from '#engine/values';
 import { type StreamEvent, toolCalls } from './actor-stream.ts';
 
 export function streamCost(event: StreamEvent): number | undefined {
@@ -20,10 +20,19 @@ function textParts(event: StreamEvent): string[] {
     .filter((text) => text !== '');
 }
 
+export function endedLine(event: StreamEvent): string | undefined {
+  return event.type === 'result' ? `${ENDED}${costText(streamCost(event))}` : undefined;
+}
+
+export function meterLine(event: MeterEvent): string {
+  return contextWhat(event);
+}
+
 export function streamProgress(event: StreamEvent): string[] {
-  if (event.type === 'result') {
+  const ended = endedLine(event);
+  if (ended !== undefined) {
     const result = typeof event.result === 'string' ? oneLine(event.result) : '';
-    return [...(result ? [`result: ${result}`] : []), `${ENDED}${costText(streamCost(event))}`];
+    return [...(result ? [`result: ${result}`] : []), ended];
   }
   return [...textParts(event).map((text) => `text: ${text}`), ...streamToolCalls(event).map((call) => `tool: ${call}`)];
 }

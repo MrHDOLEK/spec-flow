@@ -7,7 +7,8 @@ export interface RunMachine {
   stallPaused(owner: string): void;
   stallResumed(owner: string): void;
   activityStarted(owner: string): void;
-  stepShown(opening: boolean, place: StepShown, agent: AgentShown): Promise<void>;
+  stepShown(opening: boolean, place: StepShown, agent: AgentShown): Promise<boolean>;
+  nameShown(text: string): Promise<void>;
   activityLines(head: string, sessions: readonly ShownSession[]): string[];
   refuseSpawns(): void;
   endChildren(): Promise<void>;

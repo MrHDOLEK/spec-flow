@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { Configuration } from 'markdownlint';
 import { lint } from 'markdownlint/sync';
 import { parse } from 'yaml';
@@ -191,40 +191,181 @@ describe('the join over a vault in a folder', { timeout: PROCESS_TEST_MS }, () =
     expect(analyst).toMatch(/— clarify answered\n/);
   });
 
-  it('run: a project hook with ask-the-owner lines refuses start with their list, and board init and new print the same list', async () => {
+  it('board init: on a terminal asks the hook round once and writes the answers, without one prints the notice', async () => {
     const s = scene();
     const hook = join(s.repo, 'docs', 'specs', 'README.md');
-    const asked = '- **Verification:** <ask the owner: the command that says a change is good>';
-    writeFileSync(hook, `${readFileSync(hook, 'utf8')}${asked}\n`);
-    const notice = [`the project hook ${hook} still asks the owner in 1 lines. spec-run start refuses until the owner fills them:`, asked];
-    expect((await s.cli(['board', 'init'])).out).toEqual([['board scaffolded in vault Manager', ...notice].join('\n')]);
-    const made = await s.cli(['new', '--no-start', 'ZZ-1', 'Print', 'the', 'date']);
-    expect(made.code).toBe(EXIT.done);
-    expect(made.out[0]?.split('\n').slice(-2)).toEqual(notice);
+    rmSync(hook);
+    writeFileSync(join(s.repo, 'Justfile'), 'test *ARGS:\n    uv run pytest {{ ARGS }}\n');
 
-    const refused = await s.cli(['start', 'ZZ-1']);
-    expect(refused).toMatchObject({ code: EXIT.failed, err: [`ZZ-1: not started: ${notice.join('\n')}`] });
-    expect(s.launches).toEqual([]);
-    writeFileSync(hook, readFileSync(hook, 'utf8').replace(asked, '- **Verification:** `npm test`'));
-    expect((await s.cli(['start', 'ZZ-1'])).code).toBe(EXIT.done);
+    const plain = await s.cli(['board', 'init']);
+    const asked = readFileSync(hook, 'utf8');
+    const filled = await s.cli(['board', 'init'], {
+      terminal: new ScriptedTerminal([
+        { key: 'accept', words: '' },
+        { key: 'other', words: '`AGENTS.md`' },
+        { key: 'other', words: 'this computer' },
+        { key: 'other', words: 'the hooks of the machine' },
+      ]),
+    });
+
+    expect({ plain: plain.out.join('\n'), asked: count(asked, '<ask the owner: '), filled: filled.out, hook: readFileSync(hook, 'utf8') }).toEqual({
+      plain: expect.stringContaining(`the project hook ${hook} still asks the owner in 7 lines. spec-run new, start and resume ask them on a terminal, and refuse without one:`),
+      asked: 7,
+      filled: ['the board has no cards yet; left as it is', `project hook filled: ${hook}, 7 lines`],
+      hook: expect.stringContaining(
+        [
+          '- **Plans:** none',
+          '- **Decision record:** none',
+          '- **Guardrails:** `AGENTS.md`',
+          '- **Verification:** `just test`',
+          '- **Gate places:** this computer',
+          '- **Commit:** the hooks of the machine',
+          '- **Contract regeneration:** none',
+        ].join('\n'),
+      ),
+    });
   });
 
-  it('new: a project hook with ask-the-owner lines opens the spec, then refuses the run with their list and exits 1', async () => {
+  it('new: a hook that asks the owner opens nothing without a terminal, and asks first on one', async () => {
     const s = scene();
     const hook = join(s.repo, 'docs', 'specs', 'README.md');
-    const asked = '- **Verification:** <ask the owner: the command that says a change is good>';
-    writeFileSync(hook, `${readFileSync(hook, 'utf8')}${asked}\n`);
-    const notice = [`the project hook ${hook} still asks the owner in 1 lines. spec-run start refuses until the owner fills them:`, asked];
+    writeFileSync(hook, `${readFileSync(hook, 'utf8')}- **Verification:** <ask the owner: the command that says a change is good>\n`);
     await s.cli(['board', 'init']);
+    const writesBefore = s.vaultWrites.length;
 
-    const made = await s.cli(['new', 'ZZ-1', 'Print', 'the', 'date']);
+    const refused = await s.cli(['new', '--no-start', 'ZZ-1', 'Print', 'the', 'date']);
+    const opened = { specs: readdirSync(join(s.repo, 'docs', 'specs')), tickets: readdirSync(s.vault).includes('Tickets'), writes: s.vaultWrites.slice(writesBefore) };
+    const made = await s.cli(['new', '--no-start', 'ZZ-1', 'Print', 'the', 'date'], { terminal: new ScriptedTerminal([{ key: 'accept', words: '' }, { key: 'other', words: '`npm test`' }]) });
 
-    expect({ code: made.code, opened: made.out[0]?.split('\n').slice(-2), err: made.err, launches: s.launches, spec: readFileSync(specPath(s), 'utf8').length > 0 }).toEqual({
-      code: EXIT.failed,
-      opened: notice,
-      err: [`ZZ-1: not started: ${notice.join('\n')}`],
-      launches: [],
+    expect({ refused, opened, made: made.code, hook: readFileSync(hook, 'utf8'), spec: readFileSync(specPath(s), 'utf8').length > 0 }).toEqual({
+      refused: { code: EXIT.failed, out: [], err: [`no spec opened: the project hook ${hook} still asks the owner in 1 lines. Run spec-run board init on a terminal to fill them`] },
+      opened: { specs: ['README.md'], tickets: false, writes: [] },
+      made: EXIT.done,
+      hook: expect.stringContaining('- **Verification:** `npm test`\n'),
       spec: true,
+    });
+  });
+
+  it('new: a repository with no board and no hook gets both before the spec opens', async () => {
+    const s = scene();
+    const hook = join(s.repo, 'docs', 'specs', 'README.md');
+    rmSync(hook);
+    writeFileSync(join(s.repo, 'Justfile'), 'test *ARGS:\n    uv run pytest {{ ARGS }}\n');
+    const answers = [
+      { key: 'accept', words: '' },
+      { key: 'other', words: '`AGENTS.md`' },
+      { key: 'other', words: 'this computer' },
+      { key: 'other', words: 'the hooks of the machine' },
+    ];
+
+    const first = await s.cli(['new', '--no-start', 'ZZ-1', 'Print', 'the', 'date'], { terminal: new ScriptedTerminal(answers) });
+    const second = await s.cli(['new', '--no-start', 'ZZ-2', 'Print', 'the', 'time'], { terminal: new ScriptedTerminal([]) });
+    const board = join(s.vault, 'Boards', 'Pipeline.md');
+
+    expect({ first: first.out.slice(0, 3), firstErr: first.err, second: second.out[0]?.split('\n')[0], secondErr: second.err, board: existsSync(board) ? readFileSync(board, 'utf8') : '', spec: existsSync(specPath(s)) }).toEqual({
+      first: ['board scaffolded in vault Manager', `project hook written: ${hook}, with the ID prefix RE from the repository's name.`, `project hook filled: ${hook}, 7 lines`],
+      firstErr: [],
+      second: `spec: ${join(s.repo, 'docs', 'specs', 'ZZ-2-print-the-time.md')}`,
+      secondErr: [],
+      board: expect.stringMatching(/## Backlog\n\n- \[ \] \[\[Tickets\/ZZ-2-print-the-time\/_index\|ZZ-2 · Print the time\]\]\n\n- \[ \] \[\[Tickets\/ZZ-1-print-the-date\/_index\|ZZ-1 · Print the date\]\]/),
+      spec: true,
+    });
+  });
+
+  it('start: a vault with no board gets one before the claim, and a board that exists stays as it is', async () => {
+    const s = scene();
+    await opened(s);
+    const board = join(s.vault, 'Boards', 'Pipeline.md');
+    writeFileSync(board, `${readFileSync(board, 'utf8')}\n- [ ] [[Tickets/AG-8-other/_index|AG-8 · other repository]]\n`);
+    const kept = readFileSync(board, 'utf8');
+
+    const resumed = await s.cli(['resume', 'ZZ-1']);
+    const keptAfter = readFileSync(board, 'utf8');
+    rmSync(board);
+    const started = await s.cli(['start', 'ZZ-1']);
+
+    expect({ resumed: resumed.out, kept: keptAfter, started: started.out[0], code: started.code, launched: s.launches.length > 0 }).toEqual({
+      resumed: [],
+      kept,
+      started: 'board scaffolded in vault Manager',
+      code: EXIT.done,
+      launched: true,
+    });
+  });
+
+  it('start: a hook that asks the owner refuses in one line without a terminal, and asks before the claim on one', async () => {
+    const s = scene();
+    await opened(s);
+    const hook = join(s.repo, 'docs', 'specs', 'README.md');
+    writeFileSync(hook, `${readFileSync(hook, 'utf8')}- **Verification:** <ask the owner: the command that says a change is good>\n`);
+    const asks = `the project hook ${hook} still asks the owner in 1 lines. Run spec-run board init on a terminal to fill them`;
+
+    const refused = await s.cli(['start', 'ZZ-1']);
+    const notResumed = await s.cli(['resume', 'ZZ-1']);
+    const launchesBefore = s.launches.length;
+    const started = await s.cli(['start', 'ZZ-1'], { terminal: new ScriptedTerminal([{ key: 'accept', words: '' }, { key: 'other', words: '`npm test`' }]) });
+
+    expect({ refused, notResumed: notResumed.err, launchesBefore, started: started.code, hook: readFileSync(hook, 'utf8') }).toEqual({
+      refused: { code: EXIT.failed, out: [], err: [`ZZ-1: not started: ${asks}`] },
+      notResumed: [`ZZ-1: not resumed: ${asks}`],
+      launchesBefore: 0,
+      started: EXIT.done,
+      hook: expect.stringContaining('- **Verification:** `npm test`\n'),
+    });
+  });
+
+  it('start: a round that leaves a line asking says how many lines it filled, and the start refuses with the lines left', async () => {
+    const s = scene();
+    await opened(s);
+    const hook = join(s.repo, 'docs', 'specs', 'README.md');
+    writeFileSync(hook, `${readFileSync(hook, 'utf8')}- **Verification:** <ask the owner: the command that says a change is good>\n- **Commit:** <ask the owner: where the hooks are>\n`);
+
+    const started = await s.cli(['start', 'ZZ-1'], { terminal: new ScriptedTerminal([{ key: 'accept', words: '' }, { key: 'other', words: '`npm test`' }, { key: 'other', words: '' }]) });
+
+    const status = await s.cli(['status', 'ZZ-1']);
+
+    expect({ started, launches: s.launches, status: status.out }).toEqual({
+      started: {
+        code: EXIT.failed,
+        out: [`project hook filled: ${hook}, 1 lines, and 1 lines still ask the owner`],
+        err: [`ZZ-1: not started: the project hook ${hook} still asks the owner in 1 lines. Run the same command again on a terminal to answer them`],
+      },
+      launches: [],
+      status: ['ZZ-1: no run'],
+    });
+  });
+
+  it("start: the round fills the hook of the spec's own worktree, and the start goes on", async () => {
+    const s = scene();
+    await opened(s, '--worktree');
+    const worktreeHook = join(s.root, 'repo-ZZ-1', 'docs', 'specs', 'README.md');
+    const mainHook = readFileSync(join(s.repo, 'docs', 'specs', 'README.md'), 'utf8');
+    writeFileSync(worktreeHook, `${readFileSync(worktreeHook, 'utf8')}- **Verification:** <ask the owner: the command that says a change is good>\n`);
+
+    const started = await s.cli(['start', 'ZZ-1'], { terminal: new ScriptedTerminal([{ key: 'accept', words: '' }, { key: 'other', words: '`npm test`' }]) });
+
+    expect({ filled: started.out[0], refused: started.err.filter((line) => line.includes('not started')), launched: s.launches.length > 0, main: readFileSync(join(s.repo, 'docs', 'specs', 'README.md'), 'utf8') }).toEqual({
+      filled: `project hook filled: ${worktreeHook}, 1 lines`,
+      refused: [],
+      launched: true,
+      main: mainHook,
+    });
+  });
+
+  it("start: a missing hook is written into the spec's own worktree, and the main checkout keeps its hook", async () => {
+    const s = scene();
+    await opened(s, '--worktree');
+    const worktreeHook = join(s.root, 'repo-ZZ-1', 'docs', 'specs', 'README.md');
+    const mainHook = readFileSync(join(s.repo, 'docs', 'specs', 'README.md'), 'utf8');
+    rmSync(worktreeHook);
+
+    const started = await s.cli(['start', 'ZZ-1']);
+
+    expect({ out: started.out.map((line) => line.slice(0, line.indexOf(','))), written: existsSync(worktreeHook), launches: s.launches.length, main: readFileSync(join(s.repo, 'docs', 'specs', 'README.md'), 'utf8') }).toEqual({
+      out: [`project hook written: ${worktreeHook}`],
+      written: true,
+      launches: 0,
+      main: mainHook,
     });
   });
 
@@ -310,13 +451,14 @@ describe('the join over a vault in a folder', { timeout: PROCESS_TEST_MS }, () =
       Object.assign(s.env, { PATH: `${stand.folder}:${s.env.PATH}`, REX_BLOCK: 'b7', HC_TERMINAL_ID: 't7' });
       expect((await s.cli(['start', 'ZZ-1'])).code).toBe(EXIT.done);
       const calls = stand.calls();
-      const rex = calls.filter((call) => call.startsWith('rex ') && call !== 'rex block ls --json');
-      expect(calls.filter((call) => call === 'rex block ls --json')).toHaveLength(1);
-      expect(rex[0]).toBe(`rex split -b b7 --split=right --label spec-run-ZZ-1 --focus=false -- ${SPEC_RUN_LAUNCHER} watch ZZ-1 --until-end`);
+      const listing = 'rex --autostart=false block ls -s b7 --json';
+      const rex = calls.filter((call) => call.startsWith('rex ') && call !== listing);
+      expect(calls.filter((call) => call === listing)).toHaveLength(1);
+      expect(rex[0]).toBe(`rex --autostart=false split -s b7 -b b7 --split=right --label spec-run-ZZ-1 --focus=false -- ${SPEC_RUN_LAUNCHER} watch ZZ-1 --until-end`);
       expect(rex.filter((call) => call.includes('--split=right'))).toHaveLength(1);
       const panels = rex.slice(1).map((call) => /--label spec-run-ZZ-1-(\S+) /.exec(call)?.[1]);
       expect([...new Set(panels)]).toEqual(['analyst', 'researcher', 'architect', 'developer', 'qa']);
-      expect(rex.slice(1).every((call) => call.startsWith('rex split -b spec-run-ZZ-1 --split=below ') && call.endsWith('--until-end'))).toBe(true);
+      expect(rex.slice(1).every((call) => call.startsWith('rex --autostart=false split -s b7 -b spec-run-ZZ-1 --split=below ') && call.endsWith('--until-end'))).toBe(true);
       expect(calls).toContain('hc label t7 spec=ZZ-1 actor=analyst step=work');
       expect(calls).toContain('hc label t7 spec=ZZ-1 actor=qa step=work');
       expect(calls).toContain('herdr-app ls');

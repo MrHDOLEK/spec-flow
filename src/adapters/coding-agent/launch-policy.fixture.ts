@@ -11,7 +11,7 @@ import { launchGitFacts } from '#adapters/version-history';
 import { actorSystemPrompt } from '#adapters/prompt-files';
 import { specFlow } from '#processes/spec-flow/dsl';
 import { type LaunchPolicy, launchPlannerOf } from '#processes/spec-flow/io';
-import { claudeHomeFacts, repositorySettingsFacts } from './index.ts';
+import { claudeHomeFacts, heldSkills, repositorySettingsFacts } from './index.ts';
 
 type BrowserConfig = BrowserServer['config'];
 
@@ -26,6 +26,7 @@ const launchPlanner = launchPlannerOf<BrowserConfig>({
       ...git,
       repositorySettings: repositorySettingsFacts([git.worktree, places['{repository}']]),
       claudeHome: claudeHomeFacts(policy.claudeHome, plugins),
+      heldSkills: heldSkills(policy.skillsFolder, policy.claudeHome),
     };
   },
   systemPrompt: (profile, languages) => actorSystemPrompt(profile, languages).prompt,
@@ -33,7 +34,7 @@ const launchPlanner = launchPlannerOf<BrowserConfig>({
     planned.servesBrowser
       ? browserServer({
           hosts: planned.profile.browser.hosts,
-          profileFolder: browserProfileFolder(policy.home, step.specId),
+          profileFolder: browserProfileFolder(join(policy.home, '.local', 'state', 'spec-run'), step.specId),
           evaluate: listsEvaluate([...planned.profile.tools, ...planned.profile.allow]),
         })
       : undefined,
@@ -68,6 +69,12 @@ export function launchPolicy(place: PolicyPlace, profile: () => AgentProfile = d
     claudeHome: claudeHome(PLUGINS),
     toolFolder: TOOL_REPOSITORY,
     skillsFolder: skillsFolderOf(place),
+    configurationRoot: join(place.home, '.config'),
+    configurationFolder: join(place.home, '.config', 'spec-run'),
+    stateFolder: join(place.home, '.local', 'state', 'spec-run'),
+    toolFolders: [],
+    secretFolders: [],
+    programFolders: [],
     secretSource: '1password',
     commits: startCommitRules({ check: COMMIT_CHECK, body: false, trailers: false, noVerify: false }),
     permissionMinutes: 10,

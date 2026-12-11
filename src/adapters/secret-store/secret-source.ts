@@ -3,6 +3,7 @@ import { closeSync, fstatSync, openSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { Environment } from '#lib/child-environment';
+import { xdgFolders } from '#lib/xdg-folders';
 
 const run = promisify(execFile);
 
@@ -32,8 +33,8 @@ export type SecretSourceOptions = {
 
 export class SecretRefused extends Error {}
 
-export function configureFilePath(home: string): string {
-  return join(home, '.config', 'spec-run', 'configure.env');
+export function configureFilePath(configurationRoot: string): string {
+  return join(configurationRoot, 'spec-run', 'configure.env');
 }
 
 export function namedValues(text: string): Map<string, string> {
@@ -135,7 +136,7 @@ function onePasswordSource(options: SecretSourceOptions): SecretSource {
 function fileSource(options: SecretSourceOptions): SecretSource {
   const home = options.home ?? options.env?.HOME;
   if (home === undefined) throw new SecretRefused('the file secret source reads configure.env in a home folder, and it was given none');
-  const file = options.configureFile ?? configureFilePath(home);
+  const file = options.configureFile ?? configureFilePath(xdgFolders(options.env ?? {}, home).configuration);
   let values: Map<string, string> | undefined;
   const read = (): Map<string, string> => {
     if (values) return values;

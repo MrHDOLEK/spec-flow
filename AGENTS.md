@@ -112,6 +112,9 @@ The command line has four parts:
 
 - `src/command-line/commands` holds one file per command. `command-loaders.ts` and `command-table.ts` list the
   commands, and the help and the completion read that list.
+  Two more files hold no command. `board-and-hook-ready.ts` makes the board and fills the project hook before
+  `new` and `start`. `project-hook-round.ts` asks the owner the questions of the hook round, for these two and for
+  `board`.
 - `src/command-line/views` holds `EXIT`, the exit codes of the commands. It also holds `resultLines`, which turns
   the end of a run into the lines and the exit code of a command.
 - `src/command-line/run-server-routes` holds the replies of the run server's own routes. It also holds
@@ -179,13 +182,38 @@ One run of the spec flow passes through these parts:
 - `RunControl` in `src/processes/spec-flow/operators/run-control.ts` holds the row of one open run and saves it. It also
   writes the note lines and asks the owner.
 
-The engine value `StatePlaces` names the state folder, the run store and the trace file. `statePlaces` of the engine's
-`values` joins them under a home. `runStatePlaces` of the spec flow's `values` passes it the names `spec-run` and
-`spec-run.db`. These files call `runStatePlaces` with a home:
+The owner desk is a model that answers the owner's plain lines during a run ([ADR_0011](docs/ADR/ADR_0011.md)). These
+parts hold it:
 
-- `src/command-line/start-up/process-wiring.root.ts` and `src/command-line/start-up/studio.root.ts`
-- `src/command-line/start-up/agent-tool-server.root.ts` and `src/command-line/start-up/process-run.root.ts`
-- `src/run-continuity/sweep-refusal.ts` and `scripts/close-kill-sweep.ts`
+- `RunControl.#ownerLine` routes each owner line. A `/` and a word of the command table run that command, and so does a
+  line that is just `status` or `help`. Every other line goes to the desk.
+- `OWNER_COMMANDS` in the spec flow's `values` (`owner-command-texts.ts`) is the command table. The spec flow's `api`
+  exports it as `ownerCommandTable`, and the `/` menu of the view shows it.
+- `OwnerDesk` in `src/processes/spec-flow/operators/owner-desk.ts` runs one desk turn at a time on `AgentTurn`.
+- `deskTools` in `src/processes/spec-flow/api/desk-tools.ts` holds the operations of the desk. `desk-texts.ts` in the
+  spec flow's `values` names them and holds the system prompt of the desk.
+- The port `DeskParts` in `src/processes/spec-flow/io/desk-parts.port.ts` opens the runner and the profile of the desk.
+  `RunWiring.desk` and `LocalWiring.desk` pass it to the run. They take the operations of `deskTools`, and the desk
+  launch serves them.
+- `desk-launch.ts` and `desk-launch-run.ts` in `src/command-line/start-up` answer the port from the configuration block
+  `desk`. `desk-settings.ts` in the spec flow's `values` defines the block.
+- `StderrRoute` in `src/command-line/start-up/stderr-route.ts` turns each other stderr write into a `log:` line while
+  a view is open. `RunPrinters` in `run-printers.ts` gives it the printer of the run.
+- `screenLines` in `src/command-line/views/screen-lines.ts` wraps the lines of a command with no view on a TTY.
+- `CommandMenu` and `HintLine` in the bridge `terminal-view` show the `/` menu and the hint line.
+- `SHOWN_KINDS` in the spec flow's `values` names the text that the view shows for a kind of progress line, such as
+  `told, waiting:`. The command line passes it to the view option `shownKinds`.
+- The engine's `HumanChannel` sends the view event kinds `done`, `pane-opened`, `side-turn` and `title` through
+  `showDone`, `showPaneOpened`, `showSideTurn` and `showTitle`. Each kind is a stored name.
+
+The engine value `StatePlaces` names the state folder, the run store and the trace file. `statePlaces` of the engine's
+`values` joins them under a state root. `runStatePlaces` of the spec flow's `values` passes it the names `spec-run` and
+`spec-run.db`. The state root is `xdgFolders(env, home).state`:
+
+- The start-up calls `runStateOf` in `src/command-line/start-up/run-state.ts`, which reads the root from the
+  environment.
+- `src/run-continuity/sweep-refusal.ts`, `scripts/close-kill-sweep.ts` and `scripts/run-names-gate.ts` call
+  `runStatePlaces` with the root themselves.
 
 The spec flow keeps its run rows in the engine's `ExecutionStore`:
 
@@ -459,7 +487,7 @@ The engine's `runtime` layer holds the claim and the open executions:
 
 ## Libraries
 
-The map holds 22 libraries, and all of them exist in `src/lib/`. Each library holds one concept. The reviewer holds this
+The map holds 23 libraries, and all of them exist in `src/lib/`. Each library holds one concept. The reviewer holds this
 rule.
 
 | Library             | Pure | Where it is, or who builds it                                                                                                                                                                        |
@@ -474,6 +502,7 @@ rule.
 | `error-text`        | yes  | in `src/lib/`                                                                                                                                                                                        |
 | `version-order`     | yes  | in `src/lib/`: `versionText(text)`, `parseVersion(text)`, `compareVersions(have: Version, want: Version): VersionDifference \| undefined`                                                            |
 | `secret-redaction`  | yes  | in `src/lib/`                                                                                                                                                                                        |
+| `xdg-folders`       | yes  | in `src/lib/`: `xdgFolders(env, home)` gives the configuration, state, cache and data roots. An empty variable gives the default, and a relative one counts as unset                                 |
 | `command-contract`  | no   | in `src/lib/`                                                                                                                                                                                        |
 | `command-help`      | no   | in `src/lib/`                                                                                                                                                                                        |
 | `scope-registry`    | no   | in `src/lib/`                                                                                                                                                                                        |

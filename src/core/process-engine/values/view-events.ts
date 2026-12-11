@@ -36,4 +36,8 @@ export type ViewEvent =
   | { kind: 'line'; line: string }
   | { kind: 'prompt'; prompt: OpenPrompt }
   | { kind: 'prompt-closed'; id: string }
-  | { kind: 'mode'; mode: ModeName };
+  | { kind: 'mode'; mode: ModeName }
+  | { kind: 'done'; agentKey: string }
+  | { kind: 'pane-opened'; agentKey: string }
+  | { kind: 'side-turn'; busy: boolean }
+  | { kind: 'title'; text: string };

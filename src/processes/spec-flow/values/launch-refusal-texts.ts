@@ -13,6 +13,10 @@ export function missingPlugins(names: readonly string[], claudeHome: string): st
   return `the profile names the plugin ${names.join(', ')}, which ${claudeHome} does not hold`;
 }
 
+export function missingSkills(names: readonly string[]): string {
+  return `the profile names the skill ${names.join(', ')}, which no skills folder and no plugin of the profile holds: run spec-run install`;
+}
+
 export function secretReadPlace(place: string, secret: string): string {
   return `the profile reads ${place}, which holds the secret path ${secret}`;
 }

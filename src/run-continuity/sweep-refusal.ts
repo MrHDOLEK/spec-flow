@@ -1,8 +1,8 @@
 import { realpathSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { loadConfiguration, notesFolderOf } from '#adapters/settings-files';
-import { obsidianVaultFolder } from '#adapters/notes-vault-plugin';
 import { runStatePlaces } from '#processes/spec-flow/values';
+import { xdgFolders } from '#lib/xdg-folders';
 
 type SweepTarget = { readonly home: string; readonly repo: string; readonly env: NodeJS.ProcessEnv };
 
@@ -30,12 +30,11 @@ function overlapping(one: string, other: string): boolean {
 
 function ownerNotesPlaces(owner: OwnerPlaces): string[] {
   const { configuration } = loadConfiguration({ home: owner.home, cwd: owner.home, env: owner.env });
-  const vault = obsidianVaultFolder(owner.env, owner.home, configuration.notes.vault);
-  return configuration.notes.backend === 'folder' ? [notesFolderOf(configuration.notes, owner.home), vault] : [vault];
+  return configuration.notes.folder === undefined ? [] : [notesFolderOf(configuration.notes, owner.home)];
 }
 
 export function sweepRefusal(target: SweepTarget, owner: OwnerPlaces): string | undefined {
-  if (caseBlindRealPath(runStatePlaces(target.home).store) === caseBlindRealPath(runStatePlaces(owner.home).store)) return `${target.home} holds the live store`;
+  if (caseBlindRealPath(runStatePlaces(xdgFolders(target.env, target.home).state).store) === caseBlindRealPath(runStatePlaces(xdgFolders(owner.env, owner.home).state).store)) return `${target.home} holds the live store`;
   const { notes } = loadConfiguration({ home: target.home, cwd: target.repo, env: target.env }).configuration;
   if (notes.backend !== 'folder') return `the notes backend of ${target.home} is ${notes.backend}, not folder`;
   const folder = notesFolderOf(notes, target.home);
