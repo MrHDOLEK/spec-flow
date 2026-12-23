@@ -3,7 +3,7 @@ description: Installs Nix, restores the Nix store and the npm cache, and install
 runs:
   using: composite
   steps:
-    - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877
+    - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c
     - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569
       with:
         primary-key: nix-${{ runner.os }}-${{ hashFiles('shell.nix') }}
